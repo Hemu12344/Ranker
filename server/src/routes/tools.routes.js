@@ -1,0 +1,80 @@
+import { Router } from 'express'
+import mongoose from 'mongoose'
+import { rateLimit } from 'express-rate-limit'
+import requireAuth from '../middleware/requireAuth.js'
+import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
+import { requireTool } from '../middleware/requireEntitlement.js'
+import Business from '../models/Business.js'
+import Scan from '../models/Scan.js'
+import Competitor from '../models/competitor.js'
+import Recommendation from '../models/recommendation.js'
+import WebsiteAudit from '../models/WebsiteAudit.js'
+import { auditWebsite } from '../services/websiteAudit.js'
+import { compareScans, evidenceGaps, localPrompts } from '../services/visibilityTools.js'
+const router = Router()
+router.use(requireAuth, requireWorkspaceRole('owner','admin','agency_manager','member'))
+const fail = (status, message) => Object.assign(new Error(message), { status })
+const result = (res,data) => res.json({ success:true,data })
+const scope = req => ({ workspaceId: req.workspaceId, businessId: req.params.businessId })
+const businessFor = async req => {
+  if (!mongoose.isValidObjectId(req.params.businessId)) throw fail(400,'Invalid business ID.')
+  const business = await Business.findOne({ workspaceId:req.workspaceId,_id:req.params.businessId,isActive:true }).lean()
+  if (!business) throw fail(404,'Active business not found.')
+  return business
+}
+const scanFields = 'results completedAt createdAt'
+const auditLimit = rateLimit({ windowMs:60000,limit:3,keyGenerator:req=>String(req.workspaceId), standardHeaders:'draft-7',legacyHeaders:false })
+router.get('/website/:businessId',requireTool('website_audit'),async(req,res)=>{
+  await businessFor(req)
+  result(res,await WebsiteAudit.find(scope(req)).sort({auditedAt:-1}).limit(10).lean())
+})
+router.post('/website/:businessId',requireTool('website_audit'),auditLimit,async(req,res)=>{
+  const business=await businessFor(req)
+  if (!business.website) throw fail(400,'Add a public website to your business first.')
+  const audit = await auditWebsite(business.website)
+  result(res,await WebsiteAudit.create({...scope(req),...audit}))
+})
+router.get('/gaps/:businessId',requireTool('evidence_gap'),async(req,res)=>{
+  const business=await businessFor(req)
+  const [scans,competitors]=await Promise.all([
+    Scan.find({...scope(req),status:'completed'}).select(scanFields).sort({completedAt:-1}).limit(20).lean(),
+    Competitor.find({...scope(req),status:'approved'}).select('name').limit(200).lean(),
+  ])
+  result(res,{scanCount:scans.length,...evidenceGaps(scans,business,competitors)})
+})
+router.get('/compare/:businessId',requireTool('scan_compare'),async(req,res)=>{
+  await businessFor(req)
+  const { before,after }=req.query
+  if (![before,after].every(x=>typeof x==='string'&&mongoose.isValidObjectId(x))||before===after) throw fail(400,'Select two different completed scans.')
+  const scans=await Scan.find({...scope(req),status:'completed',_id:{$in:[before,after]}}).select(scanFields).lean()
+  if(scans.length!==2) throw fail(404,'Both scans must belong to this business.')
+  const a=scans.find(s=>String(s._id)===before),b=scans.find(s=>String(s._id)===after)
+  if (!(new Date(a.completedAt)<new Date(b.completedAt))) throw fail(400,'Select an earlier baseline scan.')
+  result(res,compareScans(a,b))
+})
+router.get('/impact/:businessId',requireTool('action_impact'),async(req,res)=>{
+  await businessFor(req)
+  const recs=await Recommendation.find({...scope(req),status:'completed',completedAt:{$ne:null}}).select('title completedAt').sort({completedAt:-1}).limit(15).lean()
+  const items=[]
+  for (const rec of recs) {
+    const [before,after]=await Promise.all([
+      Scan.findOne({...scope(req),status:'completed',completedAt:{$lt:rec.completedAt}}).sort({completedAt:-1}).select(scanFields).lean(),
+      // A scan must have been launched after the action, not merely finish afterwards.
+      Scan.findOne({...scope(req),status:'completed',createdAt:{$gt:rec.completedAt}}).sort({completedAt:-1}).select(scanFields).lean(),
+    ])
+    items.push({id:rec._id,title:rec.title,completedAt:rec.completedAt,before:before?._id,after:after?._id,comparison:before&&after?compareScans(before,after):null})
+  }
+  result(res,items)
+})
+router.get('/local-prompts/:businessId',requireTool('local_prompts'),async(req,res)=>result(res,localPrompts(await businessFor(req))))
+router.get('/portfolio',requireTool('portfolio'),async(req,res)=>{
+  const businesses=await Business.find({workspaceId:req.workspaceId,isActive:true}).select('name city category').limit(100).lean()
+  const items=await Promise.all(businesses.map(async b=>{
+    const filter={workspaceId:req.workspaceId,businessId:b._id}
+    const [latest,pending]=await Promise.all([Scan.findOne({...filter,status:'completed'}).sort({completedAt:-1}).select('completedAt results.provider results.status results.geoAnalysis.mentionStatus').lean(),Recommendation.countDocuments({...filter,status:'pending'})])
+    const results=(latest?.results||[]).filter(r=>['gemini','openai'].includes(r.provider)&&r.status==='completed'&&['mentioned','not_mentioned'].includes(r.geoAnalysis?.mentionStatus))
+    return {...b,latestScanAt:latest?.completedAt||null,observations:results.length,mentions:results.filter(r=>r.geoAnalysis.mentionStatus==='mentioned').length,openActions:pending}
+  }))
+  result(res,items)
+})
+export default router

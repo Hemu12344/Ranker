@@ -1,0 +1,48 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js",
+    "dev:grant-plan": "node scripts/grantDevelopmentPlan.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@agendajs/mongo-backend": "^4.0.6",
+    "@google/genai": "^3.12.0",
+    "@perplexity-ai/perplexity_ai": "^0.46.1",
+    "agenda": "^6.2.9",
+    "bcryptjs": "^3.0.3",
+    "bullmq": "^6.9.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "ioredis": "^6.2.0",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.13.6",
+    "nodemailer": "^11.2.0",
+    "openai": "^7.82.1",
+    "pdfkit": "^0.21.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "swagger-jsdoc": "^6.3.0",
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}

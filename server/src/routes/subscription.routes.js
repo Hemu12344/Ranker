@@ -1,0 +1,23 @@
+import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
+import { createOrder, verifyPayment, listOrders, reconcileOrder } from '../controllers/billing.controller.js'
+import { Router } from 'express'
+
+import requireAuth from '../middleware/requireAuth.js'
+
+import {
+getCurrentSubscription,
+getUsageHistory,
+} from '../controllers/subscription.controller.js'
+
+const router = Router()
+
+router.use(requireAuth, requireWorkspaceRole('owner','admin','agency_manager','member'))
+
+router.get('/current', getCurrentSubscription)
+router.get('/usage', getUsageHistory)
+
+router.get('/orders', requireWorkspaceRole('owner'), listOrders)
+router.post('/orders', requireWorkspaceRole('owner'), createOrder)
+router.post('/verify', requireWorkspaceRole('owner'), verifyPayment)
+router.post('/orders/:id/reconcile', requireWorkspaceRole('owner'), reconcileOrder)
+export default router

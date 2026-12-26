@@ -1,0 +1,105 @@
+import searchRouter from './routes/search.js'
+import accountLinks from './routes/accountLinks.js'
+import {control,guard} from './routes/control.js'
+
+import express from 'express'
+import cors from 'cors'
+import helmet from 'helmet'
+import { rateLimit } from 'express-rate-limit'
+import { webhook } from './controllers/billing.controller.js'
+
+import platformRoutes from './routes/platform.routes.js'
+import toolsRoutes from './routes/tools.routes.js'
+import healthRoutes from './routes/health.routes.js'
+import authRoutes from './routes/auth.routes.js'
+import businessRoutes from './routes/business.routes.js'
+import scanRoutes from './routes/scan.routes.js'
+import promptRoutes from './routes/prompt.routes.js'
+import evidenceRoutes from './routes/evidence.routes.js'
+import CompetitorRoutes from './routes/competitor.routes.js'
+import recommendationRoutes from './routes/recommendation.routes.js'
+import seoRoutes from './routes/seo.routes.js'
+import analyticsRoutes from './routes/analytics.router.js'
+import reportRoutes from './routes/report.routes.js'
+import subscriptionRoutes from './routes/subscription.routes.js'
+import workspaceRoutes from './routes/workspace.routes.js'
+import NotificationRoutes from './routes/Notification.routes.js'
+import workspaceInvitationRoutes from './routes/workspaceInvitation.routes.js'
+const app = express()
+
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1)
+}
+
+app.use(helmet())
+
+app.use(cors({
+origin: process.env.CLIENT_URL || 'http://localhost:5173',
+}))
+
+const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false })
+const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders: 'draft-7', legacyHeaders: false })
+app.post('/api/subscriptions/webhook', express.raw({ type: 'application/json', limit: '100kb' }), webhook)
+app.use('/api', apiLimiter)
+app.use('/api/auth/login', authLimiter)
+app.use('/api/auth/register', authLimiter)
+app.use('/api/workspaces/invitations/register', authLimiter)
+app.use('/api/workspaces/invitations/accept-login', authLimiter)
+app.use(express.json({ limit: '20kb' }))
+
+app.use('/api',guard,control)
+app.use('/api/account',accountLinks)
+app.use('/api/search',searchRouter)
+app.use('/api/platform',platformRoutes)
+app.use('/api/tools', toolsRoutes)
+app.use('/api/health', healthRoutes)
+app.use('/api/auth', authRoutes)
+app.use('/api/businesses', businessRoutes)
+app.use('/api/scans', scanRoutes)
+app.use('/api/prompts', promptRoutes)
+app.use('/api/evidence',evidenceRoutes)
+app.use('/api/competitors',CompetitorRoutes)
+app.use('/api/recommendations',recommendationRoutes)
+app.use('/api/seo',seoRoutes)
+app.use('/api/analytics',analyticsRoutes)
+app.use('/api/reports',reportRoutes)
+app.use('/api/subscriptions',subscriptionRoutes)
+app.use('/api/workspaces/invitations', workspaceInvitationRoutes)
+app.use('/api/workspaces',workspaceRoutes)
+app.use('/api/notifications',NotificationRoutes)
+
+app.use((req, res) => {
+res.status(404).json({
+success: false,
+message: 'API endpoint not found.',
+})
+})
+
+app.use((error, req, res, next) => {
+console.error('API error:', error.message)
+
+if (res.headersSent) {
+return next(error)
+}
+
+// res.status(error.status || 500).json({
+// success: false,
+// message:
+// error.status && error.status < 500
+// ? error.message
+// : 'Internal server error.',
+// })
+
+const statusCode = error.name === 'ValidationError' || error.name === 'CastError' ? 400 : error.statusCode || error.status || 500
+
+res.status(statusCode).json({
+success: false,
+message:
+statusCode < 500
+? error.message
+: 'Internal server error.',
+})
+
+})
+
+export default app

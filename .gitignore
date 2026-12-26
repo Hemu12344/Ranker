@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+coverage/
+.vite/
+
+# Hosting
+.vercel/
+.railway/
+
+# Logs
+*.log
+logs/
+
+# Local backups
+.rankai-lint-backups/
+*backup*
+
+# Source exports
+RankAI-UI-Owner-Source.txt
+RankAI_Reporting_Source.txt
+
+# Security
+*.pem
+*.key
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Local development utilities
+RankAI_Lint_Fix*.mjs
+
