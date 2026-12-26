@@ -1,32 +1,99 @@
 import nodemailer from 'nodemailer'
 
 const getTransporter = () => {
-const {
-SMTP_HOST,
-SMTP_PORT,
-SMTP_SECURE,
-SMTP_USER,
-SMTP_PASS,
-} = process.env
+  const provider = process.env.MAIL_PROVIDER || 'smtp'
 
-if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS) {
-throw new Error(
-'Email service is not configured. Please configure SMTP settings.'
-)
-}
+  // Brevo HTTPS API
+  if (provider === 'brevo') {
+    const apiKey = process.env.BREVO_API_KEY
+    const senderEmail = process.env.BREVO_SENDER_EMAIL
 
-return nodemailer.createTransport({
-host: SMTP_HOST,
-port: Number(SMTP_PORT),
-connectionTimeout: 10000,
-greetingTimeout: 10000,
-socketTimeout: 20000,
-secure: SMTP_SECURE === 'true',
-auth: {
-user: SMTP_USER,
-pass: SMTP_PASS,
-},
-})
+    if (!apiKey || !senderEmail) {
+      throw new Error('Brevo email service is not configured.')
+    }
+
+    return {
+      async sendMail({ to, subject, text, html }) {
+        const recipients = (Array.isArray(to) ? to : [to])
+          .map(recipient => {
+            if (typeof recipient === 'string') {
+              return { email: recipient }
+            }
+
+            return {
+              email: recipient.address,
+              name: recipient.name || '',
+            }
+          })
+
+        const payload = {
+          sender: {
+            name: 'RankAI',
+            email: senderEmail,
+          },
+          to: recipients,
+          subject,
+          ...(html
+            ? { htmlContent: html }
+            : { textContent: text }),
+        }
+
+        const response = await fetch(
+          'https://api.brevo.com/v3/smtp/email',
+          {
+            method: 'POST',
+            headers: {
+              'api-key': apiKey,
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(15000),
+          }
+        )
+
+        if (!response.ok) {
+          console.error('Brevo email delivery failed', {
+            status: response.status,
+          })
+
+          throw new Error('Email delivery failed.')
+        }
+
+        const result = await response.json()
+
+        return {
+          messageId: result.messageId,
+        }
+      },
+    }
+  }
+
+  // Gmail SMTP for local development
+  const {
+    SMTP_HOST,
+    SMTP_PORT,
+    SMTP_SECURE,
+    SMTP_USER,
+    SMTP_PASS,
+  } = process.env
+
+  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS) {
+    throw new Error('SMTP service is not configured.')
+  }
+
+  return nodemailer.createTransport({
+    host: SMTP_HOST,
+    port: Number(SMTP_PORT),
+    secure: SMTP_SECURE === 'true',
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+    auth: {
+      user: SMTP_USER,
+      pass: SMTP_PASS,
+    },
+  })
 }
 
 export const sendInvitationEmail = async ({
