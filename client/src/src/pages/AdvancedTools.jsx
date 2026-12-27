@@ -6,6 +6,7 @@ import api from '../services/api'
 import { BusinessSelect, Empty, SafeSource } from './Intelligence'
 import { useBusinesses, fmtDate, errorText } from './intelligenceData'
 import '../css/Intelligence.css'
+import SEOIntelligencePanel from '../SEOIntelligencePanel'
 const tools=[
  ['website_audit','Website audit','Starter','Inspect a real public HTML page, titles, directives and structured data.',Globe2],
  ['evidence_gap','Opportunity explorer','Starter','See unbranded missed mentions, approved rivals and actual provider citations.',Target],
@@ -49,7 +50,17 @@ function ToolPanel({tool,businessId,busy,setBusy}){
     setBusy(true);setError('');setNotice('')
     try{await fn();if(message)setNotice(message)}catch(e){setError(errorText(e))}finally{setBusy(false)}
   }
-  const audit=()=>action(async()=>{const r=await api.post('/tools/website/'+businessId,{}, {timeout:45000});setData(old=>[r.data.data,...(old||[])].slice(0,10))},'Website audit saved.')
+const audit = () => action(async () => {
+  const r = await api.post(
+    '/tools/website/' + businessId,
+    {},
+    { timeout: 90000 }
+  )
+
+  setData(old =>
+    [r.data.data, ...(old || [])].slice(0, 10)
+  )
+}, 'Website audit saved.')
   const compare=()=>action(async()=>{const r=await api.get('/tools/compare/'+businessId,{params:{before,after}});setData(r.data.data)})
   const addPrompt=p=>action(()=>api.post('/prompts',{businessId,text:p.text}),'Prompt saved in Research Workspace.')
   return <section className="ri-panel" aria-busy={loading||busy}>
@@ -57,7 +68,7 @@ function ToolPanel({tool,businessId,busy,setBusy}){
     {notice&&<div className="success-banner" role="status">{notice}</div>}
       <div className="ri-panel-heading"><div><h2>{activeTool[1]}</h2><p>{activeTool[3]}</p></div>{tool==='website_audit'&&<button className="primary-button" disabled={busy||loading} onClick={audit}>{busy?'Inspecting…':'Audit website'}</button>}{tool==='evidence_gap'&&<button className="secondary-button" disabled={busy||loading} onClick={()=>setRevision(v=>v+1)}>Refresh observations</button>}</div>
       {loading?<Empty>Loading observations…</Empty>:error&&!data?<Empty>Could not load tool observations. Use Retry above.</Empty>:<>
-      {tool==='website_audit'&&(!data?.length?<Empty>No website audit yet.</Empty>:data.map((a,i)=><details className="ri-detail" key={a._id} open={i===0}><summary>{fmtDate(a.auditedAt)} · HTTP {a.httpStatus} · {a.checks.filter(c=>c.status==='passed').length}/{a.checks.length} checks passed</summary><p><SafeSource url={a.url}/></p><p>{a.limitations}</p>{a.checks.map(c=><div className="ri-row" key={c.key}><div className="ri-grow"><b>{c.title}</b><p>{c.observation}</p><p>{c.action}</p></div><span className={'ri-pill '+(c.status==='passed'?'good':'warn')}>{c.status.replaceAll('_',' ')}</span></div>)}</details>))}
+      {tool==='website_audit'&&(!data?.length?<Empty>No website audit yet.</Empty>:data.map((a,i)=><details className="ri-detail" key={a._id} open={i===0}><summary>{fmtDate(a.auditedAt)} · HTTP {a.httpStatus} · {a.checks.filter(c=>c.status==='passed').length}/{a.checks.length} checks passed</summary><p><SafeSource url={a.url}/></p><p>{a.limitations}</p><SEOIntelligencePanel audit={a} />{a.checks.map(c=><div className="ri-row" key={c.key}><div className="ri-grow"><b>{c.title}</b><p>{c.observation}</p><p>{c.action}</p></div><span className={'ri-pill '+(c.status==='passed'?'good':'warn')}>{c.status.replaceAll('_',' ')}</span></div>)}</details>))}
       {tool==='evidence_gap'&&data&&<><div className="ri-grid">{metric('Eligible observations',data.responses)}{metric('Missing mentions',data.missing)}{metric('Grounded responses',data.grounded)}{metric('Scans examined',data.scanCount)}</div><p>{data.methodology} Branded excluded: {data.brandedExcluded}; uncertain: {data.uncertain}.</p>{!data.responses&&<Empty>No eligible live AI answers. Run an unbranded customer-intent scan with Gemini or OpenAI, then refresh. Failed, mock and uncertain responses are excluded. <Link className="ri-link" to="/dashboard/intelligence">Open Research Workspace</Link></Empty>}<h3 className="mt-5">Source domains</h3>{data.domains.length?data.domains.map(d=><div className="ri-row" key={d.domain}><b className="ri-grow">{d.domain}</b>{d.ownDomain&&<span className="ri-pill good">Your domain</span>}<span>{d.responses} responses</span></div>):<Empty>No provider citations in this sample.</Empty>}<h3 className="mt-5">Missed questions</h3>{data.gaps.length?data.gaps.map((g,i)=><details key={i} className="ri-detail"><summary>{g.prompt} · {g.provider}</summary><p>{g.excerpt}</p><p>Approved rivals: {(g.competitors||[]).join(', ')||'None detected'}</p><p>{g.action}</p>{(g.sources||[]).map((s,j)=><div key={j}><SafeSource url={s.url}>{s.title}</SafeSource></div>)}<Link className="ri-link" to={'/dashboard/scans/'+g.scanId}>Original scan</Link></details>):<Empty>No missed mentions in eligible responses, or no eligible data.</Empty>}</>}
       {tool==='scan_compare'&&<><div className="ri-inline"><label className="ri-field">Baseline<select value={before} onChange={e=>{setBefore(e.target.value);setData(null)}}><option value="">Select earlier scan</option>{scans.map(s=><option key={s._id} value={s._id}>{fmtDate(s.completedAt)}</option>)}</select></label><label className="ri-field">Follow-up<select value={after} onChange={e=>{setAfter(e.target.value);setData(null)}}><option value="">Select later scan</option>{scans.map(s=><option key={s._id} value={s._id}>{fmtDate(s.completedAt)}</option>)}</select></label><button className="primary-button" disabled={busy||!before||!after||before===after} onClick={compare}>Compare</button></div><Comparison data={data}/></>}
       {tool==='action_impact'&&(!data?.length?<Empty>Complete a recommendation and run a follow-up scan. <Link className="ri-link" to="/dashboard/recommendations">Recommendations</Link></Empty>:data.map(a=><details className="ri-detail" key={a.id}><summary>{a.title} · Completed {fmtDate(a.completedAt)}</summary><p>Observational comparison, not proof that this action caused a change.</p><Comparison data={a.comparison}/></details>))}
