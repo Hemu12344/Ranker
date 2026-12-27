@@ -3,13 +3,20 @@ import {configureDNS} from './config/dns.js'
 import dotenv from 'dotenv'
 import { fileURLToPath } from 'url'
 import { dirname, resolve } from 'path'
+const { registerCrawlerJob } =
+  await import('./jobs/crawler.job.js')
 
+const { default: WebsiteCrawl } =
+  await import('./models/WebsiteCrawl.js')
+
+const { default: CrawledPage } =
+  await import('./models/CrawledPage.js')
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
 
 dotenv.config({
 path: resolve(currentDirectory, '../.env'),
 })
-
+import WebsiteVerification from './models/WebsiteVerification.js'
 configureDNS()
 const { default: app } = await import('./app.js')
 const { default: connectDB } = await import('./config/database.js')
@@ -51,8 +58,15 @@ const startServer = async () => {
 try {
 await connectDB()
 
+// Ensure quota and workspace concurrency indexes exist.
+await WebsiteCrawl.createIndexes()
+await CrawledPage.createIndexes()
+await WebsiteVerification.createIndexes()
 await initializeAgenda()
+
 registerScanJob()
+
+registerCrawlerJob()
 
 httpServer = app.listen(PORT, () => {
 console.log(`RankAI API running on port ${PORT}`)

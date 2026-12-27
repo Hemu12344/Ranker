@@ -30,6 +30,8 @@ import subscriptionRoutes from './routes/subscription.routes.js'
 import workspaceRoutes from './routes/workspace.routes.js'
 import NotificationRoutes from './routes/Notification.routes.js'
 import workspaceInvitationRoutes from './routes/workspaceInvitation.routes.js'
+import crawlerRoutes from './routes/crawler.routes.js'
+import verificationRoutes from './routes/verification.routes.js'
 const app = express()
 
 if (process.env.NODE_ENV === 'production') {
@@ -46,6 +48,10 @@ const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'dr
 const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders: 'draft-7', legacyHeaders: false })
 app.post('/api/subscriptions/webhook', express.raw({ type: 'application/json', limit: '100kb' }), webhook)
 app.use('/api', apiLimiter)
+app.use(
+  '/api/verifications',
+  verificationRoutes
+)
 app.use('/api/auth/login', authLimiter)
 app.use('/api/auth/register', authLimiter)
 app.use('/api/workspaces/invitations/register', authLimiter)
@@ -77,7 +83,7 @@ app.use('/api/subscriptions',subscriptionRoutes)
 app.use('/api/workspaces/invitations', workspaceInvitationRoutes)
 app.use('/api/workspaces',workspaceRoutes)
 app.use('/api/notifications',NotificationRoutes)
-
+app.use('/api/crawls', crawlerRoutes)
 app.use((req, res) => {
 res.status(404).json({
 success: false,

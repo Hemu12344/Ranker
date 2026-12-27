@@ -1,0 +1,2399 @@
+
+===== D:\RankAI\server\src\services\crawler\crawler.service.js =====
+
+import WebsiteCrawl from '../../models/WebsiteCrawl.js'
+import CrawledPage from '../../models/CrawledPage.js'
+
+import { analyzeRobots } from './robots.service.js'
+import { analyzeSitemap } from './sitemap.service.js'
+import { analyzeCrawledPage } from './pageAnalyzer.js'
+import { summarizeCrawl } from './crawlScoring.js'
+import {
+  classifyCrawlURL,
+} from './urlPolicy.js'
+import {
+  secureCrawlFetch,
+  normalizeCrawlURL,
+} from './secureFetch.js'
+
+const sleep = ms =>
+  new Promise(resolve => setTimeout(resolve, ms))
+
+const MAX_CRAWL_TIME = 8 * 60 * 1000
+
+export async function executeWebsiteCrawl(crawlId) {
+  const crawl = await WebsiteCrawl.findOneAndUpdate(
+    {
+      _id: crawlId,
+      status: 'pending',
+      active: true,
+    },
+
+    {
+      $set: {
+        status: 'running',
+        startedAt: new Date(),
+      },
+    },
+
+    {
+      new: true,
+    }
+  )
+
+  if (!crawl) return
+
+  const deadline = Date.now() + MAX_CRAWL_TIME
+
+  const scope = {
+    crawlId: crawl._id,
+    workspaceId: crawl.workspaceId,
+    businessId: crawl.businessId,
+  }
+
+  try {
+    const website = crawl.website
+
+    const maxPages = crawl.limits.maxPages
+
+    const maxDepth = crawl.limits.maxDepth
+
+    const robots = await analyzeRobots(
+      website,
+      deadline
+    )
+
+    crawl.robots = robots.report
+
+    await crawl.save()
+
+    if (robots.report.status === 'unavailable') {
+      throw new Error(
+        'Crawl stopped because robots policy could not be verified.'
+      )
+    }
+
+    if (!robots.allowed(website)) {
+      throw new Error(
+        'The website homepage is blocked by robots.txt.'
+      )
+    }
+const delay = Math.max(
+  1000,
+  Number(robots.report.crawlDelay || 0) * 1000
+)
+    const sitemap = await analyzeSitemap(
+  website,
+  robots.report.sitemaps,
+  {
+    allowed: robots.allowed,
+
+    deadline: Math.min(
+      deadline,
+      Date.now() + 60000
+    ),
+
+    maxUrls: maxPages,
+
+    crawlDelayMs: delay,
+  }
+)
+    crawl.sitemap = sitemap
+
+    await crawl.save()
+
+    const queue = []
+
+    const discovered = new Set()
+
+    const visited = new Set()
+
+    const results = []
+
+    const excluded = new Set()
+
+const enqueue = (value, depth) => {
+  const policy = classifyCrawlURL(
+    value,
+    website
+  )
+
+  if (!policy.allowed) {
+    if (excluded.size < maxPages * 10) {
+      excluded.add(String(value).slice(0, 2048))
+    }
+
+    return
+  }
+
+  const url = policy.url
+
+  if (
+    discovered.has(url) ||
+    depth > maxDepth ||
+    discovered.size >= maxPages * 5
+  ) {
+    return
+  }
+
+  discovered.add(url)
+
+  queue.push({
+    url,
+    depth,
+  })
+}
+
+    enqueue(website, 0)
+
+    for (const url of sitemap.urls) {
+      enqueue(url, 1)
+    }
+
+   
+
+    let processed = 0
+
+    let successful = 0
+
+    while (
+      queue.length &&
+      processed < maxPages &&
+      Date.now() < deadline
+    ) {
+      const current = queue.shift()
+
+      if (visited.has(current.url)) continue
+
+      visited.add(current.url)
+
+      let result
+
+      if (!robots.allowed(current.url)) {
+        result = {
+          status: 'blocked',
+
+          errorMessage: 'Blocked by robots policy.',
+        }
+      } else {
+        if (Date.now() + delay >= deadline) {
+          queue.unshift(current)
+          break
+        }
+
+        await sleep(delay)
+
+        try {
+const response = await secureCrawlFetch(
+  current.url,
+  website,
+  {
+    allow: url =>
+      robots.allowed(url) &&
+      classifyCrawlURL(url, website).allowed,
+
+    deadline,
+  }
+)
+
+          if (response.statusCode !== 200) {
+            result = {
+              status: 'failed',
+
+              statusCode: response.statusCode,
+
+              finalUrl: response.url,
+
+              errorMessage:
+                `HTTP ${response.statusCode}`,
+            }
+          } else if (
+            response.unsupported ||
+            !/^(text\/html|application\/xhtml\+xml)(?:\s*;|$)/i.test(
+              response.contentType.trim()
+            )
+          ) {
+            result = {
+              status: 'skipped',
+
+              statusCode: response.statusCode,
+
+              errorMessage: 'Not an HTML page.',
+            }
+          } else {
+result = analyzeCrawledPage(
+  response,
+  website
+)
+
+if (result.status === 'success') {
+  successful++
+}
+
+for (const link of result.internalLinks || []) {
+  enqueue(
+    link,
+    current.depth + 1
+  )
+}
+          }
+        } catch (error) {
+          result = {
+            status: 'failed',
+
+            errorMessage: String(
+              error.message || 'Page fetch failed'
+            ).slice(0, 300),
+          }
+        }
+      }
+
+      const record = {
+        ...scope,
+
+        url: current.url,
+
+        depth: current.depth,
+
+        ...result,
+      }
+
+      await CrawledPage.updateOne(
+        {
+          ...scope,
+          url: current.url,
+        },
+
+        {
+          $set: record,
+        },
+
+        {
+          upsert: true,
+        }
+      )
+
+      results.push(record)
+
+      processed++
+
+      await WebsiteCrawl.updateOne(
+        {
+          _id: crawl._id,
+          workspaceId: crawl.workspaceId,
+        },
+
+        {
+          $set: {
+            'progress.discovered': discovered.size,
+
+            'progress.processed': processed,
+
+            'progress.successful': successful,
+          },
+        }
+      )
+    }
+
+    const summary = summarizeCrawl(results)
+    summary.crawlerVersion = '3.1'
+
+summary.excludedUrls = excluded.size
+
+summary.discoveredPages = discovered.size
+
+summary.crawlCoverage = discovered.size
+  ? Math.round(
+      processed / discovered.size * 100
+    )
+  : null
+
+summary.measurementCoverage = processed
+  ? Math.round(
+      successful / processed * 100
+    )
+  : null
+
+    summary.remainingQueuedPages = queue.length
+
+    summary.limitReached = processed >= maxPages
+
+    const status = !successful
+      ? 'failed'
+      : queue.length || summary.failedPages
+        ? 'partial'
+        : 'completed'
+
+    await WebsiteCrawl.updateOne(
+      {
+        _id: crawl._id,
+        workspaceId: crawl.workspaceId,
+      },
+
+      {
+        $set: {
+          status,
+
+          active: false,
+
+          summary,
+
+          completedAt: new Date(),
+
+          errorMessage: successful
+            ? ''
+            : 'No HTML pages could be measured.',
+        },
+      }
+    )
+  } catch (error) {
+    await WebsiteCrawl.updateOne(
+      {
+        _id: crawl._id,
+        workspaceId: crawl.workspaceId,
+      },
+
+      {
+        $set: {
+          status: 'failed',
+
+          active: false,
+
+          errorMessage: String(
+            error.message || 'Crawl failed'
+          ).slice(0, 500),
+
+          completedAt: new Date(),
+        },
+      }
+    )
+
+    console.error(
+      '[WebsiteCrawler]',
+      crawlId,
+      error.message
+    )
+  }
+}
+
+===== D:\RankAI\server\src\services\crawler\crawlScoring.js =====
+
+function findDuplicates(pages, field) {
+  const groups = new Map()
+
+  for (const page of pages) {
+    const value = String(page[field] || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+
+    if (!value) continue
+
+    if (!groups.has(value)) {
+      groups.set(value, new Set())
+    }
+
+    groups.get(value).add(
+      page.finalUrl || page.url
+    )
+  }
+
+  return [...groups.entries()]
+    .filter(([, urls]) => urls.size > 1)
+    .map(([value, urls]) => ({
+      value,
+      count: urls.size,
+      urls: [...urls],
+    }))
+}
+
+export function summarizeCrawl(pages) {
+  const successful = pages.filter(
+    page => page.status === 'success'
+  )
+
+  const uniquePages = [
+    ...new Map(
+      successful.map(page => [
+        page.finalUrl || page.url,
+        page,
+      ])
+    ).values(),
+  ]
+
+  const failed = pages.filter(
+    page => page.status === 'failed'
+  )
+
+  const blocked = pages.filter(
+    page => page.status === 'blocked'
+  )
+
+  const skipped = pages.filter(
+    page => page.status === 'skipped'
+  )
+
+  const broken = pages.filter(
+    page => [404, 410].includes(page.statusCode)
+  )
+
+  const brokenLinks = broken.map(page => ({
+    url: page.url,
+
+    statusCode: page.statusCode,
+
+    linkedFrom: uniquePages
+      .filter(source =>
+        source.internalLinks?.includes(page.url)
+      )
+      .map(source => source.url),
+  }))
+
+  const duplicateTitles = findDuplicates(
+    uniquePages,
+    'title'
+  )
+
+  const duplicateDescriptions = findDuplicates(
+    uniquePages,
+    'description'
+  )
+
+  const measured = uniquePages.filter(
+    page => Number.isFinite(page.seoScore)
+  )
+
+  const healthScore = measured.length
+    ? Math.round(
+        measured.reduce(
+          (sum, page) => sum + page.seoScore,
+          0
+        ) / measured.length
+      )
+    : null
+
+  return {
+    healthScore,
+
+    processedPages: pages.length,
+
+    successfulPages: uniquePages.length,
+
+    failedPages: failed.length,
+
+    blockedPages: blocked.length,
+
+    skippedPages: skipped.length,
+
+    indexablePages: uniquePages.filter(
+      page => page.indexable === true
+    ).length,
+
+    nonIndexablePages: uniquePages.filter(
+      page => page.indexable === false
+    ).length,
+
+    criticalIssues: uniquePages.reduce(
+      (sum, page) =>
+        sum +
+        (page.issues || []).filter(
+          issue => issue.severity === 'high'
+        ).length,
+      0
+    ),
+
+    brokenLinks,
+
+    duplicateTitles,
+
+    duplicateDescriptions,
+
+    methodology:
+      'Average SEO checklist score of successfully measured unique pages. Unmeasured pages are excluded. This is not a Google ranking score.',
+  }
+}
+
+===== D:\RankAI\server\src\services\crawler\pageAnalyzer.js =====
+
+import { load } from 'cheerio'
+
+import {
+  inspectHTML,
+} from '../websiteAudit.js'
+
+import {
+  calculateSEOScore,
+} from '../seoScoring.js'
+
+import {
+  normalizeCrawlURL,
+  sameWebsite,
+} from './secureFetch.js'
+
+import {
+  classifyCrawlURL,
+} from './urlPolicy.js'
+
+export function analyzeCrawledPage(
+  response,
+  website
+) {
+  const $ = load(response.body)
+
+  const policy = classifyCrawlURL(
+    response.url,
+    website
+  )
+
+  if (!policy.allowed) {
+    return {
+      finalUrl: response.url,
+      statusCode: response.statusCode,
+      status: 'skipped',
+      seoScore: null,
+      indexable: null,
+      errorMessage:
+        `Excluded page: ${policy.reason}`,
+    }
+  }
+
+  const title = $('title')
+    .first()
+    .text()
+    .trim()
+
+  const description =
+    $('meta[name="description"]')
+      .first()
+      .attr('content') || ''
+
+  const canonical =
+    $('link[rel="canonical"]')
+      .first()
+      .attr('href') || ''
+
+  const internalLinks = new Set()
+
+  $('a[href]').each((_, element) => {
+    const href = $(element).attr('href')
+
+    if (!href || href.startsWith('#')) return
+
+    const normalized = normalizeCrawlURL(
+      href,
+      response.url
+    )
+
+    if (!normalized) return
+
+    const result = classifyCrawlURL(
+      normalized,
+      website
+    )
+
+    if (
+      result.allowed &&
+      result.url !== policy.url
+    ) {
+      internalLinks.add(result.url)
+    }
+  })
+
+  const checks = inspectHTML(
+    response.body,
+    response.headers,
+    response.url
+  )
+
+  const robots = [
+    $('meta[name="robots"]').attr('content'),
+
+    $('meta[name="googlebot"]').attr('content'),
+
+    response.headers['x-robots-tag'],
+  ]
+    .filter(Boolean)
+    .join(',')
+
+  const indexable =
+    !/\b(noindex|none)\b/i.test(robots)
+
+  $('script,style,noscript,template').remove()
+
+  const body = $('body')
+    .text()
+    .replace(/\s+/g, ' ')
+    .trim()
+
+  const wordCount = body
+    ? body.split(/\s+/).length
+    : 0
+
+  // Exclude pages with no measurable content.
+  // Do not treat all thin-content pages as utility pages.
+
+  if (!title && !wordCount) {
+    return {
+      finalUrl: response.url,
+      statusCode: response.statusCode,
+      status: 'skipped',
+      seoScore: null,
+      indexable: null,
+      wordCount,
+      errorMessage:
+        'No measurable static page content.',
+      internalLinks: [...internalLinks].slice(0, 200),
+    }
+  }
+
+  const issues = checks
+    .filter(
+      check => check.status === 'needs_attention'
+    )
+    .map(check => ({
+      key: check.key,
+
+      title: check.title,
+
+      severity: [
+        'index',
+        'https',
+        'title',
+      ].includes(check.key)
+        ? 'high'
+        : 'medium',
+
+      observation: check.observation,
+
+      action: check.action,
+    }))
+
+  if (canonical) {
+    const canonicalURL = normalizeCrawlURL(
+      canonical,
+      response.url
+    )
+
+    if (
+      !canonicalURL ||
+      !sameWebsite(canonicalURL, website)
+    ) {
+      issues.push({
+        key: 'canonical_review',
+
+        title: 'Review canonical destination',
+
+        severity: 'medium',
+
+        observation:
+          'Canonical points outside the website or is invalid.',
+
+        action:
+          'Verify the intended canonical destination.',
+      })
+    }
+  }
+
+  return {
+    finalUrl: response.url,
+
+    statusCode: response.statusCode,
+
+    status: 'success',
+
+    title: title.slice(0, 500),
+
+    description: description.slice(0, 1000),
+
+    canonical: canonical.slice(0, 2048),
+
+    indexable,
+
+    seoScore: calculateSEOScore(checks).overall,
+
+    wordCount,
+
+    responseTime: response.responseTime,
+
+    internalLinks: [...internalLinks].slice(0, 200),
+
+    checks,
+
+    issues,
+  }
+}
+
+===== D:\RankAI\server\src\services\crawler\robots.service.js =====
+
+import robotsParser from 'robots-parser'
+
+import {
+  secureCrawlFetch,
+  sameWebsite,
+} from './secureFetch.js'
+
+async function loadRobotsPolicy(origin, deadline) {
+  const robotsUrl = new URL(
+    '/robots.txt',
+    origin
+  ).href
+
+  try {
+    const response = await secureCrawlFetch(
+      robotsUrl,
+      origin,
+      { deadline }
+    )
+
+    // Do not reuse another origin's policy.
+    if (new URL(response.url).origin !== origin) {
+      throw new Error('Cross-origin robots redirect')
+    }
+
+    if ([404, 410].includes(response.statusCode)) {
+      return {
+        origin,
+        url: robotsUrl,
+        status: 'missing',
+        sitemaps: [],
+        crawlDelay: null,
+        allowed: () => true,
+      }
+    }
+
+    if (
+      response.statusCode !== 200 ||
+      response.unsupported ||
+      !/^text\/plain(?:\s*;|$)/i.test(
+        response.contentType
+      )
+    ) {
+      throw new Error('Robots policy unavailable')
+    }
+
+    const parser = robotsParser(
+      robotsUrl,
+      response.body
+    )
+
+    return {
+      origin,
+      url: robotsUrl,
+      status: 'found',
+
+      sitemaps: parser
+        .getSitemaps()
+        .filter(url => sameWebsite(url, origin))
+        .slice(0, 10),
+
+      crawlDelay:
+        parser.getCrawlDelay('RankAI-Crawler') ?? null,
+
+      allowed: url =>
+        parser.isAllowed(
+          url,
+          'RankAI-Crawler'
+        ) !== false,
+    }
+  } catch {
+    return {
+      origin,
+      url: robotsUrl,
+      status: 'unavailable',
+      sitemaps: [],
+      crawlDelay: null,
+      allowed: () => false,
+    }
+  }
+}
+
+export async function analyzeRobots(
+  website,
+  deadline
+) {
+  const target = new URL(website)
+
+  const primaryOrigin = target.origin
+
+  const alternate = new URL(primaryOrigin)
+
+  alternate.hostname = target.hostname.startsWith('www.')
+    ? target.hostname.slice(4)
+    : `www.${target.hostname}`
+
+  const origins = [
+    ...new Set([
+      primaryOrigin,
+      alternate.origin,
+    ]),
+  ]
+
+  const policies = new Map()
+
+  for (const origin of origins) {
+    if (Date.now() >= deadline) break
+
+    const policy = await loadRobotsPolicy(
+      origin,
+      deadline
+    )
+
+    policies.set(origin, policy)
+  }
+
+  const primary = policies.get(primaryOrigin)
+
+  const allowed = value => {
+    try {
+      const url = new URL(value)
+
+      const policy = policies.get(url.origin)
+
+      return Boolean(
+        policy && policy.allowed(url.href)
+      )
+    } catch {
+      return false
+    }
+  }
+
+  const available = [...policies.values()]
+
+  const sitemaps = [
+    ...new Set(
+      available.flatMap(policy => policy.sitemaps)
+    ),
+  ].slice(0, 10)
+
+  const crawlDelay = Math.max(
+    0,
+    ...available.map(
+      policy => Number(policy.crawlDelay) || 0
+    )
+  )
+
+  return {
+    report: {
+      status: primary?.status || 'unavailable',
+
+      url: primary?.url,
+
+      sitemaps,
+
+      crawlDelay,
+
+      homepageAllowed: allowed(website),
+
+      observation:
+        'Robots policies are evaluated independently for each website origin.',
+
+      origins: available.map(policy => ({
+        origin: policy.origin,
+        status: policy.status,
+        url: policy.url,
+        crawlDelay: policy.crawlDelay,
+        sitemapCount: policy.sitemaps.length,
+      })),
+    },
+
+    allowed,
+  }
+}
+
+===== D:\RankAI\server\src\services\crawler\secureFetch.js =====
+
+import dns from 'node:dns/promises'
+import { Agent, fetch } from 'undici'
+
+import {
+  isPublicIPv4,
+  parseAuditURL,
+} from '../websiteAudit.js'
+
+const MAX_BYTES = 2 * 1024 * 1024
+const MAX_REDIRECTS = 3
+const REQUEST_TIMEOUT = 12000
+
+export function normalizeCrawlURL(value, base) {
+  try {
+    const url = new URL(value, base)
+
+    if (!['http:', 'https:'].includes(url.protocol)) {
+      return null
+    }
+
+    url.hash = ''
+
+    if (url.href.length > 2048) {
+      return null
+    }
+
+    return parseAuditURL(url.href).href
+  } catch {
+    return null
+  }
+}
+
+export function sameWebsite(a, b) {
+  try {
+    const first = new URL(a)
+    const second = new URL(b)
+
+    const host = value =>
+      value.hostname.toLowerCase().replace(/^www\./, '')
+
+    return (
+      host(first) === host(second) &&
+      !first.port &&
+      !second.port &&
+      !(
+        second.protocol === 'https:' &&
+        first.protocol !== 'https:'
+      )
+    )
+  } catch {
+    return false
+  }
+}
+
+async function resolvePublicIP(hostname) {
+  let timer
+
+  try {
+    const records = await Promise.race([
+      dns.lookup(hostname, {
+        family: 4,
+        all: true,
+      }),
+
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('DNS timeout')),
+          4000
+        )
+      }),
+    ])
+
+    if (
+      !records.length ||
+      records.some(record => !isPublicIPv4(record.address))
+    ) {
+      throw new Error('Private or unsupported IP blocked')
+    }
+
+    return records[0].address
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function secureCrawlFetch(
+  input,
+  root,
+  {
+    allow = () => true,
+    deadline = Date.now() + 45000,
+  } = {}
+) {
+  let url = parseAuditURL(input)
+
+  const started = Date.now()
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (Date.now() >= deadline) {
+      throw new Error('Crawl deadline reached')
+    }
+
+    if (!sameWebsite(url.href, root)) {
+      throw new Error('External website blocked')
+    }
+
+    if (!allow(url.href)) {
+      throw new Error('URL blocked by crawl policy')
+    }
+
+    const ip = await resolvePublicIP(url.hostname)
+
+    const remaining = deadline - Date.now()
+
+    if (remaining <= 0) {
+      throw new Error('Crawl deadline reached')
+    }
+
+    const dispatcher = new Agent({
+      connect: {
+        family: 4,
+        autoSelectFamily: false,
+
+        timeout: Math.min(8000, remaining),
+
+        lookup: (_host, options, callback) => {
+          if (options.all) {
+            callback(null, [
+              {
+                address: ip,
+                family: 4,
+              },
+            ])
+          } else {
+            callback(null, ip, 4)
+          }
+        },
+      },
+    })
+
+    try {
+      const response = await fetch(url, {
+        dispatcher,
+
+        redirect: 'manual',
+
+        signal: AbortSignal.timeout(
+          Math.min(REQUEST_TIMEOUT, remaining)
+        ),
+
+        headers: {
+          'User-Agent': 'RankAI-Crawler/3.0',
+
+          Accept:
+            'text/html,application/xhtml+xml,application/xml,text/xml,text/plain',
+
+          'Accept-Encoding': 'gzip, deflate, br',
+        },
+      })
+
+      if (
+        response.status >= 300 &&
+        response.status < 400 &&
+        response.headers.has('location')
+      ) {
+        if (hop === MAX_REDIRECTS) {
+          throw new Error('Redirect limit exceeded')
+        }
+
+        const next = parseAuditURL(
+          new URL(
+            response.headers.get('location'),
+            url
+          ).href
+        )
+
+        if (
+          url.protocol === 'https:' &&
+          next.protocol !== 'https:'
+        ) {
+          throw new Error('Insecure redirect blocked')
+        }
+
+        url = next
+
+        continue
+      }
+
+      const contentType =
+        response.headers.get('content-type') || ''
+
+      const headers = Object.fromEntries(response.headers)
+
+      if (response.status !== 200) {
+        return {
+          url: url.href,
+          statusCode: response.status,
+          contentType,
+          headers,
+          body: '',
+          responseTime: Date.now() - started,
+        }
+      }
+
+      if (
+        !/^(text\/(html|plain|xml)|application\/(xhtml\+xml|xml))(?:\s*;|$)/i.test(
+          contentType.trim()
+        )
+      ) {
+        return {
+          url: url.href,
+          statusCode: response.status,
+          contentType,
+          headers,
+          body: '',
+          unsupported: true,
+          responseTime: Date.now() - started,
+        }
+      }
+
+      const length = Number(
+        response.headers.get('content-length') || 0
+      )
+
+      if (length > MAX_BYTES) {
+        throw new Error('Response exceeds size limit')
+      }
+
+      let bytes = 0
+
+      const chunks = []
+
+      if (response.body) {
+        for await (const chunk of response.body) {
+          bytes += chunk.byteLength
+
+          if (bytes > MAX_BYTES) {
+            throw new Error('Decoded response exceeds size limit')
+          }
+
+          chunks.push(Buffer.from(chunk))
+        }
+      }
+
+      return {
+        url: url.href,
+
+        statusCode: response.status,
+
+        contentType,
+
+        headers,
+
+        body: Buffer.concat(chunks).toString('utf8'),
+
+        responseTime: Date.now() - started,
+      }
+    } finally {
+      await dispatcher.destroy().catch(() => {})
+    }
+  }
+
+  throw new Error('Redirect limit exceeded')
+}
+
+===== D:\RankAI\server\src\services\crawler\sitemap.service.js =====
+
+import {
+  XMLParser,
+  XMLValidator,
+} from 'fast-xml-parser'
+
+import {
+  secureCrawlFetch,
+  normalizeCrawlURL,
+  sameWebsite,
+} from './secureFetch.js'
+
+import {
+  classifyCrawlURL,
+} from './urlPolicy.js'
+
+const asArray = value =>
+  Array.isArray(value)
+    ? value
+    : value
+      ? [value]
+      : []
+
+const parser = new XMLParser({
+  ignoreAttributes: true,
+  processEntities: false,
+  parseTagValue: false,
+  removeNSPrefix: true,
+  trimValues: true,
+})
+
+const sleep = ms =>
+  new Promise(resolve => setTimeout(resolve, ms))
+
+export async function analyzeSitemap(
+  website,
+  discovered = [],
+  {
+    allowed = () => false,
+    deadline = Date.now() + 60000,
+    maxUrls = 500,
+    crawlDelayMs = 1000,
+  } = {}
+) {
+  const origin = new URL(website).origin
+
+  const queue = [
+    ...discovered,
+
+    new URL('/sitemap.xml', origin).href,
+
+    new URL('/sitemap_index.xml', origin).href,
+  ]
+
+  const visited = new Set()
+
+  const urls = new Set()
+
+  const files = []
+
+  const diagnostics = {
+    totalEntries: 0,
+    acceptedEntries: 0,
+    duplicateEntries: 0,
+    externalEntries: 0,
+    blockedEntries: 0,
+    excludedEntries: 0,
+    invalidEntries: 0,
+    unsupportedFiles: 0,
+  }
+
+  while (
+    queue.length &&
+    visited.size < 8 &&
+    urls.size < maxUrls &&
+    Date.now() < deadline
+  ) {
+    const candidate = normalizeCrawlURL(
+      queue.shift(),
+      website
+    )
+
+    if (
+      !candidate ||
+      visited.has(candidate) ||
+      !sameWebsite(candidate, website)
+    ) {
+      continue
+    }
+
+    visited.add(candidate)
+
+    if (!allowed(candidate)) {
+      files.push({
+        url: candidate,
+        status: 'blocked',
+      })
+
+      continue
+    }
+
+    if (/\.gz$/i.test(new URL(candidate).pathname)) {
+      diagnostics.unsupportedFiles++
+
+      files.push({
+        url: candidate,
+        status: 'unsupported',
+        reason: 'Compressed sitemap not supported.',
+      })
+
+      continue
+    }
+
+    if (Date.now() + crawlDelayMs >= deadline) {
+      break
+    }
+
+    await sleep(crawlDelayMs)
+
+    try {
+      const response = await secureCrawlFetch(
+        candidate,
+        website,
+        {
+          deadline,
+          allow: allowed,
+        }
+      )
+
+      if (
+        response.statusCode !== 200 ||
+        response.unsupported
+      ) {
+        files.push({
+          url: candidate,
+          status: 'unavailable',
+          statusCode: response.statusCode,
+        })
+
+        continue
+      }
+
+      if (
+        /<!DOCTYPE|<!ENTITY/i.test(response.body) ||
+        XMLValidator.validate(response.body) !== true
+      ) {
+        files.push({
+          url: candidate,
+          status: 'invalid',
+          reason: 'Invalid or unsupported XML.',
+        })
+
+        continue
+      }
+
+      const data = parser.parse(response.body)
+
+      if (data.sitemapindex) {
+        const children = asArray(
+          data.sitemapindex.sitemap
+        )
+
+        for (const child of children.slice(0, 30)) {
+          const link = normalizeCrawlURL(
+            child?.loc,
+            website
+          )
+
+          if (
+            link &&
+            sameWebsite(link, website)
+          ) {
+            queue.push(link)
+          }
+        }
+
+        files.push({
+          url: candidate,
+          status: 'valid',
+          type: 'index',
+          entries: children.length,
+        })
+
+        continue
+      }
+
+      if (!data.urlset) {
+        files.push({
+          url: candidate,
+          status: 'invalid',
+          reason: 'Unsupported sitemap structure.',
+        })
+
+        continue
+      }
+
+      const entries = asArray(
+        data.urlset.url
+      )
+
+      let accepted = 0
+
+      for (const entry of entries) {
+        diagnostics.totalEntries++
+
+        if (typeof entry?.loc !== 'string') {
+          diagnostics.invalidEntries++
+          continue
+        }
+
+        const normalized = normalizeCrawlURL(
+          entry.loc,
+          website
+        )
+
+        if (!normalized) {
+          diagnostics.invalidEntries++
+          continue
+        }
+
+        if (!sameWebsite(normalized, website)) {
+          diagnostics.externalEntries++
+          continue
+        }
+
+        const policy = classifyCrawlURL(
+          normalized,
+          website
+        )
+
+        if (!policy.allowed) {
+          diagnostics.excludedEntries++
+          continue
+        }
+
+        if (!allowed(policy.url)) {
+          diagnostics.blockedEntries++
+          continue
+        }
+
+        if (urls.has(policy.url)) {
+          diagnostics.duplicateEntries++
+          continue
+        }
+
+        urls.add(policy.url)
+
+        accepted++
+
+        diagnostics.acceptedEntries++
+
+        if (urls.size >= maxUrls) break
+      }
+
+      files.push({
+        url: candidate,
+        status: 'valid',
+        type: 'urlset',
+        entries: entries.length,
+        accepted,
+      })
+    } catch {
+      files.push({
+        url: candidate,
+        status: 'unavailable',
+      })
+    }
+  }
+
+  const valid = files.some(
+    file => file.status === 'valid'
+  )
+
+  return {
+    status: valid
+      ? urls.size
+        ? 'found'
+        : 'empty'
+      : 'unavailable',
+
+    discoveredUrls: urls.size,
+
+    files,
+
+    diagnostics,
+
+    urls: [...urls],
+
+    limited:
+      queue.length > 0 ||
+      urls.size >= maxUrls ||
+      Date.now() >= deadline,
+  }
+}
+
+===== D:\RankAI\server\src\services\crawler\urlPolicy.js =====
+
+import {
+  normalizeCrawlURL,
+  sameWebsite,
+} from './secureFetch.js'
+
+const excludedPaths =
+  /(?:^|\/)(?:api|cdn-cgi|auth|login|logout|signin|signup|register|cart|checkout|account|admin|wp-admin|wp-json|oauth|callback|password-reset)(?:\/|$)/i
+
+const excludedExtensions =
+  /\.(?:jpg|jpeg|png|gif|webp|svg|ico|pdf|zip|gz|mp4|mp3|css|js|woff2?|ttf|xml|json|txt)$/i
+
+const trackingParams =
+  /^(utm_.*|gclid|fbclid|msclkid|dclid|_ga)$/i
+
+const sensitiveParams =
+  /^(token|access_token|session|sessionid|password|code|signature|auth)$/i
+
+export function classifyCrawlURL(value, base) {
+  const normalized = normalizeCrawlURL(value, base)
+
+  if (!normalized) {
+    return { allowed: false, reason: 'invalid_url' }
+  }
+
+  if (!sameWebsite(normalized, base)) {
+    return { allowed: false, reason: 'external_url' }
+  }
+
+  const url = new URL(normalized)
+
+  let pathname
+
+  try {
+    pathname = decodeURIComponent(url.pathname)
+  } catch {
+    return { allowed: false, reason: 'invalid_path' }
+  }
+
+  if (excludedPaths.test(pathname)) {
+    return { allowed: false, reason: 'utility_endpoint' }
+  }
+
+  if (excludedExtensions.test(pathname)) {
+    return { allowed: false, reason: 'non_html_resource' }
+  }
+
+  for (const key of [...url.searchParams.keys()]) {
+    if (sensitiveParams.test(key)) {
+      return { allowed: false, reason: 'sensitive_parameter' }
+    }
+
+    if (trackingParams.test(key)) {
+      url.searchParams.delete(key)
+    }
+  }
+
+  url.searchParams.sort()
+
+  return {
+    allowed: true,
+    url: url.href,
+    reason: 'content_candidate',
+  }
+}
+
+===== D:\RankAI\server\src\models\Business.js =====
+
+import mongoose from 'mongoose'
+
+const businessSchema = new mongoose.Schema(
+{
+workspaceId: {
+type: mongoose.Schema.Types.ObjectId,
+ref: 'Workspace',
+required: true,
+index: true,
+},
+
+name: {
+type: String,
+required: true,
+trim: true,
+maxlength: 200,
+},
+
+aliases: {
+type: [String],
+default: [],
+},
+
+category: {
+type: String,
+required: true,
+trim: true,
+},
+
+description: {
+type: String,
+trim: true,
+default: '',
+},
+
+products: {
+type: [String],
+default: [],
+},
+
+services: {
+type: [String],
+default: [],
+},
+
+keywords: {
+type: [String],
+default: [],
+},
+
+targetAudience: {
+type: String,
+default: '',
+trim: true,
+},
+
+country: {
+type: String,
+default: 'India',
+trim: true,
+},
+
+state: {
+type: String,
+default: '',
+trim: true,
+},
+
+city: {
+type: String,
+required: true,
+trim: true,
+},
+
+area: {
+type: String,
+default: '',
+trim: true,
+},
+
+locality: {
+type: String,
+default: '',
+trim: true,
+},
+
+serviceAreas: {
+type: [String],
+default: [],
+},
+
+website: {
+type: String,
+default: '',
+trim: true,
+},
+
+googleBusinessUrl: {
+type: String,
+default: '',
+trim: true,
+},
+
+socialProfiles: {
+type: mongoose.Schema.Types.Mixed,
+default: {},
+},
+
+competitors: {
+type: [String],
+default: [],
+},
+
+isActive: {
+type: Boolean,
+default: true,
+},
+},
+{
+timestamps: true,
+}
+)
+
+businessSchema.index({ workspaceId: 1, createdAt: -1 })
+businessSchema.index({ workspaceId: 1, city: 1, category: 1 })
+
+const Business = mongoose.model('Business', businessSchema)
+
+export default Business
+
+===== D:\RankAI\server\src\models\CrawledPage.js =====
+
+import mongoose from 'mongoose'
+
+const { Schema } = mongoose
+
+const crawledPageSchema = new Schema(
+  {
+    workspaceId: {
+      type: Schema.Types.ObjectId,
+      required: true,
+      index: true,
+    },
+
+    businessId: {
+      type: Schema.Types.ObjectId,
+      required: true,
+    },
+
+    crawlId: {
+      type: Schema.Types.ObjectId,
+      ref: 'WebsiteCrawl',
+      required: true,
+      index: true,
+    },
+
+    url: {
+      type: String,
+      required: true,
+    },
+
+    finalUrl: String,
+
+    depth: {
+      type: Number,
+      default: 0,
+    },
+
+    statusCode: {
+      type: Number,
+      default: null,
+    },
+
+    status: {
+      type: String,
+      enum: [
+        'success',
+        'failed',
+        'blocked',
+        'skipped',
+      ],
+      required: true,
+    },
+
+    title: String,
+
+    description: String,
+
+    canonical: String,
+
+    indexable: {
+      type: Boolean,
+      default: null,
+    },
+
+    seoScore: {
+      type: Number,
+      default: null,
+    },
+
+    wordCount: Number,
+
+    responseTime: Number,
+
+    internalLinks: {
+      type: [String],
+      default: [],
+    },
+
+    checks: {
+      type: [Schema.Types.Mixed],
+      default: [],
+    },
+
+    issues: {
+      type: [Schema.Types.Mixed],
+      default: [],
+    },
+
+    errorMessage: String,
+  },
+
+  {
+    timestamps: true,
+  }
+)
+
+crawledPageSchema.index(
+  {
+    crawlId: 1,
+    url: 1,
+  },
+  {
+    unique: true,
+  }
+)
+
+export default mongoose.model(
+  'CrawledPage',
+  crawledPageSchema
+)
+
+===== D:\RankAI\server\src\models\WebsiteCrawl.js =====
+
+import mongoose from 'mongoose'
+
+const { Schema } = mongoose
+
+const websiteCrawlSchema = new Schema(
+  {
+    workspaceId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Workspace',
+      required: true,
+      index: true,
+    },
+
+    businessId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Business',
+      required: true,
+      index: true,
+    },
+
+    website: {
+      type: String,
+      required: true,
+    },
+
+    status: {
+      type: String,
+      enum: [
+        'pending',
+        'running',
+        'completed',
+        'partial',
+        'failed',
+      ],
+      default: 'pending',
+    },
+
+    active: {
+      type: Boolean,
+      default: true,
+    },
+
+    periodKey: {
+      type: String,
+      required: true,
+    },
+
+    quotaSlot: {
+      type: Number,
+      required: true,
+    },
+
+    limits: {
+      maxPages: Number,
+      maxDepth: Number,
+    },
+
+    progress: {
+      discovered: {
+        type: Number,
+        default: 0,
+      },
+
+      processed: {
+        type: Number,
+        default: 0,
+      },
+
+      successful: {
+        type: Number,
+        default: 0,
+      },
+    },
+
+    robots: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
+
+    sitemap: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
+
+    summary: {
+      type: Schema.Types.Mixed,
+      default: null,
+    },
+
+    errorMessage: {
+      type: String,
+      default: '',
+    },
+
+    startedAt: Date,
+
+    completedAt: Date,
+  },
+
+  {
+    timestamps: true,
+  }
+)
+
+websiteCrawlSchema.index({
+  workspaceId: 1,
+  businessId: 1,
+  createdAt: -1,
+})
+
+// Atomic monthly quota slots
+websiteCrawlSchema.index(
+  {
+    workspaceId: 1,
+    periodKey: 1,
+    quotaSlot: 1,
+  },
+  {
+    unique: true,
+  }
+)
+
+// Only one active crawl per workspace
+websiteCrawlSchema.index(
+  {
+    workspaceId: 1,
+    active: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      active: true,
+    },
+  }
+)
+
+export default mongoose.model(
+  'WebsiteCrawl',
+  websiteCrawlSchema
+)
+
+===== D:\RankAI\server\src\controllers\crawler.controller.js =====
+
+import mongoose from 'mongoose'
+
+import Business from '../models/Business.js'
+import WebsiteCrawl from '../models/WebsiteCrawl.js'
+import CrawledPage from '../models/CrawledPage.js'
+
+import { getAgenda } from '../config/agenda.js'
+
+import {
+  getCrawlerLimits,
+  getCrawlPeriod,
+} from '../config/crawlerLimits.js'
+
+import { CRAWLER_JOB } from '../jobs/crawler.job.js'
+
+import {
+  parseAuditURL,
+} from '../services/websiteAudit.js'
+
+const fail = (status, message) =>
+  Object.assign(new Error(message), {
+    status,
+  })
+
+async function getBusiness(req) {
+  const { businessId } = req.params
+
+  if (!mongoose.isValidObjectId(businessId)) {
+    throw fail(400, 'Invalid business ID.')
+  }
+
+  const business = await Business.findOne({
+    _id: businessId,
+
+    workspaceId: req.workspaceId,
+
+    isActive: true,
+  }).lean()
+
+  if (!business) {
+    throw fail(404, 'Business not found.')
+  }
+
+  return business
+}
+
+export async function startCrawl(req, res) {
+  const business = await getBusiness(req)
+
+  if (!business.website) {
+    throw fail(
+      422,
+      'Add a website to your business profile first.'
+    )
+  }
+
+  const website = parseAuditURL(
+    business.website
+  ).href
+
+  const limits = getCrawlerLimits(
+    req.workspace.plan
+  )
+
+  const requested = Number(
+    req.body?.maxPages ?? limits.pages
+  )
+
+  if (
+    !Number.isInteger(requested) ||
+    requested < 1
+  ) {
+    throw fail(400, 'Invalid page limit.')
+  }
+
+  const maxPages = Math.min(
+    requested,
+    limits.pages
+  )
+
+  const periodKey = getCrawlPeriod()
+
+  // Expire abandoned jobs after their lock window.
+  await WebsiteCrawl.updateMany(
+    {
+      workspaceId: req.workspaceId,
+      active: true,
+      updatedAt: {
+        $lt: new Date(
+          Date.now() - 20 * 60 * 1000
+        ),
+      },
+    },
+
+    {
+      $set: {
+        active: false,
+        status: 'failed',
+        errorMessage: 'Background crawl expired.',
+        completedAt: new Date(),
+      },
+    }
+  )
+
+  const active = await WebsiteCrawl.exists({
+    workspaceId: req.workspaceId,
+    active: true,
+  })
+
+  if (active) {
+    throw fail(
+      409,
+      'A website crawl is already active.'
+    )
+  }
+
+  let crawl
+
+  // Unique database indexes prevent concurrent quota bypass.
+  for (let slot = 1; slot <= limits.crawls; slot++) {
+    try {
+      crawl = await WebsiteCrawl.create({
+        workspaceId: req.workspaceId,
+
+        businessId: business._id,
+
+        website,
+
+        periodKey,
+
+        quotaSlot: slot,
+
+        limits: {
+          maxPages,
+          maxDepth: limits.depth,
+        },
+      })
+
+      break
+    } catch (error) {
+      if (error.code !== 11000) throw error
+
+      const activeNow = await WebsiteCrawl.exists({
+        workspaceId: req.workspaceId,
+        active: true,
+      })
+
+      if (activeNow) {
+        throw fail(
+          409,
+          'A website crawl is already active.'
+        )
+      }
+    }
+  }
+
+  if (!crawl) {
+    throw fail(
+      429,
+      'Monthly website crawl limit reached.'
+    )
+  }
+
+  try {
+    await getAgenda().now(
+      CRAWLER_JOB,
+      {
+        crawlId: String(crawl._id),
+      }
+    )
+  } catch {
+    await WebsiteCrawl.deleteOne({
+      _id: crawl._id,
+      status: 'pending',
+      workspaceId: req.workspaceId,
+    })
+
+    throw fail(
+      503,
+      'Crawler scheduler is unavailable.'
+    )
+  }
+
+  return res.status(202).json({
+    success: true,
+
+    data: crawl,
+  })
+}
+
+export async function getCrawlHistory(req, res) {
+  const business = await getBusiness(req)
+
+  const crawls = await WebsiteCrawl.find({
+    workspaceId: req.workspaceId,
+
+    businessId: business._id,
+  })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean()
+
+  const limits = getCrawlerLimits(
+    req.workspace.plan
+  )
+
+  const used = await WebsiteCrawl.countDocuments({
+    workspaceId: req.workspaceId,
+    periodKey: getCrawlPeriod(),
+  })
+
+  return res.json({
+    success: true,
+
+    data: {
+      crawls,
+
+      limits,
+
+      usage: {
+        used,
+        remaining: Math.max(
+          0,
+          limits.crawls - used
+        ),
+      },
+    },
+  })
+}
+
+export async function getCrawlDetails(req, res) {
+  if (
+    !mongoose.isValidObjectId(
+      req.params.crawlId
+    )
+  ) {
+    throw fail(400, 'Invalid crawl ID.')
+  }
+
+  const crawl = await WebsiteCrawl.findOne({
+    _id: req.params.crawlId,
+
+    workspaceId: req.workspaceId,
+  }).lean()
+
+  if (!crawl) {
+    throw fail(404, 'Crawl not found.')
+  }
+
+  const page = Math.max(
+    1,
+    Math.min(
+      100,
+      Number.parseInt(req.query.page, 10) || 1
+    )
+  )
+
+  const limit = 25
+
+  const scope = {
+    crawlId: crawl._id,
+
+    workspaceId: req.workspaceId,
+  }
+
+  const [pages, total] = await Promise.all([
+    CrawledPage.find(scope)
+      .sort({ createdAt: 1, _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+
+    CrawledPage.countDocuments(scope),
+  ])
+
+  return res.json({
+    success: true,
+
+    data: {
+      crawl,
+
+      pages,
+
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  })
+}
+
+===== D:\RankAI\server\src\routes\crawler.routes.js =====
+
+import { Router } from 'express'
+import rateLimit from 'express-rate-limit'
+
+import requireAuth from '../middleware/requireAuth.js'
+
+import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
+
+import {
+  requireActivePlan,
+} from '../middleware/requireEntitlement.js'
+
+import {
+  startCrawl,
+  getCrawlHistory,
+  getCrawlDetails,
+} from '../controllers/crawler.controller.js'
+
+const router = Router()
+
+router.use(
+  requireAuth,
+
+  requireWorkspaceRole(
+    'owner',
+    'admin',
+    'agency_manager',
+    'member'
+  )
+)
+
+const crawlLimiter = rateLimit({
+  windowMs: 60 * 1000,
+
+  limit: 3,
+
+  keyGenerator: req =>
+    String(req.workspaceId),
+
+  standardHeaders: true,
+
+  legacyHeaders: false,
+})
+
+router.get(
+  '/business/:businessId',
+  getCrawlHistory
+)
+
+router.post(
+  '/business/:businessId/run',
+
+  requireActivePlan,
+
+  crawlLimiter,
+
+  startCrawl
+)
+
+router.get(
+  '/:crawlId',
+  getCrawlDetails
+)
+
+export default router
+
+===== D:\RankAI\server\src\config\entitlements.js =====
+
+// Single source of truth for the UI and server. Prices are proposed V1 prices;
+// checkout stays disabled until the operator explicitly configures it.
+export const PLANS = {
+  trial: { name: 'Trial', searches: 3, amount: 0, scans: 30, responses: 300, tools: [] },
+  starter: { name: 'Starter', searches: 30, amount: 99900, scans: 100, responses: 1000, tools: ['website_audit', 'evidence_gap'] },
+  growth: { name: 'Growth', searches: 100, amount: 249900, scans: 500, responses: 5000, tools: ['website_audit', 'evidence_gap', 'scan_compare', 'action_impact', 'local_prompts'] },
+  agency: { name: 'Agency', searches: 300, amount: 599900, scans: 2000, responses: 20000, tools: ['website_audit', 'evidence_gap', 'scan_compare', 'action_impact', 'local_prompts', 'portfolio'] },
+  enterprise: { name: 'Enterprise', searches: 500, amount: null, scans: 10000, responses: 100000, tools: ['website_audit', 'evidence_gap', 'scan_compare', 'action_impact', 'local_prompts', 'portfolio'] },
+}
+export const paidActive = (workspace, now = new Date(), env = process.env) =>
+  Boolean(workspace?.status === 'active' && workspace.plan !== 'trial' &&
+    PLANS[workspace.plan] && workspace.paidEndsAt && new Date(workspace.paidEndsAt) > now &&
+    (workspace.billingMode === 'live' || (workspace.billingMode === 'test' && env.NODE_ENV !== 'production' && env.RANKAI_BILLING_MODE === 'test') || workspace.billingMode === 'manual'))
+export const getPlanStatus = (workspace, now = new Date(), env = process.env) => {
+  if (!workspace) return { allowed: false, status: 'workspace_not_found', message: 'Workspace not found.' }
+  if (workspace.status !== 'active') return { allowed: false, status: workspace.status, message: 'Workspace is not active.' }
+  if (!PLANS[workspace.plan]) return { allowed: false, status: 'invalid_plan', message: 'Invalid plan.' }
+  const allowed = workspace.plan === 'trial' ? Boolean(workspace.trialEndsAt && new Date(workspace.trialEndsAt) > now) : paidActive(workspace, now, env)
+  return { allowed, status: allowed ? 'active' : workspace.plan === 'trial' ? 'trial_expired' : 'subscription_expired', message: allowed ? 'Workspace is active.' : 'Your access period has ended. Renew your plan to continue.' }
+}
+export const hasTool = (workspace, tool, now = new Date(), env = process.env) =>
+  paidActive(workspace, now, env) && PLANS[workspace.plan].tools.includes(tool)
+export const billingEnabled = (env = process.env) => Boolean(
+  env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET &&
+  ((env.RANKAI_BILLING_MODE === 'test' && env.NODE_ENV !== 'production' && env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) ||
+   (env.RANKAI_BILLING_MODE === 'live' && env.RAZORPAY_KEY_ID.startsWith('rzp_live_')))
+)
+
+===== D:\RankAI\server\src\server.js =====
+
+import {configureDNS} from './config/dns.js'
+
+import dotenv from 'dotenv'
+import { fileURLToPath } from 'url'
+import { dirname, resolve } from 'path'
+const { registerCrawlerJob } =
+  await import('./jobs/crawler.job.js')
+
+const { default: WebsiteCrawl } =
+  await import('./models/WebsiteCrawl.js')
+
+const { default: CrawledPage } =
+  await import('./models/CrawledPage.js')
+const currentDirectory = dirname(fileURLToPath(import.meta.url))
+
+dotenv.config({
+path: resolve(currentDirectory, '../.env'),
+})
+
+configureDNS()
+const { default: app } = await import('./app.js')
+const { default: connectDB } = await import('./config/database.js')
+
+const { initializeAgenda, stopAgenda } = await import('./config/agenda.js')
+const { registerScanJob } = await import('./jobs/scan.job.js')
+
+const PORT = Number(process.env.PORT) || 5000
+
+let httpServer
+let isShuttingDown = false
+
+const shutdown = async (signal) => {
+if (isShuttingDown) return
+isShuttingDown = true
+
+console.log(`n${signal} received. Shutting down RankAI...`)
+
+try {
+if (httpServer) {
+await new Promise((resolve, reject) => {
+httpServer.close((error) => {
+if (error) reject(error)
+else resolve()
+})
+})
+}
+
+await stopAgenda()
+console.log('RankAI shutdown completed.')
+process.exit(0)
+} catch (error) {
+console.error('Shutdown error:', error.message)
+process.exit(1)
+}
+}
+
+const startServer = async () => {
+try {
+await connectDB()
+
+// Ensure quota and workspace concurrency indexes exist.
+await WebsiteCrawl.createIndexes()
+await CrawledPage.createIndexes()
+
+await initializeAgenda()
+
+registerScanJob()
+
+registerCrawlerJob()
+
+httpServer = app.listen(PORT, () => {
+console.log(`RankAI API running on port ${PORT}`)
+console.log(`Environment: ${process.env.NODE_ENV}`)
+console.log('Background scan worker: ready')
+})
+} catch (error) {
+console.error('Application startup failed:', error.message)
+await stopAgenda().catch(() => {})
+process.exit(1)
+}
+}
+
+process.once('SIGINT', () => shutdown('SIGINT'))
+process.once('SIGTERM', () => shutdown('SIGTERM'))
+
+startServer()

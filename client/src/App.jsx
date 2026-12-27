@@ -7,6 +7,9 @@ import { scheduleEffect } from './scheduleEffect.js'
 import Verify from './Verify'
 import './upgrade.css'
 const Rankings=lazy(()=>import('./Rankings'))
+const WebsiteCrawler = lazy(
+  () => import('./src/pages/WebsiteCrawler')
+)
 import Account,{VerifyEmail} from './Account'
 import Landing, { Theme } from './src/Site'
 import { useSite, mockOnly, defaultProviders } from './siteState'
@@ -111,6 +114,11 @@ const navItems = [
 {label:'Lead CRM',path:'/dashboard/leads',icon:Users},
 {label:'SEO Intelligence',path:'/dashboard/seo',icon:ScanSearch},
 {label:"GEO Intelligence",path:"/dashboard/geo",icon:BrainCircuit},
+{
+  label: 'Website Crawler',
+  path: '/dashboard/crawler',
+  icon: ScanSearch,
+},
 {label:'Search rankings',path:'/dashboard/search',icon:Globe2},
 {label:'Owner dashboard',path:'/dashboard/platform',icon:Settings},
 {label:'Research workspace',path:'/dashboard/intelligence',icon:ScanSearch},
@@ -1108,6 +1116,14 @@ isAuthenticated ? (
 <Route path="subscription" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Subscription/>}/>
 <Route path="notifications" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Notifications/>}/>
 <Route path="workspace" element={<WorkspaceManagement/>}/>
+<Route
+  path="crawler"
+  element={
+    user?.workspaceRole === 'client_viewer'
+      ? <Navigate to="/dashboard/reports" replace />
+      : <WebsiteCrawler />
+  }
+/>
 </Route>
 </Route>
 
