@@ -3,6 +3,7 @@ import {Link} from 'react-router-dom'
 import api from './src/services/api'
 import {compare,draft,tags} from './seoHelpers.mjs'
 import './seoLab.css'
+import SEOIntelligencePanel from './src/SEOIntelligencePanel'
 const priority=['index','https','title','description','h1','canonical','viewport','image_alt','language','internal','schema','og_title','og_image']
 function download(text){
  const link=document.createElement('a')
@@ -24,6 +25,7 @@ export default function SeoLab({b}){
     lock(true)
     const r=await api.get(path)
     if(live)list(r.data.data)
+        
    }
   }
   load().catch(()=>{if(live)note('Cannot load plan or audit history. Refresh to retry.')}).finally(()=>{if(live)lock(false)})
@@ -32,7 +34,7 @@ export default function SeoLab({b}){
  async function audit(){
   lock(true);note('')
   try{
-   const r=await api.post(path,{}, {timeout:50000})
+   const r=await api.post(path,{}, {timeout: 90000})
    list(old=>[r.data.data,...old].slice(0,10));pick(0);show('review')
   }catch(e){note(e.response?.data?.message||'Could not inspect this page. Check the website URL and try again.')}
   finally{lock(false)}
@@ -48,6 +50,7 @@ export default function SeoLab({b}){
  {allowed===false&&<p>Live checks require active Starter or higher access. <Link to="/dashboard/subscription">View plans</Link></p>}
  {notice&&<p role="alert">{notice}</p>}
  {a&&<>
+ <SEOIntelligencePanel audit={a} />
  <div className="gvbar"><select aria-label="Audit date" value={index} onChange={e=>pick(+e.target.value)}>{rows.map((v,i)=><option key={v._id} value={i}>{new Date(v.auditedAt).toLocaleString()}</option>)}</select><span>HTTP {a.httpStatus} · {Math.round(a.htmlBytes/1024)} KB</span></div>
  <p>Inspected URL · {a.url}</p>
  <div className="seosummary"><strong>{a.checks.length-review.length}/{a.checks.length} checks passed</strong><p>{review.length?'First review · '+review[0].title:'All recorded checks passed.'}</p>

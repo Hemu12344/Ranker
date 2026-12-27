@@ -12,6 +12,13 @@ export function isPublicIPv4(ip) {
     (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
     (a === 203 && b === 0 && c === 113))
 }
+import {
+  calculateSEOScore,
+  buildSEOActionPlan,
+} from './seoScoring.js'
+
+import { analyzeSEOContent } from './seoContent.js'
+import { analyzePageSpeed } from './pageSpeed.js'
 export function parseAuditURL(value) {
   let url
   try { url = new URL(value) } catch { throw err('Set a valid http or https website URL in the business profile.') }
@@ -117,10 +124,43 @@ export function inspectHTML(html, headers = {}, url = '') {
     check('schema','JSON-LD syntax', jsonLd.length>0 && validJsonLd===jsonLd.length, validJsonLd+' parseable blocks / '+jsonLd.length+' detected','Consider relevant structured data. Syntax alone does not establish rich-result eligibility.'),
   ]
 }
-export async function auditWebsite(url) {
+export async function auditWebsite(url, business = {}) {
   const start = Date.now()
+
   const page = await fetchPage(url)
-  const checks = inspectHTML(page.html, page.headers, page.url)
-  return { url: page.url, httpStatus: page.status, htmlBytes: page.bytes, elapsedMs: Date.now()-start, checks, auditedAt: new Date(),
-    limitations: 'Single static public HTML page; no browser rendering, crawl, ranking, validated rich-results or Core Web Vitals measurements. Timing includes DNS and network in the audit environment.' }
+
+  const basicChecks = inspectHTML(
+    page.html,
+    page.headers,
+    page.url
+  )
+
+  const content = analyzeSEOContent(
+    page.html,
+    business
+  )
+
+  const checks = [
+    ...basicChecks,
+    ...content.checks,
+  ]
+
+  const performance = await analyzePageSpeed(page.url)
+
+  return {
+    auditVersion: 2,
+    url: page.url,
+    httpStatus: page.status,
+    htmlBytes: page.bytes,
+    elapsedMs: Date.now() - start,
+    checks,
+    scores: calculateSEOScore(checks),
+    content,
+    performance,
+    actionPlan: buildSEOActionPlan(checks),
+    auditedAt: new Date(),
+
+    limitations:
+      'Single static HTML page. Keyword coverage is literal text matching, not search volume or ranking. GEO readiness is a heuristic, not measured AI visibility. PageSpeed lab and field metrics are separate; missing measurements are unavailable.',
+  }
 }

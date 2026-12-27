@@ -1,0 +1,879 @@
+
+========== server\src\controllers\seo.controller.js ==========
+
+import mongoose from 'mongoose'
+
+import Business from '../models/Business.js'
+import SEOAudit from '../models/SEOAudit.js'
+import { runSEOProfileAudit } from '../services/seoIntelligence.services.js'
+
+export const runBusinessSEOAudit = async (req, res, next) => {
+try {
+const { businessId } = req.params
+
+if (!mongoose.isValidObjectId(businessId)) {
+return res.status(400).json({
+success: false,
+message: 'Valid business ID is required.',
+})
+}
+
+const business = await Business.findOne({
+_id: businessId,
+workspaceId: req.workspaceId,
+isActive: true,
+}).lean()
+
+if (!business) {
+return res.status(404).json({
+success: false,
+message: 'Active business not found.',
+})
+}
+
+const auditResult = runSEOProfileAudit(business)
+
+const audit = await SEOAudit.create({
+workspaceId: req.workspaceId,
+businessId: business._id,
+...auditResult,
+auditedAt: new Date(),
+})
+
+return res.status(201).json({
+success: true,
+message: 'SEO profile audit completed.',
+data: audit,
+})
+} catch (error) {
+next(error)
+}
+}
+
+export const getBusinessSEOAudits = async (req, res, next) => {
+try {
+const { businessId } = req.params
+const page = Math.max(1, Number(req.query.page) || 1)
+const limit = Math.min(
+50,
+Math.max(1, Number(req.query.limit) || 10)
+)
+
+if (!mongoose.isValidObjectId(businessId)) {
+return res.status(400).json({
+success: false,
+message: 'Valid business ID is required.',
+})
+}
+
+const business = await Business.findOne({
+_id: businessId,
+workspaceId: req.workspaceId,
+}).select('_id name')
+
+if (!business) {
+return res.status(404).json({
+success: false,
+message: 'Business not found.',
+})
+}
+
+const filter = {
+workspaceId: req.workspaceId,
+businessId: business._id,
+}
+
+const [audits, total] = await Promise.all([
+SEOAudit.find(filter)
+.sort({ auditedAt: -1 })
+.skip((page - 1) * limit)
+.limit(limit)
+.lean(),
+
+SEOAudit.countDocuments(filter),
+])
+
+return res.status(200).json({
+success: true,
+data: {
+business,
+audits,
+pagination: {
+page,
+limit,
+total,
+pages: Math.ceil(total / limit),
+},
+},
+})
+} catch (error) {
+next(error)
+}
+}
+
+========== server\src\models\SEOAudit.js ==========
+
+import mongoose from 'mongoose'
+
+const findingSchema = new mongoose.Schema(
+{
+key: { type: String, required: true },
+category: {
+type: String,
+enum: ['profile', 'local_seo', 'content', 'website', 'trust'],
+required: true,
+},
+priority: {
+type: String,
+enum: ['low', 'medium', 'high', 'critical'],
+required: true,
+},
+status: {
+type: String,
+enum: ['passed', 'needs_attention'],
+required: true,
+},
+title: { type: String, required: true },
+description: { type: String, required: true },
+recommendation: { type: String, required: true },
+points: { type: Number, default: 0, min: 0 },
+},
+{ _id: false }
+)
+
+const seoAuditSchema = new mongoose.Schema(
+{
+workspaceId: {
+type: mongoose.Schema.Types.ObjectId,
+ref: 'Workspace',
+required: true,
+index: true,
+},
+businessId: {
+type: mongoose.Schema.Types.ObjectId,
+ref: 'Business',
+required: true,
+index: true,
+},
+profileCompletenessScore: {
+type: Number,
+min: 0,
+max: 100,
+required: true,
+},
+summary: {
+totalChecks: { type: Number, default: 0 },
+passed: { type: Number, default: 0 },
+needsAttention: { type: Number, default: 0 },
+highPriority: { type: Number, default: 0 },
+},
+findings: {
+type: [findingSchema],
+default: [],
+},
+auditType: {
+type: String,
+enum: ['local_profile'],
+default: 'local_profile',
+},
+auditedAt: {
+type: Date,
+default: Date.now,
+},
+},
+{ timestamps: true }
+)
+
+seoAuditSchema.index({
+workspaceId: 1,
+businessId: 1,
+auditedAt: -1,
+})
+
+const SEOAudit = mongoose.model('SEOAudit', seoAuditSchema)
+
+export default SEOAudit
+
+========== server\src\models\WebsiteAudit.js ==========
+
+import mongoose from 'mongoose'
+const schema = new mongoose.Schema({
+  workspaceId: { type: mongoose.Schema.Types.ObjectId, required: true, ref: 'Workspace' },
+  businessId: { type: mongoose.Schema.Types.ObjectId, required: true, ref: 'Business' },
+  url: String, httpStatus: Number, htmlBytes: Number, elapsedMs: Number,
+  checks: [{ _id: false, key: String, title: String, status: String, observation: String, action: String }],
+  limitations: String, auditedAt: Date,
+}, { timestamps: true })
+schema.index({ workspaceId: 1, businessId: 1, auditedAt: -1 })
+export default mongoose.model('WebsiteAudit', schema)
+
+========== server\src\services\seoIntelligence.services.js ==========
+
+const isValidHttpUrl = (value) => {
+if (!value || typeof value !== 'string') return false
+
+try {
+const url = new URL(value.trim())
+return ['http:', 'https:'].includes(url.protocol)
+} catch {
+return false
+}
+}
+
+const hasSocialProfiles = (profiles) => {
+if (!profiles || typeof profiles !== 'object') return false
+
+return Object.values(profiles).some(
+(value) =>
+typeof value === 'string' &&
+value.trim().length > 0 &&
+isValidHttpUrl(value)
+)
+}
+
+const createFinding = ({
+key,
+category,
+priority,
+passed,
+title,
+issue,
+recommendation,
+points,
+}) => ({
+key,
+category,
+priority,
+status: passed ? 'passed' : 'needs_attention',
+title,
+description: passed
+? `Check passed: ${title}.`
+: issue,
+recommendation: passed
+? 'No immediate action required.'
+: recommendation,
+points: passed ? points : 0,
+})
+
+export const runSEOProfileAudit = (business) => {
+const findings = []
+
+const checks = [
+{
+key: 'business_description',
+category: 'profile',
+priority: 'high',
+passed: Boolean(business.description?.trim()),
+title: 'Business description',
+issue: 'Your business profile does not have a description.',
+recommendation:
+'Add a clear description explaining your business, services, location and differentiators.',
+points: 15,
+},
+{
+key: 'website_url',
+category: 'website',
+priority: 'high',
+passed: isValidHttpUrl(business.website),
+title: 'Website URL',
+issue: 'A valid HTTP or HTTPS website URL is not available in your profile.',
+recommendation:
+'Add your official website URL using a valid https:// or http:// address.',
+points: 15,
+},
+{
+key: 'google_business_profile',
+category: 'local_seo',
+priority: 'high',
+passed: isValidHttpUrl(business.googleBusinessUrl),
+title: 'Google Business Profile link',
+issue: 'A valid Google Business Profile URL is not available.',
+recommendation:
+'Add the public URL of your Google Business Profile, if your business is eligible.',
+points: 15,
+},
+{
+key: 'location_details',
+category: 'local_seo',
+priority: 'high',
+passed: Boolean(
+business.city?.trim() &&
+business.country?.trim() &&
+business.state?.trim()
+),
+title: 'Location information',
+issue: 'One or more key location fields are missing.',
+recommendation:
+'Complete your city, state and country details so your service location is clear.',
+points: 15,
+},
+{
+key: 'offerings',
+category: 'content',
+priority: 'high',
+passed: Boolean(
+business.products?.length || business.services?.length
+),
+title: 'Products and services',
+issue: 'No products or services are listed in the business profile.',
+recommendation:
+'Add the main products and services customers can find or enquire about.',
+points: 15,
+},
+{
+key: 'keywords',
+category: 'content',
+priority: 'medium',
+passed: Boolean(business.keywords?.length),
+title: 'Target keywords',
+issue: 'No target keywords have been added.',
+recommendation:
+'Add relevant service, product and location-related search phrases.',
+points: 10,
+},
+{
+key: 'service_areas',
+category: 'local_seo',
+priority: 'medium',
+passed: Boolean(
+business.serviceAreas?.length ||
+business.area?.trim() ||
+business.locality?.trim()
+),
+title: 'Service areas',
+issue: 'No area, locality or service area has been specified.',
+recommendation:
+'Add the localities and areas your business genuinely serves.',
+points: 5,
+},
+{
+key: 'social_profiles',
+category: 'trust',
+priority: 'low',
+passed: hasSocialProfiles(business.socialProfiles),
+title: 'Social profile links',
+issue: 'No valid social profile URL was found.',
+recommendation:
+'Add links to active official social profiles where customers can learn about your business.',
+points: 5,
+},
+{
+key: 'business_aliases',
+category: 'trust',
+priority: 'low',
+passed: Boolean(business.aliases?.length),
+title: 'Business name variations',
+issue: 'No alternate business names or commonly used aliases are listed.',
+recommendation:
+'Add genuine alternate spellings or known business name variations, if applicable.',
+points: 5,
+},
+]
+
+for (const check of checks) {
+findings.push(createFinding(check))
+}
+
+const passed = findings.filter(
+(item) => item.status === 'passed'
+).length
+
+const needsAttention = findings.length - passed
+
+const profileCompletenessScore = Math.round(
+findings.reduce((sum, item) => sum + item.points, 0)
+)
+
+return {
+profileCompletenessScore,
+summary: {
+totalChecks: findings.length,
+passed,
+needsAttention,
+highPriority: findings.filter(
+(item) =>
+item.status === 'needs_attention' &&
+['high', 'critical'].includes(item.priority)
+).length,
+},
+findings,
+}
+}
+
+========== server\src\services\websiteAudit.js ==========
+
+import dns from 'node:dns/promises'
+import http from 'node:http'
+import https from 'node:https'
+import { isIP } from 'node:net'
+const err = message => Object.assign(new Error(message), { status: 422 })
+export function isPublicIPv4(ip) {
+  if (isIP(ip) !== 4) return false
+  const [a,b,c] = ip.split('.').map(Number)
+  return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 168 || b === 0 || (b === 88 && c === 99))) ||
+    (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+    (a === 203 && b === 0 && c === 113))
+}
+export function parseAuditURL(value) {
+  let url
+  try { url = new URL(value) } catch { throw err('Set a valid http or https website URL in the business profile.') }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.port ||
+    isIP(url.hostname) || !url.hostname.includes('.') || url.hostname.endsWith('.') ||
+    /(^|\.)(localhost|local|internal|lan|test|invalid|example|onion)$/i.test(url.hostname)) throw err('Only public HTTP(S) website hostnames on standard ports are supported.')
+  url.hash = ''
+  return url
+}
+async function fetchPage(start) {
+  let url = parseAuditURL(start)
+  const original = url
+  for (let hop = 0; hop <= 3; hop++) {
+    let timer
+    const addresses = await Promise.race([
+      dns.resolve4(url.hostname),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(err('Website DNS resolution timed out.')), 4000) }),
+    ]).catch(() => { throw err('Website DNS lookup failed.') }).finally(() => clearTimeout(timer))
+    if (!addresses.length || addresses.some(ip => !isPublicIPv4(ip))) throw err('Website resolves to an unsupported or private network address.')
+    const ip = addresses[0]
+    const result = await new Promise((resolve, reject) => {
+      // Pin the validated DNS result. Never allow the HTTP client to resolve a second time.
+      const request = (url.protocol === 'https:' ? https : http).get(url, {
+        family: 4, autoSelectFamily: false, agent: false,
+        lookup: (_host, options, callback) => options.all ? callback(null, [{ address: ip, family: 4 }]) : callback(null, ip, 4),
+        headers: { 'User-Agent': 'RankAI-WebsiteAudit/1.0', Accept: 'text/html,application/xhtml+xml', 'Accept-Encoding': 'identity' },
+        signal: AbortSignal.timeout(6500),
+      }, response => {
+        const status = response.statusCode || 0
+        if (status >= 300 && status < 400 && response.headers.location) {
+          response.resume(); resolve({ redirect: response.headers.location }); return
+        }
+        if (status !== 200 || !/^(text\/html|application\/xhtml\+xml)\b/i.test(response.headers['content-type'] || '') ||
+          !['identity',''].includes(response.headers['content-encoding'] || '')) {
+          response.destroy(); reject(err('Website did not return an accessible HTML page (HTTP ' + status + ').')); return
+        }
+        const chunks = []; let bytes = 0
+        response.on('data', chunk => {
+          bytes += chunk.length
+          if (bytes > 1024 * 1024) { response.destroy(); reject(err('HTML exceeds the 1 MB audit limit.')); return }
+          chunks.push(chunk)
+        })
+        response.on('end', () => resolve({ html: Buffer.concat(chunks).toString('utf8'), bytes, headers: response.headers, status }))
+        response.on('error', reject)
+        response.on('aborted', () => reject(err('Website connection ended unexpectedly.')))
+      })
+      request.on('error', () => reject(err('Website connection failed or timed out.')))
+    })
+    if (!result.redirect) return { ...result, url: url.href }
+    const next = parseAuditURL(new URL(result.redirect, url).href)
+    const stripWWW = host => host.replace(/^www\./i, '')
+    if (stripWWW(next.hostname) !== stripWWW(original.hostname) || (url.protocol === 'https:' && next.protocol !== 'https:')) throw err('Redirect leaves the business website or downgrades HTTPS. Update the website URL.')
+    url = next
+  }
+  throw err('Website redirected too many times.')
+}
+const text = s => String(s || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 300)
+function attr(tag, key) {
+  const match = new RegExp('(?:^|\\s)' + key + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i').exec(tag)
+  return match?.[1] ?? match?.[2] ?? match?.[3] ?? ''
+}
+export function inspectHTML(html, headers = {}, url = '') {
+  // Static HTML inspection only. Scripts are never executed.
+  const markup = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+  const meta = [...markup.matchAll(/<meta\b[^>]*>/gi)].map(x=>x[0])
+  const links = [...markup.matchAll(/<link\b[^>]*>/gi)].map(x=>x[0])
+  const value = name => attr(meta.find(x=>attr(x,'name').toLowerCase()===name)||'', 'content')
+  const title = text(markup.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1])
+  const description = text(value('description'))
+  const canonical = attr(links.find(x=>attr(x,'rel').toLowerCase().split(/\s+/).includes('canonical'))||'', 'href').slice(0, 500)
+  const h1 = [...markup.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi)].map(m=>text(m[1])).slice(0, 20)
+  const language = attr(markup.match(/<html\b[^>]*>/i)?.[0]||'', 'lang')
+  const robots = [...meta.filter(tag=>['robots','googlebot'].includes(attr(tag,'name').toLowerCase())).map(tag=>attr(tag,'content')),headers['x-robots-tag']].filter(Boolean).join(', ')
+  const images=[...markup.matchAll(/<img\b[^>]*>/gi)].map(x=>x[0])
+  const missing=images.filter(t=>! /\salt\s*=/i.test(t)).length
+  const social=key=>meta.some(t=>attr(t,'property').toLowerCase()===key&&attr(t,'content').trim())
+  const titles=markup.match(/<title\b[^>]*>/gi)||[]
+  const heads=meta.filter(t=>attr(t,'name').toLowerCase()==='description')
+  const canonicals=links.filter(t=>attr(t,'rel').toLowerCase().split(/\s+/).includes('canonical'))
+  let validCanonical=false
+  try{validCanonical=!!canonical.trim()&&['http:','https:'].includes(new URL(canonical,url||undefined).protocol)}catch{/* invalid */}
+  const internal=[...markup.matchAll(/<a\b[^>]*>/gi)].some(([tag])=>{
+   const href=attr(tag,'href').trim()
+   try{const dest=new URL(href,url),base=new URL(url);return dest.origin===base.origin&&dest.pathname!==base.pathname}catch{return false}
+  })
+  const jsonLd = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(x=>attr(x[1],'type').toLowerCase()==='application/ld+json')
+  let validJsonLd = 0
+  for (const block of jsonLd) { try { JSON.parse(block[2]); validJsonLd++ } catch { /* invalid JSON */ } }
+  const check = (key, title, passed, observation, action) => ({ key, title, status: passed ? 'passed' : 'needs_attention', observation, action })
+  return [
+    check('https','HTTPS', url.startsWith('https:'), url.startsWith('https:')?'Final URL uses HTTPS':'Final URL uses HTTP', 'Serve the website securely over HTTPS.'),
+    check('title','Page title', !!title&&titles.length===1, titles.length>1?titles.length+' title tags':title||'No title detected', 'Add a descriptive page title.'),
+    check('description','Meta description', !!description&&heads.length===1, heads.length>1?heads.length+' description tags':description||'No description detected','Write a factual, relevant description.'),
+    check('h1','Main heading', h1.length===1 && !!h1[0], h1.length ? h1.join(' | ') : 'No H1 detected','Use a clear main heading. Review multiple headings for clarity.'),
+    check('canonical','Canonical hint', validCanonical&&canonicals.length===1, canonicals.length>1?canonicals.length+' canonical hints':canonical||'No canonical hint detected','Review canonical URL if duplicate URLs exist.'),
+    check('viewport','Mobile viewport', !!value('viewport'), text(value('viewport'))||'No viewport meta detected','Check responsive viewport settings.'),
+    check('language','Page language', !!language, language||'No lang attribute detected','Declare the primary document language.'),
+    check('index','Noindex directive', !/\b(noindex|none)\b/i.test(robots), text(robots)||'No explicit noindex found','If this page should be discoverable, review indexing directives.'),
+    ...(images.length?[check('image_alt','Image alternatives',missing===0,missing+' of '+images.length+' images without an alt attribute','Describe informative images. Use an empty alt attribute for decorative images.')]:[]),
+    check('internal','Internal navigation',internal,internal?'Link to another path found':'No other same-origin page linked in static HTML','Link to a relevant service or contact page if one exists.'),
+    check('og_title','Social share title',social('og:title'),social('og:title')?'og:title present':'No og:title found','Set a clear Open Graph title for shared links.'),
+    check('og_image','Social share image',social('og:image'),social('og:image')?'og:image present':'No og:image found','Choose a public image you have permission to share.'),
+    check('schema','JSON-LD syntax', jsonLd.length>0 && validJsonLd===jsonLd.length, validJsonLd+' parseable blocks / '+jsonLd.length+' detected','Consider relevant structured data. Syntax alone does not establish rich-result eligibility.'),
+  ]
+}
+export async function auditWebsite(url) {
+  const start = Date.now()
+  const page = await fetchPage(url)
+  const checks = inspectHTML(page.html, page.headers, page.url)
+  return { url: page.url, httpStatus: page.status, htmlBytes: page.bytes, elapsedMs: Date.now()-start, checks, auditedAt: new Date(),
+    limitations: 'Single static public HTML page; no browser rendering, crawl, ranking, validated rich-results or Core Web Vitals measurements. Timing includes DNS and network in the audit environment.' }
+}
+
+========== server\src\middleware\requireEntitlement.js ==========
+
+import { getPlanStatus, hasTool } from '../config/entitlements.js'
+export const requireActivePlan = (req, res, next) => {
+  const status = getPlanStatus(req.workspace)
+  if (!status.allowed) return res.status(402).json({ success: false, code: status.status, message: status.message })
+  next()
+}
+export const requireTool = tool => (req, res, next) => {
+  if (!hasTool(req.workspace, tool)) return res.status(402).json({ success: false, code: 'upgrade_required', message: 'An active plan with this advanced tool is required.' })
+  next()
+}
+
+========== server\src\models\Business.js ==========
+
+import mongoose from 'mongoose'
+
+const businessSchema = new mongoose.Schema(
+{
+workspaceId: {
+type: mongoose.Schema.Types.ObjectId,
+ref: 'Workspace',
+required: true,
+index: true,
+},
+
+name: {
+type: String,
+required: true,
+trim: true,
+maxlength: 200,
+},
+
+aliases: {
+type: [String],
+default: [],
+},
+
+category: {
+type: String,
+required: true,
+trim: true,
+},
+
+description: {
+type: String,
+trim: true,
+default: '',
+},
+
+products: {
+type: [String],
+default: [],
+},
+
+services: {
+type: [String],
+default: [],
+},
+
+keywords: {
+type: [String],
+default: [],
+},
+
+targetAudience: {
+type: String,
+default: '',
+trim: true,
+},
+
+country: {
+type: String,
+default: 'India',
+trim: true,
+},
+
+state: {
+type: String,
+default: '',
+trim: true,
+},
+
+city: {
+type: String,
+required: true,
+trim: true,
+},
+
+area: {
+type: String,
+default: '',
+trim: true,
+},
+
+locality: {
+type: String,
+default: '',
+trim: true,
+},
+
+serviceAreas: {
+type: [String],
+default: [],
+},
+
+website: {
+type: String,
+default: '',
+trim: true,
+},
+
+googleBusinessUrl: {
+type: String,
+default: '',
+trim: true,
+},
+
+socialProfiles: {
+type: mongoose.Schema.Types.Mixed,
+default: {},
+},
+
+competitors: {
+type: [String],
+default: [],
+},
+
+isActive: {
+type: Boolean,
+default: true,
+},
+},
+{
+timestamps: true,
+}
+)
+
+businessSchema.index({ workspaceId: 1, createdAt: -1 })
+businessSchema.index({ workspaceId: 1, city: 1, category: 1 })
+
+const Business = mongoose.model('Business', businessSchema)
+
+export default Business
+
+========== client\src\SeoLab.jsx ==========
+
+import {useEffect,useState} from 'react'
+import {Link} from 'react-router-dom'
+import api from './src/services/api'
+import {compare,draft,tags} from './seoHelpers.mjs'
+import './seoLab.css'
+const priority=['index','https','title','description','h1','canonical','viewport','image_alt','language','internal','schema','og_title','og_image']
+function download(text){
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
+ link.download='SEO-review.txt';link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+export default function SeoLab({b}){
+ const [fields,set]=useState(()=>draft(b)),[allowed,allow]=useState(null),[rows,list]=useState([]),[busy,lock]=useState(false),[notice,note]=useState(''),[index,pick]=useState(0),[filter,show]=useState('review')
+ const path='/tools/website/'+b._id
+ useEffect(()=>{
+  let live=true
+  async function load(){
+   const sub=await api.get('/subscriptions/current')
+   if(!live)return
+   const enabled=sub.data.data.tools.includes('website_audit')
+   allow(enabled)
+   if(enabled){
+    lock(true)
+    const r=await api.get(path)
+    if(live)list(r.data.data)
+   }
+  }
+  load().catch(()=>{if(live)note('Cannot load plan or audit history. Refresh to retry.')}).finally(()=>{if(live)lock(false)})
+  return()=>{live=false}
+ },[path])
+ async function audit(){
+  lock(true);note('')
+  try{
+   const r=await api.post(path,{}, {timeout:50000})
+   list(old=>[r.data.data,...old].slice(0,10));pick(0);show('review')
+  }catch(e){note(e.response?.data?.message||'Could not inspect this page. Check the website URL and try again.')}
+  finally{lock(false)}
+ }
+ const a=rows[index],old=a&&rows.slice(index+1).find(x=>x.url===a.url),delta=compare(a,old)
+ const review=a?.checks.filter(c=>c.status!=='passed').sort((x,y)=>priority.indexOf(x.key)-priority.indexOf(y.key))||[]
+ const snippet=tags(fields.title,fields.description)
+ const report=[b.name,a?.url,a&&new Date(a.auditedAt).toLocaleString(),a?.limitations,...review.map(c=>c.title+' — '+c.observation+'\n'+c.action),'Draft only · replace existing tags, avoid duplicates',snippet].filter(Boolean).join('\n\n')
+ return <div className="gvstudio seolab">
+ <div className="gvbar"><h2>Website checks</h2>{allowed&&b.website&&<button disabled={busy} className="gvsave" onClick={audit}>{busy?'Loading…':a?'Recheck website':'Audit website'}</button>}</div>
+ <p>{b.website||'No website saved. Prepare your search preview below.'}</p>
+ {!b.website&&<Link to="/dashboard/businesses">Add website</Link>}
+ {allowed===false&&<p>Live checks require active Starter or higher access. <Link to="/dashboard/subscription">View plans</Link></p>}
+ {notice&&<p role="alert">{notice}</p>}
+ {a&&<>
+ <div className="gvbar"><select aria-label="Audit date" value={index} onChange={e=>pick(+e.target.value)}>{rows.map((v,i)=><option key={v._id} value={i}>{new Date(v.auditedAt).toLocaleString()}</option>)}</select><span>HTTP {a.httpStatus} · {Math.round(a.htmlBytes/1024)} KB</span></div>
+ <p>Inspected URL · {a.url}</p>
+ <div className="seosummary"><strong>{a.checks.length-review.length}/{a.checks.length} checks passed</strong><p>{review.length?'First review · '+review[0].title:'All recorded checks passed.'}</p>
+ {delta&&<p>Compared with {new Date(old.auditedAt).toLocaleDateString()} on the same URL · Fixed: {delta.fixed.join(', ')||'none'} · Newly flagged: {delta.regressed.join(', ')||'none'}</p>}</div>
+ <div className="gvrow"><button aria-pressed={filter==='review'} onClick={()=>show('review')}>Review ({review.length})</button><button aria-pressed={filter==='all'} onClick={()=>show('all')}>All checks</button></div>
+ {(filter==='review'?review:a.checks).map(c=><article key={c.key}><strong>{c.title}</strong> · {c.status==='passed'?'Passed':'Review'}<p>{c.observation}</p>{c.status!=='passed'&&<div>{c.action}</div>}</article>)}
+ <p>{a.limitations} Optional checks may not apply. These are not ranking scores.</p>
+ </>}
+ <h2>Search preview</h2><p>Editable draft from the business profile. Search engines may display different text.</p>
+ <div className="seopair"><div>
+ <label>Page title · {fields.title.length} characters<input maxLength={200} value={fields.title} onChange={e=>set({...fields,title:e.target.value})}/></label>
+ <label>Meta description · {fields.description.length} characters<textarea rows={4} value={fields.description} onChange={e=>set({...fields,description:e.target.value})}/></label></div>
+ <section><small>{b.website||b.name}</small><h3>{fields.title}</h3><div>{fields.description}</div></section></div>
+ <details><summary>HTML for your developer</summary><pre>{snippet}</pre></details>
+ <p>Drafts are temporary. Download before leaving. Review and replace existing tags in your website editor.</p>
+ <button disabled={!fields.title.trim()||!fields.description.trim()} className="gvsave" onClick={()=>download(report)}>{a?'Download fixes & draft':'Download HTML draft'}</button>
+ </div>
+}
+
+========== client\src\seoHelpers.mjs ==========
+
+export function draft(b){
+ const offer=b.services?.[0]||b.products?.[0]||b.category
+ return {title:[offer,b.city].filter(Boolean).join(' in ')+' | '+b.name,description:b.description?.trim()||[b.name,offer,b.city].filter(Boolean).join(' · ')}
+}
+const esc=v=>v.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+export function tags(title,description){
+ return '<title>'+esc(title.trim())+'</title>\n<meta name="description" content="'+esc(description.trim())+'">\n<meta property="og:title" content="'+esc(title.trim())+'">'
+}
+export function compare(a,old){
+ if(!a||!old||!a.url||a.url!==old.url)return null
+ const changes={fixed:[],regressed:[]}
+ for(const c of a.checks){
+  const prev=old.checks.find(x=>x.key===c.key)
+  if(!prev||prev.status===c.status)continue
+  changes[c.status==='passed'?'fixed':'regressed'].push(c.title)
+ }
+ return changes
+}
+
+========== client\src\seoLab.css ==========
+
+.gvstudio.seolab{display:grid;gap:15px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.seolab button[aria-pressed=true]{border-color:#947bf9;background:#9578ff22}
+.seolab article{padding:14px 0;border-top:1px solid var(--gvline)}
+.seolab article div{margin-top:8px}
+.seolab .seosummary{padding:20px;border-radius:14px;background:linear-gradient(105deg,#937bff28,#5ed4cc12)}
+.seosummary strong{font-size:23px}
+.seolab summary{cursor:pointer}
+.seolab pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.seolab .seopair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}
+.seopair label{margin:8px 0}
+.seopair section{border:1px solid var(--gvline);border-radius:14px;padding:20px;background:white;color:#42474d;font-size:14px;line-height:1.6}
+.seopair section small{color:#35383d}
+.seopair section h3{font-size:20px;color:#1a0dab;margin:6px 0}
+@container(max-width:650px){.seolab .seopair{grid-template-columns:100%}}
+
+========== client\src\src\pages\Intelligence.jsx ==========
+
+import {errorText, fmtDate, useBusinesses} from './intelligenceData'
+import { scheduleEffect } from '../../scheduleEffect.js'
+import { mockOnly, defaultProviders } from '../../siteState'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ScanSearch, ListChecks, Target, Globe2, Plus, RefreshCw, ExternalLink } from 'lucide-react'
+import api from '../services/api'
+import { useAuth } from '../context/authState'
+import '../css/Intelligence.css'
+export function SafeSource({url,children}) {
+  let safe = false
+  try { const parsed = new URL(url); safe = ['https:', 'http:'].includes(parsed.protocol) && !parsed.username && !parsed.password } catch { /* Invalid URL */ }
+  if (!safe) return <span>{children || url}</span>
+  return <a href={url} target="_blank" rel="noopener noreferrer" className="ri-link">{children||url} <ExternalLink size={12}/></a>
+}
+export const Empty = ({children}) => <div className="ri-empty">{children}</div>
+export function BusinessSelect({businesses,value,onChange}) {
+  return <label className="ri-field">Business<select value={value} onChange={e=>onChange(e.target.value)}><option value="">Select business</option>{businesses.map(b=><option key={b._id} value={b._id}>{b.name} · {b.city}</option>)}</select></label>
+}
+const TABS=[['prompts','Prompt studio',ListChecks],['seo','SEO profile audit',Globe2],['competitors','Competitor review',Target],['evidence','Evidence library',ScanSearch]]
+export default function Intelligence(){
+  const {user}=useAuth()
+  const {businesses,businessId,setBusinessId,error:businessError,loading:businessLoading}=useBusinesses()
+  const [tab,setTab]=useState('prompts'),[data,setData]=useState([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  const [text,setText]=useState(''),[edit,setEdit]=useState(null),[selected,setSelected]=useState([]),[providers,setProviders]=useState(defaultProviders)
+  const canWrite=['owner','admin','agency_manager','member'].includes(user?.workspaceRole)
+  const canCompetitors=['owner','admin','agency_manager'].includes(user?.workspaceRole)
+  const endpoint= tab==='prompts'?'/prompts/business/':tab==='seo'?'/seo/business/':tab==='competitors'?'/competitors/business/':'/evidence/business/'
+  useEffect(() => scheduleEffect(()=>{
+    let active=true
+    setData([]);setSelected([]);setEdit(null);setText('');setError('');setNotice('')
+    if(!businessId)return
+    setLoading(true)
+    api.get(endpoint+businessId).then(r=>{if(active)setData(tab==='seo'?r.data.data.audits:r.data.data||[])}).catch(e=>active&&setError(errorText(e))).finally(()=>active&&setLoading(false))
+    return ()=>{active=false}
+  }),[businessId,endpoint,tab])
+  const reload=async()=>{const r=await api.get(endpoint+businessId);setData(tab==='seo'?r.data.data.audits:r.data.data||[])}
+  const act=async(fn,message,refresh=true)=>{
+    setBusy(true);setError('');setNotice('')
+    try{await fn();if(refresh)await reload();setNotice(message)}catch(e){setError(errorText(e))}finally{setBusy(false)}
+  }
+  const submit=e=>{
+    e.preventDefault()
+    if(tab==='prompts')act(async()=>{if(edit)await api.patch('/prompts/'+edit,{text});else await api.post('/prompts',{businessId,text});setText('');setEdit(null)},edit?'Prompt updated.':'Prompt added.')
+    else act(async()=>{await api.post('/competitors/business/'+businessId,{name:text});setText('')},'Competitor added as user-approved.')
+  }
+  const runSelected=()=>act(async()=>{
+    const picks=data.filter(p=>selected.includes(p._id)&&p.isActive).map(p=>p.text)
+    if(!picks.length||picks.length>10||!providers.length)throw Error('Select 1–10 active prompts and at least one provider.')
+    const r=await api.post('/scans',{businessId,prompts:picks,providers});await api.post('/scans/'+r.data.data._id+'/run')
+  },'Scan queued. View progress in AI scans.',false)
+  return <div className="ri-page">
+    <header className="ri-header"><div><p className="ri-kicker">SEO + GEO intelligence</p><h1>Research workspace</h1><p>Manage questions, audit profiles, review competitor candidates and inspect source evidence.</p></div><BusinessSelect businesses={businesses} value={businessId} onChange={setBusinessId}/></header>
+    <div className="ri-tabs">{TABS.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} disabled={busy} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</div>
+    {(error||businessError)&&<div role="alert" className="error-banner">{error||businessError}</div>}{notice&&<div role="status" className="success-banner">{notice}</div>}
+    {businessLoading||loading?<Empty>Loading workspace data…</Empty>:!businessId?<Empty>Add an active business to get started. <Link to="/dashboard/businesses">Open businesses</Link></Empty>:<>
+    {tab==='prompts'&&<>
+      <div className="ri-panel">
+        <div className="ri-panel-heading"><div><h2>Customer-intent questions</h2><p>Generate rule-based suggestions from your business profile, or add custom questions.</p></div>{canWrite&&<button className="secondary-button" disabled={busy} onClick={()=>act(()=>api.post('/prompts/business/'+businessId+'/generate'),'Suggestions generated.')}><RefreshCw size={15}/>Generate suggestions</button>}</div>
+        {canWrite&&<form className="ri-inline" onSubmit={submit}><input aria-label="Prompt" value={text} onChange={e=>setText(e.target.value)} minLength={5} maxLength={500} required placeholder="What are the best services near my location?"/><button className="primary-button" disabled={busy}><Plus size={15}/>{edit?'Save prompt':'Add prompt'}</button>{edit&&<button type="button" className="secondary-button" onClick={()=>{setEdit(null);setText('')}}>Cancel</button>}</form>}
+        {data.length===0?<Empty>No prompts yet.</Empty>:data.map(p=><div className="ri-row" key={p._id}><input aria-label={'Select '+p.text} type="checkbox" checked={selected.includes(p._id)} disabled={!p.isActive||busy||!canWrite} onChange={e=>setSelected(old=>e.target.checked?[...old,p._id].slice(0,10):old.filter(id=>id!==p._id))}/><div className="ri-grow"><b>{p.text}</b><p>{p.intent} · {p.source==='ai_generated'?'Generated suggestion':'Custom'} · {p.isActive?'Active':'Inactive'}</p></div>{canWrite&&<><button className="secondary-button" disabled={busy} onClick={()=>{setEdit(p._id);setText(p.text)}}>Edit</button><button className="secondary-button" disabled={busy} onClick={()=>act(()=>api.patch('/prompts/'+p._id,{isActive:!p.isActive}),'Prompt updated.')}>{p.isActive?'Pause':'Enable'}</button>{canCompetitors&&<button className="ri-danger" disabled={busy} onClick={()=>window.confirm('Delete this prompt? Historical scans stay intact.')&&act(()=>api.delete('/prompts/'+p._id),'Prompt deleted.')}>Delete</button>}</>}</div>)}
+        {canWrite&&<div className="ri-inline ri-scan-actions">{(mockOnly?['mock']:['gemini','openai']).map(p=><label key={p} className="ri-check"><input type="checkbox" checked={providers.includes(p)} onChange={e=>setProviders(old=>e.target.checked?[...old,p]:old.filter(x=>x!==p))}/>{p}</label>)}<button className="primary-button" disabled={busy||!selected.length||!providers.length} onClick={runSelected}>Run {selected.length} selected prompts</button><Link className="ri-link" to="/dashboard/scans">Scan history</Link></div>}
+      </div>
+    </>}
+    {tab==='seo'&&<section className="ri-panel"><div className="ri-panel-heading"><div><h2>Local business profile audit</h2><p>Profile completeness checks—not a crawl or search-ranking score. For a static website audit, see Advanced Tools.</p></div>{canWrite&&<button className="primary-button" disabled={busy} onClick={()=>act(()=>api.post('/seo/business/'+businessId+'/run'),'Profile audit saved.')}>Run audit</button>}</div>
+      {data.length===0?<Empty>No profile audits yet.</Empty>:data.map(a=><details className="ri-detail" key={a._id} open={a._id===data[0]._id}><summary>{fmtDate(a.auditedAt)} · Profile completeness {a.profileCompletenessScore}% · {a.summary?.needsAttention} checks need attention</summary>{a.findings?.map(f=><div className="ri-row" key={f.key}><div className="ri-grow"><b>{f.title}</b><p>{f.description}</p><p>{f.recommendation}</p></div><span className={'ri-pill '+(f.status==='passed'?'good':'warn')}>{f.status.replaceAll('_',' ')}</span></div>)}</details>)}</section>}
+    {tab==='competitors'&&<section className="ri-panel"><div className="ri-panel-heading"><div><h2>Review discovered businesses</h2><p>AI-discovered candidates are unverified until you explicitly approve them. Approval is not independent verification.</p></div></div>
+      {canCompetitors&&<form className="ri-inline" onSubmit={submit}><input value={text} onChange={e=>setText(e.target.value)} required minLength={2} maxLength={200} placeholder="Competitor name"/><button className="primary-button" disabled={busy}>Add known competitor</button></form>}
+      {data.length===0?<Empty>No competitor candidates yet. Run an AI scan or add a known competitor.</Empty>:data.map(c=><div className="ri-row" key={c._id}><div className="ri-grow"><b>{c.name}</b><p>{c.status==='pending'?'Unverified candidate':c.status==='approved'?'User-approved':'Rejected'} · Last seen {fmtDate(c.lastSeenAt)}</p>{c.discoverySources?.length>0&&<details><summary>Discovery evidence</summary>{c.discoverySources.slice(-5).map((s,i)=><p key={i}>{s.provider}: {s.context} <Link className="ri-link" to={'/dashboard/scans/'+s.scanId}>Scan</Link></p>)}</details>}</div>{canCompetitors&&<><button className="secondary-button" disabled={busy||c.status==='approved'} onClick={()=>act(()=>api.patch('/competitors/'+c._id+'/review',{status:'approved'}),'Competitor approved.')}>Approve</button><button className="secondary-button" disabled={busy||c.status==='rejected'} onClick={()=>act(()=>api.patch('/competitors/'+c._id+'/review',{status:'rejected'}),'Candidate rejected.')}>Reject</button></>}</div>)}</section>}
+    {tab==='evidence'&&<section className="ri-panel"><h2>Provider citations</h2><p className="ri-muted">Captured from provider metadata only. Links have not been independently verified. A lack of citations is not evidence of poor visibility.</p>{data.length===0?<Empty>No captured citations. Run a grounded scan with a compatible configured model.</Empty>:data.map(e=><div className="ri-row" key={e._id}><div className="ri-grow"><b><SafeSource url={e.url}>{e.title||e.domain}</SafeSource></b><p>{e.domain} · {e.provider} · {e.verificationStatus} · {fmtDate(e.createdAt)}</p><p>{e.prompt}</p></div><Link to={'/dashboard/scans/'+e.scanId} className="secondary-button">View scan</Link></div>)}</section>}
+    </>}
+  </div>
+}
+
+========== client\src\src\pages\intelligenceData.js ==========
+
+import { useEffect, useState } from 'react'
+import api from '../services/api'
+export const errorText = err => err.response?.data?.message || err.message || 'Request failed.'
+export const fmtDate = value => value ? new Date(value).toLocaleString('en-IN') : '—'
+export function useBusinesses() {
+  const [businesses,setBusinesses]=useState([])
+  const [businessId,setBusinessId]=useState('')
+  const [error,setError]=useState('')
+  const [loading,setLoading]=useState(true)
+  useEffect(()=>{
+    let active=true
+    api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(active){setBusinesses(r.data.data||[]);setBusinessId(r.data.data?.[0]?._id||'')}}).catch(e=>active&&setError(errorText(e))).finally(()=>active&&setLoading(false))
+    return ()=>{active=false}
+  },[])
+  return {businesses,businessId,setBusinessId,error,loading}
+}

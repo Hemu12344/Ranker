@@ -31,7 +31,10 @@ router.get('/website/:businessId',requireTool('website_audit'),async(req,res)=>{
 router.post('/website/:businessId',requireTool('website_audit'),auditLimit,async(req,res)=>{
   const business=await businessFor(req)
   if (!business.website) throw fail(400,'Add a public website to your business first.')
-  const audit = await auditWebsite(business.website)
+  const audit = await auditWebsite(
+  business.website,
+  business
+)
   result(res,await WebsiteAudit.create({...scope(req),...audit}))
 })
 router.get('/gaps/:businessId',requireTool('evidence_gap'),async(req,res)=>{
