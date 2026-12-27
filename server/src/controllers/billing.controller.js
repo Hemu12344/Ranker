@@ -1,3 +1,4 @@
+import { quote } from '../services/upgradePolicy.js'
 import mongoose from 'mongoose'
 import Workspace from '../models/workspace.js'
 import BillingOrder from '../models/BillingOrder.js'
@@ -25,11 +26,13 @@ export const createOrder = async (req, res) => {
   const { plan } = req.body || {}
   if (!['starter', 'growth', 'agency'].includes(plan)) throw fail(400, 'Select a supported plan.')
   const workspace = await Workspace.findById(req.workspaceId)
-  if (paidActive(workspace) && workspace.plan !== plan) throw fail(409, 'For a different plan, wait until the current paid period ends or contact support.')
+  if (!workspace || workspace.status !== 'active') throw fail(409, 'Workspace unavailable.')
+  const preview = quote(paidActive(workspace), workspace, plan, PLANS, Date.now(), process.env.GROVAYA_UPGRADES === 'true' && mode() === 'test')
+  if (preview.upgrade && (req.body.fromPlan !== workspace.plan || req.body.amount !== PLANS[plan].amount || req.body.policy !== 'time-v1')) throw fail(409, 'Refresh billing and review the new price.')
   if (paidActive(workspace) && workspace.billingMode !== mode()) throw fail(409, 'Contact support before switching billing environments.')
   const existing = await BillingOrder.findOne({ workspaceId: req.workspaceId, mode: mode(), status: { $in: ['creating', 'open'] } })
   if (existing) {
-    if (existing.status === 'open' && existing.plan === plan) return res.json({ success: true, data: checkoutData(existing) })
+    if (existing.status === 'open' && existing.plan === plan && existing.amount === PLANS[plan].amount) return res.json({ success: true, data: checkoutData(existing) })
     throw fail(409, 'An unfinished checkout exists. Resume it from billing history or contact support.')
   }
   let order
@@ -63,11 +66,12 @@ const fulfill = async (providerOrderId, payment) => {
     if (order.status !== 'open') throw fail(409, 'Order is not open.')
     const workspace = await Workspace.findById(order.workspaceId).session(session)
     if (!workspace || workspace.status !== 'active') throw fail(409, 'Workspace is unavailable. Contact support.')
-    if (paidActive(workspace) && (workspace.plan !== order.plan || workspace.billingMode !== order.mode)) throw fail(409, 'Plan changed after checkout. Contact support.')
-    const start = Math.max(Date.now(), paidActive(workspace) ? new Date(workspace.paidEndsAt).getTime() : 0)
+    if (paidActive(workspace) && workspace.billingMode !== order.mode) throw fail(409, 'Plan changed after checkout. Contact support.')
+    if (order.amount !== PLANS[order.plan]?.amount) throw fail(409, 'Price changed. Contact support for reconciliation.')
+    const grant = quote(paidActive(workspace), workspace, order.plan, PLANS, Date.now(), order.mode === 'test' && process.env.NODE_ENV !== 'production')
     workspace.plan = order.plan
     workspace.billingMode = order.mode
-    workspace.paidEndsAt = new Date(start + 30 * 86400000)
+    workspace.paidEndsAt = grant.endsAt
     order.providerPaymentId = payment.id
     order.status = 'paid'; order.paidAt = new Date(); order.accessEndsAt = workspace.paidEndsAt
     await workspace.save({ session }); await order.save({ session })

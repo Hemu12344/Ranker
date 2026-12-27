@@ -19,6 +19,7 @@ LoaderCircle,
 } from 'lucide-react'
 
 import api from '../services/api'
+import SetupSuggestions from './SetupSuggestions'
 import '../css/Onboarding.css'
 
 const steps = [
@@ -291,6 +292,7 @@ STEP 02 · BUSINESS PROFILE
 These details help RankAI understand which business
 customers are searching for.
 </p>
+<SetupSuggestions business={business} setBusiness={setBusiness} />
 
 <div className="onboarding-form-grid">
 <label className="onboarding-field full">
