@@ -1,0 +1,387 @@
+import mongoose from 'mongoose'
+import jwt from "jsonwebtoken";
+import User from "../models/user.js";
+import Workspace from "../models/workspace.js";
+
+export const createToken = (user, workspaceId) => {
+const secret = process.env.JWT_SECRET
+
+if (!secret || secret.length < 32) {
+throw new Error('JWT_SECRET must contain at least 32 characters.')
+}
+
+return jwt.sign(
+{
+userId: user._id.toString(),
+workspaceId: workspaceId.toString(),
+tokenVersion: user.tokenVersion || 0,
+},
+secret,
+{
+expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+}
+)
+}
+
+
+const safeUser = (user, workspaceRole) => ({
+id: user._id,
+name: user.name,
+email: user.email,
+platformRole: user.platformRole,
+emailVerified:Boolean(user.emailVerified),
+workspaceRole,
+});
+
+const getWorkspaceResponse = (workspace) => ({
+id: workspace._id,
+name: workspace.name,
+plan: workspace.plan,
+status: workspace.status,
+trialStartsAt: workspace.trialStartsAt,
+trialEndsAt: workspace.trialEndsAt,
+paidEndsAt: workspace.paidEndsAt,
+createdAt: workspace.createdAt,
+});
+
+export const register = async (req, res) => {
+let workspace;
+
+try {
+const { name, email, password, workspaceName } = req.body || {};
+
+if (
+typeof name !== "string" ||
+name.trim().length < 2 || name.trim().length > 100 ||
+typeof email !== "string" || email.trim().length > 254 ||
+!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+typeof password !== "string" ||
+password.length < 8 || Buffer.byteLength(password, 'utf8') > 72
+) {
+return res.status(400).json({
+success: false,
+message: "Provide a valid name, email and password of at least 8 characters.",
+});
+}
+
+if (
+workspaceName !== undefined && workspaceName !== "" &&
+(typeof workspaceName !== "string" ||
+workspaceName.trim().length < 2 ||
+workspaceName.trim().length > 100)
+) {
+return res.status(400).json({
+success: false,
+message: "Workspace name must contain 2 to 100 characters.",
+});
+}
+
+const normalizedEmail = email.trim().toLowerCase();
+
+const existingUser = await User.findOne({
+email: normalizedEmail,
+});
+
+if (existingUser) {
+return res.status(409).json({
+success: false,
+message: "An account with this email already exists.",
+});
+}
+
+let user, token
+await mongoose.connection.transaction(async session => {
+  workspace = new Workspace({name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
+  user = new User({name:name.trim(),email:normalizedEmail,password,memberships:[{workspace:workspace._id,role:'owner',status:'active'}]})
+  workspace.owner=user._id
+  token=createToken(user,workspace._id)
+  await workspace.save({session})
+  await user.save({session})
+})
+return res.status(201).json({
+success: true,
+message: "Account and workspace created successfully.",
+data: {
+token,
+user: safeUser(user, "owner"),
+workspace: getWorkspaceResponse(workspace),
+},
+});
+} catch (error) {
+
+
+if (error.code === 11000) {
+return res.status(409).json({
+success: false,
+message: "An account with this email already exists.",
+});
+}
+
+console.error("Registration error:", error);
+
+return res.status(500).json({
+success: false,
+message: "Account registration failed.",
+});
+}
+};
+
+export const login = async (req, res) => {
+try {
+const { email, password, workspaceId } = req.body || {};
+
+if (
+typeof email !== "string" ||
+typeof password !== "string" ||
+!email.trim() ||
+!password
+) {
+return res.status(400).json({
+success: false,
+message: "Email and password are required.",
+});
+}
+
+const user = await User.findOne({
+email: email.trim().toLowerCase(),
+}).select("+password");
+
+if (
+!user ||
+user.status !== "active" ||
+!(await user.comparePassword(password))
+) {
+return res.status(401).json({
+success: false,
+message: "Invalid email or password.",
+});
+}
+
+const activeMemberships = user.memberships.filter(membership => membership.status === 'active')
+const available = await Workspace.find({_id:{$in:activeMemberships.map(m=>m.workspace)},status:'active'}).select('_id').lean()
+const availableIds = new Set(available.map(w=>String(w._id)))
+const usableMemberships = activeMemberships.filter(m=>availableIds.has(String(m.workspace)))
+
+const membership = workspaceId
+? usableMemberships.find(
+(item) => item.workspace.toString() === workspaceId.toString()
+)
+: usableMemberships[0];
+
+if (!membership) {
+return res.status(403).json({
+success: false,
+message: "No active workspace access found.",
+});
+}
+
+const workspace = await Workspace.findOne({
+_id: membership.workspace,
+status: "active",
+});
+
+if (!workspace) {
+return res.status(403).json({
+success: false,
+message: "Workspace is unavailable.",
+});
+}
+
+user.lastLoginAt = new Date();
+await user.save();
+
+const token = createToken(user, workspace._id);
+
+return res.status(200).json({
+success: true,
+message: "Login successful.",
+data: {
+token,
+user: safeUser(user, membership.role),
+workspace: getWorkspaceResponse(workspace),
+},
+});
+} catch (error) {
+console.error("Login error:", error);
+
+return res.status(500).json({
+success: false,
+message: "Login failed.",
+});
+}
+};
+
+export const getMe = async (req, res) => {
+try {
+const membership = req.user.memberships.find(
+(item) =>
+item.workspace.toString() === req.workspaceId.toString() &&
+item.status === "active"
+);
+
+if (!membership) {
+return res.status(403).json({
+success: false,
+message: "Active workspace membership not found.",
+});
+}
+
+return res.status(200).json({
+success: true,
+data: {
+user: safeUser(req.user, membership.role),
+workspace: getWorkspaceResponse(req.workspace),
+},
+});
+} catch (error) {
+console.error("Get profile error:", error);
+
+return res.status(500).json({
+success: false,
+message: "Failed to retrieve account.",
+});
+}
+};
+
+
+export const updateProfile = async (req, res) => {
+try {
+const { name } = req.body || {}
+
+if (
+typeof name !== 'string' ||
+name.trim().length < 2 ||
+name.trim().length > 100
+) {
+return res.status(400).json({
+success: false,
+message: 'Name must contain 2 to 100 characters.',
+})
+}
+
+const membership = req.user.memberships.find(
+(item) =>
+item.workspace.toString() === req.workspaceId.toString() &&
+item.status === 'active'
+)
+
+if (!membership) {
+return res.status(403).json({
+success: false,
+message: 'Active workspace membership not found.',
+})
+}
+
+req.user.name = name.trim()
+
+await req.user.save()
+
+return res.status(200).json({
+success: true,
+message: 'Profile updated successfully.',
+data: {
+user: safeUser(req.user, membership.role),
+},
+})
+} catch (error) {
+console.error('Profile update error:', error)
+
+return res.status(500).json({
+success: false,
+message: 'Profile update failed.',
+})
+}
+}
+
+
+
+
+export const changePassword = async (req, res) => {
+try {
+const { currentPassword, newPassword, confirmPassword } = req.body || {}
+
+if (
+typeof currentPassword !== 'string' ||
+typeof newPassword !== 'string' ||
+typeof confirmPassword !== 'string'
+) {
+return res.status(400).json({
+success: false,
+message: 'All password fields are required.',
+})
+}
+
+if (newPassword.length < 8 || Buffer.byteLength(newPassword, 'utf8') > 72) {
+return res.status(400).json({
+success: false,
+message: 'New password must contain at least 8 characters and at most 72 UTF-8 bytes.',
+})
+}
+
+if (newPassword !== confirmPassword) {
+return res.status(400).json({
+success: false,
+message: 'New password and confirmation do not match.',
+})
+}
+
+const user = await User.findById(req.user._id).select('+password')
+
+if (!user || user.status !== 'active') {
+return res.status(404).json({
+success: false,
+message: 'User account not found.',
+})
+}
+
+const passwordMatches = await user.comparePassword(currentPassword)
+
+if (!passwordMatches) {
+return res.status(400).json({
+success: false,
+message: 'Current password is incorrect.',
+})
+}
+
+const samePassword = await user.comparePassword(newPassword)
+
+if (samePassword) {
+return res.status(400).json({
+success: false,
+message: 'New password must be different from current password.',
+})
+}
+
+user.password = newPassword
+user.tokenVersion = (user.tokenVersion || 0) + 1
+
+await user.save()
+
+return res.status(200).json({
+success: true,
+message: 'Password changed successfully. Please log in again.',
+})
+} catch (error) {
+console.error('Password change error:', error)
+
+return res.status(500).json({
+success: false,
+message: 'Password change failed.',
+})
+}
+}
+
+export const listMyWorkspaces = async (req,res) => {
+  const memberships=req.user.memberships.filter(m=>m.status==='active')
+  const workspaces=await Workspace.find({_id:{$in:memberships.map(m=>m.workspace)},status:'active'}).select('name plan status paidEndsAt trialEndsAt').lean()
+  res.json({success:true,data:workspaces.map(w=>({...w,id:w._id,role:memberships.find(m=>String(m.workspace)===String(w._id)).role}))})
+}
+export const switchWorkspace = async (req,res) => {
+  const {workspaceId}=req.body||{}
+  if(typeof workspaceId!=='string'||!mongoose.isValidObjectId(workspaceId)) return res.status(400).json({success:false,message:'Invalid workspace ID.'})
+  const membership=req.user.memberships.find(m=>String(m.workspace)===workspaceId&&m.status==='active')
+  if(!membership) return res.status(403).json({success:false,message:'No access to this workspace.'})
+  const workspace=await Workspace.findOne({_id:workspaceId,status:'active'})
+  if(!workspace) return res.status(404).json({success:false,message:'Workspace not available.'})
+  res.json({success:true,data:{token:createToken(req.user,workspace._id),user:safeUser(req.user,membership.role),workspace:getWorkspaceResponse(workspace)}})
+}

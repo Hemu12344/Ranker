@@ -1,0 +1,18 @@
+.gv-setup .gv-field-group{grid-column:1/-1;display:grid;gap:8px;min-width:0;align-content:start}
+.gv-setup .gv-inline{display:grid;gap:8px;text-align:left;min-width:0;padding:10px 12px;border:1px solid #8d83e530;border-radius:12px;background:#8d83e508}
+.gv-setup .gv-category{min-height:102px;align-content:start}
+.gv-setup .gv-inline-caption{display:flex;gap:7px;align-items:center;font-size:12px;line-height:1.4}
+.gv-setup .gv-inline-caption strong{font-weight:600}
+.gv-setup .gv-sparkle{color:#8b7af0;font-size:15px}
+.gv-setup .gv-chip-list{display:flex;align-items:center;gap:7px;flex-wrap:wrap;max-height:160px;overflow-y:auto;padding:2px}
+.gv-setup .gv-chip-list button{display:inline-flex;align-items:center;justify-content:space-between;gap:9px;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left;line-height:1.4;border:1px solid #8d83e555;border-radius:9px;padding:8px 11px;min-height:36px;background:#8d83e514;color:inherit;font:inherit;font-size:13px;cursor:pointer;transition:background .12s ease}
+.gv-setup .gv-chip-list button:hover{background:#8d83e532;border-color:#8d83e5}
+.gv-setup .gv-chip-list button:focus-visible,.gv-setup .gv-lookup a:focus-visible{outline:2px solid #9284fa;outline-offset:2px}
+.gv-setup .gv-chip-list button span{font-weight:600;font-size:16px;flex:none}
+.gv-setup .gv-inline small,.gv-setup .gv-source{font-size:11px;line-height:1.45;min-height:0;opacity:.8}
+.gv-setup .gv-source{justify-self:start;text-decoration:underline;color:inherit}
+.gv-setup .gv-draft .gv-chip-list button{width:100%;line-height:1.65}
+.gv-setup .gv-lookup{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #8d83e530;font-size:13px}
+.gv-setup .gv-lookup a{color:inherit;font-weight:600;text-decoration:underline}
+@media(max-width:640px){.gv-setup .gv-chip-list button{min-height:44px;font-size:14px}.gv-setup .gv-category{min-height:112px}.gv-setup .gv-lookup{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.gv-setup .gv-chip-list button{transition:none}}

@@ -1,0 +1,25 @@
+.gv{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.gv .gh-panel{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.gv-hero{display:flex;align-items:center;justify-content:space-between;gap:18px;background:radial-gradient(ellipse at top right,#4433a5,transparent 75%),#111933;color:white;padding:clamp(20px,4cqw,42px);border-radius:20px}
+.gv-hero h2{font-size:clamp(24px,4cqw,38px);font-weight:720;margin:10px 0}
+.gv-hero small{letter-spacing:2px;color:#b7baff}
+.gv-hero p{color:#d3d6f7;margin:0 0 22px}
+.gv-hero strong{flex:none;width:138px;height:138px;padding:10px;background:conic-gradient(#62ebce var(--angle),#ffffff23 0);border-radius:50%}
+.gv-hero strong span{display:grid;place-items:center;background:#202053;height:100%;border-radius:50%;font-size:28px}
+.gv-row,.gv button,.gv-hero a,.gv-bar{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.gv button,.gv select,.gv-hero a{max-width:100%;border:1px solid var(--edgeH);border-radius:10px;padding:9px 13px;font:inherit;font-size:14px;background:var(--paperH);color:var(--inkH);cursor:pointer}
+.gv button:disabled{opacity:.55;cursor:default}
+.gv-hero a{background:#a3f7e3;color:#15283d;font-weight:650}
+.gv-hero button{background:#ffffff12;color:white}
+.gv-bar b{min-width:78px;text-transform:capitalize}
+.gv-bar progress{flex:1;min-width:36px;height:12px;accent-color:#9681fa}
+.gv .gv-rival{width:100%;text-align:left}
+.gv-rival b{margin-right:auto}
+.gv-rival em{font-style:normal;color:var(--linkH)}
+.gv .gv-rival[aria-pressed=true],.gv .gv-rival:hover{background:#9681fa19;border-color:var(--linkH)}
+.gv details{border-top:1px solid var(--edgeH);padding-top:14px}
+.gv summary{cursor:pointer;font-weight:600}
+.gv summary span{display:block;font-size:13px;font-weight:400;color:var(--softH);margin-top:6px}
+.gv details p{white-space:pre-line;line-height:1.85;margin:14px 0}
+.gv .gh-panel a{color:var(--linkH)}
+@container(max-width:540px){.gv-hero{flex-direction:column-reverse;align-items:start}.gv-hero strong{width:84px;height:84px;padding:6px}.gv-hero strong span{font-size:20px}}

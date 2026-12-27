@@ -78,3 +78,19 @@ router.get('/portfolio',requireTool('portfolio'),async(req,res)=>{
   result(res,items)
 })
 export default router
+
+import { geoBoard } from '../services/geoBoard.js'
+import { hasTool } from '../config/entitlements.js'
+import { requireActivePlan } from '../middleware/requireEntitlement.js'
+router.get('/geo-board/:businessId',requireActivePlan,async(req,res)=>{
+  const business = await businessFor(req)
+  const deep = hasTool(req.workspace,'evidence_gap')
+  const fields = 'completedAt createdAt results.provider results.status results.prompt results.rawResponse results.geoAnalysis.mentionStatus'
+  const [scans,approved] = await Promise.all([
+    Scan.find({...scope(req),status:'completed'})
+      .select(fields+(deep?' results.model results.competitorDetails results.sources results.evidenceType':''))
+      .sort({completedAt:-1,_id:-1}).limit(20).lean(),
+    deep ? Competitor.find({...scope(req),status:'approved'}).select('name').limit(200).lean() : []
+  ])
+  result(res,geoBoard(scans,business,approved,deep))
+})

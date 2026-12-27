@@ -1,0 +1,175 @@
+import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
+import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
+import {useEffect,useState} from 'react'
+import {Link,useParams} from 'react-router-dom'
+import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
+import api from './src/services/api'
+import {place} from './growthPlan.mjs'
+import './presence.css'
+
+function initial(b){
+ return {name:b.name,location:place(b),about:(b.description||'').slice(0,700),hours:'',whatsapp:'',theme:'Ocean',
+  catalogue:[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(x=>x.slice(0,150))}
+}
+function usePage(path){
+ const [page,set]=useState(null)
+ useEffect(()=>{
+  let active=true
+  api.get(path).then(r=>{if(active)set(r.data)}).catch(()=>{if(active)set(false)})
+  return ()=>{active=false}
+ },[path])
+ return [page,set]
+}
+export default function Presence({b}){
+ const path='/presence/manage/'+b._id
+ const [page,set]=usePage(path)
+ if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
+ return <Builder {...{b,path,page,set}}/>
+}
+function Builder({b,path,page,set}){
+ const [p,update]=useState(()=>page.draft||initial(b))
+ const [list,type]=useState(()=>p.catalogue.join('\n'))
+ const [note,say]=useState(''),[busy,lock]=useState(false)
+ const [alias,rename]=useState(page.handle||'')
+ const url=location.origin+'/p/'+(page.handle||page.slug)
+ const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+ const dirty=JSON.stringify(page.draft)!==JSON.stringify(p)
+ function edit(values){update({...p,...values});say('')}
+ async function save(action){
+  if(action==='publish'&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
+  if(action==='publish'&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
+  if(action==='unpublish'&&!confirm('Hide this page and stop new enquiries?'))return
+  lock(true);say('')
+  try{
+   const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile:p})})
+   set(r.data)
+   if(action!=='unpublish'){update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
+   say(action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
+  }catch(e){say(e.response?.data?.message||'Could not save. Check your connection.')}
+  finally{lock(false)}
+ }
+ return <div className="pb">
+  <section className="gh-panel">
+   <div className="gh-between"><h2>{page.live?'Published version':'Private draft'}</h2>
+    <Link to={'/dashboard/leads?business='+b._id}>Lead CRM →</Link></div>
+   <p>Only the published version is public. Active trial or paid access is required for visitors to view it. Review all details before sharing.</p>
+   {page.live&&<div className="pb-share">
+    <Code key={url} url={url}/>
+    <div><a href={url} target="_blank" rel="noreferrer">{url} ↗</a>
+     {local&&<p>Local preview only. Generate the QR again on your deployed frontend before sharing.</p>}
+     <div className="pb-row"><button onClick={async()=>{try{await navigator.clipboard.writeText(url);say('Link copied.')}catch{say('Select the link above to copy it.')}}}>Copy link</button>
+     <button disabled={busy} onClick={()=>save('unpublish')}>Unpublish</button></div></div>
+   </div>}
+  </section>
+  {page.slug&&<SiteStats path={path}/>}
+  <div className="pb-grid">
+   <fieldset disabled={busy} className="gh-panel">
+    <h2>Choose a layout</h2>
+    <Layouts p={p} edit={edit}/>
+    <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
+    <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>
+    <h2>Page details</h2>
+    <label>Business name<input value={p.name} maxLength={200} onChange={e=>edit({name:e.target.value})}/></label>
+    <label>Public location<input value={p.location} maxLength={150} onChange={e=>edit({location:e.target.value})}/></label>
+    <label>About the business<textarea rows={4} value={p.about} maxLength={700} onChange={e=>edit({about:e.target.value})}/></label>
+    <label>Products & services · one per line ({p.catalogue.length}/20)<textarea rows={5} value={list} onChange={e=>{type(e.target.value);edit(pricedList(p,e.target.value))}}/></label>
+    <Prices p={p} edit={edit}/>
+    <label>Opening hours<input maxLength={160} value={p.hours} onChange={e=>edit({hours:e.target.value})}/></label>
+    <label>Public WhatsApp · optional<input type="tel" placeholder="+91 followed by 10 digits" value={p.whatsapp} onChange={e=>edit({whatsapp:e.target.value.replace(/[\s()-]/g,'')})}/></label>
+    <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
+    <SiteExtras {...{p,edit,lock}}/>
+    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
+    <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
+   </fieldset>
+   <div><p className="pb-preview">LIVE PREVIEW · CONTACT DISABLED</p><Site p={p}/></div>
+  </div>
+ </div>
+}
+
+export function Code({url,filename='business-qr.png'}){
+ const [image,set]=useState('')
+ useEffect(()=>{
+  let active=true
+  import('./presenceQR/index.js').then(({default:QR})=>{
+   const q=new QR(-1,0)
+   q.addData(url);q.make()
+   const size=q.getModuleCount(),c=document.createElement('canvas')
+   c.width=c.height=(size+8)*12
+   const ctx=c.getContext('2d')
+   ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle='black'
+   for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(q.isDark(y,x))ctx.fillRect((x+4)*12,(y+4)*12,12,12)
+   if(active)set(c.toDataURL())
+  }).catch(()=>{if(active)set(false)})
+  return ()=>{active=false}
+ },[url])
+ return image?<a download={filename} href={image}><img width="120" src={image} alt="Business page QR"/><Download size={15}/> Save QR</a>:<span>{image===false?'QR unavailable':'Preparing QR…'}</span>
+}
+
+export function PublicPresence(){
+ const {slug}=useParams()
+ return <Visitor key={slug} slug={slug}/>
+}
+function Visitor({slug}){
+ const [visit]=useState(visitId)
+ const [p]=usePage('/presence/public/'+encodeURIComponent(slug))
+ useEffect(()=>{
+  const old=document.title
+  if(p){
+   document.title=p.name
+   api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit}).catch(()=>{})
+  }
+  return ()=>{document.title=old}
+ },[p,slug,visit])
+ return <main className="pb-public">{p?<Site p={p} slug={slug} visit={visit}/>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+}
+function Site({p,slug,visit}){
+ const [item,choose]=useState('')
+ const cover=p.photos?.[0]
+ const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
+ return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
+  {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
+  <header>
+   {p.logo&&<img className="wb-logo" src={p.logo} alt={p.name+' logo'}/>}
+   {p.location&&<span><MapPin size={16}/>{p.location}</span>}
+   <h1>{p.name}</h1><p>{p.about}</p>
+   {p.hours&&<span><Clock size={16}/>{p.hours}</span>}
+   <div className="pb-row"><a href={slug?'#enquire':undefined}>Send enquiry ↓</a>
+    {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
+   {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
+  </header>
+  <section className="wb-catalogue"><h2>{title}</h2>
+   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>{choose(x);document.getElementById('enquire')?.scrollIntoView({behavior:'smooth'})}}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
+   {!p.catalogue.length&&<p>Add a product or service to get started.</p>}
+  </section>
+  <SocialProof p={p}/>
+  <Enquiry {...{slug,item,choose,p,visit}}/>
+ </article>
+}
+function Enquiry({slug,item,choose,p,visit}){
+ const [busy,lock]=useState(false),[error,fail]=useState(''),[done,finish]=useState(false)
+ async function submit(e){
+  e.preventDefault()
+  if(busy||!slug)return
+  const data=new FormData(e.currentTarget)
+  lock(true);fail('')
+  try{
+   await api.post('/presence/public/'+slug+'/enquiries',{
+    visit,name:data.get('name'),phone:data.get('phone').replace(/[\s()-]/g,''),
+    message:[item,data.get('message').trim()].filter(Boolean).join(' · '),consent:data.has('consent')
+   })
+   finish(true)
+  }catch(err){fail(err.response?.data?.message||'Could not confirm submission. Check your connection.')}
+  finally{lock(false)}
+ }
+ return <section id="enquire"><h2>Request a callback</h2>
+  {done?<p role="status">Thank you. Your enquiry was sent to {p.name}.</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
+   <label>Interested in<select value={item} onChange={e=>choose(e.target.value)}><option value="">General enquiry</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>
+   <label>Your name<input name="name" autoComplete="name" required maxLength={100}/></label>
+   <label>Phone with country code<input name="phone" type="tel" placeholder="+91…" required autoComplete="tel" maxLength={30}/></label>
+   <label>How can we help?<textarea name="message" rows={3} required maxLength={290}/></label>
+   <label className="pb-consent"><input type="checkbox" name="consent" required/> I agree to share my details with {p.name} so they can contact me about this enquiry.</label>
+   {error&&<p role="alert">{error}</p>}
+   <button type="submit">{busy?'Sending…':'Send request'}</button>
+  </fieldset></form>}
+ </section>
+}

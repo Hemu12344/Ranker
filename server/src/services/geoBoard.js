@@ -1,0 +1,41 @@
+const norm = s => String(s || '').normalize('NFKC').toLowerCase()
+  .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
+function host(url) {
+  try {
+    const u = new URL(url)
+    if (/^https?:$/.test(u.protocol) && !u.username && !u.password)
+      return u.hostname.replace(/^www\./,'')
+  } catch { return null }
+}
+export function geoBoard(scans,business,approved,deep) {
+  const own = new Set([business.name,...(business.aliases || [])].map(norm).filter(Boolean))
+  const rivals = new Map(approved.map(c=>[norm(c.name),c.name]).filter(([key])=>key && !own.has(key)))
+  const site = host(business.website)
+  const rows = [], providers = new Map()
+  const excluded = {invalid:0,branded:0,uncertain:0}
+  for (const scan of scans) for (const r of scan.results || []) {
+    const prompt = norm(r.prompt)
+    if (!['openai','gemini'].includes(r.provider) || r.status!=='completed' || !r.rawResponse?.trim() || !prompt) {
+      excluded.invalid++; continue
+    }
+    if ([...own].some(name=>(' '+prompt+' ').includes(' '+name+' '))) {
+      excluded.branded++; continue
+    }
+    const status = r.geoAnalysis?.mentionStatus
+    if (!['mentioned','not_mentioned'].includes(status)) { excluded.uncertain++; continue }
+    const hit = status==='mentioned'
+    const bucket = providers.get(r.provider) || {provider:r.provider,total:0,hits:0}
+    bucket.total++
+    if (hit) bucket.hits++
+    providers.set(r.provider,bucket)
+    if (!deep) continue
+    const names = (r.competitorDetails || []).filter(c=>c.verified===true)
+      .map(c=>rivals.get(norm(c.name))).filter(Boolean)
+    const domains = [...new Set((r.evidenceType==='search_grounded'?r.sources || []:[])
+      .map(s=>host(s?.url)).filter(Boolean))]
+    rows.push({scan:scan._id,date:scan.completedAt || scan.createdAt,provider:r.provider,
+      model:r.model,prompt:r.prompt,hit,names:[...new Set(names)],domains,
+      cited:!!site && domains.some(d=>d===site || d.endsWith('.'+site))})
+  }
+  return {scans:scans.length,excluded,providers:[...providers.values()],deep,rows,approved:rivals.size}
+}

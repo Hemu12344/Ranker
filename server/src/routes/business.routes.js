@@ -9,9 +9,12 @@ getBusinesses,
 updateBusiness,
 } from '../controllers/business.controller.js'
 
+import { suggest } from '../services/setupAI.js'
+
 const router = Router()
 
 router.use(requireAuth)
+router.post('/setup-suggestions', requireActivePlan, requireWorkspaceRole('owner', 'admin', 'agency_manager'), suggest)
 
 router.post(
 '/',

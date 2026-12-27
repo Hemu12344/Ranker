@@ -1,0 +1,14 @@
+.gvstudio.seolab{display:grid;gap:15px;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.seolab button[aria-pressed=true]{border-color:#947bf9;background:#9578ff22}
+.seolab article{padding:14px 0;border-top:1px solid var(--gvline)}
+.seolab article div{margin-top:8px}
+.seolab .seosummary{padding:20px;border-radius:14px;background:linear-gradient(105deg,#937bff28,#5ed4cc12)}
+.seosummary strong{font-size:23px}
+.seolab summary{cursor:pointer}
+.seolab pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.seolab .seopair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}
+.seopair label{margin:8px 0}
+.seopair section{border:1px solid var(--gvline);border-radius:14px;padding:20px;background:white;color:#42474d;font-size:14px;line-height:1.6}
+.seopair section small{color:#35383d}
+.seopair section h3{font-size:20px;color:#1a0dab;margin:6px 0}
+@container(max-width:650px){.seolab .seopair{grid-template-columns:100%}}

@@ -19,8 +19,10 @@ LoaderCircle,
 } from 'lucide-react'
 
 import api from '../services/api'
+import {DraftPanel,useDrafts,splitItems} from './SmartProfile'
 import SetupSuggestions from './SetupSuggestions'
 import '../css/Onboarding.css'
+import './setupLayout.css'
 
 const steps = [
 'Welcome',
@@ -41,13 +43,19 @@ const [business, setBusiness] = useState({
 name: '',
 category: '',
 website: '',
+country: '',
+state: '',
+presence: '',
 city: '',
 area: '',
 description: '',
+products: '',
+targetAudience: '',
 services: '',
 keywords: '',
 })
 
+const ai=useDrafts(business)
 const [providers, setProviders] = useState(defaultProviders)
 
 const updateBusiness = (event) => {
@@ -78,10 +86,11 @@ if (step === 1) {
 if (
 !business.name.trim() ||
 !business.category.trim() ||
+!business.country.trim() ||
 !business.city.trim()
 ) {
 setError(
-'Business name, category and city are required.',
+'Business name, category, country and district / city are required.',
 )
 return
 }
@@ -108,10 +117,11 @@ setError('')
 if (
 !business.name.trim() ||
 !business.category.trim() ||
+!business.country.trim() ||
 !business.city.trim()
 ) {
 setError(
-'Business name, category and city are required.',
+'Business name, category, country and district / city are required.',
 )
 setStep(1)
 return
@@ -123,11 +133,7 @@ setStep(3)
 return
 }
 
-const toArray = (value) =>
-value
-.split(',')
-.map((item) => item.trim())
-.filter(Boolean)
+const toArray = splitItems
 
 setSaving(true)
 
@@ -140,8 +146,11 @@ city: business.city.trim(),
 area: business.area.trim(),
 description: business.description.trim(),
 services: toArray(business.services),
+products: toArray(business.products),
+targetAudience: business.targetAudience.trim(),
 keywords: toArray(business.keywords),
-country: 'India',
+country: business.country.trim(),
+state: business.state.trim(),
 })
 
 if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
@@ -173,7 +182,7 @@ navigate('/dashboard', { replace: true })
 const progress = ((step + 1) / steps.length) * 100
 
 return (
-<main className="onboarding-page">
+<main className="onboarding-page gv-setup">
 <div className="onboarding-ambient onboarding-ambient-one" />
 <div className="onboarding-ambient onboarding-ambient-two" />
 
@@ -283,16 +292,15 @@ Turn insights into actionable improvements.
 </div>
 
 <div className="onboarding-eyebrow">
-STEP 02 · BUSINESS PROFILE
+BUSINESS PROFILE
 </div>
 
 <h1>Tell us about your business.</h1>
 
 <p className="onboarding-description">
-These details help RankAI understand which business
-customers are searching for.
+Enter the name and location your customers know.
 </p>
-<SetupSuggestions business={business} setBusiness={setBusiness} />
+
 
 <div className="onboarding-form-grid">
 <label className="onboarding-field full">
@@ -306,19 +314,22 @@ required
 />
 </label>
 
-<label className="onboarding-field">
+<div className="gv-field-group">
+<label className="onboarding-field full">
 <span>Business category *</span>
 <input
 name="category"
 value={business.category}
 onChange={updateBusiness}
-placeholder="e.g. Healthcare, Fitness"
+placeholder="Enter your business category"
 required
 />
 </label>
+<DraftPanel field="category" business={business} setBusiness={setBusiness} ai={ai} />
+</div>
 
-<label className="onboarding-field">
-<span>Website</span>
+<label className="onboarding-field full">
+<span>Website (optional)</span>
 <input
 name="website"
 value={business.website}
@@ -327,27 +338,11 @@ placeholder="https://example.com"
 />
 </label>
 
-<label className="onboarding-field">
-<span>City *</span>
-<input
-name="city"
-value={business.city}
-onChange={updateBusiness}
-placeholder="Enter city"
-required
-/>
-</label>
+<SetupSuggestions business={business} setBusiness={setBusiness} />
+{business.name.trim()&&business.city.trim()&&<div className="gv-lookup"><span>Already online? Check your business name and location.</span><a target="_blank" rel="noreferrer" href={'https://www.google.com/search?q='+encodeURIComponent([business.name,business.city,business.state,business.country].filter(Boolean).join(' '))}>Search on Google ↗</a></div>}
 
-<label className="onboarding-field">
-<span>Area / locality</span>
-<input
-name="area"
-value={business.area}
-onChange={updateBusiness}
-placeholder="Enter locality"
-/>
-</label>
 
+<div className="gv-field-group">
 <label className="onboarding-field full">
 <span>Business description</span>
 <textarea
@@ -358,6 +353,8 @@ placeholder="Describe your business and what makes it useful to customers..."
 rows={3}
 />
 </label>
+<DraftPanel field="description" business={business} setBusiness={setBusiness} ai={ai} />
+</div>
 </div>
 </div>
 )}
@@ -380,6 +377,22 @@ assistants when searching for your services.
 </p>
 
 <div className="onboarding-form-grid single">
+
+<div className="gv-field-group">
+<label className="onboarding-field full">
+<span>Products (optional)</span>
+<textarea name="products" value={business.products} onChange={updateBusiness} rows={2} placeholder="Separate products with commas" />
+</label>
+<DraftPanel field="products" business={business} setBusiness={setBusiness} ai={ai} />
+</div>
+<div className="gv-field-group">
+<label className="onboarding-field full">
+<span>Target audience (optional)</span>
+<input name="targetAudience" value={business.targetAudience} onChange={updateBusiness} placeholder="Who do you serve?" />
+</label>
+<DraftPanel field="targetAudience" business={business} setBusiness={setBusiness} ai={ai} />
+</div>
+<div className="gv-field-group">
 <label className="onboarding-field full">
 <span>Services offered</span>
 <textarea
@@ -389,11 +402,12 @@ onChange={updateBusiness}
 placeholder="Enter services separated by commas"
 rows={4}
 />
-<small>
-Example: Consultation, Home delivery, Online booking
-</small>
-</label>
 
+</label>
+<DraftPanel field="services" business={business} setBusiness={setBusiness} ai={ai} />
+</div>
+
+<div className="gv-field-group">
 <label className="onboarding-field full">
 <span>Target keywords</span>
 <textarea
@@ -403,10 +417,10 @@ onChange={updateBusiness}
 placeholder="Enter keywords separated by commas"
 rows={4}
 />
-<small>
-Example: Best service, affordable service, nearby service
-</small>
+
 </label>
+<DraftPanel field="keywords" business={business} setBusiness={setBusiness} ai={ai} />
+</div>
 </div>
 
 <div className="onboarding-tip">
@@ -526,7 +540,7 @@ Your business profile will be saved to your workspace.
 <MapPin size={17} />
 <span>Location</span>
 <strong>
-{[business.area, business.city]
+{[business.area, business.city, business.state, business.country]
 .filter(Boolean)
 .join(', ') || 'Not entered'}
 </strong>
@@ -603,6 +617,7 @@ disabled={
 (step === 1 &&
 (!business.name.trim() ||
 !business.category.trim() ||
+!business.country.trim() ||
 !business.city.trim())) ||
 (step === 3 && providers.length === 0) ||
 saving

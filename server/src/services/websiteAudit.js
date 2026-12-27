@@ -84,20 +84,36 @@ export function inspectHTML(html, headers = {}, url = '') {
   const canonical = attr(links.find(x=>attr(x,'rel').toLowerCase().split(/\s+/).includes('canonical'))||'', 'href').slice(0, 500)
   const h1 = [...markup.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/gi)].map(m=>text(m[1])).slice(0, 20)
   const language = attr(markup.match(/<html\b[^>]*>/i)?.[0]||'', 'lang')
-  const robots = [value('robots'), value('googlebot'), headers['x-robots-tag'] || ''].join(', ')
+  const robots = [...meta.filter(tag=>['robots','googlebot'].includes(attr(tag,'name').toLowerCase())).map(tag=>attr(tag,'content')),headers['x-robots-tag']].filter(Boolean).join(', ')
+  const images=[...markup.matchAll(/<img\b[^>]*>/gi)].map(x=>x[0])
+  const missing=images.filter(t=>! /\salt\s*=/i.test(t)).length
+  const social=key=>meta.some(t=>attr(t,'property').toLowerCase()===key&&attr(t,'content').trim())
+  const titles=markup.match(/<title\b[^>]*>/gi)||[]
+  const heads=meta.filter(t=>attr(t,'name').toLowerCase()==='description')
+  const canonicals=links.filter(t=>attr(t,'rel').toLowerCase().split(/\s+/).includes('canonical'))
+  let validCanonical=false
+  try{validCanonical=!!canonical.trim()&&['http:','https:'].includes(new URL(canonical,url||undefined).protocol)}catch{/* invalid */}
+  const internal=[...markup.matchAll(/<a\b[^>]*>/gi)].some(([tag])=>{
+   const href=attr(tag,'href').trim()
+   try{const dest=new URL(href,url),base=new URL(url);return dest.origin===base.origin&&dest.pathname!==base.pathname}catch{return false}
+  })
   const jsonLd = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].filter(x=>attr(x[1],'type').toLowerCase()==='application/ld+json')
   let validJsonLd = 0
   for (const block of jsonLd) { try { JSON.parse(block[2]); validJsonLd++ } catch { /* invalid JSON */ } }
   const check = (key, title, passed, observation, action) => ({ key, title, status: passed ? 'passed' : 'needs_attention', observation, action })
   return [
     check('https','HTTPS', url.startsWith('https:'), url.startsWith('https:')?'Final URL uses HTTPS':'Final URL uses HTTP', 'Serve the website securely over HTTPS.'),
-    check('title','Page title', !!title, title||'No title detected', 'Add a descriptive page title.'),
-    check('description','Meta description', !!description, description||'No description detected','Write a factual, relevant description.'),
+    check('title','Page title', !!title&&titles.length===1, titles.length>1?titles.length+' title tags':title||'No title detected', 'Add a descriptive page title.'),
+    check('description','Meta description', !!description&&heads.length===1, heads.length>1?heads.length+' description tags':description||'No description detected','Write a factual, relevant description.'),
     check('h1','Main heading', h1.length===1 && !!h1[0], h1.length ? h1.join(' | ') : 'No H1 detected','Use a clear main heading. Review multiple headings for clarity.'),
-    check('canonical','Canonical hint', !!canonical, canonical||'No canonical hint detected','Review canonical URL if duplicate URLs exist.'),
+    check('canonical','Canonical hint', validCanonical&&canonicals.length===1, canonicals.length>1?canonicals.length+' canonical hints':canonical||'No canonical hint detected','Review canonical URL if duplicate URLs exist.'),
     check('viewport','Mobile viewport', !!value('viewport'), text(value('viewport'))||'No viewport meta detected','Check responsive viewport settings.'),
     check('language','Page language', !!language, language||'No lang attribute detected','Declare the primary document language.'),
-    check('index','Noindex directive', !/\bnoindex\b/i.test(robots), text(robots)||'No explicit noindex found','If this page should be discoverable, review indexing directives.'),
+    check('index','Noindex directive', !/\b(noindex|none)\b/i.test(robots), text(robots)||'No explicit noindex found','If this page should be discoverable, review indexing directives.'),
+    ...(images.length?[check('image_alt','Image alternatives',missing===0,missing+' of '+images.length+' images without an alt attribute','Describe informative images. Use an empty alt attribute for decorative images.')]:[]),
+    check('internal','Internal navigation',internal,internal?'Link to another path found':'No other same-origin page linked in static HTML','Link to a relevant service or contact page if one exists.'),
+    check('og_title','Social share title',social('og:title'),social('og:title')?'og:title present':'No og:title found','Set a clear Open Graph title for shared links.'),
+    check('og_image','Social share image',social('og:image'),social('og:image')?'og:image present':'No og:image found','Choose a public image you have permission to share.'),
     check('schema','JSON-LD syntax', jsonLd.length>0 && validJsonLd===jsonLd.length, validJsonLd+' parseable blocks / '+jsonLd.length+' detected','Consider relevant structured data. Syntax alone does not establish rich-result eligibility.'),
   ]
 }

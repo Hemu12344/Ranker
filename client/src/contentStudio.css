@@ -1,0 +1,22 @@
+.ct,.ct fieldset,.ct-editor,.ct-pair,.ct-calendar,.ct-grid,.ct label{display:grid;gap:14px;min-width:0;align-content:start}
+.ct fieldset{grid-template-columns:1fr 1.05fr;align-items:start;padding:0;border:0;margin:0}
+.ct small{color:var(--linkH);font-weight:700;letter-spacing:1.5px}
+.ct .ct-row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.ct .ct-row label{flex:1;min-width:110px}
+.ct label{font-size:13px;color:var(--softH);gap:5px}
+.ct button,.ct input,.ct select,.ct textarea{min-width:0;border:1px solid var(--edgeH);border-radius:10px;font:inherit;font-size:14px;color:var(--inkH);background:var(--paperH);padding:10px}
+.ct button{display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+.ct button:disabled{opacity:.48;cursor:default}
+.ct textarea{resize:vertical;line-height:1.55;background:#9787ff0c}
+.ct-pair{grid-template-columns:1fr 1fr}
+.ct .ct-save{background:#6750d9;color:#fff;font-weight:650}
+.ct-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ct-grid button{flex-direction:column;padding:9px 0;font-size:12px}
+.ct-grid button span:last-child{color:var(--softH);font-size:11px}
+.ct-grid button[aria-pressed=true],.ct button:enabled:hover{border-color:var(--linkH);box-shadow:inset 0 0 0 1px var(--linkH)}
+.ct-grid button[aria-pressed=true]{background:#9285ff23}
+.ct-grid b{background:#dcedff;color:#23478b;border-radius:6px;padding:3px 5px;font-size:11px}
+.ct-grid b[data-n="1"]{background:#ffe0fd;color:#82245f}
+.ct-grid b[data-n="2"]{background:#c9fae4;color:#095744}
+@container(max-width:865px){.ct fieldset{grid-template-columns:100%}.ct-grid{max-height:185px;overflow-y:auto;padding:2px}}
+@container(max-width:390px){.ct-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.ct-pair{grid-template-columns:100%}}

@@ -1,0 +1,131 @@
+import {recordVisit,totals} from './siteStats.js'
+import {Router} from 'express'
+import {randomBytes} from 'node:crypto'
+import {rateLimit} from 'express-rate-limit'
+import mongoose from 'mongoose'
+import {z} from 'zod'
+import auth from '../middleware/requireAuth.js'
+import roles from '../middleware/requireWorkspaceRole.js'
+import Business from '../models/Business.js'
+import Workspace from '../models/workspace.js'
+import {getPlanStatus} from '../config/entitlements.js'
+import {Lead} from './leads.js'
+
+const schema=new mongoose.Schema({
+ workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
+ businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
+ handle:{type:String,unique:true,sparse:true},
+ slug:{type:String,unique:true,required:true},
+ draft:mongoose.Schema.Types.Mixed,live:mongoose.Schema.Types.Mixed,revision:Number
+},{timestamps:true})
+schema.index({workspaceId:1,businessId:1},{unique:true})
+export const Presence=mongoose.model('Presence',schema)
+const phone=z.string().trim().regex(/^\+[1-9]\d{6,14}$/)
+const line=n=>z.string().trim().max(n)
+const handle=z.string().min(3).max(48).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).refine(v=>!/^[a-f0-9]{24}$/.test(v))
+const visit=z.string().regex(/^[a-f0-9]{32}$/)
+const photo=z.string().max(215000).refine(value=>{
+ if(!value.startsWith('data:image/jpeg;base64,/9j/'))return false
+ const content=value.slice(23)
+ const bytes=Buffer.from(content,'base64')
+ return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
+})
+const profile=z.object({
+ layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
+ logo:z.union([photo,z.literal('')]).optional(),
+ photos:z.array(z.object({src:photo,alt:line(90)}).strict()).max(5).optional(),
+ prices:z.array(line(40)).max(20).optional(),map:line(200).optional(),
+ reviews:z.array(z.object({author:line(60),quote:line(300)}).strict()).max(3).optional(),
+ name:line(200).min(1),location:line(150),about:line(700),hours:line(160),
+ whatsapp:z.union([phone,z.literal('')]),theme:z.enum(['Ocean','Plum','Forest']),
+ catalogue:z.array(line(150).min(1)).max(20)
+}).strict()
+const request=z.object({
+ visit:visit.optional(),name:line(100).min(1),phone,message:line(450).min(1),consent:z.literal(true)
+}).strict()
+const edit=z.object({
+ handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:profile.optional()
+}).strict()
+const router=Router()
+router.use((req,res,next)=>{res.set('Cache-Control','no-store');next()})
+async function visible(req,res,next){
+ const {slug}=req.params
+ const missing=()=>res.status(404).json({message:'This page is unavailable.'})
+ const original=/^[a-f0-9]{24}$/.test(slug)
+ if(!original&&!handle.safeParse(slug).success)return missing()
+ const page=await Presence.findOne(original?{slug}:{handle:slug},{draft:0}).lean()
+ if(!page?.live)return missing()
+ const {workspaceId,businessId}=page
+ const [workspace,business]=await Promise.all([
+  Workspace.findOne({_id:workspaceId}).lean(),
+  Business.exists({_id:businessId,workspaceId,isActive:true})
+ ])
+ if(!business||!getPlanStatus(workspace).allowed)return missing()
+ req.listing=page
+ next()
+}
+router.get('/public/:slug',visible,(req,res)=>res.json(profile.parse(req.listing.live)))
+router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
+ const parsed=z.object({visit}).strict().safeParse(req.body)
+ if(!parsed.success)return res.sendStatus(400)
+ await recordVisit(req.listing,parsed.data.visit)
+ res.sendStatus(204)
+})
+const limit=rateLimit({windowMs:15*60000,limit:6,standardHeaders:'draft-7',legacyHeaders:false,
+ message:{message:'Too many requests. Please try again later.'}})
+router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
+ const parsed=request.safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Include your name, international phone, message and consent.'})
+ const {name,phone,message}=parsed.data
+ const {workspaceId,businessId,slug}=req.listing
+ await Lead.create({workspaceId,businessId,name,phone,stage:'New',source:'Website',
+  notes:'Profile enquiry · /p/'+slug+' · Contact requested\n'+message,
+  nextDate:'',campaign:'',label:''})
+ if(parsed.data.visit)await recordVisit(req.listing,parsed.data.visit,true).catch(()=>console.warn('Site conversion tracking unavailable'))
+ res.status(201).json({received:true})
+})
+router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
+ const {workspaceId}=req,businessId=req.params.id
+ if(!mongoose.isObjectIdOrHexString(businessId)||!await Business.exists({_id:businessId,workspaceId,isActive:true}))
+  return res.status(404).json({message:'Active business unavailable.'})
+ req.pageScope={workspaceId,businessId}
+ next()
+})
+router.get('/manage/:id/stats',async(req,res)=>{
+ const days=Number(req.query.days)
+ if(![7,30].includes(days))return res.sendStatus(400)
+ res.json(await totals(req.pageScope,days))
+})
+const view=p=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0})
+router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(req.pageScope).lean())))
+router.put('/manage/:id',async(req,res)=>{
+ const parsed=edit.safeParse(req.body)
+ const invalid=()=>res.status(400).json({message:'Check the page fields and international WhatsApp number.'})
+ if(!parsed.success)return invalid()
+ const {action,revision,profile:p}=parsed.data
+ if(action==='unpublish'){
+  if(!revision)return invalid()
+ }else{
+  if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
+  if(!p)return invalid()
+  if(action==='publish'&&(!p.about||!p.catalogue.length))return res.status(400).json({message:'Add a description and at least one product or service.'})
+ }
+ if(action==='publish'&&p.reviews?.some(x=>!x.author||!x.quote))return res.status(400).json({message:'Complete or remove each testimonial.'})
+ const alias=action==='publish'?parsed.data.handle:undefined
+ const values=action==='unpublish'?{live:null}:action==='publish'?{draft:p,live:p}:{draft:p}
+ if(alias)values.handle=alias
+ const handleGuard=alias?{$or:[{handle:{$exists:false}},{handle:alias}]}:{}
+ try{
+  if(!revision){
+   const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
+   return res.status(201).json(view(page))
+  }
+  const page=await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after'})
+  if(page)return res.json(view(page))
+ }catch(e){
+  if(e.code!==11000)throw e
+  if(e.keyPattern?.handle)return res.status(409).json({message:'That web address is taken. Try another.'})
+ }
+ res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
+})
+export default router

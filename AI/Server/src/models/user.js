@@ -1,0 +1,114 @@
+import mongoose from 'mongoose'
+import bcrypt from 'bcryptjs'
+
+const membershipSchema = new mongoose.Schema(
+{
+workspace: {
+type: mongoose.Schema.Types.ObjectId,
+ref: 'Workspace',
+required: true,
+},
+
+role: {
+type: String,
+enum: [
+'owner',
+'admin',
+'member',
+'agency_manager',
+'client_viewer',
+],
+required: true,
+default: 'member',
+},
+
+status: {
+type: String,
+enum: ['active', 'invited', 'suspended'],
+default: 'active',
+},
+},
+{ _id: false }
+)
+
+const userSchema = new mongoose.Schema(
+{
+name: {
+type: String,
+required: true,
+trim: true,
+minlength: 2,
+maxlength: 100,
+},
+
+email: {
+  type: String,
+  required: true,
+  lowercase: true,
+  trim: true,
+  maxlength: 254,
+},
+
+
+password: {
+type: String,
+required: true,
+minlength: 8,
+select: false,
+},
+
+platformRole: {
+type: String,
+enum: ['user', 'super_admin'],
+default: 'user',
+},
+
+tokenVersion:{
+    type:Number,
+    default:0,
+    min:0,
+},
+memberships: {
+type: [membershipSchema],
+default: [],
+},
+
+status: {
+type: String,
+enum: ['active', 'suspended'],
+default: 'active',
+index: true,
+},
+
+otp:{type:new mongoose.Schema({id:String,digest:String,tries:Number,sent:Date,until:Date},{_id:false}),select:false},
+emailVerified: {
+type: Boolean,
+default: false,
+},
+
+lastLoginAt: {
+type: Date,
+default: null,
+},
+},
+{
+timestamps: true,
+}
+)
+
+userSchema.pre('save', async function () {
+if (!this.isModified('password')) return
+
+this.password = await bcrypt.hash(this.password, 12)
+})
+
+userSchema.methods.comparePassword = async function (candidatePassword) {
+return bcrypt.compare(candidatePassword, this.password)
+}
+
+userSchema.index({ 'memberships.workspace': 1 })
+userSchema.index({ email: 1 }, { unique: true })
+
+const User = mongoose.model('User', userSchema)
+
+export default User

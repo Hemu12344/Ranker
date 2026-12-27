@@ -1,3 +1,8 @@
+import reputation from './routes/reputation.js'
+import presenceAuth from './middleware/requireAuth.js'
+import presenceRoles from './middleware/requireWorkspaceRole.js'
+import presence from './routes/presence.js'
+import campaigns from './routes/campaigns.js'
 import searchRouter from './routes/search.js'
 import accountLinks from './routes/accountLinks.js'
 import {control,guard} from './routes/control.js'
@@ -45,6 +50,8 @@ app.use('/api/auth/login', authLimiter)
 app.use('/api/auth/register', authLimiter)
 app.use('/api/workspaces/invitations/register', authLimiter)
 app.use('/api/workspaces/invitations/accept-login', authLimiter)
+// Only authenticated page editors can submit compressed media.
+app.put('/api/presence/manage/:id',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'1500kb'}))
 app.use(express.json({ limit: '20kb' }))
 
 app.use('/api',guard,control)
@@ -55,6 +62,9 @@ app.use('/api/tools', toolsRoutes)
 app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/businesses', businessRoutes)
+app.use('/api/campaigns', campaigns)
+app.use('/api/presence', presence)
+app.use('/api/reputation', reputation)
 app.use('/api/scans', scanRoutes)
 app.use('/api/prompts', promptRoutes)
 app.use('/api/evidence',evidenceRoutes)

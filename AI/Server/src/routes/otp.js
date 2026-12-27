@@ -1,0 +1,36 @@
+import {createHmac,randomInt,randomUUID} from 'node:crypto'
+import User from '../models/user.js'
+import {getTransporter} from '../utils/emailService.js'
+import {createToken} from '../controllers/auth.controller.js'
+
+export function digest(user,id,code){
+ return createHmac('sha256',process.env.JWT_SECRET)
+ .update(JSON.stringify(['email',String(user._id),user.email,user.tokenVersion||0,id,code])).digest('hex')
+}
+const identity=user=>({_id:user._id,status:'active',email:user.email,emailVerified:{$ne:true},tokenVersion:user.tokenVersion||{$in:[0,null]}})
+export async function sendCode(req,res){
+ const user=req.user
+ if(user.emailVerified)return res.status(409).json({message:'Already verified. Reload your session.'})
+ const now=Date.now(),id=randomUUID(),code=String(randomInt(1000000)).padStart(6,'0')
+ const changed=await User.updateOne({...identity(user),$or:[{'otp.sent':{$exists:false}},{'otp.sent':{$lte:new Date(now-60000)}}]},
+ {$set:{otp:{id,digest:digest(user,id,code),sent:new Date(now),until:new Date(now+600000),tries:0}}})
+ if(!changed.modifiedCount)return res.status(429).json({message:'Use the latest email or wait one minute before resending.'})
+ try{
+  await getTransporter().sendMail({from:process.env.MAIL_FROM,to:{address:user.email,name:''},subject:'Verify your RankAI email',text:'Your RankAI verification code is '+code+'. It expires in 10 minutes. Do not share it. If you did not request this, ignore this email.'})
+ }catch{
+  await User.updateOne({_id:user._id,'otp.id':id},{$unset:{otp:1}})
+  return res.status(503).json({message:'Email could not be sent. Check sender settings or try again.'})
+ }
+ res.json({message:'Code sent. Check your inbox and spam folder.'})
+}
+export async function checkCode(req,res){
+ const code=req.body?.code,user=req.user
+ if(typeof code!=='string'||!/^\d{6}$/.test(code))return res.status(400).json({message:'Enter six digits.'})
+ const challenge=await User.findOneAndUpdate({...identity(user),'otp.tries':{$lt:5},'otp.until':{$gt:new Date()}},{$inc:{'otp.tries':1}},{returnDocument:'after'}).select('+otp')
+ if(challenge){
+  const updated=await User.findOneAndUpdate({...identity(user),'otp.id':challenge.otp.id,'otp.until':{$gt:new Date()},'otp.digest':digest(user,challenge.otp.id,code)},
+   {$set:{emailVerified:true},$unset:{otp:1},$inc:{tokenVersion:1}},{returnDocument:'after'})
+  if(updated)return res.json({token:createToken(updated,req.workspaceId),message:'Email verified.'})
+ }
+ res.status(400).json({message:'Invalid or expired code. After five attempts, request another code.'})
+}

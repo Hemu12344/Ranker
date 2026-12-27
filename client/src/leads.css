@@ -1,0 +1,14 @@
+.gvstudio.crm{display:grid;gap:16px;overflow-wrap:anywhere}
+.crmstats,.crm fieldset,.crm article{display:grid;gap:12px;min-width:0;align-items:center}
+.crmstats{grid-template-columns:repeat(4,minmax(0,1fr))}
+.crmstats>div,.crm fieldset{padding:17px;background:#8985fe0d;border:1px solid var(--gvline);border-radius:14px}
+.crmstats strong{display:block;font-size:26px;margin-top:6px}
+.crmstats>div{height:100%}
+.crm fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+.crm .wide{grid-column:1/-1}
+.crm article{border-top:1px solid var(--gvline);padding-top:15px;grid-template-columns:1.5fr 1fr auto}
+.crm article b{font-size:13px}
+.crm .gvrow input[type=search]{flex:1;min-width:140px}
+.crm .due{color:#f09842;font-weight:bold}
+.crm form{min-width:0}
+@container(max-width:700px){.crmstats{grid-template-columns:repeat(2,minmax(0,1fr))}.crm article,.crm fieldset{grid-template-columns:100%}.crmstats>div{padding:10px}}

@@ -1,3 +1,8 @@
+import {Star} from 'lucide-react'
+import {PublicFeedback} from './Reputation'
+import {PublicPresence} from './Presence'
+const Leads=lazy(()=>import('./Leads'))
+import Home from './Home'
 import { scheduleEffect } from './scheduleEffect.js'
 import Verify from './Verify'
 import './upgrade.css'
@@ -20,7 +25,6 @@ useNavigate,
 } from 'react-router-dom'
 
 import {
-Activity,
 ArrowUpRight,
 BrainCircuit,
 Building2,
@@ -39,7 +43,6 @@ Menu,
 X,
 Globe2,
 ScanSearch,
-Bot,
 RefreshCw,
 LogOut,
 BarChart3,
@@ -99,15 +102,19 @@ Rank<span className="text-violet-400">AI</span>
 // DASHBOARD NAVIGATION
 
 const navItems = [
+{label:'Overview',path:'/dashboard',icon:LayoutDashboard},
+{label:'Growth Centre',path:'/dashboard/growth',icon:Gauge},
+{label:'Marketing Studio',path:'/dashboard/marketing',icon:Sparkles},
+{label:'Content Studio',path:'/dashboard/content',icon:Sparkles},
+{label:'Presence Builder',path:'/dashboard/presence',icon:Globe2},
+{label:'Reputation',path:'/dashboard/reputation',icon:Star},
+{label:'Lead CRM',path:'/dashboard/leads',icon:Users},
+{label:'SEO Intelligence',path:'/dashboard/seo',icon:ScanSearch},
+{label:"GEO Intelligence",path:"/dashboard/geo",icon:BrainCircuit},
 {label:'Search rankings',path:'/dashboard/search',icon:Globe2},
 {label:'Owner dashboard',path:'/dashboard/platform',icon:Settings},
 {label:'Research workspace',path:'/dashboard/intelligence',icon:ScanSearch},
 {label:'Growth tools',path:'/dashboard/tools',icon:Sparkles},
-{
-label: 'Overview',
-path: '/dashboard',
-icon: LayoutDashboard,
-},
 {
 label: 'Businesses',
 path: '/dashboard/businesses',
@@ -211,7 +218,8 @@ aria-label="Close menu"
  if(path==='/dashboard/platform')return user?.platformRole==='super_admin'
  if(content.pages[path.split('/')[2]]?.hidden && user?.platformRole!=='super_admin')return false
  if(user?.workspaceRole==='client_viewer')return ['/dashboard','/dashboard/reports','/dashboard/analytics','/dashboard/settings','/dashboard/workspace'].includes(path)
- if(path==='/dashboard/team')return ['owner','admin'].includes(user?.workspaceRole)
+ if(['/dashboard/leads','/dashboard/growth','/dashboard/marketing','/dashboard/content'].includes(path))return ['owner','admin','agency_manager'].includes(user?.workspaceRole)
+ if(path==='/dashboard/reputation'||path==='/dashboard/team'||path==='/dashboard/presence')return ['owner','admin'].includes(user?.workspaceRole)
  return true
 }).map(({ label, path, icon: Icon }) => (
 <Link
@@ -277,6 +285,8 @@ className="text-slate-400 transition hover:text-red-400"
 // DASHBOARD LAYOUT
 
 function DashboardLayout() {
+const [businessId,selectBusiness]=useState('')
+const [drafts]=useState(()=>new Map())
 const [mobileOpen, setMobileOpen] = useState(false)
 const location = useLocation()
 const { user, workspace } = useAuth()
@@ -330,7 +340,7 @@ title={user?.name || user?.email || 'Account'}
 
 <div className="page-content">
 {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-{blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet />}
+{blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts}} />}
 </div>
 </main>
 </div>
@@ -350,23 +360,6 @@ return (
 
 {action}
 </div>
-)
-}
-
-function MetricCard({ icon: Icon, label, value, note, tone }) {
-return (
-<article className="metric-card">
-<div className="metric-top">
-<span>{label}</span>
-
-<div className={`metric-icon ${tone}`}>
-<Icon size={19} />
-</div>
-</div>
-
-<div className="metric-value">{value}</div>
-<div className="metric-note">{note}</div>
-</article>
 )
 }
 
@@ -424,186 +417,6 @@ return (
 }
 
 // OVERVIEW PAGE
-
-function Overview() {
-const { user, workspace } = useAuth()
-
-const [businesses, setBusinesses] = useState([])
-const [loading, setLoading] = useState(true)
-const [error, setError] = useState('')
-
-const loadBusinesses = async () => {
-setLoading(true)
-setError('')
-
-try {
-const res = await api.get('/businesses')
-setBusinesses(res.data.data || [])
-} catch {
-setError(
-'Could not load businesses. Check that the backend is running.',
-)
-} finally {
-setLoading(false)
-}
-}
-
-useEffect(() => {
-let ignore = false
-
-const fetchBusinesses = async () => {
-try {
-const res = await api.get('/businesses')
-
-if (!ignore) {
-setBusinesses(res.data.data || [])
-}
-} catch {
-if (!ignore) {
-setError('Could not load businesses. Check backend connection.')
-}
-} finally {
-if (!ignore) setLoading(false)
-}
-}
-
-fetchBusinesses()
-
-return () => {
-ignore = true
-}
-}, [])
-
-const [summary,updateSummary]=useState()
-useEffect(()=>{let active=true;api.get('/insights').then(r=>{if(active)updateSummary(r.data)}).catch(()=>{});return()=>{active=false}},[])
-const activeCount = businesses.filter(
-(business) => business.isActive !== false,
-).length
-
-return (
-<>
-<PageHeading
-eyebrow={workspace?.name || 'YOUR INTELLIGENCE HUB'}
-title={`Welcome, ${user?.name?.split(' ')[0] || 'there'}.`}
-description="Here's an overview of the businesses in your workspace."
-action={
-<Link
-to="/dashboard/businesses"
-className="primary-button"
->
-<Plus size={17} />
-Add business
-</Link>
-}
-/>
-
-{error && (
-<div className="error-banner">
-{error}
-<button onClick={loadBusinesses}>
-<RefreshCw size={14} />
-Retry
-</button>
-</div>
-)}
-
-<div className="metric-grid">
-<MetricCard
-icon={Building2}
-label="Total businesses"
-value={loading ? '—' : businesses.length}
-note="Registered in workspace"
-tone="violet"
-/>
-
-<MetricCard
-icon={Activity}
-label="Active businesses"
-value={loading ? '—' : activeCount}
-note="Currently enabled"
-tone="blue"
-/>
-
-<MetricCard
-icon={Bot}
-label="AI answers"
-value={summary?.answers??"—"}
-note="Last 30 days · excludes mock"
-tone="cyan"
-/>
-
-<MetricCard
-icon={Gauge}
-label="Brand mentions"
-value={summary?.mentions??"—"}
-note="In successful answers · 30 days"
-tone="pink"
-/>
-</div>
-
-{summary?.answers>0&&<section className="surfaceV"><div className="spread"><h2>Mentions by provider</h2><Link to="/dashboard/analytics">Analytics →</Link></div>{summary.providers.map(r=><div key={r._id}><p>{r._id} · {r.mentions} / {r.answers} answers · {r.grounded} with search evidence</p><progress value={r.mentions} max={r.answers} style={{width:'100%',accentColor:'var(--accent)'}}/></div>)}</section>}
-<div className="content-grid">
-<section className="surface-card business-panel">
-<div className="section-heading">
-<div>
-<h2>Your businesses</h2>
-<p>Manage the businesses you want to track.</p>
-</div>
-
-<Link
-to="/dashboard/businesses"
-className="text-link"
->
-View all <ArrowUpRight size={15} />
-</Link>
-</div>
-
-{loading ? (
-<Loading />
-) : businesses.length === 0 ? (
-<EmptyState
-icon={Building2}
-title="Your workspace is waiting"
-text="Add your first business to start exploring AI visibility."
-/>
-) : (
-businesses.slice(0, 5).map((business) => (
-<BusinessRow
-key={business._id}
-business={business}
-/>
-))
-)}
-</section>
-
-<section className="surface-card insight-panel">
-<div className="insight-art">
-<div className="insight-orb">
-<Sparkles size={30} />
-</div>
-</div>
-
-<div className="eyebrow">THE NEXT STEP</div>
-<h2>Make your business discoverable.</h2>
-
-<p>
-Add your services and keywords, then run a scan to
-understand how selected AI models respond to customer
-questions.
-</p>
-
-<Link
-to="/dashboard/businesses"
-className="secondary-button full-button"
->
-Set up a business
-<ChevronRight size={16} />
-</Link>
-</section>
-</div>
-</>
-)
-}
 
 // BUSINESSES PAGE
 
@@ -1248,10 +1061,12 @@ size={34}
 )
 }
 
-if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
+if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
 <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading RankAI…</div>}>
  {page&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div><Theme/></div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
+<Route path="/feedback/:code" element={<PublicFeedback/>}/>
+<Route path="/p/:slug" element={<PublicPresence/>}/>
 <Route path="/" element={<Landing Brand={Brand}/>} />
 <Route path="/accept-invitation" element={<AcceptInvitation/>}/>
 <Route
@@ -1269,7 +1084,15 @@ isAuthenticated ? (
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="/onboarding" element={<Onboarding/>}/>
 <Route path="/dashboard" element={user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
-<Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Overview />} />
+<Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
+<Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>
+<Route path="geo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="geo"/>}/>
+<Route path="growth" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Home mode="growth"/>:<Navigate to="/dashboard" replace/>}/>
+<Route path="marketing" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Home mode="marketing"/>:<Navigate to="/dashboard" replace/>}/>
+<Route path="content" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Home mode="content"/>:<Navigate to="/dashboard" replace/>}/>
+<Route path="presence" element={['owner','admin'].includes(user?.workspaceRole)?<Home mode="presence"/>:<Navigate to="/dashboard" replace/>}/>
+<Route path="reputation" element={['owner','admin'].includes(user?.workspaceRole)?<Home mode="reputation"/>:<Navigate to="/dashboard" replace/>}/>
+<Route path="leads" element={["owner","admin","agency_manager"].includes(user?.workspaceRole)?<Leads/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="businesses" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Businesses />} />
 <Route path="platform" element={user?.platformRole==='super_admin'?<Navigate to="/owner" replace/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="intelligence" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Intelligence/>}/>

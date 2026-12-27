@@ -1,0 +1,69 @@
+import {useEffect,useState} from 'react'
+import {useSearchParams,useOutletContext,Link} from 'react-router-dom'
+import api from './src/services/api'
+import './leads.css'
+const stages=['New','Contacted','Qualified','Won','Lost']
+const blank={name:'',phone:'',stage:'New',source:'WhatsApp',campaign:'',nextDate:'',notes:''}
+const today=()=>{const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+const due=x=>x.nextDate&&x.nextDate<=today()&&!['Won','Lost'].includes(x.stage)
+export default function Leads(){
+ const [params,change]=useSearchParams()
+ const {businessId,selectBusiness}=useOutletContext()
+ const [businesses,set]=useState(null),[err,error]=useState('')
+ useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)set(r.data.data)}).catch(()=>error('Unable to load businesses. Reload to retry.'));return()=>{live=false}},[])
+ const b=businesses?.find(x=>x._id===(params.get('business')||businessId))||businesses?.[0]
+ const selected=b?._id
+ useEffect(()=>{if(selected)selectBusiness(selected)},[selected,selectBusiness])
+ if(!b)return <section className="gvstudio">{err||(businesses?<Link to="/dashboard/businesses">Add an active business</Link>:'Loading businesses…')}</section>
+ return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div><Board key={b._id+params.toString()} b={b} initial={params.get('filter')}/></section>
+}
+function Board({b,initial}){
+ const path='/campaigns/'+b._id
+ const [rows,set]=useState([]),[campaigns,list]=useState([]),[draft,edit]=useState(null),[query,search]=useState(''),[filter,pick]=useState(initial==='Due'?'Due':'All'),[campaign,choose]=useState(''),[busy,lock]=useState(true),[notice,note]=useState(''),[limited,limit]=useState(false),[failed,fail]=useState(false)
+ useEffect(()=>{
+  let live=true
+  Promise.all([api.get(path+'/leads'),api.get(path)]).then(([r,c])=>{if(live){set(r.data.items);limit(r.data.limited);list(c.data.items)}}).catch(()=>{if(live)fail(true)}).finally(()=>{if(live)lock(false)})
+  return()=>{live=false}
+ },[path])
+ const pool=rows.filter(x=>!campaign||x.campaign===campaign)
+ const won=pool.filter(x=>x.stage==='Won').length
+ const visible=pool.filter(x=>(filter==='All'||(filter==='Due'?due(x):x.stage===filter))&&[x.name,x.phone,x.notes,x.label].join(' ').toLowerCase().includes(query.toLowerCase().trim())).sort((a,b)=>(a.nextDate||'9999').localeCompare(b.nextDate||'9999'))
+ const update=(key,value)=>edit({...draft,[key]:value})
+ async function save(remove=false){
+  if(remove&&!confirm('Permanently delete this enquiry?'))return
+  lock(true);note('')
+  try{
+   const base=path+'/leads',url=base+'/'+draft._id
+   const data=Object.fromEntries(Object.keys(blank).map(k=>[k,draft[k]||'']))
+   data.phone=data.phone.replace(/[\s()-]/g,'')
+   const r=remove?await api.delete(url,{params:{revision:draft.revision}}):draft._id?await api.patch(url,{...data,revision:draft.revision}):await api.post(base,data)
+   const rest=rows.filter(x=>x._id!==draft._id)
+   set(remove?rest:[r.data,...rest]);edit(null);note(remove?'Lead deleted.':'Lead saved.');pick('All');search('');if(campaign!==data.campaign)choose('')
+  }catch(e){note(e.response?.data?.message||'Unable to save changes. Reload and try again.')}
+  finally{lock(false)}
+ }
+ const options=campaigns.map(c=><option value={c._id} key={c._id}>{c.headline} · {c.source} · {new Date(c.createdAt||c.updatedAt).toLocaleDateString()} · {c._id.slice(-4)}</option>)
+ if(failed)return <p role="alert">Could not load lead history. Restart the updated backend and refresh.</p>
+ return <>
+ <div className="gvbar"><select aria-label="Campaign filter" value={campaign} onChange={e=>choose(e.target.value)}><option value="">All campaigns & direct enquiries</option>{options}</select><button className="gvsave" disabled={busy||!!draft} onClick={()=>{edit({...blank,campaign});note('')}}>+ Add lead</button></div>
+ {limited&&<p role="alert">Only your 500 latest leads are included.</p>}
+ <div className="crmstats">{[['Enquiries',pool.length],['Due today or earlier',pool.filter(due).length],['Won',won],['Conversion',pool.length?(100*won/pool.length).toFixed(1)+'%':'—']].map(([k,v])=><div key={k}><small>{k}</small><strong>{busy?'…':v}</strong></div>)}</div>
+ <p>Based on CRM entries only. Campaign Studio manual totals stay separate.</p>
+ {draft&&<form onSubmit={e=>{e.preventDefault();save()}}><fieldset disabled={busy}>
+ <label>Name or reference<input autoFocus required maxLength={100} value={draft.name} onChange={e=>update('name',e.target.value)}/></label>
+ <label>Phone with country code (optional)<input type="tel" placeholder="+91…" value={draft.phone} onChange={e=>update('phone',e.target.value)}/></label>
+ <label>Campaign<select value={draft.campaign} onChange={e=>update('campaign',e.target.value)}><option value="">Direct enquiry</option>{options}{draft.campaign&&!campaigns.some(c=>c._id===draft.campaign)&&<option value={draft.campaign}>{draft.label} · historical</option>}</select></label>
+ <label>Source<select disabled={!!draft.campaign} value={campaigns.find(c=>c._id===draft.campaign)?.source||draft.source} onChange={e=>update('source',e.target.value)}>{['WhatsApp','Instagram','Google Business Profile','Offline','Website','Referral','Other'].map(x=><option key={x}>{x}</option>)}</select></label>
+ <label>Stage<select value={draft.stage} onChange={e=>update('stage',e.target.value)}>{stages.map(x=><option key={x}>{x}</option>)}</select></label>
+ <label>Follow-up date<input disabled={['Won','Lost'].includes(draft.stage)} type="date" value={draft.nextDate} onChange={e=>update('nextDate',e.target.value)}/></label>
+ <label className="wide">Notes · avoid sensitive details<textarea maxLength={600} value={draft.notes} onChange={e=>update('notes',e.target.value)}/></label>
+ <div className="wide gvrow"><button className="gvsave">Save lead</button><button type="button" onClick={()=>edit(null)}>Cancel</button>{draft._id&&<button type="button" onClick={()=>save(true)}>Delete</button>}</div>
+ </fieldset></form>}
+ <p role="status">{notice}</p>
+ <div className="gvrow"><input type="search" aria-label="Search leads" value={query} placeholder="Search leads or notes" onChange={e=>search(e.target.value)}/><select aria-label="Filter by stage" value={filter} onChange={e=>pick(e.target.value)}>{['All','Due',...stages].map(x=><option key={x}>{x}</option>)}</select></div>
+ {!visible.length&&!busy&&<p>{rows.length?'No matching enquiries.':'Add your first enquiry to start tracking follow-ups.'}</p>}
+ {visible.map(x=><article key={x._id}><div><strong>{x.name}</strong><p>{x.source} {x.label&&'· '+x.label} {x.phone&&'· '+x.phone}</p></div>
+ <div><b>{x.stage}</b><p className={due(x)?'due':''}>{due(x)?'Due · ':''}{x.nextDate}</p></div>
+ <div className="gvrow">{x.phone&&!['Won','Lost'].includes(x.stage)&&<a href={'https://wa.me/'+x.phone.slice(1)+'?text='+encodeURIComponent('Hi, this is '+b.name+'. Following up on your enquiry. Would you like more details?')} target="_blank" rel="noreferrer">WhatsApp ↗</a>}<button disabled={busy||!!draft} onClick={()=>{note('');edit(x)}}>Edit</button></div></article>)}
+ </>
+}

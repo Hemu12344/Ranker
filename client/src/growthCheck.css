@@ -1,0 +1,16 @@
+.gvstudio .growth-check{margin:20px 0 28px;border:1px solid var(--gvline);border-radius:16px;background:linear-gradient(120deg,#8063eb16,#28bfaa08);padding:clamp(14px,3cqw,24px);display:grid;gap:14px;min-width:0;overflow-wrap:anywhere}
+.growth-check .gc-score{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.gc-score>strong{font-size:38px;display:flex;align-items:baseline}
+.gc-score>div{flex:1;min-width:155px}
+.gc-score progress{display:block;width:100%;height:10px;margin:7px 0;accent-color:#8474fb}
+.growth-check summary{cursor:pointer;font-size:15px;font-weight:600;padding:8px 0}
+.growth-check article{border-top:1px solid var(--gvline);padding:13px 0;font-size:14px}
+.growth-check form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin-top:10px}
+.growth-check label{flex:1;min-width:min(100%,180px);text-transform:capitalize}
+.growth-check>button{justify-self:start}
+.gw-actions{padding:16px;background:var(--gvbg);border-radius:14px;min-width:0}
+.gw-actions .gw-tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0}
+.gw-actions .gw-tabs button{padding:9px 0;justify-content:center}
+.gw-actions button[aria-pressed=true]{background:#6343ce;color:white}
+.gw-actions article p,.gw-actions article form{margin:12px 0}
+.gw-actions .gvbar span{font-size:13px;color:var(--gvm)}

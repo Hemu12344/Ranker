@@ -1,0 +1,27 @@
+.gvstudio{--gvline:#8d93bc45;--gvbg:#14182c;--gvt:#f3f5ff;--gvm:#b7bfd9;background:var(--gvbg);color:var(--gvt);border:1px solid var(--gvline);padding:clamp(15px,2.5vw,30px);border-radius:22px;margin-bottom:24px;min-width:0;container-type:inline-size}
+html[data-theme=light] .gvstudio{--gvbg:white;--gvt:#171b32;--gvm:#535f76}
+.gvstudio h2{font-size:23px;font-weight:700;letter-spacing:-.7px}
+.gvstudio .gvwork,.gvedit,.gvpreview{display:grid;gap:16px;min-width:0;align-content:start}
+.gvstudio .gvwork{border:0;padding:0;margin:16px 0 0}
+.gvstudio .gvcolumns{display:grid;grid-template-columns:1.2fr 1fr;gap:24px;min-width:0}
+.gvstudio .gvpair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gvstudio :is(.gvrow,.gvbar,.gvresults){display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.gvstudio .gvbar{justify-content:space-between}
+.gvstudio :is(label,small){display:grid;gap:6px;color:var(--gvm);font-size:13px;font-weight:500;min-width:0}
+.gvstudio :is(input,select,textarea,button,a){background:#8085ac0e;border:1px solid var(--gvline);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--gvt);max-width:100%;min-width:0;font-family:inherit;line-height:1.45}
+.gvstudio :is(input,textarea){width:100%}
+.gvstudio option{background:var(--gvbg);color:var(--gvt)}
+.gvstudio :is(button,a){cursor:pointer;display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.gvstudio :is(button,a):hover{border-color:#9378ff}
+.gvstudio button:disabled{opacity:.5;cursor:default}
+.gvstudio :focus-visible{outline:2px solid #a694ff;outline-offset:2px}
+.gvstudio canvas{display:block;width:100%;border-radius:16px;aspect-ratio:1}
+.gvstudio .gvpreview button[aria-pressed]{padding:0;width:30px;height:30px;border-radius:50%}
+.gvstudio button[aria-pressed=true]{outline:2px solid var(--gvt);outline-offset:3px}
+.gvpreview .gvrow button:last-child{margin-left:auto}
+.gvstudio .gvresults{padding:16px;border-radius:14px;background:#8887d912;gap:18px}
+.gvresults>div:first-child{flex:1;min-width:155px}
+.gvresults label{width:94px}
+.gvstudio p,.gvstudio [role=status]{font-size:13px;color:var(--gvm);margin:4px 0}
+.gvstudio button.gvsave{background:#6542cd;color:white;padding-inline:22px}
+@container(max-width:680px){.gvstudio .gvcolumns{grid-template-columns:100%}.gvpreview{max-width:420px}.gvstudio .gvresults{gap:10px}.gvstudio .gvresults>div:first-child{min-width:100%}.gvstudio :is(input,select,textarea){font-size:16px}.gvstudio .gvpair{grid-template-columns:100%}}
