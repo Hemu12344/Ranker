@@ -13,9 +13,12 @@ import Recommendation from '../models/recommendation.js'
 import Competitor from '../models/competitor.js'
 import GrowthAction from '../models/GrowthAction.js'
 import GrowthAdvice from '../models/GrowthAdvice.js'
+import GrowthProgress from '../models/GrowthProgress.js'
+import GrowthEvent from '../models/GrowthEvent.js'
+import { planRoadmap, compareProgress, memoryTimeline } from '../services/growthProgress.js'
 import { Lead } from './leads.js'
 import { advisorDailyLimits, advisorGoals, buildGrowthBrief, localDay } from '../services/growthBrief.js'
-import { advisorProvider, generateGrowthAdvice } from '../services/growthAdvisor.js'
+import { advisorProvider, generateGrowthAdvice, generateContentDraft } from '../services/growthAdvisor.js'
 
 const router = Router()
 router.use(requireAuth, requireWorkspaceRole('owner', 'admin', 'agency_manager'))
@@ -74,7 +77,7 @@ router.get('/:businessId/brief', async (req, res) => {
   const brief = await getBrief(req)
   const [usage, last] = await Promise.all([
     safe(quota(req)),
-    safe(GrowthAdvice.findOne({ ...scope(req), day: dayUTC(), status: 'completed' }).sort({ createdAt: -1 }).select('goal provider model priorities createdAt').lean()),
+    safe(GrowthAdvice.findOne({ ...scope(req), day: dayUTC(), status: 'completed', goal: { $in: advisorGoals } }).sort({ createdAt: -1 }).select('goal provider model priorities createdAt').lean()),
   ])
   const keys = new Set(brief.actions.map(a => a.key))
   const priorities = last?.priorities?.filter(p => keys.has(p.key)) || []
@@ -113,6 +116,18 @@ router.patch('/:businessId/actions', requireActivePlan, async (req, res) => {
   res.json({ success: true })
 })
 
+async function reserveAI(req, goal, config) {
+  const limit = advisorDailyLimits[req.workspace.plan] || 0, day = dayUTC()
+  await GrowthAdvice.init()
+  for (let slot = 1; slot <= limit; slot++) {
+    try {
+      return await GrowthAdvice.create({ ...scope(req), day, slot, goal, status: 'pending', ...config })
+    } catch (error) {
+      if (error.code !== 11000) throw error
+    }
+  }
+  return null
+}
 router.post('/:businessId/advisor', requireActivePlan, async (req, res) => {
   const parsed = z.object({ goal: z.enum(advisorGoals) }).strict().safeParse(req.body)
   if (!parsed.success) return res.status(400).json({ message: 'Choose a supported growth goal.' })
@@ -120,17 +135,7 @@ router.post('/:businessId/advisor', requireActivePlan, async (req, res) => {
   if (!config) return res.status(503).json({ message: 'No advisor model is configured. Your evidence-based brief is still available.' })
   const brief = await getBrief(req)
   if (!brief.actions.length) return res.status(422).json({ message: 'No open evidence-based tasks. Collect more observations or reopen an action.' })
-  const limit = advisorDailyLimits[req.workspace.plan] || 0, day = dayUTC()
-  await GrowthAdvice.init()
-  let reservation
-  for (let slot = 1; slot <= limit; slot++) {
-    try {
-      reservation = await GrowthAdvice.create({ ...scope(req), day, slot, goal: parsed.data.goal, status: 'pending', ...config })
-      break
-    } catch (error) {
-      if (error.code !== 11000) throw error
-    }
-  }
+  const reservation = await reserveAI(req, parsed.data.goal, config)
   if (!reservation) return res.status(429).json({ message: 'Daily workspace advisor limit reached. Try again after the displayed reset.' })
   try {
     const priorities = await generateGrowthAdvice({ business: req.growthBusiness, brief, goal: parsed.data.goal, config })
@@ -139,6 +144,145 @@ router.post('/:businessId/advisor', requireActivePlan, async (req, res) => {
   } catch {
     await GrowthAdvice.updateOne({ _id: reservation._id }, { $set: { status: 'failed' } })
     res.status(502).json({ message: 'The advisor could not generate a valid response. Your evidence-based brief is still available.' })
+  }
+})
+
+
+const scanFields = 'createdAt completedAt providers prompts'
+const auditFields = 'createdAt auditedAt url auditVersion httpStatus elapsedMs'
+const scanFilter = filter => ({ ...filter, status: 'completed', completedAt: { $type: 'date' } })
+const auditFilter = filter => ({ ...filter, httpStatus: 200, auditedAt: { $type: 'date' } })
+async function progressDoc(filter) {
+  await GrowthProgress.init()
+  try {
+    return await GrowthProgress.findOneAndUpdate(filter, { $setOnInsert: { tasks: [], notes: [] } }, {
+      upsert: true, returnDocument: 'after', setDefaultsOnInsert: true,
+    }).lean()
+  } catch (e) {
+    if (e.code !== 11000) throw e
+    return GrowthProgress.findOne(filter).lean()
+  }
+}
+router.get('/:businessId/progress', async (req, res) => {
+  const filter = scope(req)
+  const [progress, scans, websites, recommendations, marks, events] = await Promise.all([
+    GrowthProgress.findOne(filter).lean(),
+    Scan.find(scanFilter(filter)).sort({ completedAt: -1 }).limit(30).select(scanFields).lean(),
+    WebsiteAudit.find(auditFilter(filter)).sort({ auditedAt: -1 }).limit(30).select(auditFields).lean(),
+    Recommendation.find({ ...filter, status: 'completed', completedAt: { $type: 'date' } }).sort({ completedAt: -1 }).limit(30).select('title completedAt').lean(),
+    GrowthAction.find({ ...filter, status: 'completed' }).sort({ updatedAt: -1 }).limit(20).select('updatedAt').lean(),
+    GrowthEvent.find(filter).sort({ observedAt: -1 }).limit(20).select('title description observedAt').lean(),
+  ])
+  const tasks = progress?.tasks || [], notes = progress?.notes || []
+  const anchors = [
+    ...tasks.filter(t => t.completedAt).map(t => ({ id: 'task:' + t.key, title: t.title, at: t.completedAt })),
+    ...recommendations.map(r => ({ id: 'rec:' + r._id, title: r.title, at: r.completedAt })),
+    ...marks.map(m => ({ id: 'mark:' + m._id, title: 'Growth brief action', at: m.updatedAt })),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at))
+  res.json({ data: {
+    active: getPlanStatus(req.workspace).allowed, extended: extended(req),
+    startedAt: progress?.startedAt || null, tasks, notes,
+    scans: scans.map(({ _id, createdAt, completedAt, providers, prompts }) => ({ _id, createdAt, at: completedAt, label: (providers || []).join(', ') + ' · ' + (prompts?.length || 0) + ' questions' })),
+    websites: websites.map(({ _id, auditedAt, url, auditVersion }) => ({ _id, at: auditedAt, label: url + ' · v' + auditVersion })),
+    anchors, timeline: memoryTimeline({ scans, websites, recommendations, marks, events, notes, tasks }),
+  } })
+})
+router.post('/:businessId/roadmap', requireActivePlan, async (req, res) => {
+  const filter = scope(req)
+  const existing = await progressDoc(filter)
+  if (existing?.startedAt) return res.status(409).json({ message: 'A roadmap already exists. Your saved progress has been preserved.' })
+  const brief = await getBrief(req)
+  if (Object.values(brief.sources).includes('unavailable')) return res.status(503).json({ message: 'Some business evidence is temporarily unavailable. Refresh before creating your roadmap.' })
+  const now = new Date()
+  const saved = await GrowthProgress.findOneAndUpdate({ ...filter, startedAt: null }, {
+    $set: { startedAt: now, tasks: planRoadmap(brief, now, extended(req)) },
+  }, { returnDocument: 'after', runValidators: true }).lean()
+  if (!saved) return res.status(409).json({ message: 'A roadmap was already created. Refresh to view it.' })
+  res.status(201).json({ success: true })
+})
+router.patch('/:businessId/roadmap', requireActivePlan, async (req, res) => {
+  const parsed = z.object({ key: z.string().min(1).max(40), completed: z.boolean() }).strict().safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'Invalid roadmap task.' })
+  const { key, completed } = parsed.data
+  const filter = scope(req)
+  const old = await GrowthProgress.findOne({ ...filter, 'tasks.key': key }).select('tasks').lean()
+  if (!old) return res.status(404).json({ message: 'Roadmap task not found.' })
+  const prior = old.tasks.find(t => t.key === key)
+  const changed = await GrowthProgress.updateOne({ ...filter, tasks: { $elemMatch: { key, completedAt: prior.completedAt || null } } },
+    { $set: { 'tasks.$.completedAt': completed ? prior.completedAt || new Date() : null } })
+  if (!changed.matchedCount) return res.status(409).json({ message: 'Task changed. Refresh before retrying.' })
+  res.json({ success: true })
+})
+router.post('/:businessId/memory', requireActivePlan, async (req, res) => {
+  const parsed = z.object({ text: z.string().trim().min(1).max(500) }).strict().safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'Enter a note up to 500 characters.' })
+  const filter = scope(req)
+  await progressDoc(filter)
+  await GrowthProgress.updateOne(filter, { $push: { notes: { $each: [{ text: parsed.data.text, createdAt: new Date() }], $slice: -30 } } }, { runValidators: true })
+  res.status(201).json({ success: true })
+})
+router.delete('/:businessId/memory/:noteId', requireActivePlan, async (req, res) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.noteId)) return res.status(400).json({ message: 'Invalid note.' })
+  await GrowthProgress.updateOne(scope(req), { $pull: { notes: { _id: req.params.noteId } } })
+  res.json({ success: true })
+})
+const validId = z.string().refine(x => mongoose.isObjectIdOrHexString(x))
+router.post('/:businessId/impact', requireActivePlan, async (req, res) => {
+  const parsed = z.object({ kind: z.enum(['scan', 'website']), before: validId, after: validId, anchor: z.string().max(70).optional() }).strict().safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'Choose valid saved measurements.' })
+  const { kind, before, after, anchor } = parsed.data, filter = scope(req)
+  const Model = kind === 'scan' ? Scan : WebsiteAudit
+  const match = kind === 'scan' ? scanFilter(filter) : auditFilter(filter)
+  const fields = kind === 'scan' ? 'createdAt completedAt results.provider results.status results.model results.prompt results.rawResponse results.evidenceType results.geoAnalysis.mentionStatus' : auditFields + ' checks'
+  const [a, b] = await Promise.all([Model.findOne({ ...match, _id: before }).select(fields).lean(), Model.findOne({ ...match, _id: after }).select(fields).lean()])
+  if (!a || !b) return res.status(404).json({ message: 'Saved observations not found.' })
+  let at
+  if (anchor) {
+    const [type, id] = anchor.split(':')
+    if (type === 'task') {
+      const progress = await GrowthProgress.findOne(filter).select('tasks').lean()
+      at = progress?.tasks.find(t => t.key === id)?.completedAt
+    } else if (mongoose.isObjectIdOrHexString(id)) {
+      if (type === 'rec') at = (await Recommendation.findOne({ ...filter, _id: id, status: 'completed' }).select('completedAt').lean())?.completedAt
+      if (type === 'mark') at = (await GrowthAction.findOne({ ...filter, _id: id, status: 'completed' }).select('updatedAt').lean())?.updatedAt
+    }
+    if (!at) return res.status(404).json({ message: 'Completed action not found.' })
+  }
+  try {
+    const result = compareProgress(kind, a, b, at, extended(req))
+    res.json({ data: { ...result, anchorAt: at || null } })
+  } catch (e) { res.status(422).json({ message: e.message }) }
+})
+const contentTopics = ['Introduction','First enquiry','Pricing','Timing','Comparison','Preparation','Local availability','Questions','Priorities','Next step']
+router.get('/:businessId/content-draft', async (req, res) => {
+  const brief = await getBrief(req)
+  res.json({ data: { configured: Boolean(advisorProvider()), active: getPlanStatus(req.workspace).allowed, usage: await quota(req),
+    opportunities: brief.opportunities.map(({ key, prompt, provider }) => ({ key, prompt, provider })) } })
+})
+router.post('/:businessId/content-draft', requireActivePlan, async (req, res) => {
+  const parsed = z.object({
+    source: z.enum(['Google Business Profile','Instagram','WhatsApp']), language: z.enum(['English','Hindi','Hinglish']),
+    topic: z.number().int().min(0).max(contentTopics.length - 1), subject: z.string().trim().min(1).max(120), opportunityKey: z.string().max(300).optional(),
+  }).strict().safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ message: 'Choose a valid content topic.' })
+  const config = advisorProvider()
+  if (!config) return res.status(503).json({ message: 'AI content is unavailable. You can still use profile-based templates.' })
+  const { opportunityKey, topic, ...selection } = parsed.data
+  let opportunity
+  if (opportunityKey) {
+    const brief = await getBrief(req)
+    opportunity = brief.opportunities.find(o => o.key === opportunityKey)
+    if (!opportunity) return res.status(409).json({ message: 'This opportunity is no longer current. Refresh the content tools.' })
+  }
+  const reservation = await reserveAI(req, 'content-draft', config)
+  if (!reservation) return res.status(429).json({ message: 'Shared daily AI limit reached. Templates remain available.' })
+  try {
+    const draft = await generateContentDraft({ business: req.growthBusiness, selection: { ...selection, topic: contentTopics[topic] }, opportunity, config })
+    await GrowthAdvice.updateOne({ _id: reservation._id }, { $set: { status: 'completed' } })
+    res.json({ data: { ...draft, provider: config.provider, model: config.model } })
+  } catch {
+    await GrowthAdvice.updateOne({ _id: reservation._id }, { $set: { status: 'failed' } })
+    res.status(502).json({ message: 'AI could not produce a valid draft. Your current post was not changed.' })
   }
 })
 export default router
