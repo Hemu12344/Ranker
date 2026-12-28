@@ -348,3 +348,37 @@ test('logout-all revokes only the authenticated user and makes its old JWT unusa
  assert.equal((await request(app).post('/api/auth/logout-all').set(auth()).send({userId:otherId})).status,200)
  assert.equal((await request(app).get('/api/auth/me').set(auth())).status,401)
 })
+
+
+import {createToken} from '../src/controllers/auth.controller.js'
+import {validPhoto} from '../src/controllers/profilePhoto.js'
+test('MFA enabled account rejects a primary-only session and preserves proof when switching',async t=>{
+ mockSession(t)
+ const user=await User.findOne()
+ user.mfaEnabled=true
+ assert.throws(()=>createToken(user,workspaceId),/Second factor/)
+ assert.equal((await request(app).get('/api/auth/me').set(auth())).status,401)
+ const authTime=Math.floor(Date.now()/1000)-150
+ const verified={Authorization:'Bearer '+createToken(user,workspaceId,{mfaVerified:true,authTime})}
+ assert.equal((await request(app).get('/api/auth/me').set(verified)).status,200)
+ const switched=await request(app).post('/api/auth/switch-workspace').set(verified).send({workspaceId})
+ assert.equal(switched.status,200)
+ const claims=jwt.verify(switched.body.data.token,process.env.JWT_SECRET)
+ assert.equal(claims.mfa,true)
+ assert.equal(claims.authTime,authTime)
+})
+test('MFA setup rejects anonymous and old primary sessions; malformed challenge cannot start a session',async t=>{
+ mockSession(t)
+ assert.equal((await request(app).post('/api/auth/mfa/setup')).status,401)
+ assert.equal((await request(app).post('/api/auth/mfa/setup').set(auth())).status,403)
+ assert.equal((await request(app).post('/api/auth/mfa/verify').send({challenge:'bad',code:'123456'})).status,400)
+})
+test('business photo permissions and JPEG validation',async t=>{
+ mockSession(t,'member')
+ assert.equal((await request(app).put('/api/auth/brand-photo').set(auth()).send({photo:''})).status,403)
+ assert.equal((await request(app).put('/api/auth/avatar').set(auth()).send({photo:'data:image/svg+xml;base64,AAAA'})).status,400)
+ assert.equal(validPhoto('https://example.com/photo.jpg'),false)
+ assert.equal(validPhoto('data:image/jpeg;base64,AAAA'),false)
+ assert.equal(validPhoto(''),true)
+ assert.equal(validPhoto('data:image/jpeg;base64,'+Buffer.from([255,216,255,224,255,217]).toString('base64')),true)
+})

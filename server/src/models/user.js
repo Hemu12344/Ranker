@@ -57,6 +57,12 @@ minlength: 8,
 select: false,
 },
 
+mfaEnabled: {type:Boolean,default:false},
+mfaSecret: {type:String,select:false},
+mfaLastStep: {type:Number,select:false},
+mfaRecovery: {type:[String],select:false,default:undefined},
+mfaSetup: {type:new mongoose.Schema({id:String,secret:String,expires:Date},{_id:false}),select:false},
+avatar: {type:String,default:''},
 googleSubject: {type:String,select:false,unique:true,sparse:true},
 platformRole: {
 type: String,

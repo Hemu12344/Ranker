@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import jwt from 'jsonwebtoken'
+import {createToken} from './auth.controller.js'
 import mongoose from 'mongoose'
 import WorkspaceInvitation from '../models/Workspaceinvitation.js'
 import User from '../models/user.js'
@@ -15,11 +15,11 @@ const findInvitation=async(token,session)=>{
   if(!workspace) throw fail(403,'Workspace is unavailable.')
   return {invitation,workspace}
 }
-const payload=(user,workspace,role)=>{
+const payload=(user,workspace,role,proof)=>{
   const secret=process.env.JWT_SECRET
   if(!secret||secret.length<32) throw fail(500,'Server authentication is not configured.')
   return {
-    token:jwt.sign({userId:String(user._id),workspaceId:String(workspace._id),tokenVersion:user.tokenVersion||0},secret,{expiresIn:process.env.JWT_EXPIRES_IN||'7d',algorithm:'HS256'}),
+    token:createToken(user,workspace._id,proof),
     user:{id:user._id,name:user.name,email:user.email,platformRole:user.platformRole,workspaceRole:role},
     workspace:{id:workspace._id,name:workspace.name,plan:workspace.plan,status:workspace.status,trialStartsAt:workspace.trialStartsAt,trialEndsAt:workspace.trialEndsAt,paidEndsAt:workspace.paidEndsAt},
   }
@@ -45,6 +45,8 @@ const consume=async(req,res,mode)=>{
         if(!user||user.status!=='active') throw fail(403,'Account is unavailable.')
         if(mode==='authenticated'&&String(req.user._id)!==String(user._id)) throw fail(403,'Sign in with the invited email.')
         if(mode==='login'&&!(await user.comparePassword(password))) throw fail(401,'Invalid credentials.')
+        if(mode==='login'&&user.mfaEnabled)throw fail(409,'Sign in through Grovaya login with your authenticator, then reopen this invitation and accept it.')
+        if(mode==='authenticated'&&((req.user.tokenVersion||0)!==(user.tokenVersion||0)||(user.mfaEnabled&&!req.mfaVerified)))throw fail(401,'Session changed. Sign in again.')
       }
       const membership=user.memberships.find(item=>String(item.workspace)===String(workspace._id))
       if(membership?.status==='suspended') throw fail(403,'Membership is suspended. Contact the workspace owner.')
@@ -55,7 +57,7 @@ const consume=async(req,res,mode)=>{
       await user.save({session})
       const claimed=await WorkspaceInvitation.updateOne({_id:invitation._id,status:'pending',expiresAt:{$gt:new Date()}},{$set:{status:'accepted',acceptedBy:user._id,acceptedAt:new Date()}},{session})
       if(!claimed.modifiedCount) throw fail(409,'Invitation is no longer available.')
-      response=payload(user,workspace,invitation.role)
+      response=payload(user,workspace,invitation.role,mode==='authenticated'?{mfaVerified:req.mfaVerified,authTime:req.authTime??null}:undefined)
     })
   }catch(error){if(error.code===11000) throw fail(409,'An account or membership already exists. Please sign in.');throw error}
   res.status(mode==='register'?201:200).json({success:true,data:response,message:'Workspace joined successfully.'})
@@ -63,3 +65,4 @@ const consume=async(req,res,mode)=>{
 export const registerWithWorkspaceInvitation=(req,res)=>consume(req,res,'register')
 export const acceptWorkspaceInvitation=(req,res)=>consume(req,res,'authenticated')
 export const loginWithWorkspaceInvitation=(req,res)=>consume(req,res,'login')
+

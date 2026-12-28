@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import api from '../services/api'
+import MfaLogin from './MfaLogin'
 import {useAuth} from '../context/authState'
 import {scheduleEffect} from '../../scheduleEffect'
 
@@ -31,15 +32,17 @@ export default function GoogleAccess({register,busy}){
   const [error,setError]=useState('')
   const [attempt,retry]=useState(0)
   const [pending,setPending]=useState(null)
+  const [challenge,setChallenge]=useState('')
   const [working,setWorking]=useState(false)
   const run=useRef(null)
-  const reset=()=>{setPending(null);setError('');setStatus('waiting');retry(v=>v+1)}
+  const reset=()=>{setChallenge('');setPending(null);setError('');setStatus('waiting');retry(v=>v+1)}
   async function submit(credential,password){
     if(busy||working)return
     setWorking(true)
     setError('')
     try{
       const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password})
+      if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
       if(!data?.data?.token)throw Error()
       localStorage.setItem('rankai_token',data.data.token)
       if(data.data.created)localStorage.setItem('rankai_onboarding_pending','true')
@@ -76,6 +79,7 @@ export default function GoogleAccess({register,busy}){
     }).catch(e=>{if(live)setStatus(e.isAxiosError?'api':'failed')})
     return ()=>{live=false;clearTimeout(renderTimer);el?.replaceChildren()}
   }),[register,attempt])
+  if(challenge)return <MfaLogin challenge={challenge} onCancel={reset}/>
   return <div className="ga-google">
     <div ref={target} inert={working||busy} hidden={Boolean(pending)}/>
     {status==='waiting'&&<small role="status">Checking Google sign-in…</small>}
@@ -93,3 +97,4 @@ export default function GoogleAccess({register,busy}){
     {(status==='ready'||pending)&&<div className="ga-or">or use email</div>}
   </div>
 }
+

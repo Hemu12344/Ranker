@@ -14,7 +14,17 @@ switchWorkspace,
 import requireAuth from '../middleware/requireAuth.js'
 
 import {googleChallenge, googleSession} from '../controllers/google.js'
+import {mfaStatus,setupMfa,confirmMfa,disableMfa,renewRecovery,verifyMfa} from '../controllers/mfa.js'
+import {updateAvatar,updateBrandPhoto} from '../controllers/profilePhoto.js'
 const router = Router()
+router.post('/mfa/verify',verifyMfa)
+router.get('/mfa',requireAuth,mfaStatus)
+router.post('/mfa/setup',requireAuth,setupMfa)
+router.post('/mfa/confirm',requireAuth,confirmMfa)
+router.post('/mfa/disable',requireAuth,disableMfa)
+router.post('/mfa/recovery',requireAuth,renewRecovery)
+router.put('/avatar',requireAuth,updateAvatar)
+router.put('/brand-photo',requireAuth,updateBrandPhoto)
 router.post('/google/challenge',googleChallenge)
 router.post('/google/login',googleSession(false))
 router.post('/google/register',googleSession(true))
@@ -30,3 +40,4 @@ router.post('/logout-all', requireAuth, logoutAllDevices)
 router.get('/workspaces', requireAuth, listMyWorkspaces)
 router.post('/switch-workspace', requireAuth, switchWorkspace)
 export default router
+

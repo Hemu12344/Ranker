@@ -107,13 +107,13 @@ export default function DashboardLayout(){
     <small>{plan?.subscriptionStatus==='active'&&plan.usage?.scansRemaining!=null?plan.usage.scansRemaining+' scans left this month':'View plans and usage'}</small>
    </Link>}
    <Link to="/"><Globe2 size={16}/>{tr('Visit website')}</Link>
-   <div className="gv-row gv-user"><span>{name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label={tr('Logout')} onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
+   <div className="gv-row gv-user"><span>{user?.avatar?<img src={user.avatar} alt="" style={{width:35,height:35,borderRadius:12,objectFit:'cover'}}/>:name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label={tr('Logout')} onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
   </div>
  </aside>
  <main className="gv-body">
   <header className="gv-top">
    <button className="gv-mobile" aria-label="Open menu" onClick={()=>show(true)}><Menu/></button>
-   <div className="gv-work"><WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
+   <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
    <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>{const value=e.target.value;localStorage.setItem('grovaya-language',value);setLang(value)}} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option></select>
    <Theme/>
@@ -129,4 +129,5 @@ export default function DashboardLayout(){
  {!blocked&&<GrovayaGuide key={lang} lang={lang} items={items}/>}
  </div>
 }
+
 

@@ -56,6 +56,7 @@ app.use(
 )
 app.use('/api/auth/google', authLimiter)
 app.use('/api/auth/login', authLimiter)
+app.use('/api/auth/mfa/verify', authLimiter)
 app.use('/api/auth/register', authLimiter)
 app.use('/api/workspaces/invitations/register', authLimiter)
 app.use('/api/workspaces/invitations/accept-login', authLimiter)
@@ -124,4 +125,5 @@ statusCode < 500
 })
 
 export default app
+
 

@@ -30,7 +30,8 @@ export async function checkCode(req,res){
  if(challenge){
   const updated=await User.findOneAndUpdate({...identity(user),'otp.id':challenge.otp.id,'otp.until':{$gt:new Date()},'otp.digest':digest(user,challenge.otp.id,code)},
    {$set:{emailVerified:true},$unset:{otp:1},$inc:{tokenVersion:1}},{returnDocument:'after'})
-  if(updated)return res.json({token:createToken(updated,req.workspaceId),message:'Email verified.'})
+  if(updated)return res.json({token:createToken(updated,req.workspaceId,{mfaVerified:req.mfaVerified,authTime:req.authTime??null}),message:'Email verified.'})
  }
  res.status(400).json({message:'Invalid or expired code. After five attempts, request another code.'})
 }
+
