@@ -1,0 +1,32 @@
+.gmon-wrap{display:grid;gap:14px;color:var(--inkH);min-width:0}
+.gmon-wrap h2,.gmon-card-head,.gmon-card-foot,.gmon-verification{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gmon-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gmon-card{display:grid;align-content:start;gap:12px;border:1px solid var(--edgeH);border-radius:12px;padding:16px;min-width:0}
+.gmon-card h3{flex:1;font-size:15px}
+.gmon-badge{font-size:11px;border:1px solid var(--edgeH);border-radius:20px;padding:4px 8px;color:var(--softH)}
+.gmon-on{color:#5cba9f;border-color:#5cba9f66}
+.gmon-card p,.gmon-wrap p{line-height:1.5}
+.gmon-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer}
+.gmon-check input{margin-top:3px;accent-color:#845cf3;flex-shrink:0}
+.gmon-fields{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.gmon-fields label{display:grid;gap:5px;font-size:12px;color:var(--softH)}
+.gmon-wrap select,.gmon-wrap button{font:inherit;font-size:13px;border:1px solid var(--edgeH);border-radius:8px;background:var(--paperH);padding:9px;color:var(--inkH);max-width:100%}
+.gmon-wrap button{cursor:pointer}
+.gmon-wrap button:disabled{opacity:.55;cursor:not-allowed}
+.gmon-card-foot button{background:#6844d9;border-color:#845cf3;color:white;font-weight:600}
+.gmon-card-foot a{display:inline-flex;align-items:center;gap:4px;font-size:12px}
+.gmon-prompts{font-size:13px;border:1px solid var(--edgeH);border-radius:8px;padding:10px}
+.gmon-prompts summary{cursor:pointer;color:var(--linkH)}
+.gmon-prompts .gmon-check{padding:8px 0;border-bottom:1px solid var(--edgeH)}
+.gmon-verification{font-size:12px;color:var(--softH)}
+.gmon-state{display:grid;gap:7px;margin:0;border-top:1px solid var(--edgeH);padding-top:10px}
+.gmon-state div{display:grid;gap:4px}
+.gmon-state dt,.gmon-event small{font-size:11px;color:var(--softH)}
+.gmon-state dd{margin:0;font-size:13px;overflow-wrap:anywhere}
+.gmon-warn{padding:8px;border-radius:8px;background:#7956e715;color:var(--linkH)!important}
+.gmon-event{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--edgeH);padding:12px 0}
+.gmon-event>div{display:grid;gap:5px;min-width:0;flex:1}
+.gmon-event strong{font-size:14px}
+.gmon-event a{display:inline-flex;align-items:center;gap:5px}
+@container(max-width:1050px){.gmon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:670px){.gmon-grid{grid-template-columns:1fr}}

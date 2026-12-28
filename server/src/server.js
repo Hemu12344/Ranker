@@ -1,6 +1,9 @@
 import mongoose from 'mongoose'
 import GrowthAction from './models/GrowthAction.js'
 import GrowthAdvice from './models/GrowthAdvice.js'
+import GrowthSchedule from './models/GrowthSchedule.js'
+import GrowthMonitorUsage from './models/GrowthMonitorUsage.js'
+import GrowthEvent from './models/GrowthEvent.js'
 import {billingEnabled} from './config/entitlements.js'
 import {configureDNS} from './config/dns.js'
 
@@ -27,6 +30,7 @@ const { default: connectDB } = await import('./config/database.js')
 
 const { initializeAgenda, stopAgenda } = await import('./config/agenda.js')
 const { registerScanJob } = await import('./jobs/scan.job.js')
+const { startGrowthMonitoring, stopGrowthMonitoring } = await import('./services/growthMonitoring.js')
 
 const PORT = Number(process.env.PORT) || 5000
 
@@ -49,6 +53,7 @@ else resolve()
 })
 }
 
+await stopGrowthMonitoring()
 await stopAgenda()
 console.log('Grovaya shutdown completed.')
 process.exit(0)
@@ -84,11 +89,15 @@ await CrawledPage.createIndexes()
 await WebsiteVerification.createIndexes()
 await GrowthAction.createIndexes()
 await GrowthAdvice.createIndexes()
+await GrowthSchedule.createIndexes()
+await GrowthMonitorUsage.createIndexes()
+await GrowthEvent.createIndexes()
 await initializeAgenda()
 
 registerScanJob()
 
 registerCrawlerJob()
+startGrowthMonitoring()
 
 httpServer = app.listen(PORT, () => {
 console.log(`Grovaya API running on port ${PORT}`)
@@ -98,6 +107,7 @@ void reportCheckoutStatus()
 })
 } catch (error) {
 console.error('Application startup failed:', error.message)
+await stopGrowthMonitoring().catch(() => {})
 await stopAgenda().catch(() => {})
 process.exit(1)
 }
@@ -107,3 +117,4 @@ process.once('SIGINT', () => shutdown('SIGINT'))
 process.once('SIGTERM', () => shutdown('SIGTERM'))
 
 startServer()
+

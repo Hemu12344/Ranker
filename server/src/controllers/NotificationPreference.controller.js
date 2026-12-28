@@ -9,6 +9,7 @@ scanFailed: true,
 weeklyReports: true,
 competitorActivity: false,
 rankingChanges: true,
+monitoringAlerts: true,
 recommendations: true,
 productUpdates: false,
 securityAlerts: true,
@@ -153,4 +154,5 @@ message: 'Unable to save notification preferences.',
 })
 }
 }
+
 

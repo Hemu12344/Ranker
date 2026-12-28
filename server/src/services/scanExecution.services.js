@@ -2,6 +2,7 @@
 import mongoose from 'mongoose'
 
 import Scan from '../models/Scan.js'
+import { recordScanChanges } from './growthEvents.js'
 import Business from '../models/Business.js'
 import Competitor from '../models/competitor.js'
 
@@ -224,6 +225,12 @@ status: 'completed',
 })
 } catch (error) {
 logError('Usage status update failed', error)
+}
+
+try {
+await recordScanChanges(updatedScan, business)
+} catch (error) {
+logError('Growth alert persistence failed', error)
 }
 
 return {
