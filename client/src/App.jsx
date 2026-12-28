@@ -1,3 +1,5 @@
+import LegalPage from './legal/LegalPage'
+import { getLegalPage } from './legal/content'
 import {PublicFeedback} from './Reputation'
 import {PublicPresence} from './Presence'
 const Leads=lazy(()=>import('./Leads'))
@@ -765,6 +767,9 @@ const { isAuthenticated, loading, user, workspace } = useAuth()
 const {content}=useSite()
 const {pathname}=useLocation()
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
+
+const legalPage = getLegalPage(pathname)
+if (legalPage) return <LegalPage page={legalPage} Theme={Theme} />
 
 if (loading) {
 return (

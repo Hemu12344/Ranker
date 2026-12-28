@@ -1,0 +1,60 @@
+.gb-legal {
+  --legal-bg: #0b1020;
+  --legal-panel: #131b2c;
+  --legal-text: #f3f5fc;
+  --legal-muted: #b7c3d7;
+  --legal-link: #b5abff;
+  --legal-border: #303b52;
+  --legal-notice: #f8d48e;
+  background: var(--legal-bg);
+  color: var(--legal-text);
+  min-height: 100vh;
+  font-family: inherit;
+}
+:root[data-theme='light'] .gb-legal {
+  --legal-bg: #f6f7fb;
+  --legal-panel: #fff;
+  --legal-text: #18223a;
+  --legal-muted: #475569;
+  --legal-link: #5141b5;
+  --legal-border: #dce2ee;
+  --legal-notice: #795314;
+}
+.gb-legal-wrap { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
+.gb-legal-header { border-bottom: 1px solid var(--legal-border); background: var(--legal-panel); }
+.gb-legal-header-inner, .gb-legal-header-actions, .gb-legal-brand { display: flex; align-items: center; gap: 16px; }
+.gb-legal-header-inner { justify-content: space-between; min-height: 76px; }
+.gb-legal-brand { gap: 8px; font-weight: 800; font-size: 1.25rem; color: var(--legal-text); text-decoration: none; }
+.gb-legal-brand svg { color: var(--legal-link); }
+.gb-legal-header-actions a { display: inline-flex; align-items: center; gap: 6px; color: var(--legal-link); }
+.gb-legal-layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: clamp(24px, 5vw, 64px); padding-block: 56px; align-items: start; }
+.gb-legal-sidebar { position: sticky; top: 24px; padding: 12px; border: 1px solid var(--legal-border); border-radius: 14px; background: var(--legal-panel); }
+.gb-legal-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.gb-legal-links a { color: inherit; text-decoration: underline; text-underline-offset: 4px; font-size: .9rem; padding-block: 6px; }
+.gb-legal-links a:hover, .gb-legal-links a[aria-current="page"] { color: var(--legal-link, #a78bfa); }
+.gb-legal-sidebar .gb-legal-links { align-items: stretch; flex-direction: column; gap: 2px; }
+.gb-legal-sidebar a { padding: 10px; border-radius: 8px; text-decoration: none; }
+.gb-legal-sidebar a[aria-current="page"] { background: var(--legal-bg); font-weight: 700; }
+.gb-legal-main { min-width: 0; }
+.gb-legal-main h1 { font-size: clamp(2rem, 5vw, 3.1rem); font-weight: 800; line-height: 1.12; margin: 0 0 16px; letter-spacing: -.035em; }
+.gb-legal-intro { font-size: 1.1rem; line-height: 1.65; color: var(--legal-muted); margin: 0 0 24px; }
+.gb-legal-notice { color: var(--legal-notice); background: var(--legal-panel); border: 1px solid var(--legal-border); border-radius: 10px; padding: 12px 16px; line-height: 1.55; margin-bottom: 20px; }
+.gb-legal-article { padding: clamp(18px, 4vw, 36px); background: var(--legal-panel); border: 1px solid var(--legal-border); border-radius: 18px; overflow-wrap: anywhere; }
+.gb-legal-article section + section { margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--legal-border); }
+.gb-legal-article h2 { font-size: 1.15rem; font-weight: 750; margin: 0 0 10px; }
+.gb-legal-article p { line-height: 1.8; margin: 0; color: var(--legal-muted); }
+.gb-legal-mail { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--legal-link); font-weight: 650; margin-block: 8px; }
+.gb-legal-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-top: 1px solid var(--legal-border); padding-block: 22px; color: var(--legal-muted); }
+.gb-legal a:focus-visible, .gb-legal button:focus-visible, .gb-legal-links a:focus-visible { outline: 2px solid #8b5cf6; outline-offset: 4px; }
+.dv-legal-footer { flex-wrap: wrap; gap: 16px; }
+.dv-legal-footer .gb-legal-links { flex: 1 1 100%; justify-content: center; }
+@media (max-width: 760px) {
+  .gb-legal-layout { grid-template-columns: minmax(0, 1fr); padding-block: 24px 40px; gap: 24px; }
+  .gb-legal-sidebar { position: static; }
+  .gb-legal-sidebar .gb-legal-links { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .gb-legal-wrap { width: calc(100% - 32px); }
+  .gb-legal-header-inner { min-height: 64px; gap: 10px; }
+  .gb-legal-header-actions { gap: 10px; }
+  .gb-legal-brand { font-size: 1.05rem; gap: 5px; }
+  .dv-legal-footer .gb-legal-links { justify-content: flex-start; }
+}

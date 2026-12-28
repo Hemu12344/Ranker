@@ -27,6 +27,7 @@ import {
   Layers3,
 } from 'lucide-react'
 import config from '../config/siteConfig'
+import LegalLinks from '../../legal/LegalLinks'
 import './discovery.css'
 import './experience.css'
 
@@ -723,12 +724,13 @@ export default function LandingPage({ site, auth, Theme }) {
           <ArrowRight size={17} />
         </Link>
       </section>
-      <footer className="dv-wrap dv-between">
+      <footer className="dv-wrap dv-between dv-legal-footer">
         <Logo />
         <small>© {new Date().getFullYear()} Growbhaya</small>
         <a href="#top">
           Back to top <ArrowUp size={15} />
         </a>
+        <LegalLinks />
       </footer>
     </main>
   )
