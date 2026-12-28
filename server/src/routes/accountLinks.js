@@ -16,7 +16,7 @@ async function send(user,kind){
  const origin=new URL(process.env.CLIENT_URL||'http://localhost:5173')
  if(process.env.NODE_ENV==='production'&&origin.protocol!=='https:')throw Error('HTTPS required')
  const token=randomBytes(32).toString('hex')
- const action='Reset your RankAI password'
+ const action='Reset your Grovaya password'
  await Link.findOneAndUpdate({user:user._id,kind},{user:user._id,kind,version:user.tokenVersion||0,digest:hash(token),expires:new Date(Date.now()+1800000)},{upsert:true})
  await getTransporter().sendMail({from:process.env.MAIL_FROM,to:{name:'',address:user.email},subject:action,text:action+'\n'+origin.origin+'/account/'+kind+'#'+token+'\nThis single-use link expires in 30 minutes. Ignore it if you did not request it.'})
 }

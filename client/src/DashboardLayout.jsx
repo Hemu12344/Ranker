@@ -1,0 +1,125 @@
+import {useEffect,useRef,useState} from 'react'
+import {Link,Outlet,useLocation,useNavigate} from 'react-router-dom'
+import {LayoutDashboard,Building2,ScanSearch,Target,TrendingUp,Megaphone,Globe2,Users,ChartColumn,Settings,Bell,Search,Menu,X,LogOut,ArrowUpRight,ShieldCheck,ChevronRight} from 'lucide-react'
+import {useAuth} from './src/context/authState'
+import {useSite} from './siteState'
+import {Theme} from './src/Site'
+import WorkspaceSwitcher from './src/components/WorkspaceSwitcher'
+import api from './src/services/api'
+import './dashboard.css'
+
+const sections=[
+ ['Overview',LayoutDashboard,[['overview','Overview']]],
+ ['My Business',Building2,[['businesses','Businesses']]],
+ ['Intelligence',ScanSearch,[['seo','SEO Intelligence'],['geo','GEO Intelligence'],['search','Search rankings'],['scans','AI scans'],['intelligence','Research workspace']]],
+ ['Competitors',Target,[['competitors','Competitor review']]],
+ ['Growth Centre',TrendingUp,[['growth','Growth Centre'],['recommendations','Recommendations'],['tools','Growth tools']]],
+ ['Marketing Studio',Megaphone,[['marketing','Campaigns'],['content','Content Studio'],['reputation','Reputation']]],
+ ['Website Studio',Globe2,[['crawler','Website Crawler'],['presence','Presence Builder'],['tools','Website audit','website_audit']]],
+ ['Leads & CRM',Users,[['leads','Lead CRM']]],
+ ['Analytics & Reports',ChartColumn,[['analytics','Analytics'],['reports','Reports']]],
+ ['Settings',Settings,[['settings','Account'],['workspace','Workspace'],['team','Team Members'],['subscription','Subscription & Billing'],['notifications','Notifications']]]
+]
+const extras={evidence_gap:'Opportunity explorer',scan_compare:'Comparable scan lab',action_impact:'Action impact',local_prompts:'Local language studio',portfolio:'Agency portfolio'}
+const pageKey=id=>id==='competitors'?'intelligence':id
+function visible(id,role){
+ if(role==='client_viewer')return ['reports','analytics','settings','workspace'].includes(id)
+ if(['presence','team','reputation'].includes(id))return ['owner','admin'].includes(role)
+ if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
+ return true
+}
+function Finder({items,close}){
+ const dialog=useRef(null)
+ const [query,set]=useState('')
+ const matches=items.filter(item=>(item.label+' '+item.group+' '+item.id).toLowerCase().includes(query.trim().toLowerCase()))
+ useEffect(()=>{
+  const node=dialog.current
+  node.showModal()
+  return ()=>node.close()
+ },[])
+ return <dialog ref={dialog} aria-label="Find a feature" className="gv-find" onCancel={close} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+  <div><div className="gv-row"><Search size={19}/><input autoFocus aria-label="Search features" placeholder="Find a feature…" value={query} onChange={e=>set(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')dialog.current.querySelector('a')?.click()}}/><button onClick={close} aria-label="Close search"><X size={18}/></button></div>
+  <div className="gv-results">{matches.map(({to,group,label})=><Link key={to} to={to} onClick={close}>{label}<small>{group}</small></Link>)}{!matches.length&&<p>No matches. Try another feature name.</p>}</div></div>
+ </dialog>
+}
+export default function DashboardLayout(){
+ const {user,workspace,logout}=useAuth()
+ const {content}=useSite()
+ const location=useLocation()
+ const navigate=useNavigate()
+ const [businessId,selectBusiness]=useState('')
+ const [drafts]=useState(()=>new Map())
+ const [open,show]=useState(false)
+ const [search,find]=useState(false)
+ const [plan,update]=useState(null)
+ const role=user?.workspaceRole
+ const admin=user?.platformRole==='super_admin'
+ const id=location.pathname.split('/')[2]||'overview'
+ const cfg=content.pages[location.pathname.includes('/scans/')?'scanDetails':pageKey(id)]||{}
+ const blocked=!admin&&(content.maintenance||cfg.hidden||content.pages[pageKey(id)]?.hidden)
+ const canSee=k=>visible(k,role)&&(admin||!content.pages[pageKey(k)]?.hidden)
+ const tool=new URLSearchParams(location.search).get('tool')
+ useEffect(()=>{
+  const shortcut=e=>{
+   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();show(false);find(true)}
+   if(e.key==='Escape'){show(false);find(false)}
+  }
+  window.addEventListener('keydown',shortcut)
+  return ()=>window.removeEventListener('keydown',shortcut)
+ },[])
+ const billing=id==='subscription'
+ useEffect(()=>{
+  if(role==='client_viewer')return
+  let live=true
+  api.get('/subscriptions/current').then(r=>{if(live)update(r.data.data)}).catch(()=>{if(live)update(null)})
+  return ()=>{live=false}
+ },[workspace?.id,workspace?.plan,role,billing])
+ const unlocked=plan?.subscriptionStatus==='active'?plan.tools||[]:[]
+ const groups=sections.map(([name,Icon,links])=>{
+  const pages=links.filter(([key,,feature])=>canSee(key)&&(!feature||unlocked.includes(feature))).map(([key,label,feature])=>({
+   id:key,group:name,label:feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
+   to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature?'?tool='+feature:''),
+   active:id===key&&(feature?feature===tool:!(key==='tools'&&tool==='website_audit'&&unlocked.includes(tool)))
+  }))
+  return {name,Icon,pages,active:pages.some(p=>p.active)}
+ }).filter(g=>g.pages.length)
+ const current=groups.find(g=>g.active)
+ const items=groups.flatMap(g=>g.pages)
+ if(canSee('tools'))for(const [key,label] of Object.entries(extras)){
+  if(unlocked.includes(key))items.push({id:key,label,group:'Growth tools',to:'/dashboard/tools?tool='+key})
+ }
+ if(admin)items.push({id:'owner',label:'Control centre',group:'Administration',to:'/owner'})
+ const name=user?.name||user?.email||'Account'
+ return <div className="app-shell gv">
+ {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
+ <aside className={'gv-side'+(open?' gv-open':'')} aria-label="Workspace menu">
+  <div className="gv-row"><Link className="gv-brand" to="/"><span><TrendingUp size={23}/></span>Grovaya</Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>
+  <small className="gv-section">Workspace</small>
+  <nav aria-label="Main navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined} onClick={()=>show(false)}><Icon size={18}/>{name}{active&&<ChevronRight size={15}/>}</Link>)}</nav>
+  <div className="gv-bottom">
+   {admin&&<Link to="/owner"><ShieldCheck size={17}/>Control centre</Link>}
+   {canSee('subscription')&&<Link className="gv-plan" to="/dashboard/subscription" onClick={()=>show(false)}>
+    <div className="gv-row"><b>{plan?.plans?.[plan.plan]?.name||workspace?.plan||'Workspace'} plan</b><ArrowUpRight size={16}/></div>
+    <small>{plan?.subscriptionStatus==='active'&&plan.usage?.scansRemaining!=null?plan.usage.scansRemaining+' scans left this month':'View plans and usage'}</small>
+   </Link>}
+   <Link to="/"><Globe2 size={16}/>Visit website</Link>
+   <div className="gv-row gv-user"><span>{name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label="Logout" onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
+  </div>
+ </aside>
+ <main className="gv-body">
+  <header className="gv-top">
+   <button className="gv-mobile" aria-label="Open menu" onClick={()=>show(true)}><Menu/></button>
+   <div className="gv-work"><WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
+   <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>Find a feature</span><kbd>Ctrl K</kbd></button>
+   <Theme/>
+   {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
+  </header>
+  {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
+  <div className="page-content">
+   {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts}}/>}
+  </div>
+ </main>
+ {search&&<Finder items={items} close={()=>find(false)}/>}
+ </div>
+}

@@ -18,10 +18,10 @@ export function BusinessSelect({businesses,value,onChange}) {
   return <label className="ri-field">Business<select value={value} onChange={e=>onChange(e.target.value)}><option value="">Select business</option>{businesses.map(b=><option key={b._id} value={b._id}>{b.name} · {b.city}</option>)}</select></label>
 }
 const TABS=[['prompts','Prompt studio',ListChecks],['seo','SEO profile audit',Globe2],['competitors','Competitor review',Target],['evidence','Evidence library',ScanSearch]]
-export default function Intelligence(){
+export default function Intelligence({competitorsOnly=false}){
   const {user}=useAuth()
   const {businesses,businessId,setBusinessId,error:businessError,loading:businessLoading}=useBusinesses()
-  const [tab,setTab]=useState('prompts'),[data,setData]=useState([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  const [tab,setTab]=useState(competitorsOnly?'competitors':'prompts'),[data,setData]=useState([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [text,setText]=useState(''),[edit,setEdit]=useState(null),[selected,setSelected]=useState([]),[providers,setProviders]=useState(defaultProviders)
   const canWrite=['owner','admin','agency_manager','member'].includes(user?.workspaceRole)
   const canCompetitors=['owner','admin','agency_manager'].includes(user?.workspaceRole)
@@ -50,8 +50,8 @@ export default function Intelligence(){
     const r=await api.post('/scans',{businessId,prompts:picks,providers});await api.post('/scans/'+r.data.data._id+'/run')
   },'Scan queued. View progress in AI scans.',false)
   return <div className="ri-page">
-    <header className="ri-header"><div><p className="ri-kicker">SEO + GEO intelligence</p><h1>Research workspace</h1><p>Manage questions, audit profiles, review competitor candidates and inspect source evidence.</p></div><BusinessSelect businesses={businesses} value={businessId} onChange={setBusinessId}/></header>
-    <div className="ri-tabs">{TABS.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} disabled={busy} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</div>
+    <header className="ri-header"><div><p className="ri-kicker">SEO + GEO intelligence</p><h1>{competitorsOnly?"Competitors":"Research workspace"}</h1><p>{competitorsOnly?"Review suggestions and manage the businesses you track.":"Manage questions, audit profiles, review competitor candidates and inspect source evidence."}</p></div><BusinessSelect businesses={businesses} value={businessId} onChange={setBusinessId}/></header>
+    { !competitorsOnly && <div className="ri-tabs">{TABS.map(([id,label,Icon])=><button key={id} className={tab===id?'active':''} disabled={busy} onClick={()=>setTab(id)}><Icon size={16}/>{label}</button>)}</div> }
     {(error||businessError)&&<div role="alert" className="error-banner">{error||businessError}</div>}{notice&&<div role="status" className="success-banner">{notice}</div>}
     {businessLoading||loading?<Empty>Loading workspace data…</Empty>:!businessId?<Empty>Add an active business to get started. <Link to="/dashboard/businesses">Open businesses</Link></Empty>:<>
     {tab==='prompts'&&<>

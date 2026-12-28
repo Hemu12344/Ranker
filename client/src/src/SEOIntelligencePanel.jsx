@@ -45,7 +45,7 @@ export default function SEOIntelligencePanel({ audit }) {
     <div className="seo-v2">
 
       <header>
-        <small>RANKAI INTELLIGENCE</small>
+        <small>GROVAYA INTELLIGENCE</small>
         <h2>Advanced SEO Analysis</h2>
         <p>{scores.methodology}</p>
       </header>

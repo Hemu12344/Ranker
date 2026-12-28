@@ -28,5 +28,5 @@ export function registerCrawlerJob() {
     }
   )
 
-  console.log('RankAI website crawler worker registered.')
+  console.log('Grovaya website crawler worker registered.')
 }

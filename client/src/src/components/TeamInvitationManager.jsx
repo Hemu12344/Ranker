@@ -140,7 +140,7 @@ WORKSPACE ACCESS
 </div>
 <h2>Invite team members</h2>
 <p>
-Invite people to collaborate in this RankAI workspace.
+Invite people to collaborate in this Grovaya workspace.
 </p>
 </div>
 

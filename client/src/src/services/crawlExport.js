@@ -4,6 +4,7 @@ function csvCell(value) {
   let text = String(value ?? '')
 
   // Prevent spreadsheet formula injection.
+  // eslint-disable-next-line no-control-regex -- Handle leading ASCII controls before formula prefixes.
   if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) {
     text = "'" + text
   }
@@ -16,7 +17,7 @@ export async function exportCrawlCSV(crawlId) {
 
   let currentPage = 1
 
-  let totalPages = 1
+  let totalPages
 
   do {
     const response = await api.get(

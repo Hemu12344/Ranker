@@ -1,4 +1,3 @@
-import {Star} from 'lucide-react'
 import {PublicFeedback} from './Reputation'
 import {PublicPresence} from './Presence'
 const Leads=lazy(()=>import('./Leads'))
@@ -14,7 +13,7 @@ import Account,{VerifyEmail} from './Account'
 import Landing, { Theme } from './src/Site'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
-import WorkspaceSwitcher from './src/components/WorkspaceSwitcher'
+import DashboardLayout from './DashboardLayout'
 import { useEffect, useState, lazy, Suspense } from 'react'
 
 import {
@@ -23,38 +22,22 @@ Routes,
 Route,
 Link,
 useLocation,
-Outlet,
-useNavigate,
 } from 'react-router-dom'
 
 import {
 ArrowUpRight,
-BrainCircuit,
 Building2,
 Check,
 ChevronRight,
-CircleHelp,
 Command,
-Gauge,
-LayoutDashboard,
 LoaderCircle,
 Plus,
 Search,
 Sparkles,
 Zap,
-Menu,
 X,
-Globe2,
 ScanSearch,
 RefreshCw,
-LogOut,
-BarChart3,
-ListChecks,
-FileText,
-Settings,
-Users,
-Bell,
-Workflow,
 } from 'lucide-react'
 
 import AuthPage from './src/pages/AuthPage'
@@ -78,282 +61,6 @@ const AcceptInvitation=lazy(()=>import('./src/pages/AcceptInvitation'))
 const WorkspaceManagement=lazy(()=>import('./src/pages/WorkspaceManagement'))
 
 const cn = (...classes) => classes.filter(Boolean).join(' ')
-
-// BRAND
-
-function Brand({ large = false }) {
-return (
-<Link to="/" className="flex items-center gap-3">
-<div className="brand-mark">
-<BrainCircuit size={large ? 25 : 21} />
-</div>
-
-<span
-className={cn(
-'font-bold tracking-tight',
-large ? 'text-2xl' : 'text-xl',
-)}
->
-Rank<span className="text-violet-400">AI</span>
-</span>
-</Link>
-)
-}
-
-// LANDING PAGE
-
-// DASHBOARD NAVIGATION
-
-const navItems = [
-{label:'Overview',path:'/dashboard',icon:LayoutDashboard},
-{label:'Growth Centre',path:'/dashboard/growth',icon:Gauge},
-{label:'Marketing Studio',path:'/dashboard/marketing',icon:Sparkles},
-{label:'Content Studio',path:'/dashboard/content',icon:Sparkles},
-{label:'Presence Builder',path:'/dashboard/presence',icon:Globe2},
-{label:'Reputation',path:'/dashboard/reputation',icon:Star},
-{label:'Lead CRM',path:'/dashboard/leads',icon:Users},
-{label:'SEO Intelligence',path:'/dashboard/seo',icon:ScanSearch},
-{label:"GEO Intelligence",path:"/dashboard/geo",icon:BrainCircuit},
-{
-  label: 'Website Crawler',
-  path: '/dashboard/crawler',
-  icon: ScanSearch,
-},
-{label:'Search rankings',path:'/dashboard/search',icon:Globe2},
-{label:'Owner dashboard',path:'/dashboard/platform',icon:Settings},
-{label:'Research workspace',path:'/dashboard/intelligence',icon:ScanSearch},
-{label:'Growth tools',path:'/dashboard/tools',icon:Sparkles},
-{
-label: 'Businesses',
-path: '/dashboard/businesses',
-icon: Building2,
-},
-{
-label: 'AI scans',
-path: '/dashboard/scans',
-icon: ScanSearch,
-},
-{
-label: 'Analytics',
-path: '/dashboard/analytics',
-icon:BarChart3,
-},
-{
-label: 'Recommendations',
-path: '/dashboard/recommendations',
-icon:ListChecks,
-},
-{
-label: 'Reports',
-path: '/dashboard/reports',
-icon:FileText,
-},
-{
-label: 'Settings',
-path: '/dashboard/settings',
-icon:Settings,
-},
-{
-label: 'Team Members',
-path: '/dashboard/team',
-icon:Users,
-},
-{
-label: 'Subscription & Billing',
-path: '/dashboard/subscription',
-icon:Users,
-},
-{
-label: 'Notifications',
-path: '/dashboard/notifications',
-icon:Bell,
-},
-{
-label: 'Workspace',
-path: '/dashboard/workspace',
-icon:Workflow,
-},
-]
-
-function Sidebar({ mobileOpen, setMobileOpen }) {
-const location = useLocation()
-const navigate = useNavigate()
-
-const { user, workspace, logout } = useAuth()
-
-const {content}=useSite()
-const displayName =
-user?.name || user?.email || 'Account'
-
-const workspaceName =
-workspace?.name ||
-workspace?.workspaceName ||
-'My Workspace'
-
-const handleLogout = () => {
-logout()
-navigate('/login', { replace: true })
-}
-
-return (
-<>
-{mobileOpen && (
-<button
-className="mobile-backdrop"
-onClick={() => setMobileOpen(false)}
-aria-label="Close navigation"
-/>
-)}
-
-<aside className={cn('sidebar', mobileOpen && 'sidebar-open')}>
-<div className="sidebar-brand">
-<Brand />
-
-<button
-className="mobile-close"
-onClick={() => setMobileOpen(false)}
-aria-label="Close menu"
->
-<X />
-</button>
-</div>
-
-<div className="workspace-label">WORKSPACE</div>
-<WorkspaceSwitcher/>
-
-<nav className="sidebar-nav">
-{navItems.filter(({path})=>{
- if(path==='/dashboard/platform')return user?.platformRole==='super_admin'
- if(content.pages[path.split('/')[2]]?.hidden && user?.platformRole!=='super_admin')return false
- if(user?.workspaceRole==='client_viewer')return ['/dashboard','/dashboard/reports','/dashboard/analytics','/dashboard/settings','/dashboard/workspace'].includes(path)
- if(['/dashboard/leads','/dashboard/growth','/dashboard/marketing','/dashboard/content'].includes(path))return ['owner','admin','agency_manager'].includes(user?.workspaceRole)
- if(path==='/dashboard/reputation'||path==='/dashboard/team'||path==='/dashboard/presence')return ['owner','admin'].includes(user?.workspaceRole)
- return true
-}).map(({ label, path, icon: Icon }) => (
-<Link
-key={path}
-to={path==='/dashboard/platform'?'/owner':path}
-onClick={() => setMobileOpen(false)}
-className={cn(
-'sidebar-link',
-(location.pathname===path||(path!=='/dashboard'&&location.pathname.startsWith(path+'/')))&&'active',
-)}
->
-<Icon size={18} />
-{content.pages[path.split('/')[2]||'overview']?.title||label}
-
-{location.pathname === path && (
-<span className="active-indicator" />
-)}
-</Link>
-))}
-</nav>
-
-<div className="sidebar-bottom">
-<div className="sidebar-help">
-<div className="help-icon">
-<CircleHelp size={18} />
-</div>
-
-<b>Need a hand?</b>
-<span>Explore your AI visibility workspace.</span>
-</div>
-
-<Link to="/" className="sidebar-link">
-<Globe2 size={18} />
-Visit website
-</Link>
-
-<div className="profile-row">
-<div className="avatar">
-{displayName.charAt(0).toUpperCase()}
-</div>
-
-<div className="min-w-0 flex-1">
-<b className="block truncate">{workspaceName}</b>
-<small className="block truncate">{displayName}</small>
-</div>
-
-<button
-type="button"
-onClick={handleLogout}
-title="Logout"
-aria-label="Logout"
-className="text-slate-400 transition hover:text-red-400"
->
-<LogOut size={18} />
-</button>
-</div>
-</div>
-</aside>
-</>
-)
-}
-
-// DASHBOARD LAYOUT
-
-function DashboardLayout() {
-const [businessId,selectBusiness]=useState('')
-const [drafts]=useState(()=>new Map())
-const [mobileOpen, setMobileOpen] = useState(false)
-const location = useLocation()
-const { user, workspace } = useAuth()
-
-const {content}=useSite()
-const key=location.pathname.includes('/scans/')?'scanDetails':location.pathname.split('/')[2]?.toLowerCase()||'overview'
-const cfg=content.pages[key]||{}
-const blocked=(content.maintenance||cfg.hidden)&&user?.platformRole!=='super_admin'
-const title = cfg.title||
-navItems.find((item) => item.path === location.pathname)?.label ||
-(location.pathname.includes('/scans/')
-? 'Scan report'
-: 'Workspace')
-
-return (
-<div className="app-shell">
-<Sidebar
-mobileOpen={mobileOpen}
-setMobileOpen={setMobileOpen}
-/>
-
-<main className="main-panel">
-<header className="topbar">
-<button
-className="mobile-menu"
-onClick={() => setMobileOpen(true)}
-aria-label="Open menu"
->
-<Menu />
-</button>
-
-<div>
-<span className="breadcrumb">
-{workspace?.name || 'WORKSPACE'} /
-</span>
-<b>{title}</b>
-</div>
-
-<div className="topbar-right">
-<Theme/>
-<div
-className="avatar"
-title={user?.name || user?.email || 'Account'}
->
-{(user?.name || user?.email || 'U')
-.charAt(0)
-.toUpperCase()}
-</div>
-</div>
-</header>
-
-<div className="page-content">
-{(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-{blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts}} />}
-</div>
-</main>
-</div>
-)
-}
 
 // REUSABLE COMPONENTS
 
@@ -434,7 +141,8 @@ const canEdit=['owner','admin','agency_manager'].includes(user?.workspaceRole)
 const [editing,setEditing]=useState(null)
 const [businesses, setBusinesses] = useState([])
 const [loading, setLoading] = useState(true)
-const [showForm, setShowForm] = useState(false)
+const location=useLocation()
+const [showForm, setShowForm] = useState(canEdit && location.state?.createBusiness===true)
 const [saving, setSaving] = useState(false)
 const [message, setMessage] = useState('')
 const [error, setError] = useState('')
@@ -594,7 +302,7 @@ Add business
 <div>
 <h2>{editing?'Edit business':'Register a business'}</h2>
 <p>
-Enter the details RankAI will use to generate
+Enter the details Grovaya will use to generate
 relevant AI search prompts.
 </p>
 </div>
@@ -1071,11 +779,11 @@ size={34}
 
 if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
-<Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading RankAI…</div>}>
+<Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Grovaya…</div>}>
  {page&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div><Theme/></div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/p/:slug" element={<PublicPresence/>}/>
-<Route path="/" element={<Landing Brand={Brand}/>} />
+<Route path="/" element={<Landing/>} />
 <Route path="/accept-invitation" element={<AcceptInvitation/>}/>
 <Route
 path="/login"
@@ -1103,6 +811,7 @@ isAuthenticated ? (
 <Route path="leads" element={["owner","admin","agency_manager"].includes(user?.workspaceRole)?<Leads/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="businesses" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Businesses />} />
 <Route path="platform" element={user?.platformRole==='super_admin'?<Navigate to="/owner" replace/>:<Navigate to="/dashboard" replace/>}/>
+<Route path="competitors" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Intelligence key="competitors" competitorsOnly/>}/>
 <Route path="intelligence" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Intelligence/>}/>
 <Route path="search" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Rankings/>}/>
 <Route path="tools"  element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<AdvancedTools/>}/>

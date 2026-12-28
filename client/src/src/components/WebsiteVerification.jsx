@@ -10,6 +10,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 
+import {scheduleEffect} from '../../scheduleEffect.js'
 import api from '../services/api'
 
 import '../css/WebsiteVerification.css'
@@ -30,7 +31,7 @@ export default function WebsiteVerification({
   const path =
     `/verifications/business/${businessId}`
 
-  useEffect(() => {
+  useEffect(() => scheduleEffect(() => {
     let cancelled = false
 
     setData(null)
@@ -61,7 +62,7 @@ export default function WebsiteVerification({
     return () => {
       cancelled = true
     }
-  }, [businessId, website])
+  }), [businessId, website, path])
 
   const execute = async action => {
     setLoading(true)

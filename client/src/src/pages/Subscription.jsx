@@ -9,10 +9,10 @@ import { Empty } from './Intelligence'
 import { fmtDate, errorText } from './intelligenceData'
 import '../css/Intelligence.css'
 function receipt(o){
- const lines=['RankAI · payment record',o.mode==='test'?'TEST ONLY — no real payment':'Prepaid access', 'Plan: '+o.plan,'Amount: '+money(o.amount),'Paid: '+fmtDate(o.paidAt),'Access through: '+fmtDate(o.accessEndsAt),'Payment: '+o.providerPaymentId,'Order: '+o.providerOrderId,'This record is not a tax invoice.']
+ const lines=['Grovaya · payment record',o.mode==='test'?'TEST ONLY — no real payment':'Prepaid access', 'Plan: '+o.plan,'Amount: '+money(o.amount),'Paid: '+fmtDate(o.paidAt),'Access through: '+fmtDate(o.accessEndsAt),'Payment: '+o.providerPaymentId,'Order: '+o.providerOrderId,'This record is not a tax invoice.']
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/plain;charset=utf-8'}))
- a.download='RankAI-payment-'+o.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ a.download='Grovaya-payment-'+o.id+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 const names={website_audit:'Website audit',evidence_gap:'Opportunity explorer',scan_compare:'Comparable scan lab',action_impact:'Action impact',local_prompts:'Local language studio',portfolio:'Agency portfolio'}
 let checkoutPromise
@@ -43,12 +43,12 @@ export default function Subscription(){
  const tiers=['starter','growth','agency']
  const upgradeTo=id=>data.upgradesEnabled===true && data.subscriptionStatus==='active' && tiers.includes(data.plan) && tiers.indexOf(id)>tiers.indexOf(data.plan) && data.plans[id].amount>data.plans[data.plan].amount
  const [activated,setActivated]=useState(null)
- useEffect(()=>{
+ useEffect(()=>scheduleEffect(()=>{
    const latest=orders[0]
    if(!owner || latest?.status!=='paid' || latest.mode!==data?.billingMode || latest.plan!==data?.plan || data?.subscriptionStatus!=='active')return
-   try{if(localStorage.getItem('billing-dismissed-'+latest.id))return}catch{}
+   try{if(localStorage.getItem('billing-dismissed-'+latest.id))return}catch{ /* Private browsing may disable storage. */ }
    setActivated(latest)
- },[orders,data,owner])
+ }),[orders,data,owner])
  const confirmAccess=async order=>{
    if(order?.status!=='paid')return
    setActivated(order)
@@ -57,12 +57,12 @@ export default function Subscription(){
    await load()
    setNotice('')
  }
- const checkout=async(plan)=>{
+ const checkout=async(plan,now)=>{
    setBusy(true);setError('');setNotice('')
    try{
      const amount=data.plans[plan].amount
      const upgrade=upgradeTo(plan)
-     const now=Date.now()
+
      const bonus=upgrade?Math.floor(Math.max(0,Date.parse(data.paidEndsAt)-now)*data.plans[data.plan].amount/amount):0
      const terms=upgrade?' Remaining access converts at the current plan price ratio. Estimated end: '+fmtDate(new Date(now+2592000000+bonus).toISOString())+'. Final time calculated at activation.':''
      if(!window.confirm((data.checkoutMode==='test'?'TEST · ':'')+data.plans[plan].name+' · '+money(amount)+' for 30 days.'+terms+' No automatic renewal.'))return
@@ -70,7 +70,7 @@ export default function Subscription(){
      const r=await api.post('/subscriptions/orders',{plan,amount,fromPlan:data.plan,policy:'time-v1'})
      const o=r.data.data
      if(o.amount!==amount||o.plan!==plan||!o.keyId||!o.providerOrderId)throw Error('Server did not return a checkout order.')
-     const popup=new Razorpay({key:o.keyId,amount:o.amount,currency:o.currency,order_id:o.providerOrderId,name:'RankAI',description:plan+' · 30-day prepaid access',prefill:{name:user?.name,email:user?.email},
+     const popup=new Razorpay({key:o.keyId,amount:o.amount,currency:o.currency,order_id:o.providerOrderId,name:'Grovaya',description:plan+' · 30-day prepaid access',prefill:{name:user?.name,email:user?.email},
        theme:{color:'#7c3aed'},modal:{ondismiss:()=>{setBusy(false);load()}},
        handler:async receipt=>{
          try{await confirmAccess((await api.post('/subscriptions/verify',receipt)).data.data)}
@@ -98,7 +98,7 @@ export default function Subscription(){
       <p>{money(activated.amount)} paid · Access through {fmtDate(data.paidEndsAt)}</p>
       <p>{data.usage.scansRemaining} scans and {data.usage.responsesRemaining} AI responses remaining this month.</p>
       <p>Included tools · {(data.tools||[]).map(t=>names[t]||t).join(', ')||'Core intelligence and reports'}</p>
-      <div className="ri-row"><Link className="primary-button" to="/dashboard/tools">Explore tools</Link><button className="secondary-button" onClick={()=>receipt(activated)}>Download record</button><button className="secondary-button" onClick={()=>{try{localStorage.setItem('billing-dismissed-'+activated.id,'1')}catch{}setActivated(null)}}>Dismiss</button></div>
+      <div className="ri-row"><Link className="primary-button" to="/dashboard/tools">Explore tools</Link><button className="secondary-button" onClick={()=>receipt(activated)}>Download record</button><button className="secondary-button" onClick={()=>{try{localStorage.setItem('billing-dismissed-'+activated.id,'1')}catch{ /* Private browsing may disable storage. */ }setActivated(null)}}>Dismiss</button></div>
     </section>}
     <section className="ri-panel"><div className="ri-panel-heading"><div><h2>{data.plans?.[data.plan]?.name||data.plan}</h2><p>{data.subscriptionStatus.replaceAll('_',' ')} · Access ends {fmtDate(data.plan==='trial'?data.trialEndsAt:data.paidEndsAt)}{data.billingMode==='test'?' · Test payment access':''}</p></div><Link className="secondary-button" to="/dashboard/tools">Growth tools</Link></div>
     <div className="ri-grid">{[['Scans',usage.scansUsed,data.limits.scans],['AI responses',usage.responsesUsed,data.limits.responses]].map(([label,used,max])=><div className="ri-stat" key={label}><span>{label} · {usage.period} UTC</span><strong>{used||0} / {max}</strong><div className="ri-progress"><span style={{width:Math.min(100,100*(used||0)/max)+'%'}}/></div></div>)}</div><p>Quota is shared by the workspace; reserved responses count towards usage. No data is deleted when access expires.</p></section>
@@ -106,7 +106,7 @@ export default function Subscription(){
     {content.pauseCheckout&&<div className="announcement">New purchases are temporarily paused.</div>}{!data.checkoutEnabled&&<div className="ri-panel"><LockKeyhole size={18}/><h3>Checkout not configured</h3><p>These are proposed prices. A workspace owner can buy access after the operator enables and tests the payment gateway.</p></div>}
     <div className="ri-grid">{['starter','growth','agency','enterprise'].map(id=>{
       const plan=data.plans[id],current=data.plan===id&&data.subscriptionStatus==='active',otherActive=!upgradeTo(id)&&data.plan!=='trial'&&data.subscriptionStatus==='active'&&data.plan!==id
-      return <section className="ri-panel" key={id}><div className="ri-panel-heading"><h2>{plan.name}</h2>{current&&<span className="ri-pill good">Current</span>}</div><h2>{money(plan.amount)}{plan.amount!=null&&<small className="ri-muted"> / 30 days</small>}</h2><p>{plan.scans.toLocaleString()} scans · {plan.responses.toLocaleString()} response units · {plan.searches} live searches / UTC month</p><div className="ri-row"><Check size={15}/> Core intelligence and reports</div>{plan.tools.map(tool=><div className="ri-row" key={tool}><Check size={15}/>{names[tool]||tool}</div>)}{id==='enterprise'?<p>Contact your RankAI operator for custom activation.</p>:<button className="primary-button" disabled={content.pauseCheckout||busy||!owner||!data.checkoutEnabled||otherActive||Boolean(open&&(open.status!=='open'||open.plan!==id))} onClick={()=>checkout(id)}><CreditCard size={15}/>{open?.plan===id&&open.status==='open'?'Resume checkout':upgradeTo(id)?'Upgrade to '+plan.name:current?'Renew 30 days':'Purchase 30 days'}</button>}{otherActive&&<p>Change tier after expiry or contact support.</p>}</section>
+      return <section className="ri-panel" key={id}><div className="ri-panel-heading"><h2>{plan.name}</h2>{current&&<span className="ri-pill good">Current</span>}</div><h2>{money(plan.amount)}{plan.amount!=null&&<small className="ri-muted"> / 30 days</small>}</h2><p>{plan.scans.toLocaleString()} scans · {plan.responses.toLocaleString()} response units · {plan.searches} live searches / UTC month</p><div className="ri-row"><Check size={15}/> Core intelligence and reports</div>{plan.tools.map(tool=><div className="ri-row" key={tool}><Check size={15}/>{names[tool]||tool}</div>)}{id==='enterprise'?<p>Contact your Grovaya operator for custom activation.</p>:<button className="primary-button" disabled={content.pauseCheckout||busy||!owner||!data.checkoutEnabled||otherActive||Boolean(open&&(open.status!=='open'||open.plan!==id))} onClick={()=>checkout(id,Date.now())}><CreditCard size={15}/>{open?.plan===id&&open.status==='open'?'Resume checkout':upgradeTo(id)?'Upgrade to '+plan.name:current?'Renew 30 days':'Purchase 30 days'}</button>}{otherActive&&<p>Change tier after expiry or contact support.</p>}</section>
     })}</div>
     {owner&&<section className="ri-panel"><h2>Payment records</h2><p>Confirmed payments only activate access; refresh or reconcile after a delayed capture.</p>{orders.length?<div className="ri-table-wrap"><table className="ri-table"><thead><tr><th>Plan</th><th>Amount</th><th>Status</th><th>Payment ID</th><th>Access ends</th><th>Action</th></tr></thead><tbody>{orders.map(o=><tr key={o.id}><td>{o.plan} ({o.mode})</td><td>{money(o.amount)}</td><td>{o.status}</td><td>{o.providerPaymentId||'—'}</td><td>{fmtDate(o.accessEndsAt)}</td><td>{o.status==='paid'&&<button className="secondary-button" onClick={()=>receipt(o)}>Download record</button>}{o.status==='open'&&<button className="secondary-button" disabled={busy} onClick={()=>reconcile(o.id)}>Reconcile</button>}{o.status==='creating'&&'Contact support'}</td></tr>)}</tbody></table></div>:<Empty>No payment records yet.</Empty>}<p>Payment records are not tax invoices. Automatic renewals are not enabled.</p></section>}
     {!owner&&<p className="ri-muted">Only the workspace owner can initiate payments.</p>}

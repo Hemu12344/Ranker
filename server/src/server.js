@@ -33,7 +33,7 @@ const shutdown = async (signal) => {
 if (isShuttingDown) return
 isShuttingDown = true
 
-console.log(`n${signal} received. Shutting down RankAI...`)
+console.log(`n${signal} received. Shutting down Grovaya...`)
 
 try {
 if (httpServer) {
@@ -46,7 +46,7 @@ else resolve()
 }
 
 await stopAgenda()
-console.log('RankAI shutdown completed.')
+console.log('Grovaya shutdown completed.')
 process.exit(0)
 } catch (error) {
 console.error('Shutdown error:', error.message)
@@ -69,7 +69,7 @@ registerScanJob()
 registerCrawlerJob()
 
 httpServer = app.listen(PORT, () => {
-console.log(`RankAI API running on port ${PORT}`)
+console.log(`Grovaya API running on port ${PORT}`)
 console.log(`Environment: ${process.env.NODE_ENV}`)
 console.log('Background scan worker: ready')
 })

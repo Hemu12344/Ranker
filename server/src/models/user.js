@@ -57,6 +57,7 @@ minlength: 8,
 select: false,
 },
 
+googleSubject: {type:String,select:false,unique:true,sparse:true},
 platformRole: {
 type: String,
 enum: ['user', 'super_admin'],

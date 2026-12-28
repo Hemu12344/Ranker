@@ -1,19 +1,10 @@
 import { useSite } from '../../siteState'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import {
-ArrowRight,
-BrainCircuit,
-Eye,
-EyeOff,
-LoaderCircle,
-LockKeyhole,
-Mail,
-UserRound,
-Building2,
-Sparkles,
-AlertCircle,
-} from 'lucide-react'
+import {ArrowRight,Eye,EyeOff,TrendingUp,ArrowLeft,ScanSearch} from 'lucide-react'
+import { Theme } from '../Site'
+import GoogleAccess from '../components/GoogleAccess'
+import './access.css'
 import { useAuth } from '../context/authState'
 
 export default function AuthPage() {
@@ -165,7 +156,7 @@ const handleSubmit = async (event) => {
       )
     } else if (err.request && !err.response) {
       setError(
-        'Unable to connect to RankAI. Check your connection.'
+        'Unable to connect to Grovaya. Check your connection.'
       )
     } else {
       setError(
@@ -178,279 +169,52 @@ const handleSubmit = async (event) => {
     setLoading(false)
   }
 }
-
-return (
-<main className="min-h-screen bg-[#080b14] text-white">
-<div className="grid min-h-screen lg:grid-cols-2">
-
-<section className="relative hidden overflow-hidden border-r border-white/10 bg-[#0c1220] p-12 lg:flex lg:flex-col lg:justify-between">
-<div className="absolute -left-32 top-20 h-96 w-96 rounded-full bg-blue-600/20 blur-[120px]" />
-<div className="absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-violet-600/20 blur-[120px]" />
-
-<Link to="/" className="relative flex items-center gap-3">
-<div className="rounded-xl bg-blue-500 p-2.5">
-<BrainCircuit size={25} />
-</div>
-<span className="text-2xl font-bold tracking-tight">
-Rank<span className="text-blue-400">AI</span>
-</span>
-</Link>
-
-<div className="relative max-w-xl">
-<div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-400/10 px-4 py-2 text-sm text-blue-300">
-<Sparkles size={15} />
-AI SEO + GEO Intelligence
-</div>
-
-<h1 className="text-5xl font-bold leading-tight">
-Understand your visibility in the
-<span className="text-blue-400"> AI-powered world.</span>
-</h1>
-
-<p className="mt-6 max-w-lg text-lg leading-8 text-slate-400">
-Track how AI platforms discover, mention and recommend your
-business. Find opportunities and turn insights into growth.
-</p>
-
-<div className="mt-10 grid grid-cols-2 gap-4">
-<div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-<BrainCircuit className="mb-3 text-blue-400" size={24} />
-<p className="font-semibold">AI Visibility</p>
-<p className="mt-1 text-sm text-slate-400">
-Understand AI mentions and recommendations.
-</p>
-</div>
-
-<div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-<ArrowRight className="mb-3 text-violet-400" size={24} />
-<p className="font-semibold">Growth Insights</p>
-<p className="mt-1 text-sm text-slate-400">
-Discover what to improve next.
-</p>
-</div>
-</div>
-</div>
-
-<p className="relative text-sm text-slate-500">
-© {new Date().getFullYear()} RankAI. All rights reserved.
-</p>
-</section>
-
-<section className="flex items-center justify-center px-5 py-12 sm:px-10">
-<div className="w-full max-w-md">
-
-<Link to="/" className="mb-12 flex items-center gap-3 lg:hidden">
-<div className="rounded-xl bg-blue-500 p-2.5">
-<BrainCircuit size={23} />
-</div>
-<span className="text-2xl font-bold">
-Rank<span className="text-blue-400">AI</span>
-</span>
-</Link>
-
-<div className="mb-8">
-<p className="mb-3 text-sm font-semibold uppercase tracking-widest text-blue-400">
-{isRegister ? 'Get started' : 'Welcome back'}
-</p>
-
-<h2 className="text-3xl font-bold tracking-tight">
-{isRegister ? 'Create your account' : 'Sign in to RankAI'}
-</h2>
-
-<p className="mt-3 text-sm leading-6 text-slate-400">
-{isRegister
-? 'Create your workspace and start understanding your AI visibility.'
-: 'Access your workspace and continue growing your visibility.'}
-</p>
-</div>
-
-<div className="mb-7 grid grid-cols-2 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-<button
-type="button"
-onClick={() => {
-setMode('login')
-setError('')
-}}
-className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-!isRegister
-? 'bg-blue-600 text-white'
-: 'text-slate-400 hover:text-white'
-}`}
->
-Sign in
-</button>
-
-<button
-type="button"
-disabled={content.pauseSignup}
-onClick={() => {
-setMode('register')
-setError('')
-}}
-className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-isRegister
-? 'bg-blue-600 text-white'
-: 'text-slate-400 hover:text-white'
-}`}
->
-{content.pauseSignup?'Signups paused':'Create account'}
-</button>
-</div>
-
-<form onSubmit={handleSubmit} noValidate className="space-y-5">
-
-{isRegister && (
-<>
-<div>
-<label className="mb-2 block text-sm font-medium text-slate-300">
-Your name
-</label>
-<div className="relative">
-<UserRound className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-<input
-required
-name="name"
-value={form.name}
-onChange={updateField}
-placeholder="Enter your name"
-autoComplete="name"
-className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-3.5 pl-11 pr-4 outline-none transition focus:border-blue-500"
-/>
-</div>
-</div>
-
-<div>
-<label className="mb-2 block text-sm font-medium text-slate-300">
-Workspace name
-</label>
-<div className="relative">
-<Building2 className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-<input
-required
-name="workspaceName"
-value={form.workspaceName}
-onChange={updateField}
-placeholder="Your company or workspace"
-autoComplete="organization"
-className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-3.5 pl-11 pr-4 outline-none transition focus:border-blue-500"
-/>
-</div>
-</div>
-</>
-)}
-
-<div>
-<label className="mb-2 block text-sm font-medium text-slate-300">
-Email address
-</label>
-<div className="relative">
-<Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-<input
-required
-type="email"
-name="email"
-value={form.email}
-onChange={updateField}
-placeholder="you@example.com"
-autoComplete="email"
-className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-3.5 pl-11 pr-4 outline-none transition focus:border-blue-500"
-/>
-</div>
-</div>
-
-<div>
-<label className="mb-2 block text-sm font-medium text-slate-300">
-Password
-</label>
-<div className="relative">
-<LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18} />
-<input
-required
-type={showPassword ? 'text' : 'password'}
-name="password"
-value={form.password}
-onChange={updateField}
-placeholder="Enter your password"
-autoComplete={isRegister ? 'new-password' : 'current-password'}
-minLength={isRegister ? 8 : undefined}
-className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-3.5 pl-11 pr-12 outline-none transition focus:border-blue-500"
-/>
-<button
-type="button"
-onClick={() => setShowPassword((value) => !value)}
-className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
-aria-label={showPassword ? 'Hide password' : 'Show password'}
->
-{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-</button>
-</div>
-{isRegister && (
-<p className="mt-2 text-xs text-slate-500">
-Use at least 8 characters.
-</p>
-)}
-</div>
-
-{error && (
-  <div
-    role="alert"
-    aria-live="assertive"
-    className="flex items-start gap-3 rounded-xl
-    border border-red-500/30 bg-red-500/10
-    px-4 py-3 text-sm text-red-300"
-  >
-    <AlertCircle
-      size={19}
-      className="mt-0.5 shrink-0 text-red-400"
-    />
-
-    <div>
-      <p className="font-semibold">
-        {isRegister
-          ? 'Registration unsuccessful'
-          : 'Sign in unsuccessful'}
-      </p>
-
-      <p className="mt-1">
-        {error}
-      </p>
-    </div>
+const switchMode = () => {
+  setMode(isRegister?'login':'register')
+  setForm({...form,password:''})
+  setShowPassword(false)
+  setError('')
+  navigate(isRegister?'/login':'/login?mode=register',{replace:true})
+}
+return <main className="ga">
+  <header><Link to="/" className="ga-logo"><i><TrendingUp/></i>Grovaya</Link><Theme/></header>
+  <div className="ga-grid">
+    <aside>
+      <span className="ga-tag">Search &amp; AI visibility</span>
+      <h1>See what your<br/> customers <em>see.</em></h1>
+      <p>Check which questions bring up your business, who else appears and what to improve next.</p>
+      <article>
+        <div><b><ScanSearch size={17}/> AI mentions</b><small>Sample scan</small></div>
+        <strong>12 <small>of 20 answers</small></strong>
+        <svg viewBox="0 0 390 105" aria-label="Sample mentions across seven scans" role="img">
+          <defs><linearGradient id="gaFill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#a889ff" stopOpacity=".45"/><stop offset="1" stopColor="#8555ff" stopOpacity="0"/></linearGradient></defs>
+          {[20,55,90].map(y=><path key={y} d={'M0 '+y+'H390'} stroke="currentColor" strokeOpacity=".12" strokeDasharray="4 5"/>)}
+          <path d="M5 84L67 52 129 68 193 44 257 28 321 44 385 12V105H5Z" fill="url(#gaFill)"/>
+          <path d="M5 84L67 52 129 68 193 44 257 28 321 44 385 12" stroke="#9979ff" strokeWidth="3" strokeLinejoin="round" fill="none"/>
+          {[84,52,68,44,28,44,12].map((y,i)=><circle key={i} cy={y} cx={[5,67,129,193,257,321,385][i]} r="4" stroke="#9979ff" strokeWidth="2" fill="var(--paper)"/>)}
+        </svg>
+        <div><small>First scan</small><small>Latest scan</small></div>
+      </article>
+    </aside>
+    <section>
+      <h2>{isRegister?'Create your account':'Welcome back'}</h2>
+      <p>{isRegister?'Start your 7-day trial. No card required.':'Sign in to your Grovaya workspace.'}</p>
+      <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading}/>
+      <form onSubmit={handleSubmit}>
+        {isRegister&&<>
+          <label>Full name<input name="name" required autoComplete="name" maxLength={100} placeholder="Your full name" value={form.name} onChange={updateField}/></label>
+          <label>Workspace name<input name="workspaceName" required maxLength={100} placeholder="Your business or team" value={form.workspaceName} onChange={updateField}/></label>
+        </>}
+        <label>Email address<input type="email" required autoComplete="email" name="email" maxLength={254} placeholder="you@company.com" value={form.email} onChange={updateField}/></label>
+        <div><div className="ga-between"><label htmlFor="ga-pass">Password</label>{!isRegister&&<Link to="/account/forgot">Forgot password?</Link>}</div>
+        <div className="ga-pass"><input id="ga-pass" name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?'At least 8 characters':'Enter your password'} value={form.password} onChange={updateField}/>
+        <button type="button" aria-label={showPassword?'Hide password':'Show password'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
+        {error&&<p role="alert">{error}</p>}
+        <button className="ga-submit" disabled={loading}>{loading?'Please wait…':isRegister?'Create account':'Sign in'} <ArrowRight size={17}/></button>
+      </form>
+      {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?'Already have an account?':'New to Grovaya?'} <button disabled={loading} onClick={switchMode}>{isRegister?'Sign in':'Create account'}</button></footer>}
+    </section>
   </div>
-)}
-
-<button
-type="submit"
-disabled={loading}
-className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3.5 font-semibold transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
->
-{loading ? (
-<>
-<LoaderCircle className="animate-spin" size={19} />
-Please wait...
-</>
-) : (
-<>
-{isRegister ? 'Create account' : 'Sign in'}
-<ArrowRight size={18} />
-</>
-)}
-</button>
-</form>
-{!isRegister&&<Link className="mt-4 block text-center text-sm text-blue-400" to="/account/forgot">Forgot password?</Link>}
-
-<p className="mt-8 text-center text-sm text-slate-500">
-By continuing, you agree to use RankAI responsibly.
-</p>
-
-<Link
-to="/"
-className="mt-6 block text-center text-sm text-slate-400 transition hover:text-white"
->
-← Back to home
-</Link>
-</div>
-</section>
-</div>
+  <Link className="ga-back" to="/"><ArrowLeft size={15}/> Back to home</Link>
 </main>
-)
 }

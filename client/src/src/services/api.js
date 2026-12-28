@@ -24,6 +24,7 @@ api.interceptors.response.use(
 if (error.response?.status === 401) {
 const isAuthRequest =
 error.config?.url?.includes('/auth/login') ||
+error.config?.url?.includes('/auth/google/') ||
 error.config?.url?.includes('/auth/register') ||
 error.config?.url?.includes('/workspaces/invitations/accept-login')
 

@@ -51,7 +51,7 @@ export function calculateSEOScore(checks = []) {
     needsAttention: measured.filter(
       c => c.status === 'needs_attention'
     ).length,
-    methodology: 'RankAI heuristic checklist score, not a search ranking or AI visibility measurement.',
+    methodology: 'Grovaya heuristic checklist score, not a search ranking or AI visibility measurement.',
   }
 }
 

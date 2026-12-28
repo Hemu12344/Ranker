@@ -691,7 +691,7 @@ List position: {r.originalPosition ?? '—'}
 <Clock3 size={19} />
 <div>
 <strong>Scan is being processed</strong>
-<p>RankAI will refresh this report automatically while results are being generated.</p>
+<p>Grovaya will refresh this report automatically while results are being generated.</p>
 </div>
 </div>
 )}
@@ -763,7 +763,7 @@ index={index}
 <div>
 <span className="sd-section-kicker">SOURCE TRANSPARENCY</span>
 <h2>Evidence and citations</h2>
-<p>Search-grounded sources stored by RankAI for this scan.</p>
+<p>Search-grounded sources stored by Grovaya for this scan.</p>
 </div>
 <span className="sd-count">{evidence.length} sources</span>
 </div>
@@ -797,7 +797,7 @@ updatingId={updatingId}
 </section>
 
 <footer className="sd-report-footer">
-<span>RankAI · AI SEO + GEO Intelligence</span>
+<span>Grovaya · AI SEO + GEO Intelligence</span>
 <span>Scan ID: {scan._id}</span>
 </footer>
 </div>

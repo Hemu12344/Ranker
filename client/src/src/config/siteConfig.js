@@ -1,6 +1,6 @@
 const siteConfig = {
 brand: {
-name: 'RankAI',
+name: 'Grovaya',
 tagline: 'AI SEO + GEO Intelligence',
 logoText: 'Rank',
 accentText: 'AI',
@@ -172,9 +172,9 @@ disclaimer:
 
 faqs: [
 {
-question: 'What does RankAI measure?',
+question: 'What does Grovaya measure?',
 answer:
-'RankAI analyses observed responses from supported AI providers for your configured prompts. It helps you understand brand mentions, competitor presence and available evidence. It does not guarantee Google rankings or identical answers for every user.',
+'Grovaya analyses observed responses from supported AI providers for your configured prompts. It helps you understand brand mentions, competitor presence and available evidence. It does not guarantee Google rankings or identical answers for every user.',
 },
 {
 question: 'Which AI providers are supported?',
@@ -184,24 +184,24 @@ answer:
 {
 question: 'Can I monitor multiple business locations?',
 answer:
-'RankAI is being built for configurable businesses, service areas and locations. Available location analysis depends on the business profile and supported workflows.',
+'Grovaya is being built for configurable businesses, service areas and locations. Available location analysis depends on the business profile and supported workflows.',
 },
 {
-question: 'Is RankAI suitable for agencies?',
+question: 'Is Grovaya suitable for agencies?',
 answer:
 'Yes. The MVP includes a workspace foundation for managing businesses and an agency-oriented workflow. Advanced white-label and enterprise features are planned for later.',
 },
 {
-question: 'Does RankAI automatically improve my rankings?',
+question: 'Does Grovaya automatically improve my rankings?',
 answer:
-'No platform can guarantee that. RankAI identifies opportunities and recommends actions. You decide which changes to implement, then use later scans to observe changes in measured visibility.',
+'No platform can guarantee that. Grovaya identifies opportunities and recommends actions. You decide which changes to implement, then use later scans to observe changes in measured visibility.',
 },
 ],
 
 footer: {
 description:
 'Understand your visibility in AI-generated answers. Find gaps, verify evidence and take the next step.',
-copyright: '© {year} RankAI. All rights reserved.',
+copyright: '© {year} Grovaya. All rights reserved.',
 },
 }
 

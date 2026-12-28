@@ -23,7 +23,7 @@ export default function AcceptInvitation(){
   navigate('/dashboard',{replace:true})
  }catch(err){setError(err.response?.data?.message||err.message||'Could not accept invitation.')}finally{setBusy(false)}}
  return <main className="invitation-page"><section className="invitation-card">
- <div className="invitation-brand"><div className="invitation-brand-icon"><ShieldCheck size={22}/></div>RankAI</div>
+ <div className="invitation-brand"><div className="invitation-brand-icon"><ShieldCheck size={22}/></div>Grovaya</div>
  {loading?<div className="invitation-loading"><LoaderCircle className="invitation-spinner"/>Checking invitation…</div>:!invitation?<><h1>Invitation unavailable</h1><p className="invitation-description">{error}</p><Link className="invitation-back-link" to="/login">Sign in</Link></>:<>
  <div className="invitation-success-icon"><Users size={27}/></div><h1>Join {invitation.workspaceName}</h1><p className="invitation-description">Your invitation grants access to this workspace, without creating a separate workspace.</p>
  <div className="invitation-details"><div><Mail size={17}/>{invitation.email}</div><div><ShieldCheck size={17}/>{invitation.role.replaceAll('_',' ')}</div></div>

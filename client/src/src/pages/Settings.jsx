@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { scheduleEffect } from '../../scheduleEffect.js'
 import { useEffect, useState } from 'react'
 import {
@@ -360,7 +361,7 @@ Save changes
 </div>
 <div>
 <h2>Password and security</h2>
-<p>Keep your RankAI account secure.</p>
+<p>Joined with Google? Use <Link style={{textDecoration:"underline"}} to="/account/forgot">password reset</Link> to set your first password.</p>
 </div>
 </div>
 
@@ -567,7 +568,7 @@ Save workspace
 <div className="settings-security-note">
 <Globe size={17} />
 <span>
-Your settings are associated with your RankAI account and
+Your settings are associated with your Grovaya account and
 current workspace.
 </span>
 </div>

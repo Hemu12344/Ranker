@@ -19,7 +19,8 @@ LoaderCircle,
 } from 'lucide-react'
 
 import api from '../services/api'
-import {DraftPanel,useDrafts,splitItems} from './SmartProfile'
+import {DraftPanel} from './SmartProfile'
+import {useDrafts,splitItems} from './useDrafts'
 import SetupSuggestions from './SetupSuggestions'
 import '../css/Onboarding.css'
 import './setupLayout.css'
@@ -193,7 +194,7 @@ return (
 </div>
 
 <span>
-Rank<span>AI</span>
+Gro<span>vaya</span>
 </span>
 </div>
 
@@ -242,7 +243,7 @@ YOUR AI VISIBILITY JOURNEY STARTS HERE
 </div>
 
 <h1>
-Welcome to <span>RankAI.</span>
+Welcome to <span>Grovaya.</span>
 </h1>
 
 <p className="onboarding-description">
@@ -372,7 +373,7 @@ STEP 03 · SERVICES & KEYWORDS
 <h1>What do you offer?</h1>
 
 <p className="onboarding-description">
-Help RankAI understand what customers might ask AI
+Help Grovaya understand what customers might ask AI
 assistants when searching for your services.
 </p>
 
@@ -522,7 +523,7 @@ configuration and valid API credentials.
 SETUP READY
 </div>
 
-<h1>You're ready to explore RankAI.</h1>
+<h1>You're ready to explore Grovaya.</h1>
 
 <p className="onboarding-description">
 Review your business information and complete setup.
@@ -649,7 +650,7 @@ className="animate-spin"
 </section>
 
 <p className="onboarding-footer">
-RankAI · AI SEO + GEO Complete Platform
+Grovaya · AI SEO + GEO Complete Platform
 </p>
 </div>
 </main>

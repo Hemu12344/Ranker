@@ -76,7 +76,7 @@ export async function guard(req,res,next){
  const path=req.path.toLowerCase().replace(/\/+$/,'')
  if(['/account/otp','/account/verify','/auth/login','/auth/switch-workspace','/subscriptions/verify'].includes(path)||path.startsWith('/platform/')||path.endsWith('/reconcile'))return next()
  const {content:c}=await read()
- if(c.maintenance||(c.pauseSignup&&['/auth/register','/workspaces/invitations/register'].includes(path))||(c.pauseCheckout&&path==='/subscriptions/orders'))return res.status(503).json({message:'This action is temporarily paused. Please try later.'})
+ if(c.maintenance||(c.pauseSignup&&['/auth/register','/auth/google/register','/workspaces/invitations/register'].includes(path))||(c.pauseCheckout&&path==='/subscriptions/orders'))return res.status(503).json({message:'This action is temporarily paused. Please try later.'})
  next()
 }
 control.patch('/platform/customers/:id',async(req,res)=>{

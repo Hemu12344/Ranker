@@ -471,7 +471,7 @@ className="team-spinner"
 <div>
 <h2>Roles & permissions</h2>
 <p>
-Understand the access levels available in RankAI.
+Understand the access levels available in Grovaya.
 </p>
 </div>
 <span className="team-role-count">

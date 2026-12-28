@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  TrendingUp,
   ArrowRight,
   ArrowUpRight,
   ArrowUp,
@@ -71,17 +72,17 @@ const demos = [
 const qa = [
   [
     'How do I check Google and Bing rankings?',
-    'Add your website and a search phrase. With SerpApi connected, RankAI checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.',
+    'Add your website and a search phrase. With SerpApi connected, Grovaya checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.',
   ],
   [
     'What counts as an AI mention?',
-    'RankAI looks for your business name or a confirmed alias in completed answers. You can inspect the original text and review possible aliases. Unavailable answers are excluded from the mention rate.',
+    'Grovaya looks for your business name or a confirmed alias in completed answers. You can inspect the original text and review possible aliases. Unavailable answers are excluded from the mention rate.',
   ],
   [
     'Can I use this for clients?',
     'Yes. Group businesses in workspaces, invite team members with appropriate roles and share reports. The Agency plan also includes a portfolio view.',
   ],
-  ['Does RankAI guarantee higher rankings?', config.faqs.at(-1).answer],
+  ['Does Grovaya guarantee higher rankings?', config.faqs.at(-1).answer],
   [
     'Will I be charged after the trial?',
     'No. The seven-day trial needs no card. Paid plans provide 30 days of prepaid access. You choose when to renew.',
@@ -89,13 +90,8 @@ const qa = [
 ]
 function Logo() {
   return (
-    <Link className="dv-logo" to="/" aria-label="RankAI home">
-      <svg width="36" height="34" viewBox="0 0 36 34" aria-hidden="true">
-        <path fill="#8672ff" d="M1 29 14 5h7L8 29Z" />
-        <path fill="#aa9aff" d="M11 29 24 5h8L19 29Z" />
-        <path fill="#7464fa" d="m22 29 5-10 7 10Z" />
-      </svg>
-      Rank<span>AI</span>
+    <Link className="dv-logo" to="/" aria-label="Grovaya home">
+      <TrendingUp size={36}/>Grovaya
     </Link>
   )
 }
@@ -201,10 +197,45 @@ function Motion() {
     </div>
   )
 }
+const examples = [
+  {label:'Fitness',city:'Mathura',rows:demos,title:'Make early hours easy to find',
+    edits:['List opening times for each day on the location page.','Add the opening hours in Hindi to your FAQ.','Include a natural Hinglish question about early access.']},
+  {label:'Restaurant',city:'Noida',title:'Show the family dining options',
+    rows:[
+      ['English','Where can I get a vegetarian family dinner in Noida?',8,6,3,[4,6,4,8,9,7,8]],
+      ['हिन्दी','नोएडा में परिवार के साथ शाकाहारी खाना कहाँ मिलेगा?',11,3,4,[6,8,8,7,10,9,11]],
+      ['Hinglish','Noida mein family ke liye veg dinner kahan milega?',6,7,5,[2,3,6,4,3,5,6]]],
+    edits:['Publish your vegetarian menu and dinner timings as text.','Describe family seating and booking options in Hindi.','Answer a common Hinglish question about advance bookings.']},
+  {label:'Coaching',city:'Delhi',title:'Clarify the weekend schedule',
+    rows:[
+      ['English','Which Delhi coaching centres offer weekend maths classes?',9,5,7,[2,6,5,7,6,8,9]],
+      ['हिन्दी','दिल्ली में शनिवार और रविवार को गणित की कोचिंग कहाँ मिलती है?',5,7,6,[3,2,4,6,4,4,5]],
+      ['Hinglish','Delhi mein weekend maths batch kahan milega?',10,4,3,[3,6,8,7,9,11,10]]],
+    edits:['List weekend class times and the nearest metro station.','Add Hindi details for trial lessons and enrolment.','Answer questions about joining an existing weekend batch.']}
+]
+
+function PlanCompare({plans}){
+  const [tier,choose]=useState('growth')
+  const current=plans[tier]
+  const rows=[['AI scans','scans'],['AI responses','responses'],['Live searches','searches'],
+    ['Website audit','website_audit'],['Opportunity explorer','evidence_gap'],['Scan comparison','scan_compare'],
+    ['Action impact','action_impact'],['Local prompts','local_prompts'],['Agency portfolio','portfolio']]
+  const cell=(plan,key)=>typeof plan[key]==='number'?plan[key].toLocaleString('en-IN'):plan.tools?.includes(key)?'Included':'—'
+  return <div className="dv-compare">
+    <div className="dv-between"><b>Compare with the free trial</b>
+    <div className="dv-choice">{['starter','growth','agency'].map(id=><button key={id} onClick={()=>choose(id)} aria-pressed={id===tier}>{plans[id].name}</button>)}</div></div>
+    <table aria-label="Compare plans"><thead><tr><th>Feature</th><th>7-day trial</th><th>{current.name}</th></tr></thead>
+    <tbody>{rows.map(([label,key])=><tr key={key}><th scope="row">{label}</th><td>{cell(plans.trial,key)}</td><td>{cell(current,key)}</td></tr>)}</tbody></table>
+    <small>— means the tool is unavailable on that plan.</small>
+  </div>
+}
+
 function Walkthrough() {
+  const [industry,select]=useState(0)
+  const example=examples[industry]
   const [n, pick] = useState(0),
     [tab, T] = useState(0)
-  const [, question, count, google, bing, values] = demos[n]
+  const [, question, count, google, bing, values] = example.rows[n]
   const line = values.map((v, i) => [12 + i * 72, 151 - 10 * v])
   const d = line
     .map(([x, y], i) =>
@@ -228,7 +259,7 @@ function Walkthrough() {
     [
       ScanSearch,
       'Check AI answers',
-      'Ask the same question in three languages. Compare how often the sample gym appears.',
+      'Ask the same question in three languages. Compare how often this sample business appears.',
     ],
     [
       Globe2,
@@ -246,6 +277,7 @@ function Walkthrough() {
       <div>
         <span className="dv-tag">Product tour</span>
         <h2>Follow a customer’s search.</h2>
+        <div className="dv-choice">{examples.map(({label},i)=><button key={label} aria-pressed={industry===i} onClick={()=>select(i)}>{label}</button>)}</div>
         {actions.map(([Icon, label, desc], i) => (
           <button
             className="dv-step"
@@ -265,7 +297,7 @@ function Walkthrough() {
       <article className="dv-report">
         <div className="dv-between">
           <b>
-            <MapPin size={16} /> Mathura · Fitness
+            <MapPin size={16} /> {example.city} · {example.label}
           </b>
           <small>Sample data</small>
         </div>
@@ -280,7 +312,7 @@ function Walkthrough() {
           <Search size={18} />
           {question}
         </p>
-        <div className="dv-result" key={n + '-' + tab} aria-live="polite">
+        <div className="dv-result" key={[industry,n,tab].join('-')} aria-live="polite">
           {tab === 0 ? (
             <>
               <div className="dv-between">
@@ -360,16 +392,8 @@ function Walkthrough() {
             </>
           ) : (
             <>
-              <h3>Make early hours easy to find</h3>
-              <p>
-                {
-                  [
-                    'List opening times for each day on the location page.',
-                    'Add the opening hours in Hindi to your FAQ.',
-                    'Include a natural Hinglish question about early access.',
-                  ][n]
-                }
-              </p>
+              <h3>{example.title}</h3>
+              <p>{example.edits[n]}</p>
               <p>
                 Check that your website and business listings agree. Run the
                 same question again after your edit.
@@ -623,12 +647,13 @@ export default function LandingPage({ site, auth, Theme }) {
       {c.pricing !== false && plans && (
         <section className="dv-wrap dv-section" id="pricing">
           <span className="dv-tag">Pricing</span>
-          <h2>Choose your coverage.</h2>
+          <h2>Find the right plan for your business.</h2>
           <p>
             7-day trial · {plans.trial.scans} scans · {plans.trial.responses} AI
             responses · {plans.trial.searches} live search attempts. Quotas
             reset each UTC month. No auto-renewal.
           </p>
+          <PlanCompare plans={plans}/>
           <div className="dv-three">
             {['starter', 'growth', 'agency'].map((id, i) => {
               const plan = plans[id]
@@ -692,7 +717,7 @@ export default function LandingPage({ site, auth, Theme }) {
       </section>
       <footer className="dv-wrap dv-between">
         <Logo />
-        <small>© {new Date().getFullYear()} RankAI</small>
+        <small>© {new Date().getFullYear()} Grovaya</small>
         <a href="#top">
           Back to top <ArrowUp size={15} />
         </a>

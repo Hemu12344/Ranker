@@ -88,7 +88,7 @@ const getTransporter = () => {
                 line-height:1.7;
               ">
                 <h2 style="color:#7c3aed;margin-top:0">
-                  RankAI
+                  Grovaya
                 </h2>
 
                 <div>
@@ -102,7 +102,7 @@ const getTransporter = () => {
                 ">
 
                 <p style="font-size:12px;color:#777">
-                  RankAI — AI SEO &amp; GEO Intelligence
+                  Grovaya — AI SEO &amp; GEO Intelligence
                 </p>
               </div>
             </body>
@@ -111,7 +111,7 @@ const getTransporter = () => {
 
         const payload = {
           sender: {
-            name: 'RankAI',
+            name: 'Grovaya',
             email: senderEmail,
           },
           to: recipients,
@@ -251,12 +251,12 @@ export const sendInvitationEmail = async ({
     from,
     to: email,
 
-    subject: `You're invited to join ${workspaceName} on RankAI`,
+    subject: `You're invited to join ${workspaceName} on Grovaya`,
 
     text: `
 Hello,
 
-${inviterName} has invited you to join ${workspaceName} on RankAI.
+${inviterName} has invited you to join ${workspaceName} on Grovaya.
 
 Your assigned role: ${roleName}
 
@@ -267,7 +267,7 @@ This invitation expires on ${expiryText}.
 
 If you were not expecting this invitation, you can ignore this email.
 
-RankAI Team
+Grovaya Team
     `.trim(),
 
     html: `
@@ -287,7 +287,7 @@ RankAI Team
           ">
 
             <h1 style="color:#7c3aed;margin-top:0">
-              RankAI
+              Grovaya
             </h1>
 
             <h2>You're invited to join a workspace</h2>
@@ -305,7 +305,7 @@ RankAI Team
                 ${escapeHtml(workspaceName)}
               </strong>
 
-              on RankAI.
+              on Grovaya.
             </p>
 
             <div style="
@@ -358,7 +358,7 @@ RankAI Team
             ">
 
             <p style="font-size:12px;color:#777">
-              RankAI Team — AI SEO &amp; GEO Intelligence
+              Grovaya Team — AI SEO &amp; GEO Intelligence
             </p>
 
           </div>

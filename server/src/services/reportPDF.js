@@ -23,7 +23,7 @@ export function renderReportPDF(res, report) {
     bufferPages: true,
     info: {
       Title: report.title,
-      Author: 'RankAI',
+      Author: 'Grovaya',
     },
   })
 
@@ -136,7 +136,7 @@ export function renderReportPDF(res, report) {
   doc.font(bold)
     .fontSize(29)
     .fillColor('#FFFFFF')
-    .text('RankAI', 42, 32)
+    .text('Grovaya', 42, 32)
 
   doc.font(regular)
     .fontSize(11)
@@ -389,7 +389,7 @@ export function renderReportPDF(res, report) {
       .fontSize(8)
       .fillColor(C.muted)
       .text(
-        `RankAI | Confidential | Page ${i - pages.start + 1} of ${pages.count}`,
+        `Grovaya | Confidential | Page ${i - pages.start + 1} of ${pages.count}`,
         42,
         doc.page.height - 28,
         {

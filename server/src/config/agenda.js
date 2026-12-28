@@ -32,7 +32,7 @@ console.error('[Agenda Error]', error.message)
 
 await agendaInstance.start()
 
-console.log('RankAI background job scheduler started.')
+console.log('Grovaya background job scheduler started.')
 
 return agendaInstance
 }
@@ -51,5 +51,5 @@ if (!agendaInstance) return
 await agendaInstance.stop()
 agendaInstance = null
 
-console.log('RankAI background job scheduler stopped.')
+console.log('Grovaya background job scheduler stopped.')
 }

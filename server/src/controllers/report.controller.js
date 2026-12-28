@@ -21,7 +21,7 @@ const makeCSV = (report) => {
 const snapshot = report.snapshot
 
 const rows = [
-['RankAI Report', report.title],
+['Grovaya Report', report.title],
 ['Business', snapshot.business.name],
 ['Category', snapshot.business.category],
 [
@@ -187,7 +187,7 @@ margin: 48,
 bufferPages: true,
 info: {
 Title: report.title,
-Author: 'RankAI',
+Author: 'Grovaya',
 },
 })
 
@@ -204,7 +204,7 @@ res.setHeader(
 doc.pipe(res)
 if(process.env.REPORT_FONT_PATH)doc.font(process.env.REPORT_FONT_PATH)
 
-doc.fontSize(22).text('RankAI', { continued: true })
+doc.fontSize(22).text('Grovaya', { continued: true })
 doc.fontSize(10).text(' | AI SEO + GEO Report')
 doc.moveDown()
 
