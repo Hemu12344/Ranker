@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react'
 import {useSearchParams,useOutletContext,Link} from 'react-router-dom'
 import api from './src/services/api'
 import './leads.css'
+import WhatsAppInbox from './WhatsAppInbox'
 const stages=['New','Contacted','Qualified','Won','Lost']
 const blank={name:'',phone:'',stage:'New',source:'WhatsApp',campaign:'',nextDate:'',notes:''}
 const today=()=>{const now=new Date();return new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)}
@@ -15,7 +16,7 @@ export default function Leads(){
  const selected=b?._id
  useEffect(()=>{if(selected)selectBusiness(selected)},[selected,selectBusiness])
  if(!b)return <section className="gvstudio">{err||(businesses?<Link to="/dashboard/businesses">Add an active business</Link>:'Loading businesses…')}</section>
- return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div><Board key={b._id+params.toString()} b={b} initial={params.get('filter')}/></section>
+ return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div><WhatsAppInbox key={b._id} business={b}/><Board key={b._id+params.toString()} b={b} initial={params.get('filter')}/></section>
 }
 function Board({b,initial}){
  const path='/campaigns/'+b._id
@@ -48,7 +49,7 @@ function Board({b,initial}){
  <div className="gvbar"><select aria-label="Campaign filter" value={campaign} onChange={e=>choose(e.target.value)}><option value="">All campaigns & direct enquiries</option>{options}</select><button className="gvsave" disabled={busy||!!draft} onClick={()=>{edit({...blank,campaign});note('')}}>+ Add lead</button></div>
  {limited&&<p role="alert">Only your 500 latest leads are included.</p>}
  <div className="crmstats">{[['Enquiries',pool.length],['Due today or earlier',pool.filter(due).length],['Won',won],['Conversion',pool.length?(100*won/pool.length).toFixed(1)+'%':'—']].map(([k,v])=><div key={k}><small>{k}</small><strong>{busy?'…':v}</strong></div>)}</div>
- <p>Based on CRM entries only. Campaign Studio manual totals stay separate.</p><p>Reply using your business WhatsApp account. Copy the enquiry number and message into that account. Growbhaya does not send messages or select your WhatsApp sender automatically.</p>
+ <p>Based on CRM entries only. Campaign Studio manual totals stay separate.</p><p>Website enquiries are not WhatsApp conversations. For a manual follow-up, copy the details into your own business WhatsApp account. The connected pilot inbox above only allows replies to verified incoming WhatsApp chats.</p>
  {draft&&<form onSubmit={e=>{e.preventDefault();save()}}><fieldset disabled={busy}>
  <label>Name or reference<input autoFocus required maxLength={100} value={draft.name} onChange={e=>update('name',e.target.value)}/></label>
  <label>Phone with country code (optional)<input type="tel" placeholder="+91…" value={draft.phone} onChange={e=>update('phone',e.target.value)}/></label>
