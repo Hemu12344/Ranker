@@ -1,0 +1,22 @@
+.ri-experience{--tool-accent:#a78bfa}
+.ri-experience[data-tool="website_audit"],.ri-experience [data-tool-id="website_audit"]{--tool-accent:#60a5fa}
+.ri-experience[data-tool="evidence_gap"],.ri-experience [data-tool-id="evidence_gap"]{--tool-accent:#2dd4bf}
+.ri-experience[data-tool="scan_compare"],.ri-experience [data-tool-id="scan_compare"]{--tool-accent:#a78bfa}
+.ri-experience[data-tool="action_impact"],.ri-experience [data-tool-id="action_impact"]{--tool-accent:#34d399}
+.ri-experience[data-tool="local_prompts"],.ri-experience [data-tool-id="local_prompts"]{--tool-accent:#fbbf24}
+.ri-experience[data-tool="portfolio"],.ri-experience [data-tool-id="portfolio"]{--tool-accent:#f472b6}
+.ri-experience .ri-tool-card{position:relative;min-height:160px;padding:20px;border-radius:18px;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.ri-experience .ri-tool-card>svg{color:var(--tool-accent);box-sizing:content-box;padding:10px;border-radius:12px;background:color-mix(in srgb,var(--tool-accent) 13%,transparent)}
+.ri-experience .ri-tool-card>.ri-pill{margin-top:auto}
+.ri-experience .ri-tool-card.active{border-color:var(--tool-accent);box-shadow:inset 0 3px 0 var(--tool-accent)}
+.ri-experience .ri-panel[aria-busy]{border-top:3px solid var(--tool-accent);animation:gv-tool-enter .24s ease-out}
+.ri-experience .ri-stat{border-radius:16px;border-inline-start:3px solid var(--tool-accent)}
+.ri-experience .ri-stat strong{font-variant-numeric:tabular-nums}
+.ri-experience .ri-compare>div{border-inline-start:3px solid var(--tool-accent)}
+.ri-experience .ri-compare>div:first-child{border-inline-start-color:#94a3b8}
+.ri-experience :is(button,a,summary):focus-visible{outline:2px solid var(--tool-accent);outline-offset:3px}
+.ri-experience[data-tool="local_prompts"] .ri-row{padding:16px;border:1px solid color-mix(in srgb,var(--tool-accent) 20%,transparent);border-radius:12px;margin-block:10px}
+.ri-experience[data-tool="portfolio"] .ri-table tbody tr:nth-child(even){background:color-mix(in srgb,var(--tool-accent) 5%,transparent)}
+@keyframes gv-tool-enter{from{opacity:.6;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(hover:hover){.ri-experience .ri-tool-card:not(:disabled):hover{transform:translateY(-3px);border-color:var(--tool-accent)}}
+@media(prefers-reduced-motion:reduce){.ri-experience .ri-tool-card{transition:none;transform:none!important}.ri-experience .ri-panel[aria-busy]{animation:none}}
