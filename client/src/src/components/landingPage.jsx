@@ -73,17 +73,17 @@ const demos = [
 const qa = [
   [
     'How do I check Google and Bing rankings?',
-    'Add your website and a search phrase. With SerpApi connected, Grovaya checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.',
+    'Add your website and a search phrase. With SerpApi connected, Growbhaya checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.',
   ],
   [
     'What counts as an AI mention?',
-    'Grovaya looks for your business name or a confirmed alias in completed answers. You can inspect the original text and review possible aliases. Unavailable answers are excluded from the mention rate.',
+    'Growbhaya looks for your business name or a confirmed alias in completed answers. You can inspect the original text and review possible aliases. Unavailable answers are excluded from the mention rate.',
   ],
   [
     'Can I use this for clients?',
     'Yes. Group businesses in workspaces, invite team members with appropriate roles and share reports. The Agency plan also includes a portfolio view.',
   ],
-  ['Does Grovaya guarantee higher rankings?', config.faqs.at(-1).answer],
+  ['Does Growbhaya guarantee higher rankings?', config.faqs.at(-1).answer],
   [
     'Will I be charged after the trial?',
     'No. The 30-day trial needs no card. Paid plans provide 30 days of prepaid access. You choose when to renew.',
@@ -91,8 +91,8 @@ const qa = [
 ]
 function Logo() {
   return (
-    <Link className="dv-logo" to="/" aria-label="Grovaya home">
-      <TrendingUp size={36}/>Grovaya
+    <Link className="dv-logo" to="/" aria-label="Growbhaya home">
+      <TrendingUp size={36}/>Growbhaya
     </Link>
   )
 }
@@ -725,7 +725,7 @@ export default function LandingPage({ site, auth, Theme }) {
       </section>
       <footer className="dv-wrap dv-between">
         <Logo />
-        <small>© {new Date().getFullYear()} Grovaya</small>
+        <small>© {new Date().getFullYear()} Growbhaya</small>
         <a href="#top">
           Back to top <ArrowUp size={15} />
         </a>
