@@ -1,0 +1,12 @@
+{
+  "name": "grovaya-hosting",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "postinstall": "npm ci --prefix client",
+    "build": "npm run build --prefix client && node -e \"require('node:fs').cpSync('client/dist', 'dist', { recursive: true })\""
+  }
+}
