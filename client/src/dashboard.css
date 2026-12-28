@@ -5,7 +5,7 @@ html[data-theme=light] .gv{--panel:white;--ink:#1b1935;--sub:#615e78;--line:#e6e
 .gv-body{margin-left:var(--rail);min-height:100dvh;min-width:0}
 .gv-row,.gv-brand,.gv-side nav a,.gv-bottom>a:not(.gv-plan),.gv-top,.gv-top>button,.gv-top>a,.gv-tabs,.gv-results a{display:flex;align-items:center;gap:11px}
 .gv-row,.gv-results a{justify-content:space-between}
-.gv-brand{padding:0 9px;font-weight:800;letter-spacing:-1px;font-size:23px}
+.gv-brand{padding:0 5px;font-weight:800;letter-spacing:-.7px;font-size:clamp(18px,5vw,21px);white-space:nowrap;min-width:0;gap:7px}
 .gv-brand span,.gv-user>span{display:grid;place-items:center;width:35px;height:35px;border-radius:12px;background:linear-gradient(135deg,#9764ff,#5e34d3);color:white;flex:none}
 .gv-section{text-transform:uppercase;font-size:10px;color:var(--sub);letter-spacing:1.6px;font-weight:700;margin:26px 12px 10px}
 .gv-side nav{display:grid;gap:3px}

@@ -93,7 +93,7 @@ const qa = [
 function Logo() {
   return (
     <Link className="dv-logo" to="/" aria-label="Growbhaya home">
-      <TrendingUp size={36}/>Growbhaya
+      <TrendingUp size={36} aria-hidden="true"/><span className="dv-wordmark">Growbhaya</span>
     </Link>
   )
 }
@@ -531,6 +531,13 @@ export default function LandingPage({ site, auth, Theme }) {
                 {name}
               </a>
             ))}
+            {trial && (
+              <Link className="dv-menu-action" to="/login" onClick={() => toggle(false)}>Sign in</Link>
+            )}
+            <Link className="dv-btn dv-menu-action" to={link} onClick={() => toggle(false)}>
+              {signed ? 'Dashboard' : c.pauseSignup ? 'Sign in' : 'Get started'}
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
           </nav>
           <div className="dv-user">
             <Theme />
