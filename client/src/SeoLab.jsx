@@ -49,6 +49,7 @@ export default function SeoLab({b}){
  {!b.website&&<Link to="/dashboard/businesses">Add website</Link>}
  {allowed===false&&<p>Live checks require active Starter or higher access. <Link to="/dashboard/subscription">View plans</Link></p>}
  {notice&&<p role="alert">{notice}</p>}
+ <section><h3>Sources & methodology</h3><p>Website checks inspect public HTML using Grovaya's audit service. The following references explain SEO best practices; they are not live ranking data sources.</p><p><a href="https://developers.google.com/search/docs/fundamentals/seo-starter-guide" target="_blank" rel="noreferrer">Google SEO Starter Guide ↗</a> · <a href="https://www.bing.com/webmasters" target="_blank" rel="noreferrer">Bing Webmaster Tools ↗</a> · <a href="https://schema.org/" target="_blank" rel="noreferrer">Schema.org ↗</a></p></section>
  {a&&<>
  <SEOIntelligencePanel audit={a} />
  <div className="gvbar"><select aria-label="Audit date" value={index} onChange={e=>pick(+e.target.value)}>{rows.map((v,i)=><option key={v._id} value={i}>{new Date(v.auditedAt).toLocaleString()}</option>)}</select><span>HTTP {a.httpStatus} · {Math.round(a.htmlBytes/1024)} KB</span></div>
