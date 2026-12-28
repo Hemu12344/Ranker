@@ -1,3 +1,4 @@
+import GrowthBrief from './GrowthBrief'
 import Reputation from './Reputation'
 import Presence from './Presence'
 import ContentStudio from './ContentStudio'
@@ -47,8 +48,8 @@ export default function Home({mode='overview'}){
  <h2>{manage?'Set up your first growth check':'No active business'}</h2>
  <p>{manage?'Start with a business name, category and city. Then choose the questions your customers ask and run an AI scan.':'Ask a workspace manager to add or activate a business.'}</p>
  <div>{manage&&<Link to="/dashboard/businesses" state={{createBusiness:true}}><Plus size={16}/>Add business</Link>}<Link to="/dashboard/businesses">View businesses <ArrowUpRight size={15}/></Link></div>
- </section>:mode==='reputation'?<Reputation key={id} b={b}/>:mode==='presence'?<Presence key={id} b={b}/>:mode==='content'?<ContentStudio key={id} b={b}/>:mode==='geo'?<GeoBoard key={id} b={b}/>:mode==='seo'?<SeoLab key={id} b={b}/>:mode!=='overview'?<CampaignStudio key={id+mode} mode={mode} b={b} onUpdate={x=>set(old=>old.map(y=>y._id===x._id?x:y))}/>:<>
- {manage&&<Pulse key={id+':'+attempt} b={b} refresh={()=>retry(v=>v+1)}/>}
+ </section>:mode==='reputation'?<Reputation key={id} b={b}/>:mode==='presence'?<Presence key={id} b={b}/>:mode==='content'?<ContentStudio key={id} b={b}/>:mode==='geo'?<GeoBoard key={id} b={b}/>:mode==='seo'?<SeoLab key={id} b={b}/>:mode==='growth'?<><GrowthBrief key={id} b={b}/><CampaignStudio key={id+mode} mode={mode} b={b} onUpdate={x=>set(old=>old.map(y=>y._id===x._id?x:y))}/></>:mode!=='overview'?<CampaignStudio key={id+mode} mode={mode} b={b} onUpdate={x=>set(old=>old.map(y=>y._id===x._id?x:y))}/>:<>
+ {manage&&<><GrowthBrief key={id} b={b} compact/><Pulse key={id+':'+attempt} b={b} refresh={()=>retry(v=>v+1)}/></>}
  <section className="gh-panel"><div className="gh-between"><h2>AI visibility</h2><Link to="/dashboard/analytics">Analytics <ArrowUpRight size={15}/></Link></div>
  <p>All businesses · last 30 days · excludes mock answers</p>
  {summary===false?<p>Workspace insights unavailable.</p>:!summary?<p>Loading…</p>:!summary.answers?<Link to="/dashboard/scans">Run your first scan →</Link>:<>
@@ -76,21 +77,13 @@ function Pulse({b,refresh}){
  const pending=leads?.filter(l=>l.nextDate&&l.nextDate<=today&&!['Won','Lost'].includes(l.stage)).sort((x,y)=>x.nextDate.localeCompare(y.nextDate))
  const won=leads?.filter(x=>x.stage==='Won').length
  const audit=profile?.data?.audits?.[0]
- const gaps=audit?.findings?.filter(x=>x.status==='needs_attention')||[]
  const n=plan?.done?.length||0
  const href=page=>'/dashboard/'+page+'?business='+id
  const due=href('leads')+'&filter=Due'
- const [headline,description,button,url]=pending?.length?
- ['Follow up with '+pending[0].name,pending.length===1?'One enquiry is due today or overdue.':pending.length+' open enquiries due today or earlier.','Open follow-ups',due]:
- !audit?['Check your business profile','Find missing information before publishing your next campaign.','Open Growth Centre',href('growth')]:
- gaps.length?[gaps[0].title,gaps[0].recommendation,'Review profile',href('growth')]:
- ['Share your next offer','Make a poster and caption for '+b.name+'.','Create a campaign',href('marketing')]
  return <>
- <section className="gh-hero"><div><span>Next action · {b.name}</span><h2>{headline}</h2><p>{description}</p><Link to={url}>{button} <ArrowUpRight size={17}/></Link></div>
- <Link className="gh-ring" to={href('growth')} style={{'--turn':(n/7*360)+'deg'}}><strong>{plan?n+'/7':'—'}</strong><span>Plan progress</span></Link></section>
  <div className="gh-between"><h2>Business snapshot</h2><button onClick={refresh}><RefreshCw size={14}/> Refresh</button></div>
  <div className="gh-stats">
- {[[Target,'Profile completeness',profile?(audit?audit.profileCompletenessScore+'/100':'Not checked'):'Unavailable',href('growth')],[CalendarClock,'Follow-ups due',pending?.length??'Unavailable',due],[Users,'Leads won',leads?won+' / '+leads.length:'Unavailable',href('leads')]].map(([Icon,label,value,to])=><Link key={label} to={to}><Icon size={19}/><span>{label}</span><strong>{value}</strong></Link>)}
+ {[[Target,'7-day plan progress',plan?n+'/7':'Unavailable',href('growth')],[Target,'Profile completeness',profile?(audit?audit.profileCompletenessScore+'/100':'Not checked'):'Unavailable',href('growth')],[CalendarClock,'Follow-ups due',pending?.length??'Unavailable',due],[Users,'Leads won',leads?won+' / '+leads.length:'Unavailable',href('leads')]].map(([Icon,label,value,to])=><Link key={label} to={to}><Icon size={19}/><span>{label}</span><strong>{value}</strong></Link>)}
 </div>
  {crm?.limited&&<p>CRM counts cover only the latest 500 records.</p>}
  {stats.includes(null)&&<p role="status">Some sources are unavailable. Refresh to retry.</p>}
@@ -100,3 +93,4 @@ function Pulse({b,refresh}){
  {!studio?<p>Unavailable</p>:studio.items.length?studio.items.slice(0,3).map(c=><div key={c._id} className="gh-item"><strong>{c.headline}</strong><span>{c.source}</span></div>):<Link to={href('marketing')}>Make your first poster →</Link>}</section></div>
  </>
 }
+
