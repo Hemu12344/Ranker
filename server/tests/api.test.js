@@ -106,7 +106,7 @@ test('Workspace owners cannot read operator metrics, accounts or payments or pub
 test('Public site returns defaults without credentials and validates page keys',async t=>{
  t.mock.method(mongoose.model('SiteConfig'),'findById',()=>({lean:async()=>null}))
  const {body,status}=await request(app).get('/api/site')
- assert.equal(status,200);assert.equal(body.plans.starter.amount,99900)
+ assert.equal(status,200);assert.equal(body.plans.starter.amount,19900);assert.equal(body.plans.growth.amount,29900);assert.equal(body.plans.agency.amount,59900)
  assert.equal(settings.safeParse(body.content).success,true)
  assert.equal(settings.safeParse({...body.content,pages:{secret:{}}}).success,false)
  assert.equal(settings.safeParse({...body.content,headline:'x'.repeat(110)}).success,false)
@@ -334,3 +334,17 @@ test(
     )
   }
 )
+
+test('logout-all revokes only the authenticated user and makes its old JWT unusable',async t=>{
+ mockSession(t)
+ const user=await User.findOne()
+ t.mock.method(User,'updateOne',async(filter,update)=>{
+  assert.equal(String(filter._id),userId)
+  assert.deepEqual(update,{$inc:{tokenVersion:1}})
+  user.tokenVersion++
+  return {matchedCount:1}
+ })
+ assert.equal((await request(app).post('/api/auth/logout-all')).status,401)
+ assert.equal((await request(app).post('/api/auth/logout-all').set(auth()).send({userId:otherId})).status,200)
+ assert.equal((await request(app).get('/api/auth/me').set(auth())).status,401)
+})
