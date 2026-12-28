@@ -3,6 +3,7 @@ import { useSite } from '../../siteState'
 import { useCallback,useEffect,useState } from 'react'
 import { CreditCard, Check, RefreshCw, LockKeyhole } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { prepaidRefundNotice } from '../../legal/content'
 import { useAuth } from '../context/authState'
 import api from '../services/api'
 import { Empty } from './Intelligence'
@@ -65,7 +66,7 @@ export default function Subscription(){
 
      const bonus=upgrade?Math.floor(Math.max(0,Date.parse(data.paidEndsAt)-now)*data.plans[data.plan].amount/amount):0
      const terms=upgrade?' Remaining access converts at the current plan price ratio. Estimated end: '+fmtDate(new Date(now+2592000000+bonus).toISOString())+'. Final time calculated at activation.':''
-     if(!window.confirm((data.checkoutMode==='test'?'TEST · ':'')+data.plans[plan].name+' · '+money(amount)+' for 30 days.'+terms+' No automatic renewal.'))return
+     if(!window.confirm((data.checkoutMode==='test'?'TEST · ':'')+data.plans[plan].name+' · '+money(amount)+' for 30 days.'+terms+' No automatic renewal. '+prepaidRefundNotice)){setBusy(false);return}
      const Razorpay=await loadCheckout()
      const r=await api.post('/subscriptions/orders',{plan,amount,fromPlan:data.plan,policy:'time-v1'})
      const o=r.data.data
@@ -92,6 +93,7 @@ export default function Subscription(){
  return <div className="ri-page">
    <header className="ri-header"><div><p className="ri-kicker">Workspace billing</p><h1>Plans & usage</h1><p>Prepaid 30-day plans. No automatic renewal or stored payment details.</p></div><button className="secondary-button" disabled={loading||busy} onClick={load}><RefreshCw size={16}/>Refresh</button></header>
    {error&&<div className="error-banner" role="alert">{error}</div>}{notice&&<div className="success-banner" role="status">{notice}</div>}
+   <section className="ri-panel" aria-label="Purchase policy"><p>{prepaidRefundNotice}</p><div className="ri-row"><Link to="/refund-policy">Refund Policy</Link><Link to="/terms">Terms of Service</Link></div></section>
    {!data?<Empty>{loading?'Loading subscription…':'Unable to load your subscription.'}</Empty>:<>
     {activated && orders.some(o=>o.id===activated.id&&o.status==='paid') && data.plan===activated.plan && data.subscriptionStatus==='active' && <section className="ri-panel" role="status" style={{border:'1px solid #16a34a',background:'linear-gradient(115deg,#16a34a20,#7c3aed12)'}}>
       <h2><Check size={20}/> {activated.mode==='test'?'Test payment · ':''}{data.plans[data.plan].name} active</h2>

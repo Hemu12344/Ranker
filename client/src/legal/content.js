@@ -1,4 +1,6 @@
 // Keep this registry shared by the public routes and footer.
+export const prepaidRefundNotice = 'Paid plans are non-refundable for change of mind or unused access, except where a refund or other remedy is required by applicable law.'
+
 export const legalPages = [
   {
     path: '/privacy', title: 'Privacy Policy',
@@ -18,10 +20,10 @@ export const legalPages = [
     path: '/terms', title: 'Terms of Service',
     intro: 'The conditions for using Growbhaya’s business growth platform.',
     sections: [
-      ['Service and accounts', 'Growbhaya provides SEO and AI visibility analysis, business growth tools, reports, business publishing and CRM features. Features depend on plan, workspace role, configuration and provider availability. Keep your account credentials secure and invite only people authorised to access the workspace.'],
+      ['Service and accounts', 'Growbhaya is the product name of an independent software project, not a claim of company registration. Growbhaya provides SEO and AI visibility analysis, business growth tools, reports, business publishing and CRM features. Features depend on plan, workspace role, configuration and provider availability. Keep your account credentials secure and invite only people authorised to access the workspace.'],
       ['Responsible use', 'Only submit information you have authority to use or publish. Do not upload unlawful, misleading or infringing material, impersonate others, send unsolicited messages, attempt to bypass usage limits or security controls, or misuse personal information. Businesses are responsible for their published information and handling customer enquiries.'],
       ['Results and third-party services', 'Search snapshots and AI answers are observations, not guaranteed rankings, traffic, leads or revenue. AI-generated content and recommendations can be incomplete or inaccurate; review them before acting or publishing. Google, Bing, AI providers and other external services may change their results or availability.'],
-      ['Plans and payment', 'The current trial is 30 days without a card. Paid access is prepaid for a 30-day period, subject to the checkout terms, applicable plan limits and confirmed payment. There is no automatic renewal in the current checkout. Renew manually if you want continued paid access. Plan expiry may restrict tools and public business pages; it does not itself delete data. See the Refund Policy for billing support.'],
+      ['Plans and payment', 'The current trial is 30 days without a card. Paid access is prepaid for a 30-day period, subject to the checkout terms, applicable plan limits and confirmed payment. There is no automatic renewal in the current checkout. Renew manually if you want continued paid access. Plan expiry may restrict tools and public business pages; it does not itself delete data. ' + prepaidRefundNotice + ' See the Refund Policy for billing support.'],
       ['Changes and support', 'Available features, limits and prices can change; check the plan details shown before purchase. If a feature, payment or account issue occurs, contact support with the relevant details. Nothing on this page is intended to remove rights that cannot be waived under applicable law.'],
     ],
     related: ['/privacy', '/refund-policy', '/contact'], subject: 'Terms question',
@@ -39,11 +41,12 @@ export const legalPages = [
   },
   {
     path: '/refund-policy', title: 'Refund Policy',
-    intro: 'How to request help with a payment, duplicate charge or refund.',
+    intro: prepaidRefundNotice,
     sections: [
       ['Trial and prepaid access', 'Growbhaya currently offers a 30-day trial without a card. Paid plans are manually purchased for prepaid 30-day access; there is no automatic renewal through the current checkout. You can stop renewing without a separate recurring-payment cancellation.'],
+      ['No voluntary refunds', prepaidRefundNotice + ' You may use the free trial to evaluate the service before buying. Choosing not to use an activated plan, changing your mind or deciding not to renew does not qualify for a voluntary refund.'],
       ['Payment problems and refund requests', 'Contact support if you see a duplicate charge, a captured payment without access, an incorrect charge or another billing issue. Include your account email, workspace name, payment date, amount and Razorpay order or payment reference from billing history, if available. Do not send card numbers, CVV, OTP or banking credentials.'],
-      ['Review and processing', 'The current application does not have a self-service refund button. Support must review the transaction and circumstances before determining whether a refund is appropriate. No fixed refund eligibility window, blanket no-refund rule or processing deadline has been published. Any applicable statutory rights remain unaffected.'],
+      ['Review and processing', 'There is no self-service refund button. Support reviews duplicate or incorrect charges, payment without access and other reported service failures. If a correction, refund or other remedy is required, it will be handled according to the applicable obligations and payment-provider process. The no-voluntary-refund rule does not limit statutory rights. No fixed processing deadline has been published.'],
       ['Payment status and access', 'Checkout is handled through Razorpay when enabled. Confirmed payments activate access after verification. A processed refund can affect paid access while the billing record is reconciled. Ask support to confirm the outcome, amount and expected processing details for your specific case.'],
     ],
     related: ['/terms', '/contact'], subject: 'Billing or refund request',

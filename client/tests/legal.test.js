@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { legalPages, getLegalPage, legalContact, supportMailto } from '../src/legal/content.js'
+import { legalPages, getLegalPage, legalContact, supportMailto, prepaidRefundNotice } from '../src/legal/content.js'
 
 test('five unique public paths with valid content and links', () => {
   assert.deepEqual(legalPages.map(p => p.path), ['/privacy', '/terms', '/data-deletion', '/refund-policy', '/contact'])
@@ -37,4 +37,17 @@ test('landing links use shared legal registry, and SPA handles direct links', ()
   assert.ok(links.includes('legalPages') && links.includes('to={page.path}'))
   const config = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'))
   assert.ok(config.rewrites.some(rule => rule.destination === '/index.html'))
+})
+
+
+test('no voluntary refunds are disclosed in legal pages and before checkout', () => {
+  assert.match(prepaidRefundNotice, /non-refundable/)
+  assert.match(prepaidRefundNotice, /applicable law/)
+  assert.equal(getLegalPage('/refund-policy').intro, prepaidRefundNotice)
+  assert.ok(getLegalPage('/terms').sections.some(([, body]) => body.includes(prepaidRefundNotice)))
+  assert.ok(getLegalPage('/refund-policy').sections.some(([, body]) => body.includes('duplicate or incorrect charges')))
+  const checkout = readFileSync(new URL('../src/src/pages/Subscription.jsx', import.meta.url), 'utf8')
+  assert.ok(checkout.includes('to="/refund-policy"') && checkout.includes('to="/terms"'))
+  assert.ok(checkout.indexOf('No automatic renewal. \'+prepaidRefundNotice') < checkout.indexOf('const Razorpay=await loadCheckout()'))
+  assert.ok(checkout.includes('No automatic renewal. \'+prepaidRefundNotice'))
 })
