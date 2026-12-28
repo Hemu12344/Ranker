@@ -44,7 +44,7 @@ if (process.env.NODE_ENV === 'production') {
 app.use(helmet())
 
 app.use(cors({
-origin: [...new Set([...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean), 'https://ranker.amplify.app'])],
+origin: [...new Set([...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean), 'https://ranker.amplify.app', 'https://growbhaya.amplify.app'])],
 }))
 
 const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false })
