@@ -27,15 +27,13 @@ export default function GrowthBrief({ b, compact = false }) {
   const url = page => '/dashboard/' + page + '?business=' + b._id + (page === 'leads' ? '&filter=Due' : '')
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true)
-    setErr('')
     api.get(path + '/brief', { signal: controller.signal }).then(r => {
       if (!controller.signal.aborted) setBrief(r.data.data)
     }).catch(e => { if (!controller.signal.aborted) setErr(errorText(e)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [path, seq])
-  const refresh = () => setSeq(n => n + 1)
+  const refresh = () => { setLoading(true); setErr(''); setSeq(n => n + 1) }
   async function update(item, status) {
     setBusy(item.key); setNotice('')
     try {
