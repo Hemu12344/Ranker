@@ -10,7 +10,7 @@ export const PLANS = {
 export const paidActive = (workspace, now = new Date(), env = process.env) =>
   Boolean(workspace?.status === 'active' && workspace.plan !== 'trial' &&
     PLANS[workspace.plan] && workspace.paidEndsAt && new Date(workspace.paidEndsAt) > now &&
-    (workspace.billingMode === 'live' || (workspace.billingMode === 'test' && env.NODE_ENV !== 'production' && env.RANKAI_BILLING_MODE === 'test') || workspace.billingMode === 'manual'))
+    (workspace.billingMode === 'live' || (workspace.billingMode === 'test' && (env.NODE_ENV !== 'production' || env.GROVAYA_TEST_CHECKOUT === 'true') && env.RANKAI_BILLING_MODE === 'test') || workspace.billingMode === 'manual'))
 export const getPlanStatus = (workspace, now = new Date(), env = process.env) => {
   if (!workspace) return { allowed: false, status: 'workspace_not_found', message: 'Workspace not found.' }
   if (workspace.status !== 'active') return { allowed: false, status: workspace.status, message: 'Workspace is not active.' }
@@ -22,6 +22,6 @@ export const hasTool = (workspace, tool, now = new Date(), env = process.env) =>
   paidActive(workspace, now, env) && PLANS[workspace.plan].tools.includes(tool)
 export const billingEnabled = (env = process.env) => Boolean(
   env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET && env.RAZORPAY_WEBHOOK_SECRET &&
-  ((env.RANKAI_BILLING_MODE === 'test' && env.NODE_ENV !== 'production' && env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) ||
+  ((env.RANKAI_BILLING_MODE === 'test' && (env.NODE_ENV !== 'production' || env.GROVAYA_TEST_CHECKOUT === 'true') && env.RAZORPAY_KEY_ID.startsWith('rzp_test_')) ||
    (env.RANKAI_BILLING_MODE === 'live' && env.RAZORPAY_KEY_ID.startsWith('rzp_live_')))
 )
