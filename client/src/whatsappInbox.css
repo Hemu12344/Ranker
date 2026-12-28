@@ -1,0 +1,25 @@
+.wa-inbox{display:grid;gap:14px;border:1px solid var(--gvline,#44536a);border-radius:18px;padding:clamp(14px,3vw,24px);min-width:0;background:var(--panel,#111827)}
+.wa-inbox header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.wa-inbox h3{font-size:20px;margin:7px 0 3px}
+.wa-inbox p{margin:0;line-height:1.5}
+.wa-kicker,.wa-verified{display:flex;gap:7px;align-items:center;font-weight:650;color:#22a56b}
+.wa-inbox header button{display:inline-flex;align-items:center;gap:6px}
+.wa-empty{display:flex;align-items:center;gap:12px;border:1px dashed var(--gvline,#44536a);border-radius:12px;padding:14px}
+.wa-alert{color:#eaa351}
+.wa-layout{display:grid;grid-template-columns:minmax(160px, .7fr) minmax(0, 1.6fr);gap:14px;min-width:0}
+.wa-layout nav{display:flex;flex-direction:column;gap:5px;max-height:320px;overflow:auto}
+.wa-layout nav button{display:grid;text-align:left;gap:4px;border-radius:10px;padding:10px;min-width:0;white-space:normal;border:1px solid var(--gvline,#44536a)}
+.wa-layout nav button[aria-pressed=true]{border-color:#22a56b;background:#22a56b14}
+.wa-layout nav small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wa-thread{display:grid;gap:10px;min-width:0}
+.wa-thread h4{font-size:15px;margin:0}
+.wa-window,.wa-caption{font-size:12px;opacity:.85}
+.wa-messages{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;min-width:0}
+.wa-message{width:fit-content;max-width:90%;padding:10px 12px;border:1px solid var(--gvline,#44536a);border-radius:14px;background:#7777770d;overflow-wrap:anywhere}
+.wa-message.out{align-self:flex-end;background:#22a56b13;border-color:#22a56b66}
+.wa-message small{font-size:11px;opacity:.8}
+.wa-message p{white-space:pre-wrap;margin:5px 0}
+.wa-compose{display:grid;gap:8px}
+.wa-compose textarea{width:100%;min-height:80px}
+.wa-compose button{justify-self:end}
+@media(max-width:650px){.wa-layout{grid-template-columns:minmax(0,1fr)}.wa-layout nav{max-height:150px}.wa-compose button{justify-self:stretch}.wa-empty{align-items:flex-start}}

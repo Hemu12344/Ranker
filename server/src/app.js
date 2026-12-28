@@ -1,3 +1,4 @@
+import whatsapp,{verifyWebhook,receiveWebhook} from './routes/whatsapp.js'
 import growth from './routes/growth.js'
 import monitoring from './routes/monitoring.js'
 import reputation from './routes/reputation.js'
@@ -48,6 +49,8 @@ origin: process.env.CLIENT_URL || 'http://localhost:5173',
 
 const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false })
 const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders: 'draft-7', legacyHeaders: false })
+app.get('/api/whatsapp/webhook',verifyWebhook)
+app.post('/api/whatsapp/webhook',express.raw({type:'application/json',limit:'256kb'}),receiveWebhook)
 app.post('/api/subscriptions/webhook', express.raw({ type: 'application/json', limit: '100kb' }), webhook)
 app.use('/api', apiLimiter)
 app.use(
@@ -67,6 +70,7 @@ app.use(express.json({ limit: '20kb' }))
 app.use('/api',guard,control)
 app.use('/api/account',accountLinks)
 app.use('/api/search',searchRouter)
+app.use('/api/whatsapp',whatsapp)
 app.use('/api/platform',platformRoutes)
 app.use('/api/tools', toolsRoutes)
 app.use('/api/health', healthRoutes)
