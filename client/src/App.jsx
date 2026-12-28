@@ -780,7 +780,7 @@ size={34}
 if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
 <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Grovaya…</div>}>
- {page&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div><Theme/></div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
+ {page&&(pathname!=='/login'||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/p/:slug" element={<PublicPresence/>}/>
 <Route path="/" element={<Landing/>} />
