@@ -1,4 +1,5 @@
 import { scheduleEffect } from '../../scheduleEffect.js'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/authState'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -68,6 +69,8 @@ Number(value || 0).toLocaleString('en-IN')
 
 function Reports() {
 const {user}=useAuth()
+const [searchParams]=useSearchParams()
+const requestedBusiness=searchParams.get('business')||''
 const canGenerate=user?.workspaceRole!=='client_viewer'
 const [businesses, setBusinesses] = useState([])
 const [businessId, setBusinessId] = useState('')
@@ -97,12 +100,17 @@ setLoadingBusinesses(true)
 setError('')
 
 try {
-const response = await api.get('/businesses')
-const items = getBusinesses(response)
+let page=1,items=[]
+while(page<=20){
+  const response=await api.get('/businesses',{params:{page,limit:100}})
+  items=items.concat(getBusinesses(response))
+  if(page++ >= (response.data?.pages||1))break
+}
 
 setBusinesses(items)
 
 setBusinessId((current) => {
+if(requestedBusiness && items.some(item=>item._id===requestedBusiness))return requestedBusiness
 if (current && items.some((item) => item._id === current)) {
 return current
 }
@@ -114,7 +122,7 @@ setError(getError(err))
 } finally {
 setLoadingBusinesses(false)
 }
-}, [])
+}, [requestedBusiness])
 
 const loadReports = useCallback(async (id, page = 1) => {
 if (!id) {

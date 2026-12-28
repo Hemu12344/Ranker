@@ -45,6 +45,8 @@ export function buildGrowthBrief({ business, day, scan, website, profile, leads,
     'No website is configured in the business profile.', ['Add your official public website before running technical audits.'], 'businesses', { label: 'Business profile' })
   else if (website === null) add('website:setup', 'website', 'medium', 'Run your first website audit',
     'No saved website audit is available.', ['Inspect the public website to identify technical opportunities.'], 'seo', { label: 'Website audit' })
+  if (website && !website.checks?.some(c => ['passed','needs_attention'].includes(c.status))) add('website:retry', 'website', 'medium', 'Retry website HTML measurement',
+    'The latest audit contains no measured HTML checks.', ['Review the partial audit and retry when the website is reachable.'], 'seo', observed('Website audit', website, 'auditedAt'))
   if (profile === null) add('profile:setup', 'profile', 'medium', 'Check business profile completeness',
     'No saved profile audit is available.', ['Run a profile check and review missing information.'], 'growth', { label: 'Profile audit' })
   for (const rec of recommendations || []) {
@@ -82,8 +84,8 @@ export function buildGrowthBrief({ business, day, scan, website, profile, leads,
   const limit = extended ? 24 : 8
   return {
     day, business: { id: String(business._id), name: business.name },
-    metrics: { visibility, websiteIssues: website === undefined || website === null ? null : websiteIssues.length,
-      profileIssues: profile === undefined || profile === null ? null : profileIssues.length,
+    metrics: { visibility, websiteIssues: website?.checks?.some(c => ['passed','needs_attention'].includes(c.status)) ? websiteIssues.length : null,
+      profileIssues: profile?.findings?.some(c => ['passed','needs_attention'].includes(c.status)) ? profileIssues.length : null,
       dueLeads: leads?.due ?? null, missedQuestions: gaps?.missing ?? null,
       websiteObservedAt: dateOf(website, 'auditedAt'), profileObservedAt: dateOf(profile, 'auditedAt') },
     sources: Object.fromEntries(Object.entries({ scan, website, profile, leads, recommendations, competitors }).map(([key, value]) =>

@@ -26,6 +26,10 @@ competitorActivity: {
 type: Boolean,
 default: false,
 },
+monitoringAlerts: {
+type: Boolean,
+default: true,
+},
 rankingChanges: {
 type: Boolean,
 default: true,
@@ -81,4 +85,5 @@ notificationPreferenceSchema
 )
 
 export default NotificationPreference
+
 
