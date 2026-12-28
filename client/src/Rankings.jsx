@@ -6,6 +6,7 @@ import {LineChart,Line,Tooltip,XAxis,YAxis,ResponsiveContainer,CartesianGrid} fr
 import api from './src/services/api'
 import './launchDashboard.css'
 const explain=e=>e.response?.data?.message||'Could not reach the server. Try again.'
+const verify=r=>(r.engine==='bing'?'https://www.bing.com/search?q=':'https://www.google.com/search?q=')+encodeURIComponent(r.query)
 const when=r=>new Date(r.observedAt).toLocaleString('en-IN')
 function SearchSummary({data}){
  const latest=new Map()
@@ -40,7 +41,7 @@ function History({rows}){
  <div className="rankStats"><div>Latest position<strong>{first.position?'#'+first.position:'Not seen'}</strong></div><div>Results checked<strong>{first.depth}</strong></div><div>Movement<strong>{delta===null?'—':delta>0?'↑ '+delta:delta<0?'↓ '+(-delta):'Stable'}</strong></div></div>
  {series.length>1&&series.some(r=>r.position)&&<ResponsiveContainer width="100%" height={200}><LineChart data={series.slice().reverse().map(r=>({...r,time:when(r)}))}><CartesianGrid vertical={false} stroke="var(--edge)"/><XAxis dataKey="time" minTickGap={60} fontSize={10}/><YAxis reversed domain={[1,'dataMax']} width={32} allowDecimals={false}/><Tooltip contentStyle={{background:'var(--paper)'}}/><Line dataKey="position" stroke="var(--accent)" strokeWidth={3} dot={{r:4}}/></LineChart></ResponsiveContainer>}
  <p>Leading domains · {first.leaders.join('  /  ')}</p><p>{first.position?'Review the matching page and repeat this query after your next edit.':'Check whether the target page answers this query and is indexed. Absence here only applies to these results.'}</p>
- {series.map(r=><div className="spread rankRow" key={r._id}><small>{when(r)} · {r.depth} results</small>{r.link?<a href={r.link} target="_blank" rel="noreferrer">#{r.position} · {r.domain} ↗</a>:<span>Not seen</span>}</div>)}</section>
+ {series.map(r=><div className="spread rankRow" key={r._id}><small>{when(r)} · {r.depth} results · {r.source==='serpapi'?'SerpApi':'Manual input'} · <a href={verify(r)} target="_blank" rel="noreferrer">Verify search ↗</a></small>{r.link?<a href={r.link} target="_blank" rel="noreferrer">#{r.position} · {r.domain} ↗</a>:<span>Not seen</span>}</div>)}</section>
 }
 export default function Rankings(){
  const [list,L]=useState([]),[id,I]=useState(''),[data,D]=useState(null),[query,Q]=useState(''),[engine,E]=useState('google'),[manual,A]=useState(false),[urls,U]=useState(''),[busy,B]=useState(false),[err,X]=useState('')
@@ -59,6 +60,7 @@ export default function Rankings(){
  }
  return <div className="rankPage"><div className="eyebrow"><Globe2 size={16}/> ORGANIC SEARCH · INDIA</div><h1>Search rankings</h1>
  <p>Check your website on Google and Bing. Include a city in the query for local intent. Results vary by time and location.</p>
+ <section className="surfaceV"><h2>Sources & verification</h2><p>Live observations use SerpApi organic results, not Search Console. Manual checks use your supplied URLs. Direct searches may differ by location, time and personalisation.</p><div className="spread"><a href="https://serpapi.com/google-search-api" target="_blank" rel="noreferrer">Google data method ↗</a><a href="https://serpapi.com/bing-search-api" target="_blank" rel="noreferrer">Bing data method ↗</a></div></section>
  {err&&<div className="error-banner" role="alert">{err}</div>}
  {data&&<SearchSummary data={data}/>}
  {!id?<Link to="/dashboard/businesses">Add an active business with a website →</Link>:<div className="rankLayout"><form className="surfaceV rankForm" onSubmit={run}>
