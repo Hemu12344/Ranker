@@ -1,4 +1,5 @@
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
+import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
 import {useEffect,useState} from 'react'
 import {Link,useParams} from 'react-router-dom'
@@ -36,7 +37,7 @@ function Builder({b,path,page,set}){
  const dirty=JSON.stringify(page.draft)!==JSON.stringify(p)
  function edit(values){update({...p,...values});say('')}
  async function save(action){
-  if(action==='publish'&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
+  if(action==='publish'&&alias&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
   if(action==='publish'&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
   if(action==='unpublish'&&!confirm('Hide this page and stop new enquiries?'))return
   lock(true);say('')
@@ -64,7 +65,8 @@ function Builder({b,path,page,set}){
   {page.slug&&<SiteStats path={path}/>}
   <div className="pb-grid">
    <fieldset disabled={busy} className="gh-panel">
-    <h2>Choose a layout</h2>
+    <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'}/>
+    <h2>Classic page layout</h2>
     <Layouts p={p} edit={edit}/>
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
     <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>
@@ -106,10 +108,10 @@ export function Code({url,filename='business-qr.png'}){
 }
 
 export function PublicPresence(){
- const {slug}=useParams()
- return <Visitor key={slug} slug={slug}/>
+ const {slug,section}=useParams()
+ return <Visitor key={slug} slug={slug} section={section}/>
 }
-function Visitor({slug}){
+function Visitor({slug,section}){
  const [visit]=useState(visitId)
  const [p]=usePage('/presence/public/'+encodeURIComponent(slug))
  useEffect(()=>{
@@ -120,10 +122,11 @@ function Visitor({slug}){
   }
   return ()=>{document.title=old}
  },[p,slug,visit])
- return <main className="pb-public">{p?<Site p={p} slug={slug} visit={visit}/>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ return <main className="pb-public">{p?<Site p={p} slug={slug} visit={visit} section={section}/>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
-function Site({p,slug,visit}){
+function Site({p,slug,visit,section}){
  const [item,choose]=useState('')
+ if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
@@ -173,3 +176,4 @@ function Enquiry({slug,item,choose,p,visit}){
   </fieldset></form>}
  </section>
 }
+

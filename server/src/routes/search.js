@@ -5,7 +5,7 @@ import {z} from 'zod'
 import Business from '../models/Business.js'
 import auth from '../middleware/requireAuth.js'
 import role from '../middleware/requireWorkspaceRole.js'
-import {PLANS,getPlanStatus} from '../config/entitlements.js'
+import {effectiveAllowance,getPlanStatus} from '../config/entitlements.js'
 
 const Snapshot=mongoose.model('SearchSnapshot',new mongoose.Schema({
  workspaceId:mongoose.Schema.Types.ObjectId,businessId:mongoose.Schema.Types.ObjectId,
@@ -41,7 +41,7 @@ search.use('/:id',async(req,res,next)=>{
  const website=business.website?.trim()
  req.domain=host(/^https?:\/\//i.test(website)?website:'https://'+website)
  req.budget=req.workspaceId+'-'+new Date().toISOString().slice(0,7)
- req.cap=PLANS[req.workspace.plan]?.searches||0
+ req.cap=effectiveAllowance(req.workspace).searches
  next()
 })
 search.get('/:id',async(req,res)=>{
@@ -78,3 +78,4 @@ search.post('/:id',rateLimit({windowMs:60000,limit:20}),async(req,res)=>{
  res.status(201).json(row)
 })
 export default search
+

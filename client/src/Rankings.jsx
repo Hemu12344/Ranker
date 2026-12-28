@@ -4,8 +4,28 @@ import {Link} from 'react-router-dom'
 import {Search,Globe2} from 'lucide-react'
 import {LineChart,Line,Tooltip,XAxis,YAxis,ResponsiveContainer,CartesianGrid} from 'recharts'
 import api from './src/services/api'
+import './launchDashboard.css'
 const explain=e=>e.response?.data?.message||'Could not reach the server. Try again.'
 const when=r=>new Date(r.observedAt).toLocaleString('en-IN')
+function SearchSummary({data}){
+ const latest=new Map()
+ for(const row of data.rows||[]){
+  if(row.source!=='serpapi'||row.domain!==data.domain)continue
+  const key=JSON.stringify([row.engine,row.query])
+  if(!latest.has(key))latest.set(key,row)
+ }
+ const summaries=['google','bing'].map(engine=>{
+  const rows=[...latest.values()].filter(r=>r.engine===engine)
+  const found=rows.filter(r=>Number.isInteger(r.position))
+  const best=found.length?Math.min(...found.map(r=>r.position)):null
+  return {engine,queries:rows.length,found:found.length,best,at:rows[0]?.observedAt}
+ })
+ return <section className="surfaceV gv-search-summary">
+  <div className="spread"><h2>Organic visibility</h2><small>{data.live?'Live search available':'Live provider not configured'}</small></div>
+  <div className="gv-rank-grid">{summaries.map(s=><div key={s.engine}><b>{s.engine==='google'?'Google':'Bing'}</b><strong>{s.best===null?'—':'#'+s.best}</strong><small>Best observed position</small><div className="gv-rank-track" role="img" aria-label={s.found+' of '+s.queries+' observed queries matched'}><span style={{width:(s.queries?100*s.found/s.queries:0)+'%'}}/></div><span>{s.queries?s.found+' / '+s.queries+' queries matched':'No live observation'}</span>{s.at&&<small>Latest · {new Date(s.at).toLocaleDateString('en-IN')}</small>}</div>)}</div>
+  <small>Latest live observation per query/engine for the current domain, from up to 150 recent checks. Manual inputs excluded. Not a global internet rank.</small>
+ </section>
+}
 function History({rows}){
  const [focus,F]=useState('')
  const key=r=>[r.query,r.engine,r.source,r.domain].join(' · ')
@@ -40,6 +60,7 @@ export default function Rankings(){
  return <div className="rankPage"><div className="eyebrow"><Globe2 size={16}/> ORGANIC SEARCH · INDIA</div><h1>Search rankings</h1>
  <p>Check your website on Google and Bing. Include a city in the query for local intent. Results vary by time and location.</p>
  {err&&<div className="error-banner" role="alert">{err}</div>}
+ {data&&<SearchSummary data={data}/>}
  {!id?<Link to="/dashboard/businesses">Add an active business with a website →</Link>:<div className="rankLayout"><form className="surfaceV rankForm" onSubmit={run}>
  <label>Business<select disabled={busy} value={id} onChange={e=>{I(e.target.value);U('');Q('')}}>{list.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>
  {data&&<><b>{data.domain||'Website missing'}</b><div className="lang">{['google','bing'].map(k=><button type="button" key={k} aria-pressed={engine===k} onClick={()=>E(k)}>{k==='google'?'Google':'Bing'}</button>)}</div>
@@ -51,3 +72,4 @@ export default function Rankings(){
  <Link to="/dashboard/subscription">Compare allowances →</Link></>}</form>
  {data&&<History key={id+data.rows[0]?._id} rows={data.rows}/>}</div>}</div>
 }
+

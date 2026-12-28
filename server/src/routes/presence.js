@@ -9,6 +9,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
+import { websiteTier, premiumError } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
 
 const schema=new mongoose.Schema({
@@ -30,7 +31,15 @@ const photo=z.string().max(215000).refine(value=>{
  const bytes=Buffer.from(content,'base64')
  return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
 })
+const premium=z.object({
+ enabled:z.boolean(), design:z.enum(['Editorial','Modern','Elegant']),
+ headline:line(120), tagline:line(240), cta:line(40),
+ aboutTitle:line(100), gallery:z.boolean(),
+ services:z.array(z.object({name:line(150),description:line(400)}).strict()).max(20),
+ faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
+}).strict()
 const profile=z.object({
+ website:premium.optional(),
  layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
  logo:z.union([photo,z.literal('')]).optional(),
  photos:z.array(z.object({src:photo,alt:line(90)}).strict()).max(5).optional(),
@@ -96,8 +105,8 @@ router.get('/manage/:id/stats',async(req,res)=>{
  if(![7,30].includes(days))return res.sendStatus(400)
  res.json(await totals(req.pageScope,days))
 })
-const view=p=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0})
-router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(req.pageScope).lean())))
+const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace)})
+router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(req.pageScope).lean(),req.workspace)))
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
  const invalid=()=>res.status(400).json({message:'Check the page fields and international WhatsApp number.'})
@@ -108,6 +117,8 @@ router.put('/manage/:id',async(req,res)=>{
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
+  const premiumMessage=premiumError(p.website,websiteTier(req.workspace))
+  if(premiumMessage)return res.status(402).json({message:premiumMessage})
   if(action==='publish'&&(!p.about||!p.catalogue.length))return res.status(400).json({message:'Add a description and at least one product or service.'})
  }
  if(action==='publish'&&p.reviews?.some(x=>!x.author||!x.quote))return res.status(400).json({message:'Complete or remove each testimonial.'})
@@ -118,10 +129,10 @@ router.put('/manage/:id',async(req,res)=>{
  try{
   if(!revision){
    const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
-   return res.status(201).json(view(page))
+   return res.status(201).json(view(page,req.workspace))
   }
   const page=await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after'})
-  if(page)return res.json(view(page))
+  if(page)return res.json(view(page,req.workspace))
  }catch(e){
   if(e.code!==11000)throw e
   if(e.keyPattern?.handle)return res.status(409).json({message:'That web address is taken. Try another.'})
@@ -129,3 +140,4 @@ router.put('/manage/:id',async(req,res)=>{
  res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
 })
 export default router
+

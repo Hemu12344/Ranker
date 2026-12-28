@@ -1,0 +1,76 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown } from 'lucide-react'
+import './premiumWebsite.css'
+
+export const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]})
+
+export function PremiumEditor({p,edit,tier}){
+ const config=p.website||premiumDefaults()
+ const advanced=tier==='advanced', allowed=tier!=='basic'
+ const update=values=>edit({website:{...config,...values}})
+ return <section className="premium-edit">
+  <div className="pw-edit-heading"><h2>Website experience</h2><span>{allowed?'Paid plan included':'Paid plans'}</span></div>
+  <p>Premium sites include separate Home, Services, About and Contact pages. Use your own logo and photos.</p>
+  <label className="pw-toggle"><input type="checkbox" checked={config.enabled} disabled={!allowed&&!config.enabled} onChange={e=>update({enabled:e.target.checked})}/> Enable premium multi-page site</label>
+  {!allowed&&<Link to="/dashboard/subscription">Explore paid plans →</Link>}
+  {config.enabled&&allowed&&<>
+   <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
+   <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
+   <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
+   <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
+   <label>About page title<input maxLength={100} value={config.aboutTitle} placeholder={'About '+p.name} onChange={e=>update({aboutTitle:e.target.value})}/></label>
+   {advanced?<details className="pw-edit-details"><summary>Advanced pages and service descriptions <ChevronDown size={15}/></summary>
+    <label className="pw-toggle"><input type="checkbox" checked={config.gallery} onChange={e=>update({gallery:e.target.checked})}/> Include Gallery page</label>
+    {p.catalogue.map((name,i)=><label key={i}>{name}<textarea rows={2} maxLength={400} value={config.services.find(s=>s.name===name)?.description||''} onChange={e=>update({services:[...config.services.filter(s=>s.name!==name&&p.catalogue.includes(s.name)),{name,description:e.target.value}].slice(0,20)})}/></label>)}
+    <h3>Frequently asked questions</h3>
+    {config.faq.map((q,i)=><div className="pw-faq-edit" key={i}>
+     <label>Question<input maxLength={140} value={q.question} onChange={e=>update({faq:config.faq.map((row,j)=>i===j?{...row,question:e.target.value}:row)})}/></label>
+     <label>Answer<textarea rows={2} maxLength={400} value={q.answer} onChange={e=>update({faq:config.faq.map((row,j)=>i===j?{...row,answer:e.target.value}:row)})}/></label>
+     <button type="button" onClick={()=>update({faq:config.faq.filter((_,j)=>j!==i)})}>Remove question</button>
+    </div>)}
+    <button type="button" disabled={config.faq.length>=6} onClick={()=>update({faq:[...config.faq,{question:'',answer:''}]})}>Add FAQ</button>
+   </details>:<p>Growth and higher plans add gallery, detailed service descriptions and FAQs. <Link to="/dashboard/subscription">Compare plans</Link></p>}
+   {!advanced&&(config.gallery||config.faq.length||config.services.some(s=>s.description))&&<button type="button" onClick={()=>{if(confirm('Remove advanced sections from this draft? Your published site will not change until you publish.'))update({gallery:false,faq:[],services:[]})}}>Remove advanced sections from draft</button>}
+  </>}
+ </section>
+}
+
+export default function PremiumWebsite({p,slug,section,choose,enquiry}){
+ const c=p.website
+ const [preview,setPreview]=useState('home')
+ const [mobile,setMobile]=useState(false)
+ const pages=[['home','Home'],['services','Services'],['about','About'],...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),['contact','Contact']]
+ const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
+ const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
+ const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
+ const action=c.cta||'Get in touch'
+ const cover=p.photos?.[0]
+ const whatsapp=p.whatsapp?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like more information.'):null
+ return <article className="pw" data-tone={p.theme} data-design={c.design}>
+  <header className="pw-header">
+   {go('home',<>{p.logo&&<img src={p.logo} alt=""/>}<strong>{p.name}</strong></>,{className:'pw-brand'})}
+   <button type="button" className="pw-menu" aria-expanded={mobile} aria-label="Toggle site navigation" onClick={()=>setMobile(!mobile)}>Menu <ChevronDown size={16}/></button>
+   <nav className={mobile?'pw-nav pw-nav-open':'pw-nav'} aria-label="Website navigation">{pages.map(([id,label])=><span key={id}>{go(id,label,{'aria-current':page===id?'page':undefined})}</span>)}</nav>
+   {go('contact',<>{action}<ArrowUpRight size={16}/></>,{className:'pw-btn pw-header-action'})}
+  </header>
+  {page==='home'&&<>
+   <div className={'pw-hero'+(cover?' pw-has-cover':'')}>
+    <div className="pw-hero-copy">{p.location&&<span className="pw-location"><MapPin size={15}/>{p.location}</span>}
+     <h1>{c.headline||p.name}</h1><p>{c.tagline||p.about}</p><div className="pw-actions">{go('contact',<>{action}<ArrowRight size={19}/></>,{className:'pw-btn'})}{go('services','Explore services',{className:'pw-outline'})}</div></div>
+    {cover&&<img className="pw-hero-image" src={cover.src} alt={cover.alt||p.name}/>}
+   </div>
+   {p.catalogue.length>0&&<section className="pw-section"><div className="pw-section-head"><h2>Products & services</h2>{go('services',<>View all <ArrowUpRight size={15}/></>)}</div>
+    <div className="pw-service-grid">{p.catalogue.slice(0,3).map((name,i)=><div className="pw-service" key={i}><h3>{name}</h3>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go('contact',<>Enquire <ArrowRight size={15}/></>,{onClick:()=>choose(name)})}</div>)}</div>
+   </section>}
+   {!!p.reviews?.length&&<section className="pw-section pw-quotes"><h2>Customer testimonials</h2><div className="pw-service-grid">{p.reviews.map((r,i)=><blockquote key={i}>{r.quote}<footer>{r.author}</footer></blockquote>)}</div></section>}
+  </>}
+  {page==='services'&&<section className="pw-section pw-page"><h1>Products & services</h1><div className="pw-service-grid">{p.catalogue.map((name,i)=><div className="pw-service" key={i}><h2>{name}</h2>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go('contact',<>Enquire <ArrowRight size={15}/></>,{onClick:()=>choose(name)})}</div>)}</div></section>}
+  {page==='about'&&<section className="pw-section pw-page pw-about"><div><h1>{c.aboutTitle||'About '+p.name}</h1><p>{p.about}</p>{p.location&&<p><MapPin size={16}/>{p.location}</p>}{p.hours&&<p><Clock3 size={16}/>{p.hours}</p>}{go('contact',action,{className:'pw-btn'})}</div>{cover&&<img src={cover.src} alt={cover.alt||p.name}/>}</section>}
+  {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
+  {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
+  {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
+  {page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
+  <footer className="pw-footer"><strong>{p.name}</strong><nav>{pages.map(([id,label])=><span key={id}>{go(id,label)}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
+ </article>
+}

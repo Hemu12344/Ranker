@@ -385,3 +385,11 @@ export const switchWorkspace = async (req,res) => {
   if(!workspace) return res.status(404).json({success:false,message:'Workspace not available.'})
   res.json({success:true,data:{token:createToken(req.user,workspace._id),user:safeUser(req.user,membership.role),workspace:getWorkspaceResponse(workspace)}})
 }
+
+
+// Token versions are checked on every protected request, across all workspaces.
+export const logoutAllDevices = async (req, res) => {
+  const result = await User.updateOne({ _id: req.user._id, status: 'active' }, { $inc: { tokenVersion: 1 } })
+  if (!result.matchedCount) return res.status(404).json({ success: false, message: 'Account unavailable.' })
+  res.json({ success: true, message: 'All sessions revoked. Sign in again.' })
+}

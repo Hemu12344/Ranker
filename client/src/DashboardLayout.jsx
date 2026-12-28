@@ -4,6 +4,8 @@ import {LayoutDashboard,Building2,ScanSearch,Target,TrendingUp,Megaphone,Globe2,
 import {useAuth} from './src/context/authState'
 import {useSite} from './siteState'
 import {Theme} from './src/Site'
+import GrovayaGuide from './GrovayaGuide'
+import {translate} from './helpGuide.mjs'
 import WorkspaceSwitcher from './src/components/WorkspaceSwitcher'
 import api from './src/services/api'
 import './dashboard.css'
@@ -52,6 +54,8 @@ export default function DashboardLayout(){
  const [open,show]=useState(false)
  const [search,find]=useState(false)
  const [plan,update]=useState(null)
+ const [lang,setLang]=useState(()=>localStorage.getItem('grovaya-language')==='hi'?'hi':'en')
+ const tr=label=>translate(label,lang)
  const role=user?.workspaceRole
  const admin=user?.platformRole==='super_admin'
  const id=location.pathname.split('/')[2]||'overview'
@@ -81,45 +85,48 @@ export default function DashboardLayout(){
    to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature?'?tool='+feature:''),
    active:id===key&&(feature?feature===tool:!(key==='tools'&&tool==='website_audit'&&unlocked.includes(tool)))
   }))
-  return {name,Icon,pages,active:pages.some(p=>p.active)}
+  return {name:tr(name),Icon,pages:pages.map(p=>({...p,label:tr(p.label),group:tr(p.group)})),active:pages.some(p=>p.active)}
  }).filter(g=>g.pages.length)
  const current=groups.find(g=>g.active)
  const items=groups.flatMap(g=>g.pages)
  if(canSee('tools'))for(const [key,label] of Object.entries(extras)){
-  if(unlocked.includes(key))items.push({id:key,label,group:'Growth tools',to:'/dashboard/tools?tool='+key})
+  if(unlocked.includes(key))items.push({id:key,label:tr(label),group:tr('Growth tools'),to:'/dashboard/tools?tool='+key})
  }
- if(admin)items.push({id:'owner',label:'Control centre',group:'Administration',to:'/owner'})
+ if(admin)items.push({id:'owner',label:tr('Control centre'),group:'Administration',to:'/owner'})
  const name=user?.name||user?.email||'Account'
  return <div className="app-shell gv">
  {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
  <aside className={'gv-side'+(open?' gv-open':'')} aria-label="Workspace menu">
   <div className="gv-row"><Link className="gv-brand" to="/"><span><TrendingUp size={23}/></span>Grovaya</Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>
-  <small className="gv-section">Workspace</small>
+  <small className="gv-section">{tr('Workspace')}</small>
   <nav aria-label="Main navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined} onClick={()=>show(false)}><Icon size={18}/>{name}{active&&<ChevronRight size={15}/>}</Link>)}</nav>
   <div className="gv-bottom">
-   {admin&&<Link to="/owner"><ShieldCheck size={17}/>Control centre</Link>}
+   {admin&&<Link to="/owner"><ShieldCheck size={17}/>{tr('Control centre')}</Link>}
    {canSee('subscription')&&<Link className="gv-plan" to="/dashboard/subscription" onClick={()=>show(false)}>
     <div className="gv-row"><b>{plan?.plans?.[plan.plan]?.name||workspace?.plan||'Workspace'} plan</b><ArrowUpRight size={16}/></div>
     <small>{plan?.subscriptionStatus==='active'&&plan.usage?.scansRemaining!=null?plan.usage.scansRemaining+' scans left this month':'View plans and usage'}</small>
    </Link>}
-   <Link to="/"><Globe2 size={16}/>Visit website</Link>
-   <div className="gv-row gv-user"><span>{name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label="Logout" onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
+   <Link to="/"><Globe2 size={16}/>{tr('Visit website')}</Link>
+   <div className="gv-row gv-user"><span>{name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label={tr('Logout')} onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
   </div>
  </aside>
  <main className="gv-body">
   <header className="gv-top">
    <button className="gv-mobile" aria-label="Open menu" onClick={()=>show(true)}><Menu/></button>
    <div className="gv-work"><WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
-   <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>Find a feature</span><kbd>Ctrl K</kbd></button>
+   <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
+   <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>{const value=e.target.value;localStorage.setItem('grovaya-language',value);setLang(value)}} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option></select>
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
   </header>
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts}}/>}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts,lang}}/>}
   </div>
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
+ {!blocked&&<GrovayaGuide key={lang} lang={lang} items={items}/>}
  </div>
 }
+

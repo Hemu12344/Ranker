@@ -2,7 +2,7 @@ import { quote } from '../services/upgradePolicy.js'
 import mongoose from 'mongoose'
 import Workspace from '../models/workspace.js'
 import BillingOrder from '../models/BillingOrder.js'
-import { PLANS, billingEnabled, paidActive } from '../config/entitlements.js'
+import { PLANS, billingEnabled, paidActive, legacyAccess, orderPriceTable, nextPricingAccess } from '../config/entitlements.js'
 import { verifyHmac, matchesCapturedPayment } from '../services/paymentProof.js'
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const mode = () => process.env.RANKAI_BILLING_MODE
@@ -27,7 +27,8 @@ export const createOrder = async (req, res) => {
   if (!['starter', 'growth', 'agency'].includes(plan)) throw fail(400, 'Select a supported plan.')
   const workspace = await Workspace.findById(req.workspaceId)
   if (!workspace || workspace.status !== 'active') throw fail(409, 'Workspace unavailable.')
-  const preview = quote(paidActive(workspace), workspace, plan, PLANS, Date.now(), process.env.GROVAYA_UPGRADES === 'true' && mode() === 'test')
+  if (req.body.amount !== PLANS[plan].amount) throw fail(409, 'Refresh billing and review the current price.')
+  const preview = quote(paidActive(workspace), workspace, plan, PLANS, Date.now(), !legacyAccess(workspace) && process.env.GROVAYA_UPGRADES === 'true' && mode() === 'test')
   if (preview.upgrade && (req.body.fromPlan !== workspace.plan || req.body.amount !== PLANS[plan].amount || req.body.policy !== 'time-v1')) throw fail(409, 'Refresh billing and review the new price.')
   if (paidActive(workspace) && workspace.billingMode !== mode()) throw fail(409, 'Contact support before switching billing environments.')
   const existing = await BillingOrder.findOne({ workspaceId: req.workspaceId, mode: mode(), status: { $in: ['creating', 'open'] } })
@@ -67,8 +68,11 @@ const fulfill = async (providerOrderId, payment) => {
     const workspace = await Workspace.findById(order.workspaceId).session(session)
     if (!workspace || workspace.status !== 'active') throw fail(409, 'Workspace is unavailable. Contact support.')
     if (paidActive(workspace) && workspace.billingMode !== order.mode) throw fail(409, 'Plan changed after checkout. Contact support.')
-    if (order.amount !== PLANS[order.plan]?.amount) throw fail(409, 'Price changed. Contact support for reconciliation.')
-    const grant = quote(paidActive(workspace), workspace, order.plan, PLANS, Date.now(), order.mode === 'test' && process.env.GROVAYA_UPGRADES === 'true' && billingEnabled())
+    const table = orderPriceTable(order.plan, order.amount)
+    if (!table) throw fail(409, 'Price changed. Contact support for reconciliation.')
+    const now = new Date()
+    const grant = quote(paidActive(workspace), workspace, order.plan, table, now.getTime(), order.mode === 'test' && process.env.GROVAYA_UPGRADES === 'true' && billingEnabled())
+    Object.assign(workspace, nextPricingAccess(workspace, order, now))
     workspace.plan = order.plan
     workspace.billingMode = order.mode
     workspace.paidEndsAt = grant.endsAt
@@ -129,3 +133,4 @@ export const webhook = async (req, res) => {
   }
   res.json({ success: true })
 }
+

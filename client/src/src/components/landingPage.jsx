@@ -85,7 +85,7 @@ const qa = [
   ['Does Grovaya guarantee higher rankings?', config.faqs.at(-1).answer],
   [
     'Will I be charged after the trial?',
-    'No. The seven-day trial needs no card. Paid plans provide 30 days of prepaid access. You choose when to renew.',
+    'No. The 30-day trial needs no card. Paid plans provide 30 days of prepaid access. You choose when to renew.',
   ],
 ]
 function Logo() {
@@ -224,7 +224,7 @@ function PlanCompare({plans}){
   return <div className="dv-compare">
     <div className="dv-between"><b>Compare with the free trial</b>
     <div className="dv-choice">{['starter','growth','agency'].map(id=><button key={id} onClick={()=>choose(id)} aria-pressed={id===tier}>{plans[id].name}</button>)}</div></div>
-    <table aria-label="Compare plans"><thead><tr><th>Feature</th><th>7-day trial</th><th>{current.name}</th></tr></thead>
+    <table aria-label="Compare plans"><thead><tr><th>Feature</th><th>30-day trial</th><th>{current.name}</th></tr></thead>
     <tbody>{rows.map(([label,key])=><tr key={key}><th scope="row">{label}</th><td>{cell(plans.trial,key)}</td><td>{cell(current,key)}</td></tr>)}</tbody></table>
     <small>— means the tool is unavailable on that plan.</small>
   </div>
@@ -580,7 +580,7 @@ export default function LandingPage({ site, auth, Theme }) {
             </div>
             {trial && (
               <small>
-                <Check size={15} /> 7 days free <Check size={15} /> No card
+                <Check size={15} /> 30 days free <Check size={15} /> No card
                 required
               </small>
             )}
@@ -649,7 +649,7 @@ export default function LandingPage({ site, auth, Theme }) {
           <span className="dv-tag">Pricing</span>
           <h2>Find the right plan for your business.</h2>
           <p>
-            7-day trial · {plans.trial.scans} scans · {plans.trial.responses} AI
+            30-day trial · {plans.trial.scans} scans · {plans.trial.responses} AI
             responses · {plans.trial.searches} live search attempts. Quotas
             reset each UTC month. No auto-renewal.
           </p>
@@ -725,3 +725,4 @@ export default function LandingPage({ site, auth, Theme }) {
     </main>
   )
 }
+
