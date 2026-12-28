@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import config from '../config/siteConfig'
 import './discovery.css'
+import './experience.css'
 
 const asset = import.meta.env.BASE_URL + 'visibility/'
 const featureIcons = {
@@ -405,28 +406,34 @@ function Walkthrough() {
     </section>
   )
 }
+const growthAreas = [
+ ['Discover','Search rankings, AI scans & GEO','Understand where customers encounter your business and inspect the evidence behind mentions.',Search],
+ ['Diagnose','SEO Lab & website crawler','Find technical and content issues worth investigating before spending on promotion.',Microscope],
+ ['Compete','Competitor review & opportunity explorer','Identify missed customer questions and compare observed competitor visibility.',Target],
+ ['Plan','Growth Centre & recommendations','Turn observations into prioritised actions, weekly plans and progress reviews.',TrendingUp],
+ ['Create','Content & campaign studios','Prepare marketing content and campaign drafts for your review.',Sparkles],
+ ['Connect','Presence, reputation & lead CRM','Organise business information, reputation workflows and prospective customer enquiries.',Building2],
+ ['Measure','Monitoring, analytics & reports','Review changes over time and share evidence-based reports with your team.',ChartNoAxesCombined],
+ ['Collaborate','Workspaces & agency portfolio','Organise businesses and coordinate access across your team.',Layers3],
+]
 function Tools() {
-  return (
-    <div className="dv-wrap" id="platform">
-      <details className="dv-tools" id="features">
-        <summary>
-          Explore all six tools <Plus />
-        </summary>
-        <div className="dv-three">
-          {config.features.map((item) => {
-            const Icon = featureIcons[item.icon] || ScanSearch
-            return (
-              <article key={item.number}>
-                <Icon color="var(--purple)" />
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-              </article>
-            )
-          })}
-        </div>
-      </details>
+  return <section className="dv-wrap dv-section dv-growth-suite" id="platform">
+    <span className="dv-tag">The growth platform</span>
+    <h2>From getting discovered to taking action.</h2>
+    <p>Explore the tools for each stage of your business growth journey. Availability depends on your plan, permissions and connected data.</p>
+    <div className="dv-suite-grid" id="features">
+      {growthAreas.map(([stage,title,description,Icon])=><article key={stage} className="dv-suite-card">
+        <div className="dv-suite-icon"><Icon size={24}/></div>
+        <small>{stage}</small><h3>{title}</h3><p>{description}</p>
+      </article>)}
     </div>
-  )
+    <details className="dv-tools"><summary>Explore specialist visibility tools <Plus/></summary>
+      <div className="dv-three">{config.features.map(item=>{
+        const Icon=featureIcons[item.icon]||ScanSearch
+        return <article key={item.number}><Icon color="var(--purple)"/><h3>{item.title}</h3><p>{item.description}</p></article>
+      })}</div>
+    </details>
+  </section>
 }
 function Solutions() {
   const [index, choose] = useState(0)
@@ -479,6 +486,7 @@ export default function LandingPage({ site, auth, Theme }) {
     ['Product', 'example'],
     ...(c.features !== false
       ? [
+          ['Platform', 'platform'],
           ['Solutions', 'solutions'],
           ['How it works', 'how-it-works'],
         ]
@@ -486,7 +494,7 @@ export default function LandingPage({ site, auth, Theme }) {
     ...(c.pricing !== false && plans ? [['Pricing', 'pricing']] : []),
     ...(c.faq !== false ? [['FAQ', 'faq']] : []),
   ]
-  const headline = c.headline || 'Where do customers find you?'
+  const headline = c.headline || 'Get discovered. Take action. Grow smarter.'
   const parts = headline.trim().split(/\s+/)
   const accent = parts.splice(-2).join(' ')
   const trial = !signed && !c.pauseSignup
@@ -559,14 +567,14 @@ export default function LandingPage({ site, auth, Theme }) {
           <div className="dv-copy">
             <div className="dv-brow">
               <AudioLines size={18} />
-              AI visibility &amp; search intelligence
+              AI-powered business growth platform
             </div>
             <h1>
               {parts.join(' ')} <em>{accent}</em>
             </h1>
             <p>
               {c.description ||
-                'Track your website on Google and Bing, see who AI recommends, and find the next page worth improving.'}
+                'Understand your search and AI visibility, find growth opportunities, plan marketing actions and measure your progress in one workspace.'}
             </p>
             <div className="dv-links">
               <Link className="dv-btn" to={link}>
@@ -709,7 +717,7 @@ export default function LandingPage({ site, auth, Theme }) {
         </section>
       )}
       <section className="dv-close">
-        <h2>See who shows up for your next customer.</h2>
+        <h2>Turn your next insight into a growth action.</h2>
         <Link className="dv-btn" to={link}>
           {label}
           <ArrowRight size={17} />
