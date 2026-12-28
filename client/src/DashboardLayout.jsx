@@ -97,7 +97,7 @@ export default function DashboardLayout(){
  return <div className="app-shell gv">
  {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
  <aside className={'gv-side'+(open?' gv-open':'')} aria-label="Workspace menu">
-  <div className="gv-row"><Link className="gv-brand" to="/"><span><TrendingUp size={23}/></span>Grovaya</Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>
+  <div className="gv-row"><Link className="gv-brand" to="/"><span><TrendingUp size={23}/></span>Growbhaya</Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>
   <small className="gv-section">{tr('Workspace')}</small>
   <nav aria-label="Main navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined} onClick={()=>show(false)}><Icon size={18}/>{name}{active&&<ChevronRight size={15}/>}</Link>)}</nav>
   <div className="gv-bottom">
