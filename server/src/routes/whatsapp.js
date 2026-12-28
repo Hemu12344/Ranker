@@ -9,6 +9,10 @@ import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {pilotConfig,forBusiness,safeEqual,verifySignature,incomingTexts,canReply,verifyNumber,sendText} from '../services/whatsappPilot.js'
 
+import {signupConfig,metaId} from '../services/whatsappSignup.js'
+import {businessConnection,senderConnection,beginSignup,completeSignup} from '../services/whatsappConnections.js'
+import {WhatsAppConnection} from '../models/WhatsAppConnection.js'
+
 const schema=new mongoose.Schema({
   workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
   businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
@@ -39,7 +43,17 @@ export async function receiveWebhook(req,res) {
  if(!verifySignature(req.body,req.get('x-hub-signature-256'),config.secret))return res.sendStatus(403)
  let payload
  try{payload=JSON.parse(req.body.toString('utf8'))}catch{return res.sendStatus(400)}
- for(const {connection:c,providerId,peer,text,occurredAt} of incomingTexts(payload,config)){
+ // Resolve only signed, syntactically valid sender metadata; do not load every tenant token.
+ const connections=[]
+ if(payload?.object==='whatsapp_business_account' && Array.isArray(payload.entry)){
+  const seen=new Set()
+  for(const entry of payload.entry)for(const change of Array.isArray(entry?.changes)?entry.changes:[]){
+   const waba=entry?.id, phone=change?.value?.metadata?.phone_number_id
+   if(change?.field!=='messages'||!metaId(waba)||!metaId(phone)||seen.has(waba+':'+phone))continue
+   seen.add(waba+':'+phone);const c=await senderConnection(config,waba,phone);if(c)connections.push(c)
+  }
+ }
+ for(const {connection:c,providerId,peer,text,occurredAt} of incomingTexts(payload,{...config,connections})){
    const [business,workspace]=await Promise.all([Business.exists({_id:c.businessId,workspaceId:c.workspaceId,isActive:true}),Workspace.exists({_id:c.workspaceId,status:'active'})])
    if(!business||!workspace)continue
    try{
@@ -56,16 +70,41 @@ router.use('/:business',async(req,res,next)=>{
  const businessId=req.params.business
  if(!mongoose.isObjectIdOrHexString(businessId)||!await Business.exists({_id:businessId,workspaceId:req.workspaceId,isActive:true}))return res.sendStatus(404)
  req.waConfig=pilotConfig()
- req.waConnection=forBusiness(req.waConfig,req.workspaceId,businessId)
+ req.waConnection=await businessConnection(req.waConfig,req.workspaceId,businessId)
  next()
 })
 router.get('/:business/status',async(req,res)=>{
  const c=req.waConnection
- if(!c)return res.json({state:req.waConfig?'not_connected':'disabled',sending:false})
+ const owner=['owner','admin'].includes(req.workspaceRole), signup=owner&&Boolean(req.waConfig&&signupConfig())
+ const stored=owner&&await WhatsAppConnection.findOne({workspaceId:req.workspaceId,businessId:req.params.business}).select('status').lean()
+ if(!c)return res.json({state:req.waConfig?(stored?'verification_failed':'not_connected'):'disabled',sending:false,signup:signup&&!stored,disconnect:stored?.status==='active'})
  try{
    const number=await verifyNumber(req.waConfig,c)
-   res.json({state:'verified',...number,sending:req.waConfig.sending})
- }catch{res.json({state:'verification_failed',sending:false})}
+   res.json({state:'verified',...number,sending:req.waConfig.sending,disconnect:owner&&c.kind==='embedded'})
+ }catch{res.json({state:'verification_failed',sending:false,disconnect:owner&&c.kind==='embedded'})}
+})
+const signupLimiter=rateLimit({windowMs:60000,limit:8})
+const signupBody=z.object({state:z.string().regex(/^[a-f0-9]{64}$/),code:z.string().min(1).max(4096).regex(/^\S+$/),wabaId:z.string().regex(/^\d{5,30}$/),phoneNumberId:z.string().regex(/^\d{5,30}$/),pin:z.string().regex(/^\d{6}$/)}).strict()
+router.post('/:business/signup/start',roles('owner','admin'),requireActivePlan,signupLimiter,async(req,res)=>{
+ const config=signupConfig()
+ if(!req.waConfig||!config)return res.status(503).json({message:'WhatsApp self-service onboarding is not enabled.'})
+ if(req.waConnection||await WhatsAppConnection.exists({workspaceId:req.workspaceId,businessId:req.params.business}))return res.status(409).json({message:'Disconnect the existing connection first.'})
+ const state=await beginSignup(req.workspaceId,req.params.business,req.user._id)
+ res.json({state,appId:config.appId,configId:config.configId,version:config.version})
+})
+router.post('/:business/signup/complete',roles('owner','admin'),requireActivePlan,signupLimiter,async(req,res)=>{
+ const config=signupConfig(), parsed=signupBody.safeParse(req.body)
+ if(!req.waConfig||!config)return res.status(503).json({message:'WhatsApp self-service onboarding is not enabled.'})
+ if(!parsed.success)return res.status(400).json({message:'Signup details were incomplete. Start again.'})
+ try{const result=await completeSignup({pilot:req.waConfig,config,workspaceId:req.workspaceId,businessId:req.params.business,userId:req.user._id,...parsed.data});res.status(201).json(result)}
+ catch{res.status(409).json({message:'Unable to complete signup. Verify Meta permissions, the number registration and whether the business already has a connection before trying again.'})}
+})
+router.delete('/:business/connection',roles('owner','admin'),signupLimiter,async(req,res)=>{
+ // Remove locally stored access only. WABA subscriptions can be shared by multiple numbers; never unsubscribe the whole WABA here.
+ if(forBusiness(req.waConfig,req.workspaceId,req.params.business))return res.status(409).json({message:'The operator must remove this pilot connection.'})
+ const deleted=await WhatsAppConnection.deleteOne({workspaceId:req.workspaceId,businessId:req.params.business,status:'active'})
+ if(!deleted.deletedCount)return res.status(409).json({message:'No active connection was found. Contact support if setup is stuck.'})
+ res.json({message:'Disconnected from Growbhaya. Remove app access in Meta Business Settings if you no longer want to authorise it. Existing message records are retained under the data-deletion process.'})
 })
 router.get('/:business/messages',async(req,res)=>{
  const c=req.waConnection
@@ -86,7 +125,7 @@ router.post('/:business/reply',requireActivePlan,rateLimit({windowMs:60000,limit
  if(!inbound)return res.sendStatus(404)
  const latest=await WhatsAppMessage.findOne({...key,peer:inbound.peer,direction:'in'}).sort({occurredAt:-1}).lean()
  if(!latest||!canReply(latest.occurredAt))return res.status(409).json({message:'The 24-hour customer reply window has ended. An approved template would be required; templates are not supported in this pilot.'})
- try{await verifyNumber(config,c)}catch{return res.status(503).json({message:'Business number verification failed. Contact the operator.'})}
+ try{const current=await businessConnection(config,req.workspaceId,req.params.business);if(!current||current.binding!==c.binding||current.connectionId!==c.connectionId)throw Error();await verifyNumber(config,current)}catch{return res.status(503).json({message:'Business number verification failed. Contact the operator.'})}
  if(!canReply(latest.occurredAt))return res.status(409).json({message:'Customer reply window has ended.'})
  let item
  try{item=await WhatsAppMessage.create({...key,peer:inbound.peer,text,requestId,direction:'out',occurredAt:new Date(),status:'pending'})}
