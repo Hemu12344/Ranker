@@ -68,7 +68,7 @@ const fulfill = async (providerOrderId, payment) => {
     if (!workspace || workspace.status !== 'active') throw fail(409, 'Workspace is unavailable. Contact support.')
     if (paidActive(workspace) && workspace.billingMode !== order.mode) throw fail(409, 'Plan changed after checkout. Contact support.')
     if (order.amount !== PLANS[order.plan]?.amount) throw fail(409, 'Price changed. Contact support for reconciliation.')
-    const grant = quote(paidActive(workspace), workspace, order.plan, PLANS, Date.now(), order.mode === 'test' && process.env.NODE_ENV !== 'production')
+    const grant = quote(paidActive(workspace), workspace, order.plan, PLANS, Date.now(), order.mode === 'test' && process.env.GROVAYA_UPGRADES === 'true' && billingEnabled())
     workspace.plan = order.plan
     workspace.billingMode = order.mode
     workspace.paidEndsAt = grant.endsAt
