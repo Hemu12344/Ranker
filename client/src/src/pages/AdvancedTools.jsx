@@ -36,7 +36,7 @@ function ToolPanel({tool,businessId,busy,setBusy}){
       if(!alive)return
       const value=r.data?.data
       if(tool==='evidence_gap'){
-        if(!value||!Array.isArray(value.domains)||!Array.isArray(value.gaps))throw Error('Unexpected opportunity response. Check that the server is running Grovaya V2.')
+        if(!value||!Array.isArray(value.domains)||!Array.isArray(value.gaps))throw Error('Unexpected opportunity response. Check that the server is running Growbhaya V2.')
         setData(value)
       }else{
         if(!Array.isArray(value))throw Error('Unexpected tool response. Please retry.')
@@ -95,7 +95,7 @@ export default function AdvancedTools(){
     return()=>{alive=false}
   }),[revision])
   const activeTool=tools.find(t=>t[0]===tool)
-  return <div className="ri-page ri-experience" data-tool={tool}><header className="ri-header"><div><p className="ri-kicker">Grovaya advanced</p><h1>Growth tools</h1><p>Find opportunities, validate changes and work from evidence rather than an invented score.</p></div><BusinessSelect businesses={businesses} value={businessId} onChange={id=>{if(!busy)setBusinessId(id)}}/></header>
+  return <div className="ri-page ri-experience" data-tool={tool}><header className="ri-header"><div><p className="ri-kicker">Growbhaya advanced</p><h1>Growth tools</h1><p>Find opportunities, validate changes and work from evidence rather than an invented score.</p></div><BusinessSelect businesses={businesses} value={businessId} onChange={id=>{if(!busy)setBusinessId(id)}}/></header>
     <div className="ri-panel ri-panel-heading"><div><h2>{subscription?.plan||'Checking plan'} access</h2><p>{subscription?.subscriptionStatus==='active'?'Tools unlocked according to your current workspace plan.':'Your current plan may need activation or renewal.'}</p></div><Link className="secondary-button" to="/dashboard/subscription">Manage plan</Link></div>
     <div className="ri-grid">{tools.map(([id,label,tier,desc,Icon])=><button disabled={busy} key={id} aria-pressed={tool===id} data-tool-id={id} className={'ri-tool-card '+(tool===id?'active':'')} onClick={()=>setTool(id)}><Icon size={21}/><b>{label}</b><p>{desc}</p><span className="ri-pill">{allowed.includes(id)?'Unlocked':<><LockKeyhole size={12}/> {tier}+</>}</span></button>)}</div>
     {(error||businessError)&&<div className="error-banner" role="alert">{error||businessError}{error&&<button className="secondary-button" onClick={()=>setRevision(v=>v+1)}>Retry plan</button>}</div>}

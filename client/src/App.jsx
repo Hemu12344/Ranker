@@ -304,7 +304,7 @@ Add business
 <div>
 <h2>{editing?'Edit business':'Register a business'}</h2>
 <p>
-Enter the details Grovaya will use to generate
+Enter the details Growbhaya will use to generate
 relevant AI search prompts.
 </p>
 </div>
@@ -784,7 +784,7 @@ size={34}
 
 if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
-<Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Grovaya…</div>}>
+<Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Growbhaya…</div>}>
  {page&&(pathname!=='/login'||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>

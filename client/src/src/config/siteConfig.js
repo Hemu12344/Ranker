@@ -2,8 +2,8 @@ const siteConfig = {
 brand: {
 name: 'Growbhaya',
 tagline: 'AI SEO + GEO Intelligence',
-logoText: 'Rank',
-accentText: 'AI',
+logoText: 'Grow',
+accentText: 'bhaya',
 logoIcon: 'sparkles',
 primaryColor: '#8B5CF6',
 secondaryColor: '#6366F1',

@@ -48,7 +48,7 @@ function Board({b,initial}){
  <div className="gvbar"><select aria-label="Campaign filter" value={campaign} onChange={e=>choose(e.target.value)}><option value="">All campaigns & direct enquiries</option>{options}</select><button className="gvsave" disabled={busy||!!draft} onClick={()=>{edit({...blank,campaign});note('')}}>+ Add lead</button></div>
  {limited&&<p role="alert">Only your 500 latest leads are included.</p>}
  <div className="crmstats">{[['Enquiries',pool.length],['Due today or earlier',pool.filter(due).length],['Won',won],['Conversion',pool.length?(100*won/pool.length).toFixed(1)+'%':'—']].map(([k,v])=><div key={k}><small>{k}</small><strong>{busy?'…':v}</strong></div>)}</div>
- <p>Based on CRM entries only. Campaign Studio manual totals stay separate.</p><p>Reply using your business WhatsApp account. Copy the enquiry number and message into that account. Grovaya does not send messages or select your WhatsApp sender automatically.</p>
+ <p>Based on CRM entries only. Campaign Studio manual totals stay separate.</p><p>Reply using your business WhatsApp account. Copy the enquiry number and message into that account. Growbhaya does not send messages or select your WhatsApp sender automatically.</p>
  {draft&&<form onSubmit={e=>{e.preventDefault();save()}}><fieldset disabled={busy}>
  <label>Name or reference<input autoFocus required maxLength={100} value={draft.name} onChange={e=>update('name',e.target.value)}/></label>
  <label>Phone with country code (optional)<input type="tel" placeholder="+91…" value={draft.phone} onChange={e=>update('phone',e.target.value)}/></label>

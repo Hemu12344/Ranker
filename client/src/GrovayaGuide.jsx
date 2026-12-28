@@ -17,8 +17,8 @@ export default function GrovayaGuide({items,lang}){
   setHistory(old=>[...old.slice(-9),{question:label,...result}]);setQuery('')
  }
  return <div className="gv-guide">
-  {open&&<section className="gv-guide-panel" role="dialog" aria-label={hi?'ग्रोवाया सहायता':'Grovaya guide'} onKeyDown={e=>{if(e.key==='Escape')close()}}>
-   <header><div className="gv-guide-title"><MessageCircleQuestion size={22}/><div><strong>{hi?'ग्रोवाया गाइड':'Grovaya Guide'}</strong><small>{hi?'सुविधाओं का उपयोग करें':'Learn how to use your workspace'}</small></div></div><button type="button" onClick={close} aria-label={hi?'बंद करें':'Close guide'}><X size={18}/></button></header>
+  {open&&<section className="gv-guide-panel" role="dialog" aria-label={hi?'Growbhaya सहायता':'Growbhaya guide'} onKeyDown={e=>{if(e.key==='Escape')close()}}>
+   <header><div className="gv-guide-title"><MessageCircleQuestion size={22}/><div><strong>{hi?'Growbhaya गाइड':'Growbhaya Guide'}</strong><small>{hi?'सुविधाओं का उपयोग करें':'Learn how to use your workspace'}</small></div></div><button type="button" onClick={close} aria-label={hi?'बंद करें':'Close guide'}><X size={18}/></button></header>
    <div className="gv-guide-messages" ref={list} role="log" aria-live="polite">
     <div className="gv-guide-answer">{hi?'नमस्ते! आपका अगला काम क्या है? नीचे चुनें या सवाल लिखें।':'Hi! What would you like to do today? Choose a topic or type a question.'}</div>
     {history.map((h,i)=><div key={i} className="gv-guide-turn"><div className="gv-guide-user">{h.question}</div><div className="gv-guide-answer">{h.text}{h.links.map(l=><Link onClick={close} key={l.to} to={l.to}>{l.label}<ArrowUpRight size={13}/></Link>)}</div></div>)}

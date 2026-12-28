@@ -246,7 +246,7 @@ setSaving(false)
 }
 
 const revokeSessions = async () => {
- if(!confirm('Sign out of Grovaya on all devices, including this one?'))return
+ if(!confirm('Sign out of Growbhaya on all devices, including this one?'))return
  setRevoking(true);setSessionMessage(null)
  try {
   await api.post('/auth/logout-all')
@@ -592,7 +592,7 @@ Save workspace
 <div className="settings-security-note">
 <Globe size={17} />
 <span>
-Your settings are associated with your Grovaya account and
+Your settings are associated with your Growbhaya account and
 current workspace.
 </span>
 </div>

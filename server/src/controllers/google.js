@@ -54,9 +54,9 @@ export async function decideAccount(identity,user,register,password){
     throw failure(403,'This account is unavailable. Contact your workspace owner.')
   if(user.googleSubject===identity.subject)return 'login'
   if(user.googleSubject)throw failure(409,'Another Google account is already connected.')
-  if(!password)throw failure(409,'Confirm your existing Grovaya password for '+identity.email+' to connect Google.','CONFIRM_LINK')
+  if(!password)throw failure(409,'Confirm your existing Growbhaya password for '+identity.email+' to connect Google.','CONFIRM_LINK')
   if(typeof password!=='string'||Buffer.byteLength(password)>72||!await user.comparePassword(password))
-    throw failure(401,'Incorrect Grovaya password.','CONFIRM_LINK')
+    throw failure(401,'Incorrect Growbhaya password.','CONFIRM_LINK')
   return 'link'
 }
 
