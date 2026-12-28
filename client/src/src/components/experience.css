@@ -1,0 +1,10 @@
+.dv-page .dv-suite-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:28px 0}
+.dv-page .dv-suite-card{position:relative;min-width:0;padding:24px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,rgba(130,102,255,.09),transparent 75%);transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease}
+.dv-page .dv-suite-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:rgba(130,102,255,.13);color:var(--purple);margin-bottom:20px}
+.dv-page .dv-suite-card small{color:var(--purple);font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.dv-page .dv-suite-card h3{font-size:1.1rem;margin:9px 0;line-height:1.4}
+.dv-page .dv-suite-card p{font-size:.92rem;line-height:1.65}
+@media(hover:hover){.dv-page .dv-suite-card:hover{transform:translateY(-4px);border-color:var(--purple);box-shadow:0 16px 32px rgba(80,55,150,.12)}}
+@media(max-width:1000px){.dv-page .dv-suite-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.dv-page .dv-suite-grid{grid-template-columns:1fr}.dv-page .dv-suite-card{padding:20px}}
+@media(prefers-reduced-motion:reduce){.dv-page .dv-suite-card{transition:none;transform:none}}
