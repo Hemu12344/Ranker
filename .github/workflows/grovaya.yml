@@ -1,0 +1,41 @@
+name: Grovaya CI
+on:
+  pull_request:
+  push:
+    branches: [main, 'grovaya/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: grovaya-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+      - name: Frontend
+        working-directory: client
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          node --test scripts/*.test.mjs
+          npm run build
+      - name: Backend
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          npm test

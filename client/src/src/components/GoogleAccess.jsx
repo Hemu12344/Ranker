@@ -11,8 +11,13 @@ function loadGoogle(){
     const script=document.createElement('script')
     script.src='https://accounts.google.com/gsi/client'
     script.async=true
-    script.onload=()=>window.google?.accounts?.id?resolve(window.google.accounts.id):reject(Error())
-    script.onerror=()=>reject(Error())
+    const timer=setTimeout(()=>{script.remove();reject(Error())},12000)
+    script.onload=()=>{
+      clearTimeout(timer)
+      if(window.google?.accounts?.id)resolve(window.google.accounts.id)
+      else reject(Error())
+    }
+    script.onerror=()=>{clearTimeout(timer);reject(Error())}
     document.head.appendChild(script)
   }).catch(e=>{loading=null;throw e})
   return loading
@@ -52,9 +57,11 @@ export default function GoogleAccess({register,busy}){
   useEffect(()=>scheduleEffect(()=>{
     let live=true
     const el=target.current
-    api.post('/auth/google/challenge').then(async({data})=>{
+    let renderTimer
+    api.post('/auth/google/challenge',{},{timeout:12000}).then(async({data})=>{
       if(!live)return
-      if(!data.enabled){setStatus('off');return}
+      if(data?.enabled===false){setStatus('off');return}
+      if(data?.enabled!==true||!data.clientId||!data.nonce){setStatus('api');return}
       const id=await loadGoogle()
       if(!live)return
       id.initialize({client_id:data.clientId,nonce:data.nonce,auto_select:false,
@@ -63,12 +70,19 @@ export default function GoogleAccess({register,busy}){
       id.renderButton(el,{type:'standard',theme:'outline',size:'large',shape:'pill',
         text:register?'signup_with':'signin_with',width:Math.min(380,el.clientWidth||275)})
       setStatus('ready')
-    }).catch(()=>{if(live)setStatus('failed')})
-    return ()=>{live=false;el?.replaceChildren()}
+      renderTimer=setTimeout(()=>{
+        if(live&&!el.querySelector('iframe,button,[role=button]'))setStatus('failed')
+      },4000)
+    }).catch(e=>{if(live)setStatus(e.isAxiosError?'api':'failed')})
+    return ()=>{live=false;clearTimeout(renderTimer);el?.replaceChildren()}
   }),[register,attempt])
   return <div className="ga-google">
     <div ref={target} inert={working||busy} hidden={Boolean(pending)}/>
-    {status==='failed'&&<small>Google is unavailable. <button type="button" onClick={reset}>Retry</button></small>}
+    {status==='waiting'&&<small role="status">Checking Google sign-in…</small>}
+    {['off','api','failed'].includes(status)&&<div role="status">
+      <p>{status==='off'?'Google sign-in is not enabled yet.':status==='api'?'Google sign-in service is unavailable.':'The Google button could not load.'}</p>
+      <small>Use email below or <button type="button" onClick={reset}>try Google again</button>.</small>
+    </div>}
     {working&&<small role="status">Verifying your account…</small>}
     {error&&<p role="alert">{error}</p>}
     {pending&&<form onSubmit={e=>{e.preventDefault();submit(pending,e.currentTarget.elements.confirm.value)}}>
