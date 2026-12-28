@@ -1,3 +1,5 @@
+import mongoose from 'mongoose'
+import {billingEnabled} from './config/entitlements.js'
 import {configureDNS} from './config/dns.js'
 
 import dotenv from 'dotenv'
@@ -54,6 +56,22 @@ process.exit(1)
 }
 }
 
+// Never log the key, the secret or the full site configuration.
+async function reportCheckoutStatus() {
+  try {
+    const config = await mongoose.model('SiteConfig').findById('public')
+      .select('content.pauseCheckout content.maintenance').lean()
+    const enabled = billingEnabled()
+    const key = process.env.RAZORPAY_KEY_ID || ''
+    const keyType = key.startsWith('rzp_live_') ? 'live' : key.startsWith('rzp_test_') ? 'test' : 'missing-or-invalid'
+    const paused = Boolean(config?.content?.maintenance || config?.content?.pauseCheckout)
+    const state = paused ? 'paused' : enabled ? keyType : 'disabled'
+    console.info('[Grovaya billing] checkout=' + state + ' keyType=' + keyType + ' configured=' + enabled)
+  } catch {
+    console.warn('[Grovaya billing] checkout=unknown')
+  }
+}
+
 const startServer = async () => {
 try {
 await connectDB()
@@ -72,6 +90,7 @@ httpServer = app.listen(PORT, () => {
 console.log(`Grovaya API running on port ${PORT}`)
 console.log(`Environment: ${process.env.NODE_ENV}`)
 console.log('Background scan worker: ready')
+void reportCheckoutStatus()
 })
 } catch (error) {
 console.error('Application startup failed:', error.message)
