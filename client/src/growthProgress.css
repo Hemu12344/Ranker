@@ -1,0 +1,29 @@
+.grohome .gp{display:grid;gap:16px}
+.grohome .gp p{margin:4px 0;line-height:1.5;overflow-wrap:anywhere}
+.gp-tabs,.gp-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grohome .gp-tabs button[aria-pressed=true]{border-color:var(--linkH,#8b5cf6);color:var(--linkH,#a78bfa);background:color-mix(in srgb,var(--linkH,#8b5cf6) 12%,transparent)}
+.gp-grid,.gp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.gp-card,.gp-result,.gp-empty,.gp-metrics>div{padding:16px;border:1px solid var(--edgeH,#444);border-radius:12px;background:var(--paperH,transparent);min-width:0}
+.gp-card h3,.gp-result h3{margin:6px 0 12px}
+.gp-task{border-top:1px solid var(--edgeH,#444);padding:12px 0;display:grid;gap:7px;overflow-wrap:anywhere}
+.gp-task b svg{vertical-align:middle;color:var(--linkH,#8b5cf6)}
+.gp-task ul{margin:0;padding-left:19px;color:var(--softH,inherit);font-size:.88rem}
+.gp-task small,.gp-timeline small,.gp small{color:var(--softH,inherit)}
+.gp-actions{justify-content:space-between}
+.gp progress{accent-color:var(--linkH,#8b5cf6);width:100%}
+.gp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gp label,.ct-ai label{display:grid;gap:7px;min-width:0;font-size:.9rem}
+.grohome .gp select,.grohome .gp textarea,.grohome .ct-ai select{width:100%;min-width:0;border:1px solid var(--edgeH,#444);border-radius:8px;padding:10px;background:var(--paperH,transparent);color:var(--inkH,inherit);font:inherit}
+.grohome .gp select option,.grohome .ct-ai select option{background:var(--paperH,#181526);color:var(--inkH,#fff)}
+.gp-metrics strong{font-size:1.45rem;display:block;margin:5px 0}
+.gp-metrics span{font-size:.8rem}
+.gp-timeline{display:grid;gap:10px;max-height:480px;overflow:auto}
+.gp-timeline article{border-left:2px solid var(--linkH,#8b5cf6);padding:8px 14px;display:grid;gap:4px}
+.gp-timeline button{justify-self:start}
+.ct-ai{display:grid;gap:10px;padding:14px;border:1px solid var(--edgeH,#444);border-radius:12px;margin:12px 0}
+.ct-ai h3{margin:0}.ct-ai p{margin:0}.ct-ai button{justify-self:start}
+@media(max-width:760px){.gp-grid,.gp-form{grid-template-columns:1fr}.gp-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.gp-tabs button{flex:1;justify-content:center}}
+.grohome .gp button,.grohome .ct-ai button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;border:1px solid var(--edgeH,#444);border-radius:9px;background:var(--paperH,transparent);color:var(--inkH,inherit);font:inherit;font-size:.88rem;cursor:pointer;max-width:100%}
+.grohome .gp button:disabled,.grohome .ct-ai button:disabled{opacity:.55;cursor:not-allowed}
+.grohome .gp-empty button,.grohome .ct-ai>button{background:#6942d5;color:#fff;border-color:#6942d5}
+.grohome .gp>button{justify-self:start}
