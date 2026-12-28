@@ -27,7 +27,9 @@ import {
   Layers3,
 } from 'lucide-react'
 import config from '../config/siteConfig'
+import LegalLinks from '../../legal/LegalLinks'
 import './discovery.css'
+import './experience.css'
 
 const asset = import.meta.env.BASE_URL + 'visibility/'
 const featureIcons = {
@@ -72,17 +74,17 @@ const demos = [
 const qa = [
   [
     'How do I check Google and Bing rankings?',
-    'Add your website and a search phrase. With SerpApi connected, Grovaya checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.',
+    'Add your website and a search phrase. With SerpApi connected, Growbhaya checks up to ten organic results in India. You can also paste ordered URLs for a manual check. Maps and ads are excluded.',
   ],
   [
     'What counts as an AI mention?',
-    'Grovaya looks for your business name or a confirmed alias in completed answers. You can inspect the original text and review possible aliases. Unavailable answers are excluded from the mention rate.',
+    'Growbhaya looks for your business name or a confirmed alias in completed answers. You can inspect the original text and review possible aliases. Unavailable answers are excluded from the mention rate.',
   ],
   [
     'Can I use this for clients?',
     'Yes. Group businesses in workspaces, invite team members with appropriate roles and share reports. The Agency plan also includes a portfolio view.',
   ],
-  ['Does Grovaya guarantee higher rankings?', config.faqs.at(-1).answer],
+  ['Does Growbhaya guarantee higher rankings?', config.faqs.at(-1).answer],
   [
     'Will I be charged after the trial?',
     'No. The 30-day trial needs no card. Paid plans provide 30 days of prepaid access. You choose when to renew.',
@@ -90,8 +92,8 @@ const qa = [
 ]
 function Logo() {
   return (
-    <Link className="dv-logo" to="/" aria-label="Grovaya home">
-      <TrendingUp size={36}/>Grovaya
+    <Link className="dv-logo" to="/" aria-label="Growbhaya home">
+      <TrendingUp size={36}/>Growbhaya
     </Link>
   )
 }
@@ -405,28 +407,34 @@ function Walkthrough() {
     </section>
   )
 }
+const growthAreas = [
+ ['Discover','Search rankings, AI scans & GEO','Understand where customers encounter your business and inspect the evidence behind mentions.',Search],
+ ['Diagnose','SEO Lab & website crawler','Find technical and content issues worth investigating before spending on promotion.',Microscope],
+ ['Compete','Competitor review & opportunity explorer','Identify missed customer questions and compare observed competitor visibility.',Target],
+ ['Plan','Growth Centre & recommendations','Turn observations into prioritised actions, weekly plans and progress reviews.',TrendingUp],
+ ['Create','Content & campaign studios','Prepare marketing content and campaign drafts for your review.',Sparkles],
+ ['Connect','Presence, reputation & lead CRM','Organise business information, reputation workflows and prospective customer enquiries.',Building2],
+ ['Measure','Monitoring, analytics & reports','Review changes over time and share evidence-based reports with your team.',ChartNoAxesCombined],
+ ['Collaborate','Workspaces & agency portfolio','Organise businesses and coordinate access across your team.',Layers3],
+]
 function Tools() {
-  return (
-    <div className="dv-wrap" id="platform">
-      <details className="dv-tools" id="features">
-        <summary>
-          Explore all six tools <Plus />
-        </summary>
-        <div className="dv-three">
-          {config.features.map((item) => {
-            const Icon = featureIcons[item.icon] || ScanSearch
-            return (
-              <article key={item.number}>
-                <Icon color="var(--purple)" />
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-              </article>
-            )
-          })}
-        </div>
-      </details>
+  return <section className="dv-wrap dv-section dv-growth-suite" id="platform">
+    <span className="dv-tag">The growth platform</span>
+    <h2>From getting discovered to taking action.</h2>
+    <p>Explore the tools for each stage of your business growth journey. Availability depends on your plan, permissions and connected data.</p>
+    <div className="dv-suite-grid" id="features">
+      {growthAreas.map(([stage,title,description,Icon])=><article key={stage} className="dv-suite-card">
+        <div className="dv-suite-icon"><Icon size={24}/></div>
+        <small>{stage}</small><h3>{title}</h3><p>{description}</p>
+      </article>)}
     </div>
-  )
+    <details className="dv-tools"><summary>Explore specialist visibility tools <Plus/></summary>
+      <div className="dv-three">{config.features.map(item=>{
+        const Icon=featureIcons[item.icon]||ScanSearch
+        return <article key={item.number}><Icon color="var(--purple)"/><h3>{item.title}</h3><p>{item.description}</p></article>
+      })}</div>
+    </details>
+  </section>
 }
 function Solutions() {
   const [index, choose] = useState(0)
@@ -479,6 +487,7 @@ export default function LandingPage({ site, auth, Theme }) {
     ['Product', 'example'],
     ...(c.features !== false
       ? [
+          ['Platform', 'platform'],
           ['Solutions', 'solutions'],
           ['How it works', 'how-it-works'],
         ]
@@ -486,7 +495,7 @@ export default function LandingPage({ site, auth, Theme }) {
     ...(c.pricing !== false && plans ? [['Pricing', 'pricing']] : []),
     ...(c.faq !== false ? [['FAQ', 'faq']] : []),
   ]
-  const headline = c.headline || 'Where do customers find you?'
+  const headline = c.headline || 'Get discovered. Take action. Grow smarter.'
   const parts = headline.trim().split(/\s+/)
   const accent = parts.splice(-2).join(' ')
   const trial = !signed && !c.pauseSignup
@@ -559,14 +568,14 @@ export default function LandingPage({ site, auth, Theme }) {
           <div className="dv-copy">
             <div className="dv-brow">
               <AudioLines size={18} />
-              AI visibility &amp; search intelligence
+              AI-powered business growth platform
             </div>
             <h1>
               {parts.join(' ')} <em>{accent}</em>
             </h1>
             <p>
               {c.description ||
-                'Track your website on Google and Bing, see who AI recommends, and find the next page worth improving.'}
+                'Understand your search and AI visibility, find growth opportunities, plan marketing actions and measure your progress in one workspace.'}
             </p>
             <div className="dv-links">
               <Link className="dv-btn" to={link}>
@@ -709,18 +718,19 @@ export default function LandingPage({ site, auth, Theme }) {
         </section>
       )}
       <section className="dv-close">
-        <h2>See who shows up for your next customer.</h2>
+        <h2>Turn your next insight into a growth action.</h2>
         <Link className="dv-btn" to={link}>
           {label}
           <ArrowRight size={17} />
         </Link>
       </section>
-      <footer className="dv-wrap dv-between">
+      <footer className="dv-wrap dv-between dv-legal-footer">
         <Logo />
-        <small>© {new Date().getFullYear()} Grovaya</small>
+        <small>© {new Date().getFullYear()} Growbhaya</small>
         <a href="#top">
           Back to top <ArrowUp size={15} />
         </a>
+        <LegalLinks />
       </footer>
     </main>
   )

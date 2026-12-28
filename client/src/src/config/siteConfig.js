@@ -1,9 +1,9 @@
 const siteConfig = {
 brand: {
-name: 'Grovaya',
+name: 'Growbhaya',
 tagline: 'AI SEO + GEO Intelligence',
-logoText: 'Rank',
-accentText: 'AI',
+logoText: 'Grow',
+accentText: 'bhaya',
 logoIcon: 'sparkles',
 primaryColor: '#8B5CF6',
 secondaryColor: '#6366F1',
@@ -172,9 +172,9 @@ disclaimer:
 
 faqs: [
 {
-question: 'What does Grovaya measure?',
+question: 'What does Growbhaya measure?',
 answer:
-'Grovaya analyses observed responses from supported AI providers for your configured prompts. It helps you understand brand mentions, competitor presence and available evidence. It does not guarantee Google rankings or identical answers for every user.',
+'Growbhaya analyses observed responses from supported AI providers for your configured prompts. It helps you understand brand mentions, competitor presence and available evidence. It does not guarantee Google rankings or identical answers for every user.',
 },
 {
 question: 'Which AI providers are supported?',
@@ -184,24 +184,24 @@ answer:
 {
 question: 'Can I monitor multiple business locations?',
 answer:
-'Grovaya is being built for configurable businesses, service areas and locations. Available location analysis depends on the business profile and supported workflows.',
+'Growbhaya is being built for configurable businesses, service areas and locations. Available location analysis depends on the business profile and supported workflows.',
 },
 {
-question: 'Is Grovaya suitable for agencies?',
+question: 'Is Growbhaya suitable for agencies?',
 answer:
 'Yes. The MVP includes a workspace foundation for managing businesses and an agency-oriented workflow. Advanced white-label and enterprise features are planned for later.',
 },
 {
-question: 'Does Grovaya automatically improve my rankings?',
+question: 'Does Growbhaya automatically improve my rankings?',
 answer:
-'No platform can guarantee that. Grovaya identifies opportunities and recommends actions. You decide which changes to implement, then use later scans to observe changes in measured visibility.',
+'No platform can guarantee that. Growbhaya identifies opportunities and recommends actions. You decide which changes to implement, then use later scans to observe changes in measured visibility.',
 },
 ],
 
 footer: {
 description:
 'Understand your visibility in AI-generated answers. Find gaps, verify evidence and take the next step.',
-copyright: '© {year} Grovaya. All rights reserved.',
+copyright: '© {year} Growbhaya. All rights reserved.',
 },
 }
 

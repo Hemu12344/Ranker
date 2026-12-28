@@ -38,7 +38,7 @@ securityAlerts: true,
 const notificationGroups = [
 {
 title: 'Delivery preferences',
-description: 'Choose how Grovaya should notify you.',
+description: 'Choose how Growbhaya should notify you.',
 items: [
 {
 key: 'emailNotifications',
@@ -49,7 +49,7 @@ icon: Mail,
 {
 key: 'inAppNotifications',
 title: 'In-app notifications',
-description: 'Show notifications inside your Grovaya dashboard.',
+description: 'Show notifications inside your Growbhaya dashboard.',
 icon: Bell,
 },
 ],
@@ -247,7 +247,7 @@ COMMUNICATION CONTROL
 <h1>Notifications & Preferences</h1>
 
 <p>
-Control what updates you receive and how Grovaya keeps you informed.
+Control what updates you receive and how Growbhaya keeps you informed.
 </p>
 </div>
 

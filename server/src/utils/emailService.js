@@ -88,7 +88,7 @@ const getTransporter = () => {
                 line-height:1.7;
               ">
                 <h2 style="color:#7c3aed;margin-top:0">
-                  Grovaya
+                  Growbhaya
                 </h2>
 
                 <div>
@@ -102,7 +102,7 @@ const getTransporter = () => {
                 ">
 
                 <p style="font-size:12px;color:#777">
-                  Grovaya — AI SEO &amp; GEO Intelligence
+                  Growbhaya — AI SEO &amp; GEO Intelligence
                 </p>
               </div>
             </body>
@@ -111,7 +111,7 @@ const getTransporter = () => {
 
         const payload = {
           sender: {
-            name: 'Grovaya',
+            name: 'Growbhaya',
             email: senderEmail,
           },
           to: recipients,
@@ -251,12 +251,12 @@ export const sendInvitationEmail = async ({
     from,
     to: email,
 
-    subject: `You're invited to join ${workspaceName} on Grovaya`,
+    subject: `You're invited to join ${workspaceName} on Growbhaya`,
 
     text: `
 Hello,
 
-${inviterName} has invited you to join ${workspaceName} on Grovaya.
+${inviterName} has invited you to join ${workspaceName} on Growbhaya.
 
 Your assigned role: ${roleName}
 
@@ -267,7 +267,7 @@ This invitation expires on ${expiryText}.
 
 If you were not expecting this invitation, you can ignore this email.
 
-Grovaya Team
+Growbhaya Team
     `.trim(),
 
     html: `
@@ -287,7 +287,7 @@ Grovaya Team
           ">
 
             <h1 style="color:#7c3aed;margin-top:0">
-              Grovaya
+              Growbhaya
             </h1>
 
             <h2>You're invited to join a workspace</h2>
@@ -305,7 +305,7 @@ Grovaya Team
                 ${escapeHtml(workspaceName)}
               </strong>
 
-              on Grovaya.
+              on Growbhaya.
             </p>
 
             <div style="
@@ -358,7 +358,7 @@ Grovaya Team
             ">
 
             <p style="font-size:12px;color:#777">
-              Grovaya Team — AI SEO &amp; GEO Intelligence
+              Growbhaya Team — AI SEO &amp; GEO Intelligence
             </p>
 
           </div>

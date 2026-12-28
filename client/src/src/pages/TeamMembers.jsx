@@ -471,7 +471,7 @@ className="team-spinner"
 <div>
 <h2>Roles & permissions</h2>
 <p>
-Understand the access levels available in Grovaya.
+Understand the access levels available in Growbhaya.
 </p>
 </div>
 <span className="team-role-count">

@@ -156,7 +156,7 @@ const handleSubmit = async (event) => {
       )
     } else if (err.request && !err.response) {
       setError(
-        'Unable to connect to Grovaya. Check your connection.'
+        'Unable to connect to Growbhaya. Check your connection.'
       )
     } else {
       setError(
@@ -177,7 +177,7 @@ const switchMode = () => {
   navigate(isRegister?'/login':'/login?mode=register',{replace:true})
 }
 return <main className="ga">
-  <header><Link to="/" className="ga-logo"><i><TrendingUp/></i>Grovaya</Link><Theme/></header>
+  <header><Link to="/" className="ga-logo"><i><TrendingUp/></i>Growbhaya</Link><Theme/></header>
   <div className="ga-grid">
     <aside>
       <span className="ga-tag">Search &amp; AI visibility</span>
@@ -198,7 +198,7 @@ return <main className="ga">
     </aside>
     <section>
       <h2>{isRegister?'Create your account':'Welcome back'}</h2>
-      <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Grovaya workspace.'}</p>
+      <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Growbhaya workspace.'}</p>
       {challenge?<MfaLogin challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
       <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading}/>
       <form onSubmit={handleSubmit}>
@@ -213,7 +213,7 @@ return <main className="ga">
         {error&&<p role="alert">{error}</p>}
         <button className="ga-submit" disabled={loading}>{loading?'Please wait…':isRegister?'Create account':'Sign in'} <ArrowRight size={17}/></button>
       </form>
-      {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?'Already have an account?':'New to Grovaya?'} <button disabled={loading} onClick={switchMode}>{isRegister?'Sign in':'Create account'}</button></footer>}
+      {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?'Already have an account?':'New to Growbhaya?'} <button disabled={loading} onClick={switchMode}>{isRegister?'Sign in':'Create account'}</button></footer>}
       </>}
     </section>
   </div>

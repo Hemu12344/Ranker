@@ -243,7 +243,7 @@ YOUR AI VISIBILITY JOURNEY STARTS HERE
 </div>
 
 <h1>
-Welcome to <span>Grovaya.</span>
+Welcome to <span>Growbhaya.</span>
 </h1>
 
 <p className="onboarding-description">
@@ -373,7 +373,7 @@ STEP 03 · SERVICES & KEYWORDS
 <h1>What do you offer?</h1>
 
 <p className="onboarding-description">
-Help Grovaya understand what customers might ask AI
+Help Growbhaya understand what customers might ask AI
 assistants when searching for your services.
 </p>
 
@@ -523,7 +523,7 @@ configuration and valid API credentials.
 SETUP READY
 </div>
 
-<h1>You're ready to explore Grovaya.</h1>
+<h1>You're ready to explore Growbhaya.</h1>
 
 <p className="onboarding-description">
 Review your business information and complete setup.
@@ -650,7 +650,7 @@ className="animate-spin"
 </section>
 
 <p className="onboarding-footer">
-Grovaya · AI SEO + GEO Complete Platform
+Growbhaya · AI SEO + GEO Complete Platform
 </p>
 </div>
 </main>
