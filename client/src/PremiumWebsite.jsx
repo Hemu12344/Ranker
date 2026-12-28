@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown } from 'lucide-react'
 import './premiumWebsite.css'
 
-export const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]})
+const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]})
 
 export function PremiumEditor({p,edit,tier}){
  const config=p.website||premiumDefaults()
