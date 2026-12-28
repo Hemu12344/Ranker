@@ -4,7 +4,7 @@ import { z } from 'zod'
 import requireAuth from '../middleware/requireAuth.js'
 import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
 import { requireActivePlan } from '../middleware/requireEntitlement.js'
-import { getPlanStatus, paidActive } from '../config/entitlements.js'
+import { getPlanStatus, paidActive, effectiveAllowance } from '../config/entitlements.js'
 import Business from '../models/Business.js'
 import Scan from '../models/Scan.js'
 import WebsiteAudit from '../models/WebsiteAudit.js'
@@ -17,7 +17,7 @@ import GrowthProgress from '../models/GrowthProgress.js'
 import GrowthEvent from '../models/GrowthEvent.js'
 import { planRoadmap, compareProgress, memoryTimeline } from '../services/growthProgress.js'
 import { Lead } from './leads.js'
-import { advisorDailyLimits, advisorGoals, buildGrowthBrief, localDay } from '../services/growthBrief.js'
+import { advisorGoals, buildGrowthBrief, localDay } from '../services/growthBrief.js'
 import { advisorProvider, generateGrowthAdvice, generateContentDraft } from '../services/growthAdvisor.js'
 
 const router = Router()
@@ -69,7 +69,7 @@ async function getBrief(req) {
 }
 
 async function quota(req) {
-  const limit = advisorDailyLimits[req.workspace.plan] || 0
+  const limit = effectiveAllowance(req.workspace).advisor
   const used = await GrowthAdvice.countDocuments({ workspaceId: req.workspaceId, day: dayUTC() })
   return { limit, used, remaining: Math.max(0, limit - used), resetsAt: new Date(Date.parse(dayUTC()) + 86400000).toISOString() }
 }
@@ -117,7 +117,7 @@ router.patch('/:businessId/actions', requireActivePlan, async (req, res) => {
 })
 
 async function reserveAI(req, goal, config) {
-  const limit = advisorDailyLimits[req.workspace.plan] || 0, day = dayUTC()
+  const limit = effectiveAllowance(req.workspace).advisor, day = dayUTC()
   await GrowthAdvice.init()
   for (let slot = 1; slot <= limit; slot++) {
     try {
@@ -286,3 +286,4 @@ router.post('/:businessId/content-draft', requireActivePlan, async (req, res) =>
   }
 })
 export default router
+

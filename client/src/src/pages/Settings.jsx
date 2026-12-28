@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { scheduleEffect } from '../../scheduleEffect.js'
 import { useEffect, useState } from 'react'
 import {
@@ -56,7 +56,10 @@ return (
 }
 
 export default function Settings() {
-const { user, workspace, refreshUser } = useAuth()
+const { user, workspace, refreshUser, logout } = useAuth()
+const navigate = useNavigate()
+const [revoking,setRevoking]=useState(false)
+const [sessionMessage,setSessionMessage]=useState(null)
 
 const [activeTab, setActiveTab] = useState('profile')
 const [loadingWorkspace, setLoadingWorkspace] = useState(true)
@@ -239,6 +242,17 @@ error.response?.data?.message ||
 } finally {
 setSaving(false)
 }
+}
+
+const revokeSessions = async () => {
+ if(!confirm('Sign out of Grovaya on all devices, including this one?'))return
+ setRevoking(true);setSessionMessage(null)
+ try {
+  await api.post('/auth/logout-all')
+  logout();navigate('/login',{replace:true})
+ } catch(error) {
+  setSessionMessage({type:'error',text:error.response?.data?.message||'Could not revoke sessions. Retry.'})
+ } finally {setRevoking(false)}
 }
 
 const tabs = [
@@ -440,6 +454,12 @@ Update password
 </button>
 </div>
 </form>
+<div className="settings-security-note" style={{marginTop:22,display:'grid',gap:10}}>
+ <h3>Active sessions</h3>
+ <span>Sign out every currently signed-in device and browser. You can sign in again on any device.</span>
+ <SettingsMessage message={sessionMessage?.text} type={sessionMessage?.type}/>
+ <button className="settings-save-btn" type="button" disabled={revoking} onClick={revokeSessions}>{revoking?'Signing out…':'Log out from all devices'}</button>
+</div>
 </section>
 )}
 

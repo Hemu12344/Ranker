@@ -123,12 +123,12 @@ bullets: [
 ],
 
 pricing: {
-trialDays: 7,
+trialDays: 30,
 currency: 'INR',
 plans: [
 {
 name: 'Starter',
-price: 999,
+price: 199,
 interval: 'month',
 description: 'For businesses starting with AI visibility.',
 features: [
@@ -140,7 +140,7 @@ features: [
 },
 {
 name: 'Growth',
-price: 2499,
+price: 299,
 interval: 'month',
 description: 'For growing businesses that need deeper insights.',
 popular: true,
@@ -153,8 +153,8 @@ features: [
 ],
 },
 {
-name: 'Agency',
-price: 5999,
+name: 'Max',
+price: 599,
 interval: 'month',
 description: 'For teams managing multiple client businesses.',
 features: [
@@ -167,7 +167,7 @@ features: [
 },
 ],
 disclaimer:
-'Illustrative MVP pricing. Final quotas, taxes, payment terms and plan entitlements will be configured before paid launch.',
+'Launch pricing for prepaid 30-day access. Quotas and payment terms are shown before checkout.',
 },
 
 faqs: [
@@ -206,3 +206,4 @@ copyright: '© {year} Grovaya. All rights reserved.',
 }
 
 export default siteConfig
+

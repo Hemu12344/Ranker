@@ -6,6 +6,7 @@ login,
 getMe,
 updateProfile,
 changePassword,
+logoutAllDevices,
 listMyWorkspaces,
 switchWorkspace,
 } from '../controllers/auth.controller.js'
@@ -24,6 +25,7 @@ router.post('/login', login)
 router.get('/me', requireAuth, getMe)
 router.patch('/profile', requireAuth, updateProfile)
 router.patch('/change-password', requireAuth, changePassword)
+router.post('/logout-all', requireAuth, logoutAllDevices)
 
 router.get('/workspaces', requireAuth, listMyWorkspaces)
 router.post('/switch-workspace', requireAuth, switchWorkspace)

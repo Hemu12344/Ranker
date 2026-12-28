@@ -198,7 +198,7 @@ return <main className="ga">
     </aside>
     <section>
       <h2>{isRegister?'Create your account':'Welcome back'}</h2>
-      <p>{isRegister?'Start your 7-day trial. No card required.':'Sign in to your Grovaya workspace.'}</p>
+      <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Grovaya workspace.'}</p>
       <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
@@ -218,3 +218,4 @@ return <main className="ga">
   <Link className="ga-back" to="/"><ArrowLeft size={15}/> Back to home</Link>
 </main>
 }
+

@@ -1,8 +1,7 @@
 import mongoose from 'mongoose'
 import Workspace from '../models/workspace.js'
 import UsageEvent from '../models/UsageEvent.js'
-import PLAN_LIMITS from '../config/planLimits.js'
-import { getPlanStatus } from '../config/entitlements.js'
+import { getPlanStatus, effectiveAllowance } from '../config/entitlements.js'
 export const getWorkspacePlanStatus = getPlanStatus
 const periodKey=()=>new Date().toISOString().slice(0,7)
 export const reserveScanUsage=async({workspaceId,businessId,scanId,providers,promptsCount})=>{
@@ -15,7 +14,7 @@ export const reserveScanUsage=async({workspaceId,businessId,scanId,providers,pro
   if(!status.allowed){outcome=status;return}
   const existing=await UsageEvent.findOne({workspaceId,scanId}).session(session)
   if(existing&&existing.status!=='released'){outcome={allowed:false,status:'already_reserved',message:'Usage already reserved.'};return}
-  const limits=PLAN_LIMITS[workspace.plan],period=periodKey()
+  const limits=effectiveAllowance(workspace),period=periodKey()
   if(workspace.usagePeriodKey!==period){workspace.usagePeriodKey=period;workspace.monthlyScansUsed=0;workspace.monthlyResponsesUsed=0}
   const usage=()=>({scansUsed:workspace.monthlyScansUsed||0,responsesUsed:workspace.monthlyResponsesUsed||0,scanLimit:limits.scans,responseLimit:limits.responses})
   if(workspace.monthlyScansUsed>=limits.scans||workspace.monthlyResponsesUsed+responseUnits>limits.responses){
@@ -44,3 +43,4 @@ export const releaseScanUsage=async({workspaceId,scanId})=>{
  })
  return {released,message:released?'Scan usage reservation released.':'No active reservation found.'}
 }
+

@@ -1,4 +1,6 @@
 import mongoose from 'mongoose'
+import Workspace from './models/workspace.js'
+import { extendExistingTrials } from './services/trialExtension.js'
 import GrowthAction from './models/GrowthAction.js'
 import GrowthAdvice from './models/GrowthAdvice.js'
 import GrowthSchedule from './models/GrowthSchedule.js'
@@ -83,6 +85,9 @@ const startServer = async () => {
 try {
 await connectDB()
 
+const extended = await extendExistingTrials(Workspace)
+console.info('[Grovaya trial] accounts extended=' + extended.modifiedCount)
+
 // Ensure quota and workspace concurrency indexes exist.
 await WebsiteCrawl.createIndexes()
 await CrawledPage.createIndexes()
@@ -117,4 +122,5 @@ process.once('SIGINT', () => shutdown('SIGINT'))
 process.once('SIGTERM', () => shutdown('SIGTERM'))
 
 startServer()
+
 

@@ -1,8 +1,7 @@
 
-import { PLANS, hasTool, billingEnabled } from '../config/entitlements.js'
+import { PLANS, hasTool, billingEnabled, TRIAL_DAYS, effectiveAllowance, legacyAccess } from '../config/entitlements.js'
 import Workspace from '../models/workspace.js'
 import UsageEvent from '../models/UsageEvent.js'
-import PLAN_LIMITS from '../config/planLimits.js'
 import { getWorkspacePlanStatus } from '../services/usage.services.js'
 
 export const getCurrentSubscription = async (req, res, next) => {
@@ -16,7 +15,7 @@ message: 'Workspace not found.',
 })
 }
 
-const limits = PLAN_LIMITS[workspace.plan]
+const limits = effectiveAllowance(workspace)
 const period = new Date().toISOString().slice(0, 7)
 const scansUsed = workspace.usagePeriodKey === period ? workspace.monthlyScansUsed || 0 : 0
 const responsesUsed = workspace.usagePeriodKey === period ? workspace.monthlyResponsesUsed || 0 : 0
@@ -33,7 +32,9 @@ trialEndsAt: workspace.trialEndsAt,
 paidEndsAt: workspace.paidEndsAt,
 billingMode: workspace.billingMode,
 checkoutEnabled: billingEnabled(),
-upgradesEnabled: billingEnabled() && process.env.GROVAYA_UPGRADES === 'true' && process.env.RANKAI_BILLING_MODE === 'test',
+upgradesEnabled: billingEnabled() && !legacyAccess(workspace) && process.env.GROVAYA_UPGRADES === 'true' && process.env.RANKAI_BILLING_MODE === 'test',
+trialDays: TRIAL_DAYS,
+legacyLimits: legacyAccess(workspace),
 checkoutMode: billingEnabled()?process.env.RANKAI_BILLING_MODE:null,
 plans: PLANS,
 tools: (PLANS[workspace.plan]?.tools || []).filter(tool => hasTool(workspace, tool)),
@@ -89,7 +90,7 @@ message: 'Workspace not found.',
 })
 }
 
-const limits = PLAN_LIMITS[workspace.plan]
+const limits = effectiveAllowance(workspace)
 const period = new Date().toISOString().slice(0, 7)
 const scansUsed = workspace.usagePeriodKey === period ? workspace.monthlyScansUsed || 0 : 0
 const responsesUsed = workspace.usagePeriodKey === period ? workspace.monthlyResponsesUsed || 0 : 0
@@ -116,3 +117,4 @@ pages: Math.ceil(total / limit),
 next(error)
 }
 }
+
