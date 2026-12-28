@@ -92,6 +92,8 @@ export function AuthProvider({ children }) {
 
     const payload = response.data?.data ?? response.data
 
+    if(payload?.mfaRequired&&payload.challenge)return payload
+
     if (!payload?.token) {
       throw new Error(
         'Login response did not contain a token.'
@@ -160,4 +162,5 @@ export function AuthProvider({ children }) {
     </AuthContext.Provider>
   )
 }
+
 

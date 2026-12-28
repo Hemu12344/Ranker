@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import {ArrowRight,Eye,EyeOff,TrendingUp,ArrowLeft,ScanSearch} from 'lucide-react'
 import { Theme } from '../Site'
 import GoogleAccess from '../components/GoogleAccess'
+import MfaLogin from '../components/MfaLogin'
 import './access.css'
 import { useAuth } from '../context/authState'
 
@@ -16,6 +17,7 @@ const [mode, setMode] = useState(new URLSearchParams(window.location.search).get
 const [showPassword, setShowPassword] = useState(false)
 const [loading, setLoading] = useState(false)
 const [error, setError] = useState('')
+const [challenge,setChallenge]=useState('')
 
 const [form, setForm] = useState({
 name: '',
@@ -114,10 +116,8 @@ const handleSubmit = async (event) => {
         replace: true,
       })
     } else {
-      await login({
-        email,
-        password,
-      })
+      const result=await login({email,password})
+      if(result.mfaRequired){setChallenge(result.challenge);setForm(f=>({...f,password:''}));return}
 
       navigate('/dashboard', {
         replace: true,
@@ -199,6 +199,7 @@ return <main className="ga">
     <section>
       <h2>{isRegister?'Create your account':'Welcome back'}</h2>
       <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Grovaya workspace.'}</p>
+      {challenge?<MfaLogin challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
       <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
@@ -213,9 +214,11 @@ return <main className="ga">
         <button className="ga-submit" disabled={loading}>{loading?'Please wait…':isRegister?'Create account':'Sign in'} <ArrowRight size={17}/></button>
       </form>
       {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?'Already have an account?':'New to Grovaya?'} <button disabled={loading} onClick={switchMode}>{isRegister?'Sign in':'Create account'}</button></footer>}
+      </>}
     </section>
   </div>
   <Link className="ga-back" to="/"><ArrowLeft size={15}/> Back to home</Link>
 </main>
 }
+
 

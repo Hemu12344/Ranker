@@ -11,6 +11,7 @@ minlength: 2,
 maxlength: 100,
 },
 
+brandPhoto: {type:String,default:''},
 owner: {
 type: mongoose.Schema.Types.ObjectId,
 ref: 'User',
@@ -88,4 +89,5 @@ workspaceSchema.index({ owner: 1, status: 1 })
 const Workspace = mongoose.models.Workspace ||mongoose.model('Workspace', workspaceSchema)
 
 export default Workspace
+
 

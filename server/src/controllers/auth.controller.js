@@ -1,9 +1,11 @@
 import mongoose from 'mongoose'
+import {issueMfaChallenge} from '../services/mfaSession.js'
 import jwt from "jsonwebtoken";
 import User from "../models/user.js";
 import Workspace from "../models/workspace.js";
 
-export const createToken = (user, workspaceId) => {
+export const createToken = (user, workspaceId, {mfaVerified=false,authTime=Math.floor(Date.now()/1000)}={}) => {
+if(user.mfaEnabled&&!mfaVerified)throw Error('Second factor required.')
 const secret = process.env.JWT_SECRET
 
 if (!secret || secret.length < 32) {
@@ -15,6 +17,8 @@ return jwt.sign(
 userId: user._id.toString(),
 workspaceId: workspaceId.toString(),
 tokenVersion: user.tokenVersion || 0,
+mfa: Boolean(mfaVerified),
+authTime,
 },
 secret,
 {
@@ -30,12 +34,15 @@ name: user.name,
 email: user.email,
 platformRole: user.platformRole,
 emailVerified:Boolean(user.emailVerified),
+mfaEnabled:Boolean(user.mfaEnabled),
+avatar:user.avatar||'',
 workspaceRole,
 });
 
 const getWorkspaceResponse = (workspace) => ({
 id: workspace._id,
 name: workspace.name,
+brandPhoto: workspace.brandPhoto||'',
 plan: workspace.plan,
 status: workspace.status,
 trialStartsAt: workspace.trialStartsAt,
@@ -187,6 +194,10 @@ message: "Workspace is unavailable.",
 });
 }
 
+if(user.mfaEnabled){
+  res.set('Cache-Control','no-store')
+  return res.json({success:true,data:await issueMfaChallenge(user,workspace._id)})
+}
 user.lastLoginAt = new Date();
 await user.save();
 
@@ -383,7 +394,7 @@ export const switchWorkspace = async (req,res) => {
   if(!membership) return res.status(403).json({success:false,message:'No access to this workspace.'})
   const workspace=await Workspace.findOne({_id:workspaceId,status:'active'})
   if(!workspace) return res.status(404).json({success:false,message:'Workspace not available.'})
-  res.json({success:true,data:{token:createToken(req.user,workspace._id),user:safeUser(req.user,membership.role),workspace:getWorkspaceResponse(workspace)}})
+  res.json({success:true,data:{token:createToken(req.user,workspace._id,{mfaVerified:req.mfaVerified,authTime:req.authTime??null}),user:safeUser(req.user,membership.role),workspace:getWorkspaceResponse(workspace)}})
 }
 
 
@@ -393,3 +404,4 @@ export const logoutAllDevices = async (req, res) => {
   if (!result.matchedCount) return res.status(404).json({ success: false, message: 'Account unavailable.' })
   res.json({ success: true, message: 'All sessions revoked. Sign in again.' })
 }
+

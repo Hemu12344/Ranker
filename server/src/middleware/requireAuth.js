@@ -63,6 +63,9 @@ message: "User account or workspace membership is unavailable.",
 
 if ((decoded.tokenVersion ?? 0)!==(user.tokenVersion ?? 0))
  return res.status(401).json({message:'Session expired. Please sign in again.'})
+if(user.mfaEnabled&&decoded.mfa!==true)return res.status(401).json({message:'Second factor required. Sign in again.'})
+req.mfaVerified=decoded.mfa===true
+req.authTime=Number.isSafeInteger(decoded.authTime)?decoded.authTime:null
 const endpoint=req.baseUrl+req.path
 if (!user.emailVerified && !['/api/auth/me','/api/account/verify','/api/account/otp'].includes(endpoint))
  return res.status(403).json({message:'Verify your email before accessing this workspace.',code:'EMAIL_REQUIRED'})

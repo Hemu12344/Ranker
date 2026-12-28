@@ -4,6 +4,7 @@ import {OAuth2Client} from 'google-auth-library'
 import User from '../models/user.js'
 import Workspace from '../models/workspace.js'
 import {createToken} from './auth.controller.js'
+import {issueMfaChallenge} from '../services/mfaSession.js'
 
 const Challenge = mongoose.model('GoogleChallenge',new mongoose.Schema({
   _id:String, expires:{type:Date,expires:0,required:true}
@@ -69,7 +70,7 @@ export const googleSession=register=>async(req,res)=>{
     if(!await Challenge.exists(challenge()))throw expired()
     const found=await User.findOne({$or:[{googleSubject:subject},{email}]}).select('+googleSubject +password')
     const action=await decideAccount(identity,found,register,req.body?.password)
-    const token=await mongoose.connection.transaction(async session=>{
+    const result=await mongoose.connection.transaction(async session=>{
       if(!await Challenge.findOneAndDelete(challenge(),{session}))throw expired()
       if(action==='create'){
         const workspace=new Workspace({name:name+"'s Workspace"})
@@ -79,20 +80,22 @@ export const googleSession=register=>async(req,res)=>{
         workspace.owner=user._id
         await workspace.save({session})
         await user.save({session})
-        return createToken(user,workspace._id)
+        return {token:createToken(user,workspace._id)}
       }
       const filter={_id:found._id,email,status:'active',googleSubject:subject}
       if(action==='link')Object.assign(filter,{googleSubject:{$exists:false},password:found.password})
-      const user=await User.findOneAndUpdate(filter,{$set:{googleSubject:subject,lastLoginAt:new Date()}},
-        {new:true,session})
+      const user=await User.findOne(filter).session(session)
       if(!user)throw failure(409,'Account changed. Sign in again.')
       const ids=user.memberships.filter(m=>m.status==='active').map(m=>m.workspace)
       const available=await Workspace.find({_id:{$in:ids},status:'active'}).select('_id').session(session)
       const id=ids.find(id=>available.some(w=>String(w._id)===String(id)))
       if(!id)throw failure(403,'No active workspace access found.')
-      return createToken(user,id)
+      if(user.mfaEnabled)return issueMfaChallenge(user,id,{session,linkSubject:action==='link'?subject:undefined})
+      const updated=await User.findOneAndUpdate({...filter,mfaEnabled:{$ne:true}},{$set:{googleSubject:subject,lastLoginAt:new Date()}},{new:true,session})
+      if(!updated)throw failure(409,'Account changed. Sign in again.')
+      return {token:createToken(updated,id)}
     })
-    res.status(action==='create'?201:200).json({data:{token,created:action==='create'}})
+    res.status(action==='create'?201:200).json({data:{...result,created:action==='create'}})
   }catch(e){
     if(e.code===11000)return res.status(409).json({message:'Account already exists. Please sign in.'})
     if(e instanceof GoogleFailure)
@@ -100,3 +103,4 @@ export const googleSession=register=>async(req,res)=>{
     res.status(500).json({message:'Could not complete Google sign-in. Try again.'})
   }
 }
+

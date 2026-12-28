@@ -16,6 +16,7 @@ ShieldCheck,
 import { useAuth } from '../context/authState'
 import api from '../services/api'
 import './Settings.css'
+import {AccountSecurity,AccountPhoto} from '../components/AccountSecurity'
 
 const timezones = [
 'Asia/Kolkata',
@@ -310,6 +311,7 @@ onClick={() => setActiveTab(tab.id)}
 </div>
 </div>
 
+<AccountPhoto/>
 <form onSubmit={updateProfile}>
 <SettingsMessage
 message={profileMessage?.text}
@@ -454,6 +456,7 @@ Update password
 </button>
 </div>
 </form>
+<AccountSecurity/>
 <div className="settings-security-note" style={{marginTop:22,display:'grid',gap:10}}>
  <h3>Active sessions</h3>
  <span>Sign out every currently signed-in device and browser. You can sign in again on any device.</span>
@@ -475,6 +478,7 @@ Update password
 </div>
 </div>
 
+<AccountPhoto business/>
 {loadingWorkspace ? (
 <div className="settings-loading">
 <LoaderCircle className="spin" size={22} />
@@ -597,3 +601,4 @@ current workspace.
 </div>
 )
 }
+
