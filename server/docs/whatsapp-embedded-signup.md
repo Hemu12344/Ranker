@@ -1,0 +1,18 @@
+# WhatsApp Embedded Signup (v4) – staged rollout
+
+Existing manual test pilot remains supported. The new owner/admin CRM connection flow is disabled by default and uses Meta Facebook Login for Business configuration (v4), one-time workspace/business/user-bound signup attempts, server-side token exchange and verification, AES-256-GCM token encryption authenticated to the tenant/phone, unique phone/business reservations, number registration and WABA webhook subscription. Only new standard Cloud API numbers are supported; do not migrate an existing WhatsApp Business App number. Coexistence, billing/credit-line sharing, templates and public production onboarding are not included.
+
+## Operator prep
+1. Use the existing Growbhaya Meta app and its working callback. Create a WhatsApp-specific Facebook Login for Business configuration for Embedded Signup v4. Configure HTTPS frontend origins/domains and approved permissions per Meta. Complete Tech Provider onboarding, business verification and App Review as required. Do not claim public availability until approved.
+2. Configure server-only `WHATSAPP_APP_ID`, `WHATSAPP_SIGNUP_CONFIG_ID`, `WHATSAPP_TOKEN_ENCRYPTION_KEY` (64 hex characters from 32 random bytes) and existing webhook secrets/Graph version. Keep the encryption key backed up in approved secret storage; changing it without migration makes existing connections unreadable. Set `WHATSAPP_EMBEDDED_SIGNUP_ENABLED=true` only for controlled testing when Meta configuration is ready. Keep `WHATSAPP_SEND_ENABLED=false` initially. Never store user token, app secret, auth code or registration PIN in git or logs.
+3. Sign into an authorised app-role test account, select an isolated business, open CRM > Connect WhatsApp. Choose a new test business number and your own registration PIN, authorise through Meta. The server verifies the WABA and phone, registers the number and subscribes the WABA. PIN is not persisted. If a remote side effect succeeds but setup later fails, verify in WhatsApp Manager before reconnecting. If setup is stuck, an operator should inspect the `connecting` reservation before safely clearing it; do not delete another workspace's record.
+4. Confirm status shows verified number; send an authorised inbound test text, verify only that business can see it. Confirm signature checks, duplicate prevention, wrong-workspace access and phone conflicts. Only enable outbound after review, opt-in/policy and isolated end-to-end test. Verify actual device receipt; acceptance does not imply delivery.
+5. Disconnect removes locally stored encrypted token and mapping; it does not unregister the number, revoke Meta permission, unsubscribe the entire WABA, or delete message history. Revoke integration permissions separately in Meta; follow the existing data-deletion process for message records. Same business and number reconnecting can access retained conversation history. An already in-flight send may complete after disconnect. Do not enable public onboarding before a retention/deletion and operational review.
+
+## References and tests
+- https://developers.facebook.com/documentation/business-messaging/whatsapp/overview/
+- https://www.postman.com/meta/whatsapp-business-platform/documentation/du6gzjv/embedded-signup
+- https://developers.facebook.com/docs/whatsapp/solution-providers/app-review/sample-submission
+- `node --test server/tests/whatsappPilot.test.js server/tests/whatsappSignup.test.js client/tests/whatsappSignup.test.js`
+
+Mocked tests are not proof of real Meta approval/number registration/SDK popup completion. Run the provider test above before deployment with self-service enabled.
