@@ -30,6 +30,8 @@ configureDNS()
 const { default: app } = await import('./app.js')
 const { WhatsAppMessage } = await import('./routes/whatsapp.js')
 const { pilotConfig } = await import('./services/whatsappPilot.js')
+const { signupConfig } = await import('./services/whatsappSignup.js')
+const { WhatsAppConnection, WhatsAppSignupState } = await import('./models/WhatsAppConnection.js')
 const { default: connectDB } = await import('./config/database.js')
 
 const { initializeAgenda, stopAgenda } = await import('./config/agenda.js')
@@ -100,6 +102,7 @@ await GrowthSchedule.createIndexes()
 await GrowthMonitorUsage.createIndexes()
 await GrowthEvent.createIndexes()
 if (pilotConfig()) await WhatsAppMessage.createIndexes()
+if (signupConfig()) { await WhatsAppConnection.createIndexes(); await WhatsAppSignupState.createIndexes() }
 await initializeAgenda()
 
 registerScanJob()
