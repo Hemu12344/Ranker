@@ -1,3 +1,4 @@
+import growth from './routes/growth.js'
 import reputation from './routes/reputation.js'
 import presenceAuth from './middleware/requireAuth.js'
 import presenceRoles from './middleware/requireWorkspaceRole.js'
@@ -69,6 +70,7 @@ app.use('/api/tools', toolsRoutes)
 app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/businesses', businessRoutes)
+app.use('/api/growth', growth)
 app.use('/api/campaigns', campaigns)
 app.use('/api/presence', presence)
 app.use('/api/reputation', reputation)

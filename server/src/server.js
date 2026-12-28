@@ -1,4 +1,6 @@
 import mongoose from 'mongoose'
+import GrowthAction from './models/GrowthAction.js'
+import GrowthAdvice from './models/GrowthAdvice.js'
 import {billingEnabled} from './config/entitlements.js'
 import {configureDNS} from './config/dns.js'
 
@@ -80,6 +82,8 @@ await connectDB()
 await WebsiteCrawl.createIndexes()
 await CrawledPage.createIndexes()
 await WebsiteVerification.createIndexes()
+await GrowthAction.createIndexes()
+await GrowthAdvice.createIndexes()
 await initializeAgenda()
 
 registerScanJob()
