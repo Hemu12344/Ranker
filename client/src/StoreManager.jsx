@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react'
 import api from './src/services/api'
 import './storefront.css'
+import StorePaymentSettings from './StorePaymentSettings'
 const empty={sku:'',name:'',description:'',price:'',stock:'0',active:false}
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
 export default function StoreManager({path}){
@@ -29,7 +30,7 @@ export default function StoreManager({path}){
   }catch(e){setNote(e.response?.data?.message||'Product could not be saved.')}
   finally{setBusy(false)}
  }
- return <section className="gh-panel storefront"><h2>Store management</h2><label>Order reporting period<select value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(d=><option key={d} value={d}>Last {d} days</option>)}</select></label>{insights?<div className="store-grid">{[['Paid order value',money(insights.orders.paidMinor)],['Unpaid order value',money(insights.orders.unpaidMinor)],['Orders',insights.orders.orders],['Fulfilled',insights.orders.fulfilled],['Active products',insights.inventory.active],['Low stock products',insights.inventory.lowStock]].map(([label,value])=><article key={label}><small>{label}</small><strong>{value}</strong></article>)}</div>:<p>Store insights loading or unavailable.</p>}<p>Active products are visible on your published premium website. Stock changes affect new orders immediately.</p><button disabled={busy||loading} onClick={()=>refresh(n=>n+1)}>Refresh store</button><p role="status">{loading?'Loading store…':note}</p>
+ return <section className="gh-panel storefront"><h2>Store management</h2><StorePaymentSettings path={path}/><label>Order reporting period<select value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(d=><option key={d} value={d}>Last {d} days</option>)}</select></label>{insights?<div className="store-grid">{[['Paid order value',money(insights.orders.paidMinor)],['Unpaid order value',money(insights.orders.unpaidMinor)],['Orders',insights.orders.orders],['Fulfilled',insights.orders.fulfilled],['Active products',insights.inventory.active],['Low stock products',insights.inventory.lowStock]].map(([label,value])=><article key={label}><small>{label}</small><strong>{value}</strong></article>)}</div>:<p>Store insights loading or unavailable.</p>}<p>Active products are visible on your published premium website. Stock changes affect new orders immediately.</p><button disabled={busy||loading} onClick={()=>refresh(n=>n+1)}>Refresh store</button><p role="status">{loading?'Loading store…':note}</p>
  <form onSubmit={save}><fieldset disabled={busy||loading}><h3>{editing?'Edit product':'Add product'}</h3>
  <label>SKU<input required maxLength={80} disabled={!!editing} value={form.sku} onChange={e=>field('sku',e.target.value)}/></label>
  <label>Product name<input required maxLength={150} value={form.name} onChange={e=>field('name',e.target.value)}/></label>
