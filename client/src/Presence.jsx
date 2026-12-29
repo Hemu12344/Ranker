@@ -26,7 +26,7 @@ export default function Presence({b}){
  const path='/presence/manage/'+b._id
  const [page,set]=usePage(path)
  if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
- return <Builder {...{b,path,page,set}}/>
+ return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
  const [p,update]=useState(()=>page.draft||initial(b))
@@ -66,7 +66,7 @@ function Builder({b,path,page,set}){
   {page.slug&&<SiteStats path={path}/>}
   <div className="pb-grid">
    <fieldset disabled={busy} className="gh-panel">
-    <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'}/>
+    <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>
     <h2>Classic page layout</h2>
     <Layouts p={p} edit={edit}/>
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
