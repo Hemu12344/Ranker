@@ -59,12 +59,29 @@ const profile=z.object({
  whatsapp:z.union([phone,z.literal('')]),theme:z.enum(['Ocean','Plum','Forest']),
  catalogue:z.array(line(150).min(1)).max(20)
 }).strict()
+// Draft FAQs may be incomplete while editing; a published profile still requires both fields.
+const draftProfile=profile.extend({website:premium.extend({faq:z.array(z.object({question:line(140),answer:line(400)}).strict()).max(6)}).optional()})
 const request=z.object({
  visit:visit.optional(),name:line(100).min(1),phone,message:line(450).min(1),consent:z.literal(true)
 }).strict()
 const edit=z.object({
- handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:profile.optional()
+ handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:draftProfile.optional()
 }).strict()
+function fieldError(issues){
+ const fields=[]
+ for(const issue of issues){
+  const path=issue.path.filter(key=>key!=='profile'),[section,key,index]=path
+  let message
+  if(section==='whatsapp')message='Public WhatsApp: leave blank or enter a valid number with its country code.'
+  else if(section==='website'&&key==='faq')message=typeof index==='number'?'FAQ '+(index+1)+': complete the question (140 characters) and answer (400 characters), or remove it.':'Add up to 6 FAQs.'
+  else if(section==='website'&&key==='services')message=typeof index==='number'?'Service description '+(index+1)+': check the name (150 characters) and description (400 characters).':'Add up to 20 service descriptions.'
+  else if(section==='website'&&key==='commerce')message='Store setup: check '+({supportEmail:'the customer support email',delivery:'delivery details',refund:'refund policy',terms:'terms and conditions',privacy:'privacy policy',mode:'payment method'}[index]||'payment settings')+'.'
+  else if(section==='website')message=({headline:'Hero headline: use at most 120 characters.',tagline:'Short introduction: use at most 240 characters.',cta:'Primary action label: use at most 40 characters.',aboutTitle:'About page title: use at most 100 characters.'}[key]||'Check premium website settings.')
+  else message=({name:'Business name: enter 1–200 characters.',location:'Public location: use at most 150 characters.',about:'Business description: use at most 700 characters.',catalogue:'Enter up to 20 products or services, each 1–150 characters.',hours:'Opening hours: use at most 160 characters.',prices:'Check product prices (40 characters each).',photos:'Check uploaded photos and descriptions.',logo:'Check the uploaded logo.',reviews:'Check testimonial names and quotes.',map:'Map search: use at most 200 characters.',handle:'Custom address: use 3–48 lowercase letters, numbers or hyphens.',revision:'Reload the website editor and try again.'}[section]||'Check the required website information.')
+  if(!fields.includes(message))fields.push(message)
+ }
+ return fields.slice(0,5).join(' ')||'Check the required website information.'
+}
 const router=Router()
 router.use((req,res,next)=>{res.set('Cache-Control','no-store');next()})
 async function visible(req,res,next){
@@ -121,13 +138,17 @@ router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(re
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
  const invalid=()=>res.status(400).json({message:'Check the page fields and international WhatsApp number.'})
- if(!parsed.success)return invalid()
+ if(!parsed.success)return res.status(400).json({message:fieldError(parsed.error.issues)})
  const {action,revision,profile:p}=parsed.data
  if(action==='unpublish'){
   if(!revision)return invalid()
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
+  if(action==='publish'){
+   const publishCheck=profile.safeParse(p)
+   if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
+  }
   const premiumMessage=premiumError(p.website,websiteTier(req.workspace))
   if(premiumMessage)return res.status(402).json({message:premiumMessage})
   if(action==='publish'&&(!p.about||!p.catalogue.length))return res.status(400).json({message:'Add a description and at least one product or service.'})

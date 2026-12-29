@@ -307,3 +307,28 @@ test('attribution accepts only broad source and known section, not identifiers o
  assert.deepEqual(saved.op.$addToSet,{sections:'contact'})
  assert.deepEqual(saved.filter,{workspaceId,businessId:otherId,visit})
 })
+
+const paidProfile={...profile,website:{enabled:true,design:'Elegant',headline:'Demo',tagline:'Sample',cta:'Enquire',aboutTitle:'About',gallery:false,booking:false,services:[],faq:[]}}
+test('paid website validation identifies the actual field, not optional WhatsApp',async t=>{
+ mockSession(t,'owner','growth')
+ t.mock.method(Business,'exists',async()=>true)
+ const publish=p=>request(app).put(manage).set(auth()).send({action:'publish',revision:2,profile:p})
+ const overlong=await publish({...paidProfile,website:{...paidProfile.website,tagline:'a'.repeat(241)}}).expect(400)
+ assert.match(overlong.body.message,/Short introduction.*240/)
+ assert.doesNotMatch(overlong.body.message,/WhatsApp/)
+ const phone=await publish({...paidProfile,whatsapp:'123'}).expect(400)
+ assert.match(phone.body.message,/Public WhatsApp/)
+ const faq=await publish({...paidProfile,website:{...paidProfile.website,faq:[{question:'',answer:''}]}}).expect(400)
+ assert.match(faq.body.message,/FAQ 1/)
+})
+test('paid draft may save incomplete FAQs; publication requires complete data and optional WhatsApp remains blank',async t=>{
+ mockSession(t,'owner','growth')
+ t.mock.method(Business,'exists',async()=>true)
+ t.mock.method(Presence,'findOneAndUpdate',async(q,op)=>({...page,...op.$set}))
+ const incomplete={...paidProfile,website:{...paidProfile.website,faq:[{question:'Draft question',answer:''}]}}
+ const d=await request(app).put(manage).set(auth()).send({action:'draft',revision:2,profile:incomplete}).expect(200)
+ assert.deepEqual(d.body.draft.website.faq,incomplete.website.faq)
+ assert.equal(d.body.draft.whatsapp,'')
+ const result=await request(app).put(manage).set(auth()).send({action:'publish',revision:2,profile:paidProfile}).expect(200)
+ assert.equal(result.body.live.whatsapp,'')
+})
