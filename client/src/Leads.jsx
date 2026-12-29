@@ -17,7 +17,7 @@ export default function Leads(){
  const selected=b?._id
  useEffect(()=>{if(selected)selectBusiness(selected)},[selected,selectBusiness])
  if(!b)return <section className="gvstudio">{err||(businesses?<Link to="/dashboard/businesses">Add an active business</Link>:'Loading businesses…')}</section>
- return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div><WhatsAppInbox key={b._id} business={b}/><Board key={b._id+params.toString()} b={b} initial={params.get('filter')}/></section>
+ return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div><WhatsAppInbox key={'wa:'+b._id} business={b}/><Board key={'lead-board:'+b._id+':'+params.toString()} b={b} initial={params.get('filter')}/></section>
 }
 function Board({b,initial}){
  const path='/campaigns/'+b._id

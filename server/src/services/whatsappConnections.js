@@ -1,6 +1,6 @@
 import { WhatsAppConnection, WhatsAppSignupState } from '../models/WhatsAppConnection.js'
 import { forBusiness, forSender } from './whatsappPilot.js'
-import { signupConfig, bindingFor, openToken, sealToken, newState, hashState, exchangeSignup, subscribeAccount, registerPhone } from './whatsappSignup.js'
+import { signupConfig, bindingFor, openToken, sealToken, newState, hashState, exchangeSignup, subscribeAccount, registerPhone, signupFailure } from './whatsappSignup.js'
 
 const scope=(workspaceId,businessId)=>({workspaceId,businessId})
 function resolveRecord(record,config){
@@ -34,23 +34,24 @@ export async function beginSignup(workspaceId,businessId,userId){
 export async function completeSignup({pilot,config,workspaceId,businessId,userId,state,code,wabaId,phoneNumberId,pin}){
  const key=scope(workspaceId,businessId)
  const attempt=await WhatsAppSignupState.findOneAndDelete({...key,userId,hash:hashState(state),expiresAt:{$gt:new Date()}})
- if(!attempt)throw Error('Signup expired or already used. Start a new connection.')
- if(forBusiness(pilot,workspaceId,businessId)||pilot.connections.some(x=>x.phoneNumberId===phoneNumberId))throw Error('This business or phone already has a pilot connection.')
- if(await WhatsAppConnection.exists({$or:[key,{phoneNumberId}]}))throw Error('This business or phone is already connected or being configured.')
+ if(!attempt)throw signupFailure('expired')
+ if(forBusiness(pilot,workspaceId,businessId)||pilot.connections.some(x=>x.phoneNumberId===phoneNumberId))throw signupFailure('conflict')
+ if(await WhatsAppConnection.exists({$or:[key,{phoneNumberId}]}))throw signupFailure('conflict')
  const authorised=await exchangeSignup(config,code,wabaId,phoneNumberId)
  const c={workspaceId:String(workspaceId),businessId:String(businessId),wabaId,phoneNumberId,accessToken:authorised.token}
  let record
  try{record=await WhatsAppConnection.create({...key,wabaId,phoneNumberId,encryptedToken:sealToken(authorised.token,c,config.key),expiresAt:authorised.expiresAt,status:'connecting',createdBy:userId})}
- catch(e){if(e.code===11000)throw Error('This business or phone is already connected or being configured.');throw Error('Unable to safely reserve the connection.')}
+ catch(e){if(e.code===11000)throw signupFailure('conflict');throw signupFailure('storage')}
  try{
   // Only standard onboarding with explicit new-number registration is supported in this release.
   await registerPhone(config,c,pin)
   await subscribeAccount(config,c)
-  await WhatsAppConnection.updateOne({_id:record._id,...key,status:'connecting'},{$set:{status:'active'}})
- }catch{
+  const updated=await WhatsAppConnection.updateOne({_id:record._id,...key,status:'connecting'},{$set:{status:'active'}})
+  if(updated.modifiedCount!==1)throw signupFailure('storage')
+ }catch(error){
   // Remove local access on partial failure; remote registration/subscription may already have occurred.
   await WhatsAppConnection.deleteOne({_id:record._id,...key,status:'connecting'})
-  throw Error('Meta setup was not confirmed. Check the number and registration in WhatsApp Manager before reconnecting.')
+  throw error
  }
  return {displayNumber:authorised.displayNumber,verifiedName:authorised.verifiedName}
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {signupConfig,sealToken,openToken,bindingFor,hashState,newState,exchangeSignup,registerPhone,subscribeAccount} from '../src/services/whatsappSignup.js'
+import {signupConfig,sealToken,openToken,bindingFor,hashState,newState,exchangeSignup,registerPhone,subscribeAccount,signupDiagnostic} from '../src/services/whatsappSignup.js'
 const config=signupConfig({WHATSAPP_EMBEDDED_SIGNUP_ENABLED:'true',WHATSAPP_API_ENABLED:'true',WHATSAPP_APP_ID:'12345',WHATSAPP_SIGNUP_CONFIG_ID:'54321',WHATSAPP_TOKEN_ENCRYPTION_KEY:'aa'.repeat(32),WHATSAPP_APP_SECRET:'s'.repeat(32),WHATSAPP_GRAPH_VERSION:'v25.0'})
 const c={workspaceId:'a'.repeat(24),businessId:'b'.repeat(24),wabaId:'11111',phoneNumberId:'22222',accessToken:'business-test-token'}
 test('signup is gated and requires 256-bit encryption key',()=>{assert.equal(signupConfig({}),null);assert.ok(config);assert.equal(newState().length,64);assert.notEqual(newState(),newState());assert.equal(hashState('abc').length,64)})
@@ -9,3 +9,11 @@ function mock({appId=config.appId,scopes=['whatsapp_business_management','whatsa
 test('server exchanges code and verifies phone belongs to granted WABA',async()=>{const result=await exchangeSignup(config,'code',c.wabaId,c.phoneNumberId,mock());assert.equal(result.token,c.accessToken);assert.equal(result.displayNumber,'+91 9999999999')})
 test('reject cross-app token, missing permission, foreign WABA and phone',async()=>{for(const options of [{appId:'99999'},{scopes:[]},{targets:['99999']},{phones:[]},{isValid:false}])await assert.rejects(()=>exchangeSignup(config,'code',c.wabaId,c.phoneNumberId,mock(options)))})
 test('registration and webhook use only selected business IDs and token',async()=>{const calls=[];const fetcher=async(url,opts)=>{calls.push([url,opts]);return {ok:true,json:async()=>({success:true})}};await registerPhone(config,c,'123456',fetcher);await subscribeAccount(config,c,fetcher);assert.match(calls[0][0],/22222\/register$/);assert.match(calls[1][0],/11111\/subscribed_apps$/);assert.equal(calls[0][1].headers.Authorization,'Bearer '+c.accessToken);assert.equal(JSON.parse(calls[0][1].body).pin,'123456');await assert.rejects(()=>registerPhone(config,c,'123',fetcher));assert.equal(calls.length,2)})
+
+test('diagnostics expose only the fixed stage and numeric Meta error code, never raw provider messages or secrets',async()=>{
+ const fetcher=async()=>({ok:false,json:async()=>({error:{code:190,message:'secret token must never appear'}})})
+ await assert.rejects(()=>exchangeSignup(config,'code',c.wabaId,c.phoneNumberId,fetcher),error=>{const details=signupDiagnostic(error);assert.equal(details.stage,'exchange');assert.equal(details.providerCode,190);assert.ok(!JSON.stringify(details).includes('secret token'));return true})
+ await assert.rejects(()=>registerPhone(config,c,'123456',fetcher),error=>signupDiagnostic(error).stage==='registration')
+ await assert.rejects(()=>subscribeAccount(config,c,fetcher),error=>signupDiagnostic(error).stage==='webhook')
+ assert.equal(signupDiagnostic(Error('private database details')).stage,'unknown')
+})

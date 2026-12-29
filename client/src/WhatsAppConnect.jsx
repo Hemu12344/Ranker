@@ -10,8 +10,11 @@ export default function WhatsAppConnect({path,onConnected}){
  const reset=message=>{pending.current?.cleanup?.();pending.current=null;if(mounted.current){setPin('');setPhase('idle');setError(message||'');setHint('')}}
  async function prepare(){
   setPhase('preparing');setError('')
-  try{const {data}=await api.post(path+'/signup/start');const fb=await loadMetaSDK(data.appId,META_SIGNUP_SDK_VERSION);if(!mounted.current)return;pending.current={...data,fb,started:Date.now()};setPhase('ready')}
-  catch(e){reset(e.response?.data?.message||'Unable to start Meta signup. Try again.')}
+  let data
+  try{({data}=await api.post(path+'/signup/start'))}
+  catch(e){reset(e.response?.data?.message||'Unable to start Meta signup. Try again.');return}
+  try{const fb=await loadMetaSDK(data.appId,META_SIGNUP_SDK_VERSION);if(!mounted.current)return;pending.current={...data,fb,started:Date.now()};setPhase('ready')}
+  catch(e){reset(e.message||'Unable to load Meta SDK. Try again.')}
  }
  function launch(){
   const p=pending.current;if(!p||!/^\d{6}$/.test(pin))return
@@ -34,15 +37,15 @@ export default function WhatsAppConnect({path,onConnected}){
    }
    done=true;cleanup();setHint('');setPhase('saving')
    try{await api.post(path+'/signup/complete',{state:p.state,code,...ids,pin:registrationPin},{timeout:65000});if(mounted.current){reset('');await onConnected()}}
-   catch(e){reset(e.response?.data?.message||'Connection outcome unconfirmed. Refresh before trying again.')}
+   catch(e){const details=e.response?.data;reset(details?.message?(details.message+(details.stage?' [Stage: '+details.stage+(details.providerCode?' / Meta '+details.providerCode:'')+']':'')):'Connection outcome unconfirmed. Refresh before trying again.')}
   }
   function listener(event){const result=parseSignupMessage(event.origin,event.data);if(!result||done)return
    if(result.event==='FINISH'){ids={wabaId:result.wabaId,phoneNumberId:result.phoneNumberId};void finish()}
-   else stop(result.event==='UNSUPPORTED'?'This connection type is not supported yet. Use standard new-number onboarding.':'Meta signup did not complete. Try again.')
+   else stop(result.event==='UNSUPPORTED'?'This connection type is not supported yet. Use standard new-number onboarding.':result.event==='ERROR'?'Meta reported an onboarding error. Check the message in Meta and retry.':'Meta signup was cancelled. No business number was connected.')
   }
   window.addEventListener('message',listener)
   timer=setTimeout(()=>stop('Signup expired. Close the Meta window and start again.'),Math.max(0,14*60000-(Date.now()-p.started)))
-  hintTimer=setTimeout(()=>{if(!done)setHint('Still waiting for Meta. If its window is open, finish the steps there. If no window opened, allow pop-ups and redirects for this site, then cancel and retry in Chrome or Edge.')},20000)
+  hintTimer=setTimeout(()=>{if(!done)setHint('Waiting for Meta authorization (no callback received). If the Meta window is open, complete its steps. If it never opened, allow pop-ups and redirects for growbhaya.amplify.app and retry in Chrome or Edge.')},20000)
   try{p.fb.login(response=>{if(done||!mounted.current)return;code=response?.authResponse?.code;if(!code){stop('Meta sign-in was cancelled or did not grant access.');return}void finish()},signupLoginOptions(p.configId))}
   catch{stop('Meta sign-in could not open. Allow popups and try again.')}
  }

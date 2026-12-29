@@ -9,7 +9,7 @@ import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {pilotConfig,forBusiness,safeEqual,verifySignature,incomingTexts,canReply,verifyNumber,sendText} from '../services/whatsappPilot.js'
 
-import {signupConfig,metaId} from '../services/whatsappSignup.js'
+import {signupConfig,metaId,signupDiagnostic} from '../services/whatsappSignup.js'
 import {businessConnection,senderConnection,beginSignup,completeSignup} from '../services/whatsappConnections.js'
 import {WhatsAppConnection} from '../models/WhatsAppConnection.js'
 
@@ -97,7 +97,7 @@ router.post('/:business/signup/complete',roles('owner','admin'),requireActivePla
  if(!req.waConfig||!config)return res.status(503).json({message:'WhatsApp self-service onboarding is not enabled.'})
  if(!parsed.success)return res.status(400).json({message:'Signup details were incomplete. Start again.'})
  try{const result=await completeSignup({pilot:req.waConfig,config,workspaceId:req.workspaceId,businessId:req.params.business,userId:req.user._id,...parsed.data});res.status(201).json(result)}
- catch{res.status(409).json({message:'Unable to complete signup. Verify Meta permissions, the number registration and whether the business already has a connection before trying again.'})}
+ catch(error){const diagnostic=signupDiagnostic(error);console.warn('[WhatsApp signup] stage='+diagnostic.stage+(diagnostic.providerCode?' providerCode='+diagnostic.providerCode:''));res.status(409).json(diagnostic)}
 })
 router.delete('/:business/connection',roles('owner','admin'),signupLimiter,async(req,res)=>{
  // Remove locally stored access only. WABA subscriptions can be shared by multiple numbers; never unsubscribe the whole WABA here.
