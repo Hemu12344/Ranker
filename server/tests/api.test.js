@@ -21,8 +21,9 @@ function mockSession(t,role='owner',plan='trial',expired=false){
  t.mock.method(Workspace,'findOne',async()=>workspace)
  return workspace
 }
-test('API boots and health route answers',async()=>{
- const r=await request(app).get('/api/health');assert.equal(r.status,200);assert.equal(r.body.success,true)
+test('API boots and liveness route answers without a database',async()=>{
+ const r=await request(app).get('/api/health/live');assert.equal(r.status,200);assert.equal(r.body.success,true)
+ const ready=await request(app).get('/api/health');assert.equal(ready.status,503);assert.equal(ready.body.success,false)
 })
 test('invitation validation is public and invalid token fails without DB lookup',async()=>{
  const r=await request(app).post('/api/workspaces/invitations/validate').send({token:'invalid'});assert.equal(r.status,404)

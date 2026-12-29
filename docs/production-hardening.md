@@ -15,3 +15,8 @@ This is a controlled pilot, not proof of enterprise capacity. Do not use a real 
 
 ## Rollback
 Frontend and backend auto-deploy separately. Record the last known compatible commit pair; if a regression is detected, use GitHub revert after reviewing database compatibility rather than force-pushing main. Verify both deploys and smoke checks. Avoid irreversible database changes without a backup and explicit rollout plan.
+
+## First audit findings (2026-12-30 IST)
+- Frontend production dependency audit: zero vulnerabilities reported.
+- Backend production dependency audit: 12 reported vulnerabilities (8 high, 4 moderate), involving the Cheerio parser dependency chain (domutils, parse5, css-what and dependent packages) and swagger-jsdoc's glob/minimatch dependency chain. Do not apply the suggested forced downgrades. Investigate compatible patched parser and documentation dependencies, regenerate the lockfile, re-run crawler/SEO fixtures and the audit on the same commit. Do not approve the launch gate until high/critical issues are resolved or formally assessed and mitigated by the owner.
+- First build's main JS chunk: 414.82 kB minified (previous baseline: 631.63 kB); measure total route transfer, actual mobile load time and all lazy-route behavior separately.
