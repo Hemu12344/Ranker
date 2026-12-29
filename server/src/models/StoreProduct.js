@@ -5,6 +5,8 @@ const schema=new mongoose.Schema({
  sku:{type:String,required:true,trim:true,maxlength:80},
  name:{type:String,required:true,trim:true,maxlength:150},
  category:{type:String,trim:true,default:'',maxlength:80},
+ variantGroup:{type:String,trim:true,default:'',maxlength:120},
+ variantLabel:{type:String,trim:true,default:'',maxlength:80},
  description:{type:String,default:'',maxlength:700},
  photo:{type:String,maxlength:215000,default:''},
  hasPhoto:{type:Boolean,default:false},
