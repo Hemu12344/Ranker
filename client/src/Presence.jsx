@@ -7,14 +7,15 @@ import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
 import {useEffect,useState} from 'react'
-import {Link,useParams} from 'react-router-dom'
+import {Link,useParams,useOutletContext} from 'react-router-dom'
 import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
 import api from './src/services/api'
 import {place} from './growthPlan.mjs'
 import './presence.css'
 
-function initial(b){
+function initial(b,tier){
  return {name:b.name,location:place(b),about:(b.description||'').slice(0,700),hours:'',whatsapp:'',theme:'Ocean',
+  ...(tier&&tier!=='basic'?{website:{enabled:true,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,booking:false,services:[],faq:[]}}:{}),
   catalogue:[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(x=>x.slice(0,150))}
 }
 function usePage(path){
@@ -36,11 +37,14 @@ function BusinessPresence({b}){
  return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
- const [p,update]=useState(()=>page.draft||initial(b))
+ const {experienceMode}=useOutletContext()||{}
+ const simple=experienceMode==='simple'
+ const [tab,setTab]=useState('design'),[device,setDevice]=useState('desktop')
+ const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
  const [list,type]=useState(()=>p.catalogue.join('\n'))
  const [note,say]=useState(''),[busy,lock]=useState(false)
  const [alias,rename]=useState(page.handle||'')
- const url=location.origin+'/p/'+(page.handle||page.slug)
+ const url=location.origin+'/p/'+(page.handle||page.slug||'')
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
  const dirty=JSON.stringify(page.draft)!==JSON.stringify(p)
  function edit(values){update({...p,...values});say('')}
@@ -70,13 +74,14 @@ function Builder({b,path,page,set}){
      <button disabled={busy} onClick={()=>save('unpublish')}>Unpublish</button></div></div>
    </div>}
   </section>
-  {page.slug&&<SiteStats path={path}/>}
-  {page.websiteTier==='advanced'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
-  <div className="pb-grid">
+  <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+  {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
+  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
+  <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
-    <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>
-    <h2>Classic page layout</h2>
-    <Layouts p={p} edit={edit}/>
+    <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
+    {!simple&&<PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
+    {!p.website?.enabled&&<><h2>Choose a page style</h2><Layouts p={p} edit={edit}/></>}
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
     <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>
     <h2>Page details</h2>
@@ -88,12 +93,13 @@ function Builder({b,path,page,set}){
     <label>Opening hours<input maxLength={160} value={p.hours} onChange={e=>edit({hours:e.target.value})}/></label>
     <PhoneField label="Public WhatsApp (optional)" defaultCountry={b.country} value={p.whatsapp} onChange={whatsapp=>edit({whatsapp})}/>
     <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
-    <SiteExtras {...{p,edit,lock}}/>
-    {page.websiteTier==='advanced'&&<WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/>}
+    <details className="pb-extra-details"><summary>Photos, logo, reviews & location</summary><SiteExtras {...{p,edit,lock}}/></details>
+    {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
+    {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
     <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
     <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
    </fieldset>
-   <div><p className="pb-preview">LIVE PREVIEW · CONTACT DISABLED</p><Site p={p}/></div>
+   <div className="pb-preview-pane"><div className="pb-preview-bar"><strong>Website preview</strong><div>{[['desktop','Desktop'],['mobile','Mobile']].map(([key,label])=><button type="button" key={key} aria-pressed={device===key} onClick={()=>setDevice(key)}>{label}</button>)}</div></div><p className="pb-preview">Private preview · no real enquiries, orders or bookings</p><div className={'pb-device pb-device-'+device}><Site p={p}/></div></div>
   </div>
  </div>
 }
@@ -140,10 +146,11 @@ function Visitor({slug,section}){
 }
 function Site({p,slug,visit,section,shop,booking}){
  const [item,choose]=useState('')
+ if(!slug&&p.website?.enabled){if(['manual','online'].includes(p.website.commerce?.mode))shop=<section className="pb-preview-shop"><h2>Shop preview</h2><p>Live products are managed separately in Products, orders & bookings. This preview shows your draft catalogue only.</p>{p.catalogue.map((name,i)=><article key={i}><strong>{name}</strong><span>{p.prices?.[i]||'Price set in product manager'}</span><button disabled>Add to cart</button></article>)}</section>;if(p.website.booking)booking=<section className="pb-preview-shop"><h2>Appointment request</h2><p>Visitors can request a time once the page is published with bookings enabled.</p><button disabled>Request appointment</button></section>}
  if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
- return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
+ return <article className="pb-site pb-simple-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
   {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
   <header>
    {p.logo&&<img className="wb-logo" src={p.logo} alt={p.name+' logo'}/>}
@@ -154,12 +161,13 @@ function Site({p,slug,visit,section,shop,booking}){
     {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header>
-  <section className="wb-catalogue"><h2>{title}</h2>
+  <section className="wb-catalogue"><h2>{title}</h2><div className="pb-simple-catalogue">
    {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>{choose(x);document.getElementById('enquire')?.scrollIntoView({behavior:'smooth'})}}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
-   {!p.catalogue.length&&<p>Add a product or service to get started.</p>}
+   {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
   </section>
   <SocialProof p={p}/>
   <Enquiry {...{slug,item,choose,p,visit}}/>
+  {slug&&<div className="pb-simple-action"><a href="#enquire">Send enquiry <ArrowUpRight size={16}/></a>{p.whatsapp&&<a aria-label="Chat on WhatsApp" href={'https://wa.me/'+p.whatsapp.slice(1)} target="_blank" rel="noreferrer"><MessageCircle size={20}/></a>}</div>}
  </article>
 }
 function Enquiry({slug,item,choose,p,visit}){
