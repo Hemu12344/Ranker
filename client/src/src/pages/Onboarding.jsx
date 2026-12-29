@@ -12,10 +12,9 @@ Globe2,
 MapPin,
 Sparkles,
 Target,
-Zap,
 Bot,
 Rocket,
-LoaderCircle, Store, Utensils, BriefcaseBusiness, ShoppingBag, Megaphone, Users, TrendingUp,
+LoaderCircle, Store, BriefcaseBusiness, ShoppingBag, Megaphone, Users, TrendingUp,
 } from 'lucide-react'
 
 import api from '../services/api'
@@ -167,7 +166,7 @@ createdBusiness.current=response.data?.data?._id||response.data?.data?.id||true
 }
 
 if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
-await saveExperience().catch(()=>{})
+await saveExperience()
 localStorage.removeItem('rankai_onboarding_pending')
 
 navigate('/dashboard'+(typeof createdBusiness.current==='string'?'?business='+encodeURIComponent(createdBusiness.current):''), { replace: true })

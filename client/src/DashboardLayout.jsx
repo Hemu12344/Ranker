@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {Link,Outlet,useLocation,useNavigate} from 'react-router-dom'
-import {LayoutDashboard,Building2,ScanSearch,Target,TrendingUp,Megaphone,Globe2,Users,ChartColumn,Settings,Bell,Search,Menu,X,LogOut,ArrowUpRight,ShieldCheck,ChevronRight,ShoppingBag,MessageCircle,Store,CheckCircle2,ArrowRight} from 'lucide-react'
+import {LayoutDashboard,Building2,ScanSearch,Target,TrendingUp,Megaphone,Globe2,Users,ChartColumn,Settings,Bell,Search,Menu,X,LogOut,ArrowUpRight,ShieldCheck,ChevronRight,MessageCircle,Store,ArrowRight} from 'lucide-react'
 import {useAuth} from './src/context/authState'
 import {useSite} from './siteState'
 import {Theme} from './src/Site'
@@ -45,7 +45,7 @@ function visible(id,role){
 }
 function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal}){
  const [businesses,setBusinesses]=useState(null),[error,setError]=useState(false),[attempt,retry]=useState(0)
- useEffect(()=>{let live=true;setError(false);api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[attempt])
+ useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[attempt])
  const selected=businesses?.find(b=>String(b._id)===String(businessId))||businesses?.[0]
  const link=id=>businessLink(id,selected?._id)
  const actions=[
@@ -61,7 +61,7 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal}){
  return <section className="gv-simple-home">
  <div className="gv-simple-hero"><div><span className="gv-simple-kicker"><Store size={17}/> {selected?.name||'My business'}</span><h1>Welcome, {name.split(' ')[0]}.</h1><p>Everything you need to run and grow your business, in one place.</p></div>
  {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>
- {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>retry(n=>n+1)}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
+ {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
  {next&&<div className="gv-simple-next"><div><small>YOUR NEXT STEP</small><h2>{tr(next[1])}</h2><p>{next[2]}</p></div><Link className="primary-button" to={link(next[0])}>Get started <ArrowRight size={18}/></Link></div>}
  <h2>What would you like to do?</h2><div className="gv-simple-actions">{actions.map(([id,title,description,Icon])=><Link className="surface-card gv-simple-action" key={id} to={link(id)}><span><Icon size={24}/></span><div><strong>{tr(title)}</strong><small>{description}</small></div><ChevronRight size={19}/></Link>)}</div>
  {canSee('growth')&&<details className="gv-simple-progress"><summary>See business performance</summary><BusinessPulse key={selected._id} business={selected} linkWebsite={canSee('presence')}/></details>}

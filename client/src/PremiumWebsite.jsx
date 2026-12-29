@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, ArrowLeft, Menu, X } from 'lucide-react'
+import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X } from 'lucide-react'
 import './premiumWebsite.css'
 import api from './src/services/api'
 

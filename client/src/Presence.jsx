@@ -150,7 +150,7 @@ function Site({p,slug,visit,section,shop,booking}){
  if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
- return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
+ return <article className="pb-site pb-simple-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
   {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
   <header>
    {p.logo&&<img className="wb-logo" src={p.logo} alt={p.name+' logo'}/>}
@@ -161,12 +161,13 @@ function Site({p,slug,visit,section,shop,booking}){
     {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header>
-  <section className="wb-catalogue"><h2>{title}</h2>
+  <section className="wb-catalogue"><h2>{title}</h2><div className="pb-simple-catalogue">
    {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>{choose(x);document.getElementById('enquire')?.scrollIntoView({behavior:'smooth'})}}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
-   {!p.catalogue.length&&<p>Add a product or service to get started.</p>}
+   {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
   </section>
   <SocialProof p={p}/>
   <Enquiry {...{slug,item,choose,p,visit}}/>
+  {slug&&<div className="pb-simple-action"><a href="#enquire">Send enquiry <ArrowUpRight size={16}/></a>{p.whatsapp&&<a aria-label="Chat on WhatsApp" href={'https://wa.me/'+p.whatsapp.slice(1)} target="_blank" rel="noreferrer"><MessageCircle size={20}/></a>}</div>}
  </article>
 }
 function Enquiry({slug,item,choose,p,visit}){
