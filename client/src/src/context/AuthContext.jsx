@@ -3,10 +3,12 @@ import { scheduleEffect } from '../../scheduleEffect.js'
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from 'react'
 
 import api from '../services/api'
+import { usableToken, sameSession } from '../../sessionPolicy.mjs'
 
 
 
@@ -14,8 +16,13 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [workspace, setWorkspace] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [sessionUnavailable, setSessionUnavailable] = useState(false)
+  const requestGeneration = useRef(0)
 
   const logout = useCallback(() => {
+    requestGeneration.current += 1
+    setSessionUnavailable(false)
+    setLoading(false)
     localStorage.removeItem('rankai_token')
     localStorage.removeItem('rankai_onboarding_pending')
 
@@ -26,12 +33,14 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async () => {
     const token = localStorage.getItem('rankai_token')
 
-    if (!token || token === 'undefined' || token === 'null') {
+    if (!usableToken(token)) {
       logout()
       setLoading(false)
       return null
     }
 
+    const generation = ++requestGeneration.current
+    const current = () => requestGeneration.current === generation && sameSession(token, localStorage.getItem('rankai_token'))
     try {
       const response = await api.get('/auth/me', {
         params: { _t: Date.now() },
@@ -46,20 +55,26 @@ export function AuthProvider({ children }) {
       const currentUser = payload?.user ?? null
       const currentWorkspace = payload?.workspace ?? null
 
+      if (!current()) return null
+      setSessionUnavailable(false)
       setUser(currentUser)
       setWorkspace(currentWorkspace)
 
       return currentUser
     } catch (error) {
-      console.error(
-        'Failed to load authenticated user:',
-        error.response?.status || error.message
-      )
-
-      logout()
+      if (!current()) return null
+      const status = error.response?.status
+      if (status === 401 || status === 403) logout()
+      else {
+        // A network outage or rate limit is not evidence that the token expired.
+        // Hide authenticated data until the session is verified again.
+        setUser(null)
+        setWorkspace(null)
+        setSessionUnavailable(true)
+      }
       return null
     } finally {
-      setLoading(false)
+      if (current()) setLoading(false)
     }
   }, [logout])
 
@@ -149,6 +164,7 @@ export function AuthProvider({ children }) {
     user,
     workspace,
     loading,
+    sessionUnavailable,
     isAuthenticated: Boolean(user),
     login,
     register,

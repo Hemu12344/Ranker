@@ -1,0 +1,17 @@
+# Growbhaya production hardening — release gate
+
+Baseline: Commerce V3 (0fc0565f0fe0777eb679cbe3145c128e5af069bf), 43 frontend / 217 backend tests.
+This is a controlled pilot, not proof of enterprise capacity. Do not use a real customer or real money for checks.
+
+## Release checks
+- CI must pass frontend lint, build, all tests, backend tests and dependency review. Record exact commit and deploy IDs. Dependency audit: run `npm audit --omit=dev --audit-level=high` in both client and server after `npm ci`; investigate any findings, including audit service failures. Do not use force-fix without compatibility review.
+- Check `GET /api/health` (readiness / Mongo driver connected state), `GET /api/health/live` (process alive), and `GET /api/health/ready`. A disconnected database gives 503 on readiness; optional models/payment/messaging do not block it.
+- Check login, authentication recovery, MFA, workspace switch, Simple/Advanced onboarding, permission-denied screens, and stale requests. Test isolation with two synthetic merchants and a viewer, including access to public catalogue/order lookup and private analytics.
+- On test merchants only, exercise cart, pickup/delivery, order and feedback; exercise seller-owned sandbox checkout separately, including retry, repeated webhook and reconciliation. Never enable production payment in a test, use live credentials, or send real messages.
+- Verify public profile, shop, cart and tracking paths; route refresh and deployment chunk recovery. Verify 360, 390, 768 and desktop widths; browser storage/cookie restrictions and slow network. Check no unintended horizontal overflow.
+- Separate staging database and credentials are required before load testing or checkout writes; mock AI/messaging/payment providers. Do not stress production. Start at 5 clients, increase to 10/25/50 only when previous run remains healthy; collect p50/p95, throughput, error rates and DB usage. No customer capacity claim without measurements.
+- Verify backups, restoration in an isolated database, monitoring/alerts, quota enforcement, and owner-reviewed rollback procedure. Never restore over the live database as a test.
+- Record observed evidence, failures, critical blockers, and owner approvals before enabling paid rollout. Do not label tests as end-to-end when they use mocked dependencies.
+
+## Rollback
+Frontend and backend auto-deploy separately. Record the last known compatible commit pair; if a regression is detected, use GitHub revert after reviewing database compatibility rather than force-pushing main. Verify both deploys and smoke checks. Avoid irreversible database changes without a backup and explicit rollout plan.
