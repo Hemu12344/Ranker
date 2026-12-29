@@ -1,11 +1,11 @@
 import {createHash} from 'node:crypto'
 import {merchantEncryptionReady} from './storeCommerce.js'
-export function orderRequestHash({name,phone,items,testOrder,onlinePayment=false,fulfillmentMethod='arrange',deliveryAddress=''}){
+export function orderRequestHash({name,phone,items,testOrder,onlinePayment=false,fulfillmentMethod='arrange',deliveryAddress='',couponCode='',deliveryPin='',expectedTotalMinor}){
  const canonical=items.map(i=>[i.productId.toLowerCase(),i.quantity]).sort((a,b)=>a[0].localeCompare(b[0]))
- return createHash('sha256').update(JSON.stringify([name,phone,canonical,!!testOrder,...(onlinePayment?['live']:[]),...(fulfillmentMethod!=='arrange'?[fulfillmentMethod,deliveryAddress]:[])])).digest('hex')
+ return createHash('sha256').update(JSON.stringify([name,phone,canonical,!!testOrder,...(onlinePayment?['live']:[]),...(fulfillmentMethod!=='arrange'?[fulfillmentMethod,deliveryAddress]:[]),...(couponCode||deliveryPin||expectedTotalMinor!==undefined?[['pricing',couponCode,deliveryPin,expectedTotalMinor]]:[])])).digest('hex')
 }
 export function publicOrder(order){
- return {reference:order.reference,totalMinor:order.totalMinor,currency:order.currency,status:order.status,paymentStatus:order.paymentStatus,testOrder:order.testOrder===true,paymentMode:order.paymentMode||null,paymentAttempt:order.paymentAttempt||null,refundedMinor:order.refundedMinor||0,fulfillmentMethod:order.fulfillmentMethod||'arrange',deliveryProgress:order.deliveryProgress||'preparing',feedbackSubmitted:!!order.feedback}
+ return {reference:order.reference,totalMinor:order.totalMinor,subtotalMinor:order.subtotalMinor??order.totalMinor,discountMinor:order.discountMinor||0,shippingMinor:order.shippingMinor||0,couponCode:order.couponCode||'',currency:order.currency,status:order.status,paymentStatus:order.paymentStatus,testOrder:order.testOrder===true,paymentMode:order.paymentMode||null,paymentAttempt:order.paymentAttempt||null,refundedMinor:order.refundedMinor||0,fulfillmentMethod:order.fulfillmentMethod||'arrange',deliveryProgress:order.deliveryProgress||'preparing',feedbackSubmitted:!!order.feedback}
 }
 export function testCheckoutEnabled(env=process.env){
  return env.STORE_TEST_CHECKOUT==='true'&&merchantEncryptionReady(env)

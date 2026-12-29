@@ -40,6 +40,10 @@ def mock(route):
         route.fulfill(json={"data": products, "storeMode": "manual", "testCheckout": False})
     elif path.endswith("/fixture-shop"):
         route.fulfill(json=profile)
+    elif path.endswith("/quote"):
+        route.fulfill(json={"data": {"subtotalMinor": 12900, "discountMinor": 1290,
+                                    "shippingMinor": 0, "totalMinor": 11610,
+                                    "couponCode": "SAVE10"}})
     elif path.endswith("/visit"):
         route.fulfill(status=204)
     else:
@@ -83,6 +87,11 @@ with sync_playwright() as p:
         page.get_by_role("link", name="Cart (1)", exact=True).click()
         expect(page.get_by_text("Flour · 2 kg", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Product subtotal ₹129.00")).to_be_visible()
+        page.get_by_role("textbox", name="Coupon code (optional)").fill("SAVE10")
+        expect(page.get_by_role("button", name="Place order", exact=True)).to_be_disabled()
+        page.get_by_role("button", name="Apply coupon / review total").click()
+        expect(page.get_by_text("Total ₹116.10", exact=True)).to_be_visible()
+        expect(page.get_by_role("button", name="Place order", exact=True)).to_be_enabled()
         no_overflow(page)
         page.get_by_role("button", name="Clear cart").click()
         if width <= 390:
@@ -91,6 +100,6 @@ with sync_playwright() as p:
             page.get_by_role("link", name="Track order", exact=True).first.click()
         expect(page.get_by_role("heading", name="Track your order")).to_be_visible()
         no_overflow(page)
-        print(f"PASS {width}px: shop, category, persistent cart, variant selection, tracking, no horizontal overflow")
+        print(f"PASS {width}px: shop, category, persistent cart, variant selection, coupon quote, tracking, no horizontal overflow")
         page.close()
     browser.close()

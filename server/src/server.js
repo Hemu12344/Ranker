@@ -9,6 +9,7 @@ import GrowthEvent from './models/GrowthEvent.js'
 import WebsiteBooking from './models/WebsiteBooking.js'
 import StoreOrder from './models/StoreOrder.js'
 import StoreProduct from './models/StoreProduct.js'
+import {StorePricing} from './services/storePricing.js'
 import StorePaymentConnection from './models/StorePaymentConnection.js'
 import {ExperiencePreference} from './routes/experience.js'
 import {SiteVisit} from './routes/siteStats.js'
@@ -115,6 +116,7 @@ await GrowthEvent.createIndexes()
 await WebsiteBooking.createIndexes()
 await StoreOrder.createIndexes()
 await StoreProduct.createIndexes()
+await StorePricing.createIndexes()
 await StorePaymentConnection.createIndexes()
 await SiteVisit.createIndexes()
 await ExperiencePreference.createIndexes()

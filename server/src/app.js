@@ -74,6 +74,7 @@ app.use('/api/workspaces/invitations/register', authLimiter)
 app.use('/api/workspaces/invitations/accept-login', authLimiter)
 // Only authenticated page editors can submit compressed media.
 app.put('/api/presence/manage/:id',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'1500kb'}))
+app.post('/api/presence/manage/:id/products/bulk',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'128kb'}))
 app.post('/api/presence/manage/:id/products',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'240kb'}))
 app.patch('/api/presence/manage/:id/products/:productId',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'240kb'}))
 app.use(express.json({ limit: '20kb' }))
