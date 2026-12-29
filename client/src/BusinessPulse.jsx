@@ -27,7 +27,8 @@ export default function BusinessPulse({business,linkWebsite=true}){
    [ShoppingBag,'Real orders',fmt(data.orders?.total),linkWebsite?'presence':'growth'],
    [ShoppingBag,'Open orders',fmt(data.orders?.open),linkWebsite?'presence':'growth'],
    [ShoppingBag,'Verified paid value',data.orders?money(data.orders.paidMinor):'Unavailable',linkWebsite?'presence':'growth'],
-   [Package,'Low-stock products',fmt(data.lowStock),linkWebsite?'presence':'growth']]:[])
+   [Package,'Low-stock products',fmt(data.lowStock),linkWebsite?'presence':'growth'],
+   [MessageCircle,'Booking requests awaiting confirmation',fmt(data.bookingRequests),linkWebsite?'presence':'growth']]:[])
  ]:[]
  return <section className="business-pulse surface-card"><div className="bp-head"><div><h2>Business at a glance</h2><p>{business.name} · last {days} days</p></div><div className="bp-controls"><select aria-label="Business performance period" value={days} onChange={e=>{setData(null);setDays(Number(e.target.value))}}><option value={7}>7 days</option><option value={30}>30 days</option></select><button type="button" aria-label="Refresh performance" onClick={()=>{setData(null);retry(v=>v+1)}}><RefreshCw size={16}/></button></div></div>
  {data?<div className="bp-grid">{metrics.map(([Icon,label,value,page])=><Link key={label} to={'/dashboard/'+page+'?business='+id}><Icon size={19}/><small>{label}</small><strong>{value}</strong></Link>)}</div>:<p role="status">{data===false?'Business performance unavailable. Refresh to retry.':'Loading business performance…'}</p>}

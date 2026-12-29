@@ -17,6 +17,8 @@ import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder} from '../services/storeOrders.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
+import {registerBookingRoutes} from './websiteBookings.js'
+import {bookingTimezone} from '../services/websiteBooking.js'
 
 const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
@@ -40,7 +42,7 @@ const photo=z.string().max(215000).refine(value=>{
 const premium=z.object({
  enabled:z.boolean(), design:z.enum(['Editorial','Modern','Elegant']),
  headline:line(120), tagline:line(240), cta:line(40),
- aboutTitle:line(100), gallery:z.boolean(),
+ aboutTitle:line(100), gallery:z.boolean(), booking:z.boolean().optional(),
  services:z.array(z.object({name:line(150),description:line(400)}).strict()).max(20),
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
@@ -80,7 +82,7 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:!!req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'}:{})}))
+router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:!!req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
  const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
@@ -238,7 +240,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
   return reply(order,201)
  }catch(e){
-  if(e.message==='STORE_STOCK')return res.status(409).json({message:'A product is unavailable or has insufficient stock.'})
+  if(e.message==='STORE_STOCK')return res.status(409).json({code:'STORE_STOCK',message:'A product is unavailable or has insufficient stock.'})
   if(e.message==='STORE_MIN')return res.status(400).json({message:'Test checkout requires at least ₹1.'})
   if(e.code===11000){const duplicate=await existing();if(duplicate)return reply(duplicate)}
   throw e
@@ -252,6 +254,7 @@ router.post('/public/:slug/orders/status',rateLimit({windowMs:60000,limit:12}),v
  res.json({data:publicOrder(order)})
 })
 registerStorePaymentRoutes(router,{visible,publicStore,storeAllowed,roles,rateLimit})
+registerBookingRoutes(router,{visible,publicStore,storeAllowed,rateLimit})
 router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
  if(!mongoose.isObjectIdOrHexString(req.params.orderId))return res.sendStatus(400)
  const parsed=z.object({status:z.enum(['confirmed','fulfilled','cancelled'])}).strict().safeParse(req.body)

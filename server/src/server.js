@@ -6,6 +6,7 @@ import GrowthAdvice from './models/GrowthAdvice.js'
 import GrowthSchedule from './models/GrowthSchedule.js'
 import GrowthMonitorUsage from './models/GrowthMonitorUsage.js'
 import GrowthEvent from './models/GrowthEvent.js'
+import WebsiteBooking from './models/WebsiteBooking.js'
 import StoreOrder from './models/StoreOrder.js'
 import StoreProduct from './models/StoreProduct.js'
 import StorePaymentConnection from './models/StorePaymentConnection.js'
@@ -106,6 +107,7 @@ await GrowthAdvice.createIndexes()
 await GrowthSchedule.createIndexes()
 await GrowthMonitorUsage.createIndexes()
 await GrowthEvent.createIndexes()
+await WebsiteBooking.createIndexes()
 await StoreOrder.createIndexes()
 await StoreProduct.createIndexes()
 await StorePaymentConnection.createIndexes()

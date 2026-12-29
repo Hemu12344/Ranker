@@ -6,7 +6,7 @@ export const websiteTier = (workspace, now = new Date(), env = process.env) => {
 export function premiumError(website, tier) {
   if (!website?.enabled) return null
   if (tier === 'basic') return 'A paid plan is required to publish or save the premium website.'
-  if (tier !== 'advanced' && (website.gallery || website.faq?.length || website.services?.some(s => s.description)))
-    return 'Detailed services, gallery and FAQs require Growth or higher. Your previously published website is unchanged.'
+  if (tier !== 'advanced' && (website.gallery || website.booking || website.faq?.length || website.services?.some(s => s.description)))
+    return 'Detailed services, gallery, bookings and FAQs require Growth or higher. Your previously published website is unchanged.'
   return null
 }

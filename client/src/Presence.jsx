@@ -1,6 +1,7 @@
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
 import StoreManager from './StoreManager'
+import {BookingManager,BookingRequest} from './WebsiteBookings'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
@@ -69,7 +70,7 @@ function Builder({b,path,page,set}){
    </div>}
   </section>
   {page.slug&&<SiteStats path={path}/>}
-  {page.websiteTier==='advanced'&&<StoreManager key={b._id} path={path}/>}
+  {page.websiteTier==='advanced'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
   <div className="pb-grid">
    <fieldset disabled={busy} className="gh-panel">
     <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>
@@ -133,11 +134,11 @@ function Visitor({slug,section}){
  useEffect(()=>{
   if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
  },[p,slug,visit,source,section])
- return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
-function Site({p,slug,visit,section,shop}){
+function Site({p,slug,visit,section,shop,booking}){
  const [item,choose]=useState('')
- if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>

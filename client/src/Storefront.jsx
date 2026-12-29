@@ -35,7 +35,7 @@ export default function Storefront({slug,name,visit}){
  async function sendOrder(payload){
   if(!begin())return
   try{const r=await api.post(path+'/orders',payload);accept(r.data.data)}
-  catch(e){setError(e.response?.data?.message||'Order confirmation unavailable. Retry this same order or check its status.')}
+  catch(e){if(e.response?.status===400||e.response?.data?.code==='STORE_STOCK'){writeReference(storageKey,'');setReference('');setPending(null)}setError(e.response?.data?.message||'Order confirmation unavailable. Retry this same order or check its status.')}
   finally{end()}
  }
  function checkout(e){
