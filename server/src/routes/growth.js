@@ -18,7 +18,7 @@ import GrowthEvent from '../models/GrowthEvent.js'
 import { planRoadmap, compareProgress, memoryTimeline } from '../services/growthProgress.js'
 import { Lead } from './leads.js'
 import { advisorGoals, buildGrowthBrief, localDay } from '../services/growthBrief.js'
-import { advisorProvider, generateGrowthAdvice, generateContentDraft } from '../services/growthAdvisor.js'
+import { advisorProvider, generateGrowthAdvice, generateContentDraft, generateWebsiteDraft } from '../services/growthAdvisor.js'
 
 const router = Router()
 router.use(requireAuth, requireWorkspaceRole('owner', 'admin', 'agency_manager'))
@@ -283,6 +283,23 @@ router.post('/:businessId/content-draft', requireActivePlan, async (req, res) =>
   } catch {
     await GrowthAdvice.updateOne({ _id: reservation._id }, { $set: { status: 'failed' } })
     res.status(502).json({ message: 'AI could not produce a valid draft. Your current post was not changed.' })
+  }
+})
+router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
+  if(!paidActive(req.workspace))return res.status(403).json({message:'A paid plan is required for AI website drafts.'})
+  const parsed=z.object({language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant']),requirements:z.string().trim().max(500)}).strict().safeParse(req.body)
+  if(!parsed.success)return res.status(400).json({message:'Invalid website preferences.'})
+  const config=advisorProvider()
+  if(!config)return res.status(503).json({message:'AI provider unavailable.'})
+  const reservation=await reserveAI(req,'website-draft',config)
+  if(!reservation)return res.status(429).json({message:'Shared daily AI limit reached.'})
+  try{
+    const draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config})
+    await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed'}})
+    res.json({data:{...draft,provider:config.provider,model:config.model}})
+  }catch{
+    await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'failed'}})
+    res.status(502).json({message:'AI could not generate a valid website draft.'})
   }
 })
 export default router
