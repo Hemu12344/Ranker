@@ -23,6 +23,8 @@ export const callingCodes = Object.fromEntries(Object.entries(groups).flatMap(([
 const codes = Object.keys(groups).sort((a,b)=>b.length-a.length)
 const names = typeof Intl.DisplayNames==='function' ? new Intl.DisplayNames(['en'],{type:'region'}) : null
 export const countries = Object.keys(callingCodes).map(iso=>({iso,code:callingCodes[iso],name:names?.of(iso)||iso})).sort((a,b)=>a.iso==='IN'?-1:b.iso==='IN'?1:a.name.localeCompare(b.name))
+// Unicode regional indicators keep flags local and require no external image requests.
+export const countryFlag = iso => /^[A-Z]{2}$/.test(iso||'') ? String.fromCodePoint(...[...iso].map(letter=>127462+letter.charCodeAt(0)-65)) : ''
 export const digitsOnly = value => String(value??'').replace(/\D/g,'')
 export const countryOrIndia = country => callingCodes[String(country||'').toUpperCase()] ? String(country).toUpperCase() : 'IN'
 

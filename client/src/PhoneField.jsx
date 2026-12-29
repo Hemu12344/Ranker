@@ -1,5 +1,5 @@
 import {useId,useState} from 'react'
-import {callingCodes,countries,countryOrIndia,digitsOnly,joinPhone,splitPhone} from './phoneNumber.mjs'
+import {callingCodes,countries,countryOrIndia,countryFlag,digitsOnly,joinPhone,splitPhone} from './phoneNumber.mjs'
 import './phoneField.css'
 
 // Supports controlled dashboard fields and native FormData public forms.
@@ -28,7 +28,7 @@ export default function PhoneField({label,value,onChange,name,required=false,def
   <label htmlFor={id}>{label}</label>
   <div className="gb-phone-controls">
    <select aria-label="Country calling code" title="Select country calling code" autoComplete="tel-country-code" value={country} onChange={e=>update(e.target.value,national)}>
-    {countries.map(c=><option value={c.iso} key={c.iso}>+{c.code} · {c.iso} — {c.name}</option>)}
+    {countries.map(c=><option value={c.iso} key={c.iso}>{countryFlag(c.iso)} +{c.code} · {c.iso} — {c.name}</option>)}
    </select>
    <input id={id} type="tel" inputMode="tel" autoComplete="tel-national" placeholder={country==='IN'?'Mobile number':'Phone number'} value={national} required={required} pattern={`[0-9]{${min},${max}}`} title="Enter your phone number without the country code." aria-describedby={error?id+'-error':undefined} onChange={e=>edit(e.target.value)} onPaste={e=>{const pasted=e.clipboardData.getData('text');if(/^\s*(?:\+|00)/.test(pasted)){e.preventDefault();edit(pasted)}}}/>
    {name&&<input type="hidden" name={name} value={joinPhone(country,national)}/>}

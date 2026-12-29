@@ -1,8 +1,8 @@
 .gb-phone-field{display:grid;gap:6px;min-width:0;align-content:start}
-.gb-phone-controls{display:grid;grid-template-columns:minmax(88px, min(112px,40%)) minmax(0,1fr);gap:8px;min-width:0;align-items:stretch}
+.gb-phone-controls{display:grid;grid-template-columns:minmax(100px, min(126px,43%)) minmax(0,1fr);gap:8px;min-width:0;align-items:stretch}
 .gb-phone-field .gb-phone-controls>select,.gb-phone-field .gb-phone-controls>input[type=tel]{width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:44px;font-size:16px;margin:0}
-.gb-phone-field .gb-phone-controls>select{cursor:pointer;text-overflow:ellipsis;padding-inline:8px}
+.gb-phone-field .gb-phone-controls>select{cursor:pointer;text-overflow:ellipsis;padding-inline:8px;font-family:inherit,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji'}
 .gb-phone-field .gb-phone-controls>input[type=tel]{padding-inline:10px}
 .gb-phone-field :is(select,input[type=tel]):focus-visible{outline:2px solid #7567ef;outline-offset:2px}
 .gb-phone-field small[role=alert]{color:inherit;font-size:12px}
-@media(max-width:360px){.gb-phone-controls{grid-template-columns:minmax(78px,36%) minmax(0,1fr);gap:6px}}
+@media(max-width:360px){.gb-phone-controls{grid-template-columns:minmax(96px,42%) minmax(0,1fr);gap:6px}}

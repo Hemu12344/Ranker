@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {callingCodes,countries,countryOrIndia,joinPhone,splitPhone,validPhone} from '../src/phoneNumber.mjs'
+import {callingCodes,countries,countryOrIndia,countryFlag,joinPhone,splitPhone,validPhone} from '../src/phoneNumber.mjs'
 test('India selected by default, country code added automatically',()=>{
  assert.equal(countryOrIndia(''), 'IN')
  assert.equal(joinPhone('IN','98765 43210'),'+919876543210')
@@ -26,4 +26,12 @@ test('number length agrees with existing backend format',()=>{
  assert.equal(validPhone('9876543210'),false)
  assert.equal(countries[0].iso,'IN')
  assert.ok(countries.length>200)
+})
+
+test('country flags match country code choices',()=>{
+ assert.equal(countryFlag('IN'),'🇮🇳')
+ assert.equal(countryFlag('GB'),'🇬🇧')
+ assert.equal(countryFlag('AE'),'🇦🇪')
+ assert.equal(countryFlag('invalid'),'')
+ assert.ok(countries.every(c=>[...countryFlag(c.iso)].length===2))
 })
