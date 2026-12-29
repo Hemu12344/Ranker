@@ -332,3 +332,42 @@ test('paid draft may save incomplete FAQs; publication requires complete data an
  const result=await request(app).put(manage).set(auth()).send({action:'publish',revision:2,profile:paidProfile}).expect(200)
  assert.equal(result.body.live.whatsapp,'')
 })
+
+import StoreOrder from '../src/models/StoreOrder.js'
+function storeVisitor(t){
+ const site={...profile,website:{enabled:true,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]}}
+ const workspace={status:'active',plan:'growth',paidEndsAt:new Date(Date.now()+60000),billingMode:'manual'}
+ t.mock.method(Presence,'findOne',q=>({lean:async()=>q.slug===slug?{...page,live:site}:null}))
+ t.mock.method(Workspace,'findOne',()=>({lean:async()=>workspace}))
+ t.mock.method(Workspace,'findById',()=>({lean:async()=>workspace}))
+ t.mock.method(Business,'exists',async q=>q.isActive&&q.workspaceId===workspaceId&&q._id===otherId)
+}
+test('order tracking requires the original mobile and returns only scoped non-identifying order data',async t=>{
+ storeVisitor(t)
+ const reference='b'.repeat(32),phone='+919876543210'
+ t.mock.method(StoreOrder,'findOne',q=>({lean:async()=>{
+  assert.equal(q.workspaceId,workspaceId);assert.equal(q.businessId,otherId);assert.equal(q.reference,reference)
+  return q.customerPhone===phone?{reference,status:'fulfilled',customerName:'Private',customerPhone:phone,deliveryAddress:'Private',totalMinor:1500,currency:'INR',items:[{name:'Rice',quantity:2,unitPriceMinor:750}],paymentStatus:'unpaid'}:null
+ }}))
+ const r=await request(app).post(listing+'/orders/track').send({reference,phone}).expect(200)
+ assert.equal(r.body.data.canLeaveFeedback,true);assert.equal(r.body.data.customerName,undefined);assert.equal(r.body.data.deliveryAddress,undefined)
+ assert.deepEqual(r.body.data.items,[{name:'Rice',quantity:2,unitPriceMinor:750}])
+ await request(app).post(listing+'/orders/track').send({reference,phone:'+919876543211'}).expect(404)
+ await request(app).post(listing+'/orders/track').send({reference,phone,workspaceId:userId}).expect(400)
+})
+test('delivery feedback write is scoped, atomic, and only for real fulfilled orders',async t=>{
+ storeVisitor(t)
+ const reference='c'.repeat(32),phone='+919876543210'
+ let writes=0
+ t.mock.method(StoreOrder,'findOneAndUpdate',async(q,op)=>{
+  assert.equal(q.workspaceId,workspaceId);assert.equal(q.businessId,otherId);assert.equal(q.reference,reference);assert.equal(q.customerPhone,phone)
+  assert.equal(q.status,'fulfilled');assert.deepEqual(q.testOrder,{$ne:true});assert.deepEqual(q.feedback,{$exists:false})
+  assert.equal(op.$set.feedback.rating,5);assert.equal(op.$set.feedback.comment,'Good')
+  return ++writes===1?{reference}:null
+ })
+ const data={reference,phone,rating:5,comment:'Good'}
+ await request(app).post(listing+'/orders/feedback').send(data).expect(200,{data:{submitted:true}})
+ await request(app).post(listing+'/orders/feedback').send(data).expect(409)
+ await request(app).post(listing+'/orders/feedback').send({...data,rating:6}).expect(400)
+ assert.equal(writes,2)
+})
