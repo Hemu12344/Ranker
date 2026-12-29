@@ -1,5 +1,5 @@
 import { mockOnly, defaultProviders } from '../../siteState'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
 ArrowLeft,
@@ -15,7 +15,7 @@ Target,
 Zap,
 Bot,
 Rocket,
-LoaderCircle,
+LoaderCircle, Store, Utensils, BriefcaseBusiness, ShoppingBag, Megaphone, Users, TrendingUp,
 } from 'lucide-react'
 
 import api from '../services/api'
@@ -45,6 +45,7 @@ const [language, setLanguage] = useState('en')
 const [goal, setGoal] = useState('customers')
 const simple = businessType === 'small'
 const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
+const createdBusiness = useRef(null)
 const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
@@ -52,7 +53,7 @@ const [business, setBusiness] = useState({
 name: '',
 category: '',
 website: '',
-country: '',
+country: 'India',
 state: '',
 presence: '',
 city: '',
@@ -136,7 +137,7 @@ setStep(1)
 return
 }
 
-if (providers.length === 0) {
+if (!simple && providers.length === 0) {
 setError('Please select at least one AI provider.')
 setStep(3)
 return
@@ -147,7 +148,8 @@ const toArray = splitItems
 setSaving(true)
 
 try {
-await api.post('/businesses', {
+if (!createdBusiness.current) {
+const response=await api.post('/businesses', {
 name: business.name.trim(),
 category: business.category.trim(),
 website: business.website.trim(),
@@ -161,12 +163,14 @@ keywords: toArray(business.keywords),
 country: business.country.trim(),
 state: business.state.trim(),
 })
+createdBusiness.current=response.data?.data?._id||response.data?.data?.id||true
+}
 
 if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
 await saveExperience().catch(()=>{})
 localStorage.removeItem('rankai_onboarding_pending')
 
-navigate('/dashboard', { replace: true })
+navigate('/dashboard'+(typeof createdBusiness.current==='string'?'?business='+encodeURIComponent(createdBusiness.current):''), { replace: true })
 } catch (err) {
 console.error(
 'Onboarding business save failed:',
@@ -246,66 +250,31 @@ className={index <= step ? 'completed' : ''}
 
 <section className="onboarding-card">
 {step === 0 && (
-<div className="onboarding-welcome">
-<div className="onboarding-hero-icon">
-<Sparkles size={35} />
+<div className="onboarding-welcome ob-v2-welcome">
+<div className="onboarding-hero-icon"><Sparkles size={30}/></div>
+<h1>Let's grow your <span>business.</span></h1>
+<p className="onboarding-description">Choose the experience that fits your business. You can change it anytime.</p>
+<h2>What kind of business do you run?</h2>
+<div className="ob-v2-options" role="group" aria-label="Business type">
+{[
+['small','Local shop or small business','Shop, restaurant, salon, clinic · Simple Mode',Store],
+['medium','Growing business','More customers, team and growth tools',TrendingUp],
+['large','Established company','Advanced analytics, marketing and operations',Building2],
+['agency','Agency','Manage and grow multiple client businesses',BriefcaseBusiness]
+].map(([id,label,desc,Icon])=><button type="button" key={id} className="ob-v2-option" aria-pressed={businessType===id} onClick={()=>setBusinessType(id)}><Icon size={25}/><span><strong>{label}</strong><small>{desc}</small></span><i>{businessType===id&&<Check size={15}/>}</i></button>)}
 </div>
-
-<div className="onboarding-eyebrow">
-YOUR AI VISIBILITY JOURNEY STARTS HERE
+<h2>What matters most right now?</h2>
+<div className="ob-v2-goals" role="group" aria-label="Main goal">
+{[['customers','Get more customers',Users],['sales','Sell more online',ShoppingBag],['visibility','Be found online',Globe2],['marketing','Promote my business',Megaphone]].map(([id,label,Icon])=><button type="button" key={id} aria-pressed={goal===id} onClick={()=>setGoal(id)}><Icon size={18}/>{label}</button>)}
 </div>
-
-<h1>
-Welcome to <span>Growbhaya.</span>
-</h1>
-
-<p className="onboarding-description">
-Let's set up your workspace so you can understand
-how AI assistants discover, describe and recommend
-your business.
-</p>
-
-<div className="onboarding-form-grid single" style={{textAlign:"left"}}>
-<label className="onboarding-field full"><span>Business type</span><select value={businessType} onChange={e=>setBusinessType(e.target.value)}><option value="small">Small / local business</option><option value="medium">Growing business</option><option value="large">Large company</option><option value="agency">Marketing agency</option></select></label>
-<label className="onboarding-field full"><span>Preferred language</span><select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></label>
-<label className="onboarding-field full"><span>Main goal</span><select value={goal} onChange={e=>setGoal(e.target.value)}><option value="customers">Get more customers</option><option value="sales">Increase sales</option><option value="visibility">Improve online visibility</option><option value="marketing">Automate marketing</option></select></label>
-<p>{simple ? "Quick setup · Simple experience" : "Detailed setup · Advanced experience"}</p>
-</div>
-<div className="onboarding-benefits">
-<div>
-<Target size={19} />
-<span>
-<strong>Track AI visibility</strong>
-<small>
-Understand when your business gets mentioned.
-</small>
-</span>
-</div>
-
-<div>
-<Building2 size={19} />
-<span>
-<strong>Discover competitors</strong>
-<small>
-See which businesses appear alongside yours.
-</small>
-</span>
-</div>
-
-<div>
-<Zap size={19} />
-<span>
-<strong>Find growth opportunities</strong>
-<small>
-Turn insights into actionable improvements.
-</small>
-</span>
-</div>
-</div>
+<h2>Choose your language</h2>
+<div className="ob-v2-goals" role="group" aria-label="Preferred language">{[['en','English'],['hi','हिन्दी'],['hinglish','Hinglish']].map(([id,label])=><button key={id} type="button" aria-pressed={language===id} onClick={()=>setLanguage(id)}>{label}</button>)}</div>
+<div className="ob-v2-note"><CheckCircle2 size={21}/><span><strong>{simple?'Simple Mode · 3 steps':'Advanced Mode · 5 steps'}</strong><small>{simple?'No AI configuration needed. Start selling, getting enquiries and promoting your shop.':'Full business profile, AI configuration and growth tools.'}</small></span></div>
 </div>
 )}
 
-{step === 1 && (
+{step === 1 && simple && (<div className="onboarding-form-step ob-v2-simple"><div className="onboarding-step-icon"><Store size={23}/></div><h1>Tell us about your shop.</h1><p className="onboarding-description">Just the essentials. You can add more later.</p><div className="onboarding-form-grid"><label className="onboarding-field full"><span>Business name *</span><input name="name" value={business.name} onChange={updateBusiness} placeholder="e.g. Sharma Kirana Store" autoComplete="organization"/></label><div className="onboarding-field full"><span>What kind of business? *</span><div className="ob-v2-goals">{['Grocery / Kirana','Restaurant / Café','Clothing / Retail','Salon / Beauty','Clinic / Wellness','Services'].map(category=><button type="button" aria-pressed={business.category===category} key={category} onClick={()=>setBusiness(v=>({...v,category}))}>{category}</button>)}</div><input aria-label="Business category" name="category" value={business.category} onChange={updateBusiness} placeholder="Or enter another category"/></div><label className="onboarding-field"><span>City / district *</span><input name="city" value={business.city} onChange={updateBusiness} placeholder="e.g. Mathura" autoComplete="address-level2"/></label><label className="onboarding-field"><span>Country *</span><input name="country" value={business.country} onChange={updateBusiness} autoComplete="country-name"/></label><label className="onboarding-field full"><span>Area / locality (optional)</span><input name="area" value={business.area} onChange={updateBusiness} placeholder="e.g. Krishna Nagar"/></label><label className="onboarding-field full"><span>What do you sell or offer? (optional)</span><textarea name="products" value={business.products} onChange={updateBusiness} placeholder="Milk, groceries, snacks…" rows={3}/></label><label className="onboarding-field full"><span>Existing website (optional)</span><input name="website" value={business.website} onChange={updateBusiness} placeholder="https://…"/></label></div></div>)}
+{step === 1 && !simple && (
 <div className="onboarding-form-step">
 <div className="onboarding-step-icon">
 <Building2 size={23} />
@@ -542,7 +511,7 @@ configuration and valid API credentials.
 SETUP READY
 </div>
 
-<h1>You're ready to explore Growbhaya.</h1>
+<h1>Your business is ready to grow.</h1>
 
 <p className="onboarding-description">
 Review your business information and complete setup.
@@ -578,9 +547,7 @@ Your business profile will be saved to your workspace.
 <div className="onboarding-tip">
 <Rocket size={17} />
 <span>
-Your business profile will be saved before opening
-the dashboard. Provider preferences and automatic
-scan launch will be integrated separately.
+{simple ? 'Your dashboard will guide you to your first goal, with a website builder and customer tools in one place.' : 'Your business profile and selected preferences will be saved before opening your workspace.'}
 </span>
 </div>
 </div>
@@ -651,7 +618,7 @@ className="onboarding-next-button"
 onClick={finishSetup}
 disabled={saving}
 >
-{saving ? 'Saving business...' : 'Complete Setup'}
+{saving ? 'Saving business...' : 'Open my dashboard'}
 
 {saving ? (
 <LoaderCircle
@@ -667,7 +634,7 @@ className="animate-spin"
 </section>
 
 <p className="onboarding-footer">
-Growbhaya · AI SEO + GEO Complete Platform
+Growbhaya · Your business growth partner
 </p>
 </div>
 </main>
