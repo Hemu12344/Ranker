@@ -10,8 +10,10 @@ const schema=new mongoose.Schema({
  createdBy:{type:id,required:true},
  verifiedAt:{type:Date,required:true},
  webhookId:{type:String,match:/^[a-f0-9]{32}$/},
- webhookSecret:{type:String,select:false}
+ webhookSecret:{type:String,select:false},
+ webhookVerifiedAt:Date,
+ enabledAt:Date
 },{timestamps:true})
-schema.index({workspaceId:1,businessId:1},{unique:true})
+schema.index({workspaceId:1,businessId:1,mode:1},{unique:true})
 schema.index({webhookId:1},{unique:true,sparse:true})
 export default mongoose.model('StorePaymentConnection',schema)

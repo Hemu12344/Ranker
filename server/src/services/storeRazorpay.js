@@ -1,8 +1,9 @@
 import {createHmac,timingSafeEqual} from 'node:crypto'
 import {openMerchantSecret} from './storePaymentCrypto.js'
-function credentials(connection,scope){
+import {merchantMode} from './storeCommerce.js'
+function credentials(connection,scope,order){
  if(!connection)throw Error('Merchant account unavailable')
- if(connection.mode!=='test'||!connection.keyId.startsWith('rzp_test_'))throw Error('Only test payments enabled')
+ if(!order?.paymentMode||connection.mode!==order.paymentMode||merchantMode(connection.keyId)!==order.paymentMode||((order.paymentMode==='test')!==(order.testOrder===true)))throw Error('Merchant payment mode mismatch')
  return {keyId:connection.keyId,secret:openMerchantSecret(connection.encryptedSecret,scope)}
 }
 async function request(auth,path,body){
@@ -11,14 +12,14 @@ async function request(auth,path,body){
  return r.json()
 }
 export async function createMerchantOrder(connection,scope,order){
- const auth=credentials(connection,scope)
+ const auth=credentials(connection,scope,order)
  if(!Number.isSafeInteger(order.totalMinor)||order.totalMinor<100||order.currency!=='INR'||order.paymentStatus!=='unpaid'||order.status==='cancelled')throw Error('Order is not payable')
  const result=await request(auth,'orders',{amount:order.totalMinor,currency:'INR',receipt:String(order._id)})
  if(!/^order_[A-Za-z0-9]+$/.test(result.id)||result.amount!==order.totalMinor||result.currency!=='INR')throw Error('Unexpected merchant order response')
  return {keyId:auth.keyId,gatewayOrderId:result.id,amount:result.amount,currency:result.currency}
 }
 export async function verifyMerchantPayment(connection,scope,order,{gatewayOrderId,paymentId,signature}){
- const auth=credentials(connection,scope)
+ const auth=credentials(connection,scope,order)
  if(order.merchantKeyId!==auth.keyId)throw Error('Merchant account changed')
  if(!/^order_[A-Za-z0-9]+$/.test(gatewayOrderId)||!/^pay_[A-Za-z0-9]+$/.test(paymentId)||!(/^[a-f0-9]{64}$/i.test(signature))||order.gatewayOrderId!==gatewayOrderId)throw Error('Invalid payment proof')
  const expected=createHmac('sha256',auth.secret).update(gatewayOrderId+'|'+paymentId).digest()
@@ -37,7 +38,7 @@ export function paymentState(payment,order){
  return null
 }
 export async function reconcileMerchantOrder(connection,scope,order){
- const auth=credentials(connection,scope)
+ const auth=credentials(connection,scope,order)
  if(order.merchantKeyId!==auth.keyId||!/^order_[A-Za-z0-9]+$/.test(order.gatewayOrderId||''))throw Error('Merchant order unavailable')
  const data=await request(auth,'orders/'+order.gatewayOrderId+'/payments')
  if(!Array.isArray(data.items))throw Error('Unexpected payment response')

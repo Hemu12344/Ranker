@@ -55,7 +55,7 @@ export function PremiumEditor({p,edit,tier,b,lock}){
     </div>)}
     <button type="button" disabled={config.faq.length>=6} onClick={()=>update({faq:[...config.faq,{question:'',answer:''}]})}>Add FAQ</button>
    </details>:<p>Growth and higher plans add gallery, detailed service descriptions and FAQs. <Link to="/dashboard/subscription">Compare plans</Link></p>}
-   {!advanced&&(config.gallery||config.booking||config.faq.length||config.services.some(s=>s.description))&&<button type="button" onClick={()=>{if(confirm('Remove advanced sections from this draft? Your published site will not change until you publish.'))update({gallery:false,booking:false,faq:[],services:[]})}}>Remove advanced sections from draft</button>}
+   {!advanced&&(config.gallery||config.booking||config.faq.length||config.services.some(s=>s.description)||['manual','online'].includes(config.commerce?.mode))&&<button type="button" onClick={()=>{if(confirm('Remove advanced sections from this draft? Your published site will not change until you publish.'))update({gallery:false,booking:false,faq:[],services:[],commerce:{mode:'enquiry',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}})}}>Remove advanced sections from draft</button>}
   </>}
  </section>
 }
@@ -64,7 +64,7 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,booki
  const c=p.website
  const [preview,setPreview]=useState('home')
  const [mobile,setMobile]=useState(false)
- const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),['contact','Contact']]
+ const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),...(c.commerce&&c.commerce.mode!=='enquiry'?[['policies','Store policies']]:[]),['contact','Contact']]
  const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
  const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
  const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
@@ -93,6 +93,7 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,booki
   {page==='about'&&<section className="pw-section pw-page pw-about"><div><h1>{c.aboutTitle||'About '+p.name}</h1><p>{p.about}</p>{p.location&&<p><MapPin size={16}/>{p.location}</p>}{p.hours&&<p><Clock3 size={16}/>{p.hours}</p>}{go('contact',action,{className:'pw-btn'})}</div>{cover&&<img src={cover.src} alt={cover.alt||p.name}/>}</section>}
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
   {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
+  {page==='policies'&&<section className="pw-section pw-page"><h1>Store policies</h1>{[['delivery','Delivery & fulfilment'],['refund','Returns & refunds'],['terms','Terms & conditions'],['privacy','Privacy policy']].map(([key,label])=>c.commerce?.[key]&&<article key={key}><h2>{label}</h2><p style={{whiteSpace:'pre-wrap'}}>{c.commerce[key]}</p></article>)}{c.commerce?.supportEmail&&<p>Customer support: <a href={slug?'mailto:'+c.commerce.supportEmail:undefined}>{c.commerce.supportEmail}</a></p>}</section>}
   {page==='shop'&&shop}
   {page==='book'&&booking}
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}

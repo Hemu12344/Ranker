@@ -12,6 +12,7 @@ test('order hash is stable across item order, rejects changed amount/name/mode',
  assert.equal(orderRequestHash(order),orderRequestHash({...order,items:[...items].reverse()}))
  assert.notEqual(orderRequestHash(order),orderRequestHash({...order,items:[{...items[0],quantity:3},items[1]]}))
  assert.notEqual(orderRequestHash(order),orderRequestHash({...order,testOrder:true}))
+ assert.notEqual(orderRequestHash(order),orderRequestHash({...order,onlinePayment:true}))
  assert.notEqual(orderRequestHash(order),orderRequestHash({...order,phone:'+919876543211'}))
 })
 test('test orders cannot be fulfilled, paid orders cannot be cancelled, and checkout defaults off',()=>{
@@ -30,7 +31,7 @@ test('merchant credentials are bound to workspace and business',()=>{
  assert.throws(()=>openMerchantSecret(sealed,{...scope,businessId:'other'},env))
  assert.throws(()=>openMerchantSecret(sealed,{...scope,workspaceId:'other'},env))
 })
-const order={_id:'id',totalMinor:1000,currency:'INR',paymentStatus:'unpaid',status:'pending',gatewayOrderId:'order_abc',merchantKeyId:'rzp_test_abc'}
+const order={paymentMode:'test',testOrder:true,_id:'id',totalMinor:1000,currency:'INR',paymentStatus:'unpaid',status:'pending',gatewayOrderId:'order_abc',merchantKeyId:'rzp_test_abc'}
 const payment={id:'pay_abc',order_id:'order_abc',amount:1000,currency:'INR',status:'captured',captured:true,amount_refunded:0}
 test('payment state refuses mismatches, authorizations and invalid refunds',()=>{
  assert.deepEqual(paymentState(payment,order),{paymentId:'pay_abc',status:'paid',refundedMinor:0})
@@ -67,4 +68,32 @@ test('merchant API requests use merchant credentials, captured proof and safe re
   globalThis.fetch=original
   if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous
  }
+})
+
+test('live merchant uses its own live keys and refuses test/live mixing',async()=>{
+ const previous=process.env.STORE_PAYMENT_ENCRYPTION_KEY,original=globalThis.fetch
+ process.env.STORE_PAYMENT_ENCRYPTION_KEY=env.STORE_PAYMENT_ENCRYPTION_KEY
+ const conn={mode:'live',keyId:'rzp_live_xyz',encryptedSecret:sealMerchantSecret('live-merchant-secret',scope)}
+ const liveOrder={...order,paymentMode:'live',testOrder:false,merchantKeyId:conn.keyId}
+ let calls=0
+ try{
+  globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers.Authorization,'Basic '+Buffer.from(conn.keyId+':live-merchant-secret').toString('base64'));return new Response(JSON.stringify(payment))}
+  const signature=createHmac('sha256','live-merchant-secret').update('order_abc|pay_abc').digest('hex')
+  const proof={gatewayOrderId:'order_abc',paymentId:'pay_abc',signature}
+  await assert.rejects(verifyMerchantPayment(conn,scope,order,proof))
+  await assert.rejects(verifyMerchantPayment({...conn,keyId:'rzp_test_xyz'},scope,liveOrder,proof))
+  assert.equal(calls,0)
+  assert.equal((await verifyMerchantPayment(conn,scope,liveOrder,proof)).status,'paid')
+  assert.equal(calls,1)
+ }finally{globalThis.fetch=original;if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous}
+})
+test('live orders require verified captured payment and preserve stock after gateway attempt',()=>{
+ const pending={status:'pending',paymentMode:'live',paymentStatus:'unpaid'}
+ assert.equal(canTransitionOrder(pending,'confirmed'),false)
+ assert.equal(canTransitionOrder(pending,'cancelled'),true)
+ assert.equal(canTransitionOrder({...pending,paymentAttempt:'creating'},'cancelled'),false)
+ assert.equal(canTransitionOrder({...pending,paymentAttempt:'ready',gatewayOrderId:'order_a'},'cancelled'),false)
+ assert.equal(canTransitionOrder({...pending,paymentStatus:'paid'},'confirmed'),true)
+ assert.equal(canTransitionOrder({...pending,paymentStatus:'paid',refundedMinor:10},'confirmed'),false)
+ assert.equal(canTransitionOrder({...pending,paymentStatus:'refunded'},'cancelled'),true)
 })

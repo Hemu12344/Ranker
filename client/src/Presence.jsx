@@ -1,6 +1,7 @@
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
 import StoreManager from './StoreManager'
+import WebsiteCommerceSetup from './WebsiteCommerceSetup'
 import {BookingManager,BookingRequest} from './WebsiteBookings'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
@@ -88,6 +89,7 @@ function Builder({b,path,page,set}){
     <PhoneField label="Public WhatsApp (optional)" defaultCountry={b.country} value={p.whatsapp} onChange={whatsapp=>edit({whatsapp})}/>
     <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
     <SiteExtras {...{p,edit,lock}}/>
+    {page.websiteTier==='advanced'&&<WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/>}
     <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
     <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
    </fieldset>

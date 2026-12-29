@@ -1,17 +1,23 @@
 import {createHash} from 'node:crypto'
-export function orderRequestHash({name,phone,items,testOrder}){
+import {merchantEncryptionReady} from './storeCommerce.js'
+export function orderRequestHash({name,phone,items,testOrder,onlinePayment=false}){
  const canonical=items.map(i=>[i.productId.toLowerCase(),i.quantity]).sort((a,b)=>a[0].localeCompare(b[0]))
- return createHash('sha256').update(JSON.stringify([name,phone,canonical,!!testOrder])).digest('hex')
+ return createHash('sha256').update(JSON.stringify([name,phone,canonical,!!testOrder,...(onlinePayment?['live']:[])])).digest('hex')
 }
 export function publicOrder(order){
- return {reference:order.reference,totalMinor:order.totalMinor,currency:order.currency,status:order.status,paymentStatus:order.paymentStatus,testOrder:order.testOrder===true,paymentAttempt:order.paymentAttempt||null,refundedMinor:order.refundedMinor||0}
+ return {reference:order.reference,totalMinor:order.totalMinor,currency:order.currency,status:order.status,paymentStatus:order.paymentStatus,testOrder:order.testOrder===true,paymentMode:order.paymentMode||null,paymentAttempt:order.paymentAttempt||null,refundedMinor:order.refundedMinor||0}
 }
 export function testCheckoutEnabled(env=process.env){
- return env.STORE_TEST_CHECKOUT==='true'&&/^[a-f0-9]{64}$/i.test(env.STORE_PAYMENT_ENCRYPTION_KEY||'')
+ return env.STORE_TEST_CHECKOUT==='true'&&merchantEncryptionReady(env)
 }
 export function canTransitionOrder(order,target){
  if(order.status===target)return true
  if(order.testOrder)return false
+ if(order.paymentMode==='live'){
+  if(target==='cancelled'&&order.paymentStatus==='refunded')return ['pending','confirmed'].includes(order.status)
+  if(target==='cancelled')return order.status==='pending'&&order.paymentStatus==='unpaid'&&!order.paymentAttempt&&!order.gatewayOrderId
+  if(order.paymentStatus!=='paid'||(order.refundedMinor||0)>0)return false
+ }
  const allowed={pending:['confirmed','cancelled'],confirmed:['fulfilled','cancelled'],fulfilled:[],cancelled:[]}
  return !!allowed[order.status]?.includes(target)&&!(target==='cancelled'&&order.paymentStatus==='paid')
 }

@@ -15,6 +15,7 @@ import StoreProduct from '../models/StoreProduct.js'
 import StoreOrder from '../models/StoreOrder.js'
 import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
+import {storeMode,missingCommerceDetails,merchantEncryptionReady,liveCheckoutEnabled,merchantMode,isPlatformKey,testEvidence,liveConnectionReady,safeMerchantView,onlineMethodAllowed} from '../services/storeCommerce.js'
 import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder} from '../services/storeOrders.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
 import {registerBookingRoutes} from './websiteBookings.js'
@@ -43,6 +44,7 @@ const premium=z.object({
  enabled:z.boolean(), design:z.enum(['Editorial','Modern','Elegant']),
  headline:line(120), tagline:line(240), cta:line(40),
  aboutTitle:line(100), gallery:z.boolean(), booking:z.boolean().optional(),
+ commerce:z.object({mode:z.enum(['enquiry','manual','online']),supportEmail:z.union([z.email().max(254),z.literal('')]),delivery:line(1200),refund:line(1200),terms:line(1800),privacy:line(1800)}).strict().optional(),
  services:z.array(z.object({name:line(150),description:line(400)}).strict()).max(20),
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
@@ -82,7 +84,7 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:!!req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
+router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:storeMode(req.listing.live.website)!=='enquiry'&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
  const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
@@ -129,6 +131,11 @@ router.put('/manage/:id',async(req,res)=>{
   const premiumMessage=premiumError(p.website,websiteTier(req.workspace))
   if(premiumMessage)return res.status(402).json({message:premiumMessage})
   if(action==='publish'&&(!p.about||!p.catalogue.length))return res.status(400).json({message:'Add a description and at least one product or service.'})
+  if(action==='publish'&&storeMode(p.website)==='online'){
+   if(missingCommerceDetails(p.website).length)return res.status(400).json({message:'Complete your support email, delivery, refund, terms and privacy information before publishing online payments.'})
+   const connection=await StorePaymentConnection.findOne({...req.pageScope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
+   if(!liveConnectionReady(connection))return res.status(409).json({message:'Your owner must activate an eligible merchant account first. Publish enquiries or manual orders while preparing Razorpay.'})
+  }
  }
  if(action==='publish'&&p.reviews?.some(x=>!x.author||!x.quote))return res.status(400).json({message:'Complete or remove each testimonial.'})
  const alias=action==='publish'?parsed.data.handle:undefined
@@ -180,21 +187,22 @@ router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
 router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
  const workspace=req.listingWorkspace
- if(!live.website?.enabled||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
+ if(storeMode(live.website)==='enquiry'||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
  const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
- res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout})
+ const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
+ res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection})})
 })
 router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
- if(!live.website?.enabled||websiteTier(req.listingWorkspace)!=='advanced'||!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(404)
+ if(storeMode(live.website)==='enquiry'||websiteTier(req.listingWorkspace)!=='advanced'||!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(404)
  const product=await StoreProduct.findOne({workspaceId,businessId,_id:req.params.productId,active:true}).select('photo').lean()
  if(!product?.photo||!photo.safeParse(product.photo).success)return res.sendStatus(404)
  res.set('Cross-Origin-Resource-Policy','cross-origin')
  res.type('image/jpeg').send(Buffer.from(product.photo.slice(23),'base64'))
 })
 const checkoutInput=z.object({
- name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),
+ name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),onlinePayment:z.boolean().optional(),
  items:z.array(z.object({productId:z.string().refine(x=>mongoose.isObjectIdOrHexString(x)),quantity:z.number().int().min(1).max(100)}).strict()).min(1).max(20)
 }).strict()
 async function publicStore(req,res,next){
@@ -208,9 +216,10 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  const parsed=checkoutInput.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Invalid order details.'})
  const scope=req.storeScope
- const {name,phone:customerPhone,items,reference,visit:visitor,testOrder=false}=parsed.data
+ const {name,phone:customerPhone,items,reference,visit:visitor,testOrder=false,onlinePayment=false}=parsed.data
+ if(testOrder&&onlinePayment)return res.status(400).json({message:'Choose a single payment mode.'})
  if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
- const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder})
+ const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder,onlinePayment})
  const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
  function reply(order,status=200){
   if(order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
@@ -218,6 +227,13 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  }
  const prior=await existing()
  if(prior)return reply(prior)
+ const mode=storeMode(req.listing.live.website)
+ if(mode==='enquiry')return res.status(404).json({message:'Online ordering is not enabled for this website.'})
+ if(!testOrder&&((mode==='online')!==onlinePayment))return res.status(400).json({message:'The store payment method changed. Reload before placing an order.'})
+ if(onlinePayment){
+  const connection=await StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
+  if(!onlineMethodAllowed({website:req.listing.live.website,connection}))return res.status(503).json({message:'Online payments are temporarily unavailable. Contact the business.'})
+ }
  if(testOrder&&(!testCheckoutEnabled()||!await StorePaymentConnection.exists({...scope,mode:'test'})))return res.status(503).json({message:'Test payments are not enabled for this business.'})
  const session=await mongoose.startSession()
  let order
@@ -233,15 +249,15 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
     snapshots.push({productId:product._id,name:product.name,sku:product.sku,quantity,unitPriceMinor:product.priceMinor})
    }
    const totalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
-   if(testOrder&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,totalMinor,customerName:name,customerPhone,...(testOrder?{paymentMode:'test'}:{})}],{session})
+   if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
+   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,totalMinor,customerName:name,customerPhone,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
   return reply(order,201)
  }catch(e){
   if(e.message==='STORE_STOCK')return res.status(409).json({code:'STORE_STOCK',message:'A product is unavailable or has insufficient stock.'})
-  if(e.message==='STORE_MIN')return res.status(400).json({message:'Test checkout requires at least ₹1.'})
+  if(e.message==='STORE_MIN')return res.status(400).json({message:'Online checkout requires at least ₹1.'})
   if(e.code===11000){const duplicate=await existing();if(duplicate)return reply(duplicate)}
   throw e
  }finally{await session.endSession()}
@@ -291,28 +307,58 @@ router.get('/manage/:id/store-insights',storeAllowed,async(req,res)=>{
  const scope={workspaceId:new mongoose.Types.ObjectId(req.pageScope.workspaceId),businessId:new mongoose.Types.ObjectId(req.pageScope.businessId)}
  const [inventory,orders]=await Promise.all([
   StoreProduct.aggregate([{$match:scope},{$group:{_id:null,products:{$sum:1},active:{$sum:{$cond:['$active',1,0]}},stock:{$sum:'$stock'},lowStock:{$sum:{$cond:[{$and:['$active',{$lte:['$stock',5]}]},1,0]}}}}]),
-  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
+  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},{$subtract:['$totalMinor',{$ifNull:['$refundedMinor',0]}]},0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
  ])
  res.json({data:{days,since,currency:'INR',inventory:inventory[0]||{products:0,active:0,stock:0,lowStock:0},orders:orders[0]||{orders:0,pending:0,fulfilled:0,cancelled:0,paidMinor:0,unpaidMinor:0}}})
 })
 router.get('/manage/:id/payment-connection',roles('owner'),storeAllowed,async(req,res)=>{
- const connection=await StorePaymentConnection.findOne(req.pageScope).select('provider mode verifiedAt webhookId').lean()
- res.json({data:connection?{...connection,checkoutEnabled:testCheckoutEnabled()}:null})
+ const connections=await StorePaymentConnection.find(req.pageScope).select('mode verifiedAt webhookId webhookVerifiedAt enabledAt').lean()
+ const test=connections.find(c=>c.mode==='test'),live=connections.find(c=>c.mode==='live')
+ res.json({data:{test:safeMerchantView(test),live:safeMerchantView(live),encryptionReady:merchantEncryptionReady(),testCheckoutEnabled:testCheckoutEnabled(),liveCheckoutEnabled:liveCheckoutEnabled(),testVerified:testEvidence(test)}})
 })
 router.post('/manage/:id/payment-connection',roles('owner'),storeAllowed,rateLimit({windowMs:60000,limit:5}),async(req,res)=>{
- const parsed=z.object({keyId:z.string().regex(/^rzp_test_[A-Za-z0-9]+$/).max(100),keySecret:z.string().min(8).max(200)}).strict().safeParse(req.body)
- if(!parsed.success)return res.status(400).json({message:'Valid Razorpay test credentials required. Live connection is not enabled.'})
- const {keyId,keySecret}=parsed.data
- const previous=await StorePaymentConnection.findOne(req.pageScope).select('keyId').lean()
- if(previous&&previous.keyId!==keyId)return res.status(409).json({message:'Replacing a merchant account is not supported yet. Existing payments must remain linked to their original account.'})
+ const parsed=z.object({keyId:z.string().regex(/^rzp_(test|live)_[A-Za-z0-9]+$/).max(100),keySecret:z.string().min(8).max(200),ownerConfirmed:z.literal(true)}).strict().safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Provide valid merchant keys and confirm that the account belongs to this business.'})
+ const {keyId,keySecret}=parsed.data,mode=merchantMode(keyId)
+ if(isPlatformKey(keyId))return res.status(400).json({message:'Growbhaya subscription credentials cannot be used for merchant checkout.'})
+ if(mode==='live'){
+  if(!liveCheckoutEnabled())return res.status(503).json({message:'Live merchant setup is not enabled by the operator.'})
+  const test=await StorePaymentConnection.findOne({...req.pageScope,mode:'test'}).select('mode verifiedAt webhookVerifiedAt').lean()
+  if(!testEvidence(test))return res.status(409).json({message:'Complete a test checkout and signed test webhook before connecting live keys.'})
+  if(!await Presence.exists({...req.pageScope,live:{$ne:null}}))return res.status(409).json({message:'Publish your website first, then complete merchant onboarding with Razorpay.'})
+ }
+ const previous=await StorePaymentConnection.findOne({...req.pageScope,mode}).select('keyId').lean()
+ if(previous&&previous.keyId!==keyId)return res.status(409).json({message:'Replacing a merchant key or account requires support. Existing orders must remain linked to their original account.'})
  let encryptedSecret
  try{encryptedSecret=sealMerchantSecret(keySecret,req.pageScope)}catch{return res.status(503).json({message:'Merchant encryption is not configured.'})}
  try{
   const response=await fetch('https://api.razorpay.com/v1/orders?count=1',{headers:{Authorization:'Basic '+Buffer.from(keyId+':'+keySecret).toString('base64')},signal:AbortSignal.timeout(10000),redirect:'error'})
   if(!response.ok)return res.status(422).json({message:'Merchant credentials could not be verified.'})
  }catch{return res.status(502).json({message:'Merchant verification unavailable.'})}
- const connection=await StorePaymentConnection.findOneAndUpdate({...req.pageScope,keyId},{$set:{keyId,encryptedSecret,mode:'test',provider:'razorpay',verifiedAt:new Date()},$setOnInsert:{createdBy:req.user._id||req.user.id}},{upsert:true,returnDocument:'after',runValidators:true})
- res.json({data:{provider:connection.provider,mode:connection.mode,verifiedAt:connection.verifiedAt,webhookId:connection.webhookId,checkoutEnabled:testCheckoutEnabled()}})
+ try{
+  const connection=await StorePaymentConnection.findOneAndUpdate({...req.pageScope,mode,keyId},{$set:{keyId,encryptedSecret,mode,provider:'razorpay',verifiedAt:new Date()},$setOnInsert:{createdBy:req.user._id||req.user.id}},{upsert:true,returnDocument:'after',runValidators:true})
+  res.json({data:safeMerchantView(connection)})
+ }catch(e){if(e.code===11000)return res.status(409).json({message:'A merchant connection already exists for this mode. Reload before editing.'});throw e}
+})
+router.post('/manage/:id/payment-activation',roles('owner'),rateLimit({windowMs:60000,limit:6}),async(req,res)=>{
+ const parsed=z.object({enabled:z.boolean(),ownerConfirmed:z.boolean().optional()}).strict().safeParse(req.body)
+ if(!parsed.success)return res.sendStatus(400)
+ // Disabling is available even after a subscription downgrade.
+ if(!parsed.data.enabled){
+  await StorePaymentConnection.updateOne({...req.pageScope,mode:'live'},{$unset:{enabledAt:1}})
+  return res.json({data:{enabled:false}})
+ }
+ if(websiteTier(req.workspace)!=='advanced'||!liveCheckoutEnabled()||parsed.data.ownerConfirmed!==true)
+  return res.status(403).json({message:'Live activation requires an eligible plan, operator enablement and owner confirmation.'})
+ const [test,live,page]=await Promise.all([
+  StorePaymentConnection.findOne({...req.pageScope,mode:'test'}).select('mode verifiedAt webhookVerifiedAt').lean(),
+  StorePaymentConnection.findOne({...req.pageScope,mode:'live'}).select('mode keyId verifiedAt webhookId').lean(),
+  Presence.findOne(req.pageScope).select('live').lean()
+ ])
+ if(!testEvidence(test)||!live?.verifiedAt||!live.webhookId||merchantMode(live.keyId)!=='live'||!page?.live)
+  return res.status(409).json({message:'Publish your site, complete the merchant test checkout and webhook, and connect verified live keys plus their webhook.'})
+ const updated=await StorePaymentConnection.findOneAndUpdate({...req.pageScope,mode:'live',keyId:live.keyId,webhookId:live.webhookId},{$set:{enabledAt:new Date()}},{returnDocument:'after'}).lean()
+ if(!updated)return res.status(409).json({message:'Payment setup changed. Refresh before enabling.'})
+ res.json({data:{enabled:true}})
 })
 export default router
-
