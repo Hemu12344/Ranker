@@ -23,7 +23,7 @@ export default function StorePricingSettings({path}){
   }catch(e){setStatus(e.response?.data?.message||'Unable to save pricing.')}
   finally{setBusy(false)}
  }
- return <details className="store-pricing-settings"><summary>Offers & delivery charges</summary>
+ return <section className="store-pricing-settings"><h3>Offers & delivery charges</h3>
   <p>Set your offers and local delivery fees. The checkout verifies the final amount on the server.</p>
   {!form?<button type="button" onClick={()=>setReload(n=>n+1)}>Reload pricing</button>:<form onSubmit={save}><fieldset disabled={busy}>
    <h3>Local delivery</h3>
@@ -53,5 +53,5 @@ export default function StorePricingSettings({path}){
    <div className="store-actions"><button type="submit" className="store-primary">{busy?'Saving…':'Save offers & delivery'}</button><button type="button" onClick={()=>{setForm(null);setReload(n=>n+1)}}>Reload saved settings</button></div>
   </fieldset></form>}
   <p role="status">{status}</p>
- </details>
+ </section>
 }
