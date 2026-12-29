@@ -44,6 +44,14 @@ def mock(route):
         route.fulfill(json={"data": {"subtotalMinor": 12900, "discountMinor": 1290,
                                     "shippingMinor": 0, "totalMinor": 11610,
                                     "couponCode": "SAVE10"}})
+    elif path.endswith("/orders/track"):
+        route.fulfill(json={"data": {"reference": "a" * 32, "status": "fulfilled",
+                                     "totalMinor": 12900, "paymentStatus": "unpaid",
+                                     "items": [{"name": "Flour", "variantLabel": "2 kg",
+                                                "quantity": 1, "unitPriceMinor": 12900}],
+                                     "canRequestReturn": True, "canLeaveFeedback": False}})
+    elif path.endswith("/orders/return"):
+        route.fulfill(status=201, json={"data": {"status": "requested"}})
     elif path.endswith("/visit"):
         route.fulfill(status=204)
     else:
@@ -99,7 +107,13 @@ with sync_playwright() as p:
         else:
             page.get_by_role("link", name="Track order", exact=True).first.click()
         expect(page.get_by_role("heading", name="Track your order")).to_be_visible()
+        page.get_by_role("textbox", name="Order reference").fill("a" * 32)
+        page.get_by_label("Original mobile number").fill("9000000001")
+        page.get_by_role("button", name="Find my order").click()
+        page.get_by_role("textbox", name="Reason", exact=True).fill("Fixture return")
+        page.get_by_role("button", name="Request return").click()
+        expect(page.get_by_text("Return status: requested", exact=True)).to_be_visible()
         no_overflow(page)
-        print(f"PASS {width}px: shop, category, persistent cart, variant selection, coupon quote, tracking, no horizontal overflow")
+        print(f"PASS {width}px: shop, category, persistent cart, variant selection, coupon quote, tracking, return request, no horizontal overflow")
         page.close()
     browser.close()
