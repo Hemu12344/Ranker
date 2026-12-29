@@ -7,15 +7,16 @@ const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).
 export default function StoreManager({path}){
  const [insights,setInsights]=useState(null),[days,setDays]=useState(30)
  const [products,setProducts]=useState([]),[orders,setOrders]=useState([]),[form,setForm]=useState(empty),[editing,setEditing]=useState(null),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[revision,refresh]=useState(0),[loading,setLoading]=useState(true)
- useEffect(()=>{const c=new AbortController();setLoading(true);Promise.all([api.get(path+'/products',{signal:c.signal}),api.get(path+'/orders',{signal:c.signal})]).then(([p,o])=>{if(!c.signal.aborted){setProducts(p.data.data);setOrders(o.data.data)}}).catch(e=>{if(!c.signal.aborted)setNote(e.response?.data?.message||'Could not load store.')}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return()=>c.abort()},[path,revision])
- useEffect(()=>{const c=new AbortController();setInsights(null);api.get(path+'/store-insights',{params:{days},signal:c.signal}).then(r=>{if(!c.signal.aborted)setInsights(r.data.data)}).catch(()=>{});return()=>c.abort()},[path,days,revision])
+ useEffect(()=>{const c=new AbortController();Promise.all([api.get(path+'/products',{signal:c.signal}),api.get(path+'/orders',{signal:c.signal})]).then(([p,o])=>{if(!c.signal.aborted){setProducts(p.data.data);setOrders(o.data.data)}}).catch(e=>{if(!c.signal.aborted)setNote(e.response?.data?.message||'Could not load store.')}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return()=>c.abort()},[path,revision])
+ useEffect(()=>{const c=new AbortController();api.get(path+'/store-insights',{params:{days},signal:c.signal}).then(r=>{if(!c.signal.aborted)setInsights(r.data.data)}).catch(()=>{});return()=>c.abort()},[path,days,revision])
  async function transition(o,status){
   if(busy||!confirm('Change order status to '+status+'?'))return
   setBusy(true);setNote('')
-  try{await api.patch(path+'/orders/'+o._id+'/status',{status});setNote('Order updated.');refresh(n=>n+1)}
+  try{await api.patch(path+'/orders/'+o._id+'/status',{status});setNote('Order updated.');reload()}
   catch(e){setNote(e.response?.data?.message||'Order update failed.')}
   finally{setBusy(false)}
  }
+ function reload(){setLoading(true);setInsights(null);refresh(n=>n+1)}
  function field(k,v){setForm(f=>({...f,[k]:v}))}
  async function save(e){
   e.preventDefault();if(busy)return
@@ -26,11 +27,11 @@ export default function StoreManager({path}){
    const data={name:form.name,description:form.description,priceMinor,stock,active:form.active}
    if(editing)await api.patch(path+'/products/'+editing,data)
    else await api.post(path+'/products',{...data,sku:form.sku})
-   setForm(empty);setEditing(null);setNote('Product saved.');refresh(n=>n+1)
+   setForm(empty);setEditing(null);setNote('Product saved.');reload()
   }catch(e){setNote(e.response?.data?.message||'Product could not be saved.')}
   finally{setBusy(false)}
  }
- return <section className="gh-panel storefront"><h2>Store management</h2><StorePaymentSettings path={path}/><label>Order reporting period<select value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,30,90].map(d=><option key={d} value={d}>Last {d} days</option>)}</select></label>{insights?<div className="store-grid">{[['Paid order value',money(insights.orders.paidMinor)],['Unpaid order value',money(insights.orders.unpaidMinor)],['Orders',insights.orders.orders],['Fulfilled',insights.orders.fulfilled],['Active products',insights.inventory.active],['Low stock products',insights.inventory.lowStock]].map(([label,value])=><article key={label}><small>{label}</small><strong>{value}</strong></article>)}</div>:<p>Store insights loading or unavailable.</p>}<p>Active products are visible on your published premium website. Stock changes affect new orders immediately.</p><button disabled={busy||loading} onClick={()=>refresh(n=>n+1)}>Refresh store</button><p role="status">{loading?'Loading store…':note}</p>
+ return <section className="gh-panel storefront"><h2>Store management</h2><StorePaymentSettings path={path}/><label>Order reporting period<select value={days} onChange={e=>{setInsights(null);setDays(Number(e.target.value))}}>{[7,30,90].map(d=><option key={d} value={d}>Last {d} days</option>)}</select></label>{insights?<div className="store-grid">{[['Paid order value',money(insights.orders.paidMinor)],['Unpaid order value',money(insights.orders.unpaidMinor)],['Orders',insights.orders.orders],['Fulfilled',insights.orders.fulfilled],['Active products',insights.inventory.active],['Low stock products',insights.inventory.lowStock]].map(([label,value])=><article key={label}><small>{label}</small><strong>{value}</strong></article>)}</div>:<p>Store insights loading or unavailable.</p>}<p>Active products are visible on your published premium website. Stock changes affect new orders immediately.</p><button disabled={busy||loading} onClick={()=>reload()}>Refresh store</button><p role="status">{loading?'Loading store…':note}</p>
  <form onSubmit={save}><fieldset disabled={busy||loading}><h3>{editing?'Edit product':'Add product'}</h3>
  <label>SKU<input required maxLength={80} disabled={!!editing} value={form.sku} onChange={e=>field('sku',e.target.value)}/></label>
  <label>Product name<input required maxLength={150} value={form.name} onChange={e=>field('name',e.target.value)}/></label>
