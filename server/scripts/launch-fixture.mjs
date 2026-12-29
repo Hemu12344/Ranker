@@ -89,7 +89,7 @@ try {
   assert.equal(tracking.items[0].variantLabel,'1 kg')
   await request(a.public+'/orders/feedback',200,{method:'POST',body:{...lookup,rating:5,comment:'fixture'}})
   await request(a.public+'/orders/feedback',409,{method:'POST',body:{...lookup,rating:5,comment:'duplicate'}})
-  const settings={revision:0,delivery:{enabled:true,feeMinor:3500,freeAboveMinor:50000,pins:['281001']},coupons:[{code:'SAVE10',type:'percent',value:10,minimumMinor:10000,maxUses:1,endsAt:'',active:true}]}
+  const settings={revision:0,returns:{enabled:true,days:7},delivery:{enabled:true,feeMinor:3500,freeAboveMinor:50000,pins:['281001']},coupons:[{code:'SAVE10',type:'percent',value:10,minimumMinor:10000,maxUses:1,endsAt:'',active:true}]}
   await request(a.manage+'/pricing',200,{method:'PUT',token:a.owner,body:settings})
   const pricingInput={items:[{productId:larger._id,quantity:1}],couponCode:'SAVE10',fulfillmentMethod:'delivery',deliveryPin:'281001'}
   const quote=(await request(a.public+'/quote',200,{method:'POST',body:pricingInput})).data
@@ -105,6 +105,25 @@ try {
   assert.equal(discounted.couponCode,'SAVE10')
   assert.equal((await StoreProduct.findById(larger._id)).stock,6)
   await request(a.public+'/quote',400,{method:'POST',body:pricingInput})
+  const returnLookup={reference:discounted.reference,phone}
+  const returnBody={...returnLookup,reason:'Synthetic return request'}
+  const returnOrder=await StoreOrder.findOne({reference:discounted.reference})
+  const returnPath=a.manage+'/orders/'+returnOrder._id
+  await request(a.public+'/orders/return',409,{method:'POST',body:returnBody})
+  await request(returnPath+'/status',200,{method:'PATCH',token:a.owner,body:{status:'confirmed'}})
+  await request(returnPath+'/status',200,{method:'PATCH',token:a.owner,body:{status:'fulfilled'}})
+  assert.equal((await request(a.public+'/orders/track',200,{method:'POST',body:returnLookup})).data.canRequestReturn,true)
+  await request(a.public+'/orders/return',201,{method:'POST',body:returnBody})
+  await request(a.public+'/orders/return',409,{method:'POST',body:returnBody})
+  await request(returnPath+'/return',409,{method:'PATCH',token:a.owner,body:{action:'receive',restock:true}})
+  await request(returnPath+'/return',200,{method:'PATCH',token:a.owner,body:{action:'approve'}})
+  await request(returnPath+'/return',200,{method:'PATCH',token:a.owner,body:{action:'receive',restock:true}})
+  await request(returnPath+'/return',200,{method:'PATCH',token:a.owner,body:{action:'receive',restock:true}})
+  assert.equal((await StoreProduct.findById(larger._id)).stock,7)
+  await request(returnPath+'/return',409,{method:'PATCH',token:a.owner,body:{action:'close'}})
+  await request(returnPath+'/return',200,{method:'PATCH',token:a.owner,body:{action:'close',manualResolved:true}})
+  assert.equal((await request(a.public+'/orders/track',200,{method:'POST',body:returnLookup})).data.returnRequest.status,'closed')
+  console.log('PASS: return window, buyer verification, approval, idempotent restock and manual resolution')
   const bulk={products:[{...product,sku:'BULK-1',active:false},{...product,sku:'BULK-2',active:false}]}
   await request(a.manage+'/products/bulk',201,{method:'POST',token:a.owner,body:bulk})
   await request(a.manage+'/products/bulk',409,{method:'POST',token:a.owner,body:{products:[{...product,sku:'BULK-ROLLBACK'},{...product,sku:'BULK-1'}]}})

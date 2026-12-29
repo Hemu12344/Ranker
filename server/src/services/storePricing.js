@@ -11,6 +11,7 @@ const schema=new mongoose.Schema({
  businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
  revision:{type:Number,default:1},
  delivery:{enabled:Boolean,feeMinor:Number,freeAboveMinor:Number,pins:[String]},
+ returns:{enabled:Boolean,days:Number},
  coupons:[couponSchema]
 },{timestamps:true})
 schema.index({workspaceId:1,businessId:1},{unique:true})
@@ -25,12 +26,13 @@ const couponInput=z.object({
 export const pricingInput=z.object({
  revision:z.number().int().nonnegative(),
  delivery:z.object({enabled:z.boolean(),feeMinor:minor,freeAboveMinor:minor,pins:z.array(pinCode).max(100)}).strict(),
+ returns:z.object({enabled:z.boolean(),days:z.number().int().min(1).max(30)}).strict().optional(),
  coupons:z.array(couponInput).max(30)
 }).strict().refine(v=>new Set(v.coupons.map(c=>c.code)).size===v.coupons.length,{message:'Coupon codes must be unique'})
-export const defaultPricing=()=>({revision:0,delivery:{enabled:false,feeMinor:0,freeAboveMinor:0,pins:[]},coupons:[]})
+export const defaultPricing=()=>({revision:0,delivery:{enabled:false,feeMinor:0,freeAboveMinor:0,pins:[]},returns:{enabled:false,days:7},coupons:[]})
 export function pricingView(record){
  if(!record)return defaultPricing()
- return {revision:record.revision,delivery:{...defaultPricing().delivery,...record.delivery},coupons:record.coupons||[]}
+ return {revision:record.revision,delivery:{...defaultPricing().delivery,...record.delivery},returns:{...defaultPricing().returns,...record.returns},coupons:record.coupons||[]}
 }
 export function calculateStorePrice({subtotalMinor,pricing,coupon='',method='arrange',pin='',today=new Date().toISOString().slice(0,10)}){
  const delivery=pricing?.delivery
@@ -64,16 +66,17 @@ export function registerPricingRoutes(router,{storeAllowed}){
  router.put('/manage/:id/pricing',storeAllowed,async(req,res)=>{
   const parsed=pricingInput.safeParse(req.body)
   if(!parsed.success)return res.status(400).json({message:'Check coupon values, dates, delivery settings and duplicate codes.'})
-  const {revision,delivery,coupons}=parsed.data
+  const {revision,delivery,coupons,returns}=parsed.data
   const current=await StorePricing.findOne(req.pageScope).lean()
   if((current?.revision||0)!==revision)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
+  const returnPolicy=returns||current?.returns||defaultPricing().returns
   const used=new Map(current?.coupons?.map(c=>[c.code,c.used])||[])
   // Retain used codes as inactive records so deleting and recreating cannot reset limits.
   const next=coupons.map(c=>({...c,used:used.get(c.code)||0}))
   for(const c of current?.coupons||[])if(c.used>0&&!next.some(n=>n.code===c.code))next.push({...c,active:false})
   if(next.length>30)return res.status(400).json({message:'At most 30 current and historical coupon codes can be stored.'})
   try{
-   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{delivery,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,delivery,coupons:next,revision:1})
+   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{delivery,returns:returnPolicy,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,delivery,returns:returnPolicy,coupons:next,revision:1})
    if(!record)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
    res.json({data:pricingView(record.toObject())})
   }catch(e){if(e.code===11000)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'});throw e}

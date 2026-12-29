@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
 const newCoupon=()=>({id:crypto.randomUUID(),code:'',type:'percent',value:'10',minimumMinor:'0',maxUses:'0',endsAt:'',active:true,used:0})
-const toForm=data=>({...data,delivery:{...data.delivery,feeMinor:String(data.delivery.feeMinor/100),freeAboveMinor:String(data.delivery.freeAboveMinor/100),pins:data.delivery.pins.join(', ')},coupons:data.coupons.map(c=>({...c,id:crypto.randomUUID(),value:String(c.type==='fixed'?c.value/100:c.value),minimumMinor:String(c.minimumMinor/100),maxUses:String(c.maxUses)}))})
+const toForm=data=>({...data,returns:{enabled:false,days:7,...data.returns},delivery:{...data.delivery,feeMinor:String(data.delivery.feeMinor/100),freeAboveMinor:String(data.delivery.freeAboveMinor/100),pins:data.delivery.pins.join(', ')},coupons:data.coupons.map(c=>({...c,id:crypto.randomUUID(),value:String(c.type==='fixed'?c.value/100:c.value),minimumMinor:String(c.minimumMinor/100),maxUses:String(c.maxUses)}))})
 export default function StorePricingSettings({path}){
  const [form,setForm]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0)
  useEffect(()=>{
@@ -11,13 +11,14 @@ export default function StorePricingSettings({path}){
   return()=>c.abort()
  },[path,reload])
  function delivery(key,value){setForm(f=>({...f,delivery:{...f.delivery,[key]:value}}))}
+ function returnPolicy(key,value){setForm(f=>({...f,returns:{...f.returns,[key]:value}}))}
  function coupon(id,key,value){setForm(f=>({...f,coupons:f.coupons.map(c=>c.id===id?{...c,[key]:value}:c)}))}
  async function save(e){
   e.preventDefault();if(busy)return
   setBusy(true);setStatus('')
   const minor=value=>Math.round(Number(value)*100)
   try{
-   const {data}=await api.put(path+'/pricing',{revision:form.revision,delivery:{enabled:!!form.delivery.enabled,feeMinor:minor(form.delivery.feeMinor),freeAboveMinor:minor(form.delivery.freeAboveMinor),pins:form.delivery.pins.split(/[\s,]+/).filter(Boolean)},coupons:form.coupons.map(({code,type,value,minimumMinor,maxUses,endsAt,active})=>({code,type,value:type==='fixed'?minor(value):Number(value),minimumMinor:minor(minimumMinor),maxUses:Number(maxUses),endsAt,active}))})
+   const {data}=await api.put(path+'/pricing',{revision:form.revision,delivery:{enabled:!!form.delivery.enabled,feeMinor:minor(form.delivery.feeMinor),freeAboveMinor:minor(form.delivery.freeAboveMinor),pins:form.delivery.pins.split(/[\s,]+/).filter(Boolean)},returns:{enabled:!!form.returns.enabled,days:Number(form.returns.days)},coupons:form.coupons.map(({code,type,value,minimumMinor,maxUses,endsAt,active})=>({code,type,value:type==='fixed'?minor(value):Number(value),minimumMinor:minor(minimumMinor),maxUses:Number(maxUses),endsAt,active}))})
    setForm(toForm(data.data));setStatus('Pricing saved. New checkouts use these settings.')
   }catch(e){setStatus(e.response?.data?.message||'Unable to save pricing.')}
   finally{setBusy(false)}
@@ -32,6 +33,9 @@ export default function StorePricingSettings({path}){
     <label>Free delivery from (₹, 0 to disable)<input type="number" min="0" max="1000000" step=".01" required value={form.delivery.freeAboveMinor} onChange={e=>delivery('freeAboveMinor',e.target.value)}/></label>
     <label>Serviceable PIN codes (comma-separated; blank means any valid PIN)<textarea value={form.delivery.pins} onChange={e=>delivery('pins',e.target.value)} placeholder="281001, 281004"/></label>
    </>}
+   <h3>Returns</h3><label><input type="checkbox" checked={!!form.returns.enabled} onChange={e=>returnPolicy('enabled',e.target.checked)}/> Accept full-order return requests</label>
+   {form.returns.enabled&&<label>Days after delivery<input required type="number" min="1" max="30" value={form.returns.days} onChange={e=>returnPolicy('days',e.target.value)}/></label>}
+   <p>The return window applies to new orders. You approve requests and decide whether received items can be restocked.</p>
    <h3>Discount coupons</h3>
    <p>Limit uses or set an expiry date. Each successful order uses one redemption; test orders do not use redemptions.</p>
    {form.coupons.map(c=><div className="store-order-card" key={c.id}>
