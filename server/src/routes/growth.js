@@ -23,7 +23,7 @@ import WebsiteBooking from '../models/WebsiteBooking.js'
 import StoreOrder from '../models/StoreOrder.js'
 import StoreProduct from '../models/StoreProduct.js'
 import { advisorGoals, buildGrowthBrief, localDay } from '../services/growthBrief.js'
-import { advisorProvider, generateGrowthAdvice, generateContentDraft, generateWebsiteDraft } from '../services/growthAdvisor.js'
+import { advisorProvider, generateGrowthAdvice, generateContentDraft, generateWebsiteDraft, websiteDraftProviders } from '../services/growthAdvisor.js'
 
 const router = Router()
 router.use(requireAuth, requireWorkspaceRole('owner', 'admin', 'agency_manager'))
@@ -315,17 +315,23 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   if(!paidActive(req.workspace))return res.status(403).json({message:'A paid plan is required for AI website drafts.'})
   const parsed=z.object({language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant']),requirements:z.string().trim().max(500)}).strict().safeParse(req.body)
   if(!parsed.success)return res.status(400).json({message:'Invalid website preferences.'})
-  const config=advisorProvider()
+  const configs=websiteDraftProviders()
+  const config=configs[0]
   if(!config)return res.status(503).json({message:'AI provider unavailable.'})
   const reservation=await reserveAI(req,'website-draft',config)
   if(!reservation)return res.status(429).json({message:'Shared daily AI limit reached.'})
   try{
-    const draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config,advanced:['growth','agency','enterprise'].includes(req.workspace.plan)})
-    await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed'}})
-    res.json({data:{...draft,provider:config.provider,model:config.model}})
+    let draft,used
+    // Try the other configured provider once if the first cannot produce valid copy.
+    for(const candidate of configs){
+     try{draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config:candidate,advanced:['growth','agency','enterprise'].includes(req.workspace.plan)});used=candidate;break}catch{/* No raw provider output or credentials in logs. */}
+    }
+    if(!draft)throw Error('Website draft unavailable')
+    await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed',provider:used.provider,model:used.model}})
+    res.json({data:{...draft,provider:used.provider,model:used.model}})
   }catch{
     await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'failed'}})
-    res.status(502).json({message:'AI could not generate a valid website draft.'})
+    res.status(502).json({message:'AI could not generate a valid website draft. Your existing draft is safe. Use a starter design or retry later.'})
   }
 })
 export default router

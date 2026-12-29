@@ -24,9 +24,9 @@ export function PremiumEditor({p,edit,tier,b,lock}){
   setBusy(true);lock(true);setNote('')
   try{
    const {data}=await api.post('/growth/'+b._id+'/website-draft',{language,style:config.design,requirements},{timeout:35000})
-   const {headline,tagline,cta,aboutTitle,provider,design,theme,about,services,faq}=data.data
+   const {headline,tagline,cta,aboutTitle,provider,design,theme,about,services,faq,warnings}=data.data
    edit({website:{...config,headline,tagline,cta,aboutTitle,...(['Editorial','Modern','Elegant'].includes(design)?{design}:{}),...(advanced&&Array.isArray(services)?{services:services.filter(s=>p.catalogue.includes(s.name))}:{}),...(advanced&&Array.isArray(faq)?{faq}:{})},...(['Ocean','Plum','Forest'].includes(theme)?{theme}:{}),...(advanced&&typeof about==='string'?{about}:{})})
-   setNote('AI draft from '+provider+'. Review all details before saving or publishing.')
+   setNote('AI draft from '+provider+'. Review all details before saving or publishing.'+(warnings?.length?' '+warnings.join(' '):''))
   }catch(e){setNote(e.response?.data?.message||'AI generation failed. Your draft is unchanged.')}
   finally{setBusy(false);lock(false)}
  }
@@ -36,7 +36,7 @@ export function PremiumEditor({p,edit,tier,b,lock}){
   <label className="pw-toggle"><input type="checkbox" checked={config.enabled} disabled={!allowed&&!config.enabled} onChange={e=>update({enabled:e.target.checked})}/> Enable premium multi-page site</label>
   {!allowed&&<Link to="/dashboard/subscription">Explore paid plans →</Link>}
   {config.enabled&&allowed&&<>
-   <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid">{industryPresets.map(preset=><button type="button" key={preset.name} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,headline:config.headline||p.name,tagline:config.tagline||p.about||preset.intro,cta:preset.cta}})}><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
+   <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid">{industryPresets.map(preset=><button type="button" key={preset.name} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,headline:(config.headline||p.name||'').slice(0,120),tagline:(config.tagline||p.about||preset.intro).slice(0,240),cta:preset.cta}})}><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
    <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
