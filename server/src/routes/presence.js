@@ -202,5 +202,35 @@ router.post('/public/:slug/orders',limit,visible,async(req,res)=>{
   throw e
  }finally{await session.endSession()}
 })
+router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
+ if(!mongoose.isObjectIdOrHexString(req.params.orderId))return res.sendStatus(400)
+ const parsed=z.object({status:z.enum(['confirmed','fulfilled','cancelled'])}).strict().safeParse(req.body)
+ if(!parsed.success)return res.sendStatus(400)
+ const target=parsed.data.status
+ const session=await mongoose.startSession()
+ let order
+ try{
+  await session.withTransaction(async()=>{
+   const current=await StoreOrder.findOne({...req.pageScope,_id:req.params.orderId}).session(session)
+   if(!current)throw new Error('STORE_NOT_FOUND')
+   if(current.status===target){order=current;return}
+   const allowed={pending:['confirmed','cancelled'],confirmed:['fulfilled','cancelled'],fulfilled:[],cancelled:[]}
+   if(!allowed[current.status]?.includes(target)|| (target==='cancelled'&&current.paymentStatus==='paid'))throw new Error('STORE_TRANSITION')
+   if(target==='cancelled'){
+    for(const item of current.items){
+     const restored=await StoreProduct.updateOne({...req.pageScope,_id:item.productId,stock:{$lte:1000000-item.quantity}},{$inc:{stock:item.quantity}},{session})
+     if(!restored.matchedCount)throw new Error('STORE_RESTORE')
+    }
+   }
+   current.status=target
+   order=await current.save({session})
+  })
+  res.json({data:order})
+ }catch(e){
+  if(e.message==='STORE_NOT_FOUND')return res.sendStatus(404)
+  if(['STORE_TRANSITION','STORE_RESTORE'].includes(e.message))return res.status(409).json({message:'Order cannot be changed safely. Check payment and inventory first.'})
+  throw e
+ }finally{await session.endSession()}
+})
 export default router
 
