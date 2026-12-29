@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown } from 'lucide-react'
 import './premiumWebsite.css'
+import api from './src/services/api'
 
 const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]})
 
@@ -13,10 +14,22 @@ const industryPresets = [
  {name:'Professional Services',design:'Editorial',theme:'Ocean',cta:'Discuss your requirements',intro:'Explore our services and tell us how we can help.'}
 ]
 
-export function PremiumEditor({p,edit,tier}){
+export function PremiumEditor({p,edit,tier,b,lock}){
+ const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
  const update=values=>edit({website:{...config,...values}})
+ async function generate(){
+  if(!confirm('Replace the website headline, introduction and action label with an AI draft?'))return
+  setBusy(true);lock(true);setNote('')
+  try{
+   const {data}=await api.post('/growth/'+b._id+'/website-draft',{language,style:config.design,requirements},{timeout:35000})
+   const {headline,tagline,cta,aboutTitle,provider}=data.data
+   update({headline,tagline,cta,aboutTitle})
+   setNote('AI draft from '+provider+'. Review all details before saving or publishing.')
+  }catch(e){setNote(e.response?.data?.message||'AI generation failed. Your draft is unchanged.')}
+  finally{setBusy(false);lock(false)}
+ }
  return <section className="premium-edit">
   <div className="pw-edit-heading"><h2>Website experience</h2><span>{allowed?'Paid plan included':'Paid plans'}</span></div>
   <p>Premium sites include separate Home, Services, About and Contact pages. Use your own logo and photos.</p>
@@ -25,6 +38,7 @@ export function PremiumEditor({p,edit,tier}){
   {config.enabled&&allowed&&<>
    <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid">{industryPresets.map(preset=><button type="button" key={preset.name} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,headline:config.headline||p.name,tagline:config.tagline||p.about||preset.intro,cta:preset.cta}})}><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
+   <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate website copy with AI'}</button><p role="status">{note}</p></div>
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
