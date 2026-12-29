@@ -5,6 +5,14 @@ import './premiumWebsite.css'
 
 const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]})
 
+const industryPresets = [
+ {name:'Restaurant & Café',design:'Editorial',theme:'Forest',cta:'Explore our menu',intro:'Discover our menu and get in touch to plan your visit.'},
+ {name:'Retail & Fashion',design:'Elegant',theme:'Plum',cta:'Enquire about products',intro:'Explore our collection and contact us for product details.'},
+ {name:'Gym & Fitness',design:'Modern',theme:'Ocean',cta:'Ask about membership',intro:'Explore our fitness services and find out how to get started.'},
+ {name:'Clinic & Wellness',design:'Modern',theme:'Forest',cta:'Request an appointment',intro:'Learn about our services and contact us for appointment availability.'},
+ {name:'Professional Services',design:'Editorial',theme:'Ocean',cta:'Discuss your requirements',intro:'Explore our services and tell us how we can help.'}
+]
+
 export function PremiumEditor({p,edit,tier}){
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
@@ -15,6 +23,7 @@ export function PremiumEditor({p,edit,tier}){
   <label className="pw-toggle"><input type="checkbox" checked={config.enabled} disabled={!allowed&&!config.enabled} onChange={e=>update({enabled:e.target.checked})}/> Enable premium multi-page site</label>
   {!allowed&&<Link to="/dashboard/subscription">Explore paid plans →</Link>}
   {config.enabled&&allowed&&<>
+   <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid">{industryPresets.map(preset=><button type="button" key={preset.name} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,headline:config.headline||p.name,tagline:config.tagline||p.about||preset.intro,cta:preset.cta}})}><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
