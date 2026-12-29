@@ -170,5 +170,37 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description priceMinor currency stock').sort({name:1}).limit(200).lean()
  res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0}))})
 })
+const checkoutInput=z.object({
+ name:line(100).min(1),phone,consent:z.literal(true),
+ items:z.array(z.object({productId:z.string().refine(x=>mongoose.isObjectIdOrHexString(x)),quantity:z.number().int().min(1).max(100)}).strict()).min(1).max(20)
+}).strict()
+router.post('/public/:slug/orders',limit,visible,async(req,res)=>{
+ const parsed=checkoutInput.safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Invalid order details.'})
+ const {workspaceId,businessId,live}=req.listing
+ const workspace=await Workspace.findById(workspaceId).lean()
+ if(!live.website?.enabled||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
+ const {name,phone:customerPhone,items}=parsed.data
+ if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
+ const session=await mongoose.startSession()
+ const reference=randomBytes(16).toString('hex')
+ let order
+ try{
+  await session.withTransaction(async()=>{
+   const snapshots=[]
+   for(const {productId,quantity} of items){
+    const product=await StoreProduct.findOneAndUpdate({workspaceId,businessId,_id:productId,active:true,stock:{$gte:quantity}},{$inc:{stock:-quantity}},{session,returnDocument:'before'})
+    if(!product)throw new Error('STORE_STOCK')
+    snapshots.push({productId:product._id,name:product.name,sku:product.sku,quantity,unitPriceMinor:product.priceMinor})
+   }
+   const totalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
+   ;[order]=await StoreOrder.create([{workspaceId,businessId,reference,items:snapshots,totalMinor,customerName:name,customerPhone}],{session})
+  })
+  res.status(201).json({data:{reference:order.reference,totalMinor:order.totalMinor,currency:order.currency,status:order.status,paymentStatus:order.paymentStatus}})
+ }catch(e){
+  if(e.message==='STORE_STOCK')return res.status(409).json({message:'A product is unavailable or has insufficient stock.'})
+  throw e
+ }finally{await session.endSession()}
+})
 export default router
 
