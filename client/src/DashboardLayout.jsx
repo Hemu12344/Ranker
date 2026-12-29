@@ -131,7 +131,8 @@ export default function DashboardLayout(){
    <div className="gv-row gv-user"><span>{user?.avatar?<img src={user.avatar} alt="" style={{width:35,height:35,borderRadius:12,objectFit:'cover'}}/>:name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label={tr('Logout')} onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
   </div>
  </aside>
- <main className="gv-body">
+ <main className={'gv-body'+(mode==='simple'?' gv-simple-body':'')}>
+  <style>{` .gv-simple-bottom{display:none} @media(max-width:767px){.gv-simple-body{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}.gv-simple-bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:space-around;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface,#fff);color:var(--text-primary,#172033);border-top:1px solid #8884;box-shadow:0 -4px 18px #0001}.gv-simple-bottom a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;text-decoration:none;color:inherit;font-size:10px;text-align:center}.gv-simple-bottom a[aria-current]{color:#6366f1;font-weight:700}.gv-simple-bottom svg{flex-shrink:0} } `}</style>
   <header className="gv-top">
    <button className="gv-mobile" aria-label="Open menu" onClick={()=>show(true)}><Menu/></button>
    <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
@@ -146,6 +147,7 @@ export default function DashboardLayout(){
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
    {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role}/>:<Outlet context={{businessId,selectBusiness,drafts,lang}}/>)}
   </div>
+ {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
  {!blocked&&<GrovayaGuide key={lang} lang={lang} items={items}/>}
