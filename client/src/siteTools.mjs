@@ -34,3 +34,17 @@ export async function prepareImage(file,logo){
  }finally{img.close()}
 }
 export function maps(q){return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q.trim())}
+
+export function trafficSource(referrer,hostname){
+ if(!referrer)return 'Direct'
+ try{
+  const host=new URL(referrer).hostname.toLowerCase()
+  if(host===hostname.toLowerCase())return 'Direct'
+  if(/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com|ask\.com)$/.test(host))return 'Search'
+  if(/(^|\.)(instagram\.com|facebook\.com|fb\.com|linkedin\.com|x\.com|twitter\.com|tiktok\.com|youtube\.com|whatsapp\.com)$/.test(host))return 'Social'
+  return 'Referral'
+ }catch{return 'Other'}
+}
+export function trackedSection(section){
+ return ['home','services','about','gallery','faq','contact','shop'].includes(section)?section:'home'
+}

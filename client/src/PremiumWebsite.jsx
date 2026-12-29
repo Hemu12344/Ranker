@@ -20,12 +20,12 @@ export function PremiumEditor({p,edit,tier,b,lock}){
  const advanced=tier==='advanced', allowed=tier!=='basic'
  const update=values=>edit({website:{...config,...values}})
  async function generate(){
-  if(!confirm('Replace the website copy and visual style with an AI draft?'))return
+  if(!confirm('Replace the website copy, visual style and (on Growth or higher) service descriptions and FAQs with an AI draft?'))return
   setBusy(true);lock(true);setNote('')
   try{
    const {data}=await api.post('/growth/'+b._id+'/website-draft',{language,style:config.design,requirements},{timeout:35000})
-   const {headline,tagline,cta,aboutTitle,provider,design,theme}=data.data
-   edit({website:{...config,headline,tagline,cta,aboutTitle,...(['Editorial','Modern','Elegant'].includes(design)?{design}:{})},...(['Ocean','Plum','Forest'].includes(theme)?{theme}:{})})
+   const {headline,tagline,cta,aboutTitle,provider,design,theme,about,services,faq}=data.data
+   edit({website:{...config,headline,tagline,cta,aboutTitle,...(['Editorial','Modern','Elegant'].includes(design)?{design}:{}),...(advanced&&Array.isArray(services)?{services:services.filter(s=>p.catalogue.includes(s.name))}:{}),...(advanced&&Array.isArray(faq)?{faq}:{})},...(['Ocean','Plum','Forest'].includes(theme)?{theme}:{}),...(advanced&&typeof about==='string'?{about}:{})})
    setNote('AI draft from '+provider+'. Review all details before saving or publishing.')
   }catch(e){setNote(e.response?.data?.message||'AI generation failed. Your draft is unchanged.')}
   finally{setBusy(false);lock(false)}
@@ -38,7 +38,7 @@ export function PremiumEditor({p,edit,tier,b,lock}){
   {config.enabled&&allowed&&<>
    <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid">{industryPresets.map(preset=><button type="button" key={preset.name} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,headline:config.headline||p.name,tagline:config.tagline||p.about||preset.intro,cta:preset.cta}})}><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
-   <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate website design & copy with AI'}</button><p role="status">{note}</p></div>
+   <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
@@ -59,11 +59,11 @@ export function PremiumEditor({p,edit,tier,b,lock}){
  </section>
 }
 
-export default function PremiumWebsite({p,slug,section,choose,enquiry}){
+export default function PremiumWebsite({p,slug,section,choose,enquiry,shop}){
  const c=p.website
  const [preview,setPreview]=useState('home')
  const [mobile,setMobile]=useState(false)
- const pages=[['home','Home'],['services','Services'],['about','About'],...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),['contact','Contact']]
+ const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),['contact','Contact']]
  const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
  const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
  const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
@@ -92,6 +92,7 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry}){
   {page==='about'&&<section className="pw-section pw-page pw-about"><div><h1>{c.aboutTitle||'About '+p.name}</h1><p>{p.about}</p>{p.location&&<p><MapPin size={16}/>{p.location}</p>}{p.hours&&<p><Clock3 size={16}/>{p.hours}</p>}{go('contact',action,{className:'pw-btn'})}</div>{cover&&<img src={cover.src} alt={cover.alt||p.name}/>}</section>}
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
   {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
+  {page==='shop'&&shop}
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
   {page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
   <footer className="pw-footer"><strong>{p.name}</strong><nav>{pages.map(([id,label])=><span key={id}>{go(id,label)}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>

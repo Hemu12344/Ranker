@@ -294,7 +294,7 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   const reservation=await reserveAI(req,'website-draft',config)
   if(!reservation)return res.status(429).json({message:'Shared daily AI limit reached.'})
   try{
-    const draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config})
+    const draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config,advanced:['growth','agency','enterprise'].includes(req.workspace.plan)})
     await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed'}})
     res.json({data:{...draft,provider:config.provider,model:config.model}})
   }catch{

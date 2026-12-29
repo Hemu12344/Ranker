@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react'
 import api from './src/services/api'
 import {prepareImage,maps} from './siteTools.mjs'
 import './siteExtras.css'
+import './siteAnalytics.css'
 
 const layouts={Classic:'Local business',Restaurant:'Food & dining',Studio:'Creative portfolio',Consultancy:'Professional services'}
 export function Layouts({p,edit}){
@@ -84,12 +85,16 @@ export function SiteStats({path}){
   return ()=>{live=false}
  },[days,path,version])
  const rate=stats?.visits?(100*stats.converted/stats.visits).toFixed(1)+'%':'—'
+ const max=Math.max(1,...(stats?.daily||[]).map(d=>d.visits))
  return <section className="gh-panel">
   <div className="gh-between"><h2>Website performance</h2><div className="pb-row">
    <select aria-label="Analytics period" value={days} onChange={e=>{set(null);range(+e.target.value)}}><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
-   <button onClick={()=>{set(null);retry(version+1)}}>Refresh</button></div></div>
-  {stats?<div className="wb-stats">{[['Page visits',stats.visits],['Visits with enquiries',stats.converted],['Form conversion',rate]].map(([name,num])=>
-   <div key={name}><strong>{num}</strong>{name}</div>)}</div>:<p>{stats===null?'Loading visits…':'Statistics unavailable. Try refreshing.'}</p>}
-  <p>Counts from V2 onward. Reloads count as visits. Multiple successful forms in one visit count once. WhatsApp activity is excluded.</p>
+   <button onClick={()=>{set(null);retry(v=>v+1)}}>Refresh</button></div></div>
+  {stats?<><div className="wb-stats">{[['Visits',stats.visits],['Visits with enquiries',stats.converted],['Enquiry conversion',rate],['Visits with orders',stats.ordered??0]].map(([name,num])=>
+   <div key={name}><strong>{num}</strong>{name}</div>)}</div>
+   <div className="site-analytics-grid"><section><h3>Traffic sources</h3>{stats.sources?.length?stats.sources.map(s=><div className="site-analytics-row" key={s._id}><span>{s._id}</span><meter min={0} max={Math.max(1,stats.visits)} value={s.visits}/><strong>{s.visits}</strong></div>):<p>No visits yet.</p>}</section>
+    <section><h3>Pages visited</h3>{stats.sections?.length?stats.sections.map(s=><div className="site-analytics-row" key={s._id}><span>{s._id}</span><meter min={0} max={Math.max(1,stats.visits)} value={s.visits}/><strong>{s.visits}</strong></div>):<p>No page activity yet.</p>}</section>
+    <section><h3>Daily visits (UTC)</h3>{stats.daily?.length?stats.daily.map(s=><div className="site-analytics-row" key={s._id}><span>{s._id}</span><meter min={0} max={max} value={s.visits}/><strong>{s.visits}</strong></div>):<p>No daily activity yet.</p>}</section></div></>:<p>{stats===null?'Loading visits…':'Statistics unavailable. Try refreshing.'}</p>}
+  <p>Anonymous visits, not unique people. Reloads count as new visits; each page and conversion counts once per visit. Traffic sources are approximate. Test orders are excluded.</p>
  </section>
 }

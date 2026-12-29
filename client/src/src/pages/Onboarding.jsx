@@ -19,6 +19,8 @@ LoaderCircle,
 } from 'lucide-react'
 
 import api from '../services/api'
+import {useAuth} from '../context/authState'
+import {saveExperiencePreference} from '../services/experience'
 import {DraftPanel} from './SmartProfile'
 import {useDrafts,splitItems} from './useDrafts'
 import SetupSuggestions from './SetupSuggestions'
@@ -35,15 +37,14 @@ const steps = [
 
 function Onboarding() {
 const navigate = useNavigate()
+const {user,workspace}=useAuth()
 
 const [step, setStep] = useState(0)
 const [businessType, setBusinessType] = useState('small')
 const [language, setLanguage] = useState('en')
 const [goal, setGoal] = useState('customers')
 const simple = businessType === 'small'
-const saveExperience = () => {
-try { localStorage.setItem('growbhaya_experience', JSON.stringify({ businessType, language, goal, mode: simple ? 'simple' : 'advanced' })) } catch { /* Storage may be unavailable. */ }
-}
+const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
 const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
@@ -162,7 +163,7 @@ state: business.state.trim(),
 })
 
 if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
-saveExperience()
+await saveExperience().catch(()=>{})
 localStorage.removeItem('rankai_onboarding_pending')
 
 navigate('/dashboard', { replace: true })
@@ -181,14 +182,17 @@ setSaving(false)
 }
 }
 
-const skipSetup = () => {
+const skipSetup = async () => {
 if (saving) return
-
+setSaving(true)
+await saveExperience().catch(()=>{})
 localStorage.removeItem('rankai_onboarding_pending')
 navigate('/dashboard', { replace: true })
 }
 
-const progress = ((step + 1) / steps.length) * 100
+const displayedSteps = simple ? [0,1,4] : [0,1,2,3,4]
+const displayIndex=displayedSteps.indexOf(step)
+const progress = ((displayIndex + 1) / displayedSteps.length) * 100
 
 return (
 <main className="onboarding-page gv-setup">
@@ -216,7 +220,7 @@ ACCOUNT SETUP
 <div className="onboarding-progress-top">
 <span>Getting started</span>
 <span>
-Step {step + 1} of {steps.length}
+Step {displayIndex + 1} of {displayedSteps.length}
 </span>
 </div>
 
@@ -228,12 +232,13 @@ style={{ width: `${progress}%` }}
 </div>
 
 <div className="onboarding-step-labels">
-{steps.map((label, index) => (
+{displayedSteps.map(index => (
+
 <span
-key={label}
+key={steps[index]}
 className={index <= step ? 'completed' : ''}
 >
-{label}
+{steps[index]}
 </span>
 ))}
 </div>

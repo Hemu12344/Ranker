@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHmac} from 'node:crypto'
+import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder} from '../src/services/storeOrders.js'
+import {sealMerchantSecret,openMerchantSecret} from '../src/services/storePaymentCrypto.js'
+import {paymentState,verifyMerchantPayment,createMerchantOrder,reconcileMerchantOrder} from '../src/services/storeRazorpay.js'
+const scope={workspaceId:'workspace-a',businessId:'business-a'}
+const env={STORE_PAYMENT_ENCRYPTION_KEY:'ab'.repeat(32),STORE_TEST_CHECKOUT:'true'}
+const items=[{productId:'abc',quantity:2},{productId:'def',quantity:1}]
+test('order hash is stable across item order, rejects changed amount/name/mode',()=>{
+ const order={name:'Buyer',phone:'+919876543210',items,testOrder:false}
+ assert.equal(orderRequestHash(order),orderRequestHash({...order,items:[...items].reverse()}))
+ assert.notEqual(orderRequestHash(order),orderRequestHash({...order,items:[{...items[0],quantity:3},items[1]]}))
+ assert.notEqual(orderRequestHash(order),orderRequestHash({...order,testOrder:true}))
+ assert.notEqual(orderRequestHash(order),orderRequestHash({...order,phone:'+919876543211'}))
+})
+test('test orders cannot be fulfilled, paid orders cannot be cancelled, and checkout defaults off',()=>{
+ assert.equal(testCheckoutEnabled({}),false)
+ assert.equal(testCheckoutEnabled(env),true)
+ assert.equal(testCheckoutEnabled({...env,STORE_PAYMENT_ENCRYPTION_KEY:'bad'}),false)
+ assert.equal(canTransitionOrder({testOrder:true,status:'pending'},'confirmed'),false)
+ assert.equal(canTransitionOrder({status:'pending',paymentStatus:'paid'},'cancelled'),false)
+ assert.equal(canTransitionOrder({status:'pending',paymentStatus:'unpaid'},'cancelled'),true)
+ assert.equal(canTransitionOrder({status:'cancelled'},'confirmed'),false)
+ assert.equal(publicOrder({customerPhone:'secret',customerName:'private',merchantKeyId:'secret',testOrder:true}).customerPhone,undefined)
+})
+test('merchant credentials are bound to workspace and business',()=>{
+ const sealed=sealMerchantSecret('test-secret',scope,env)
+ assert.equal(openMerchantSecret(sealed,scope,env),'test-secret')
+ assert.throws(()=>openMerchantSecret(sealed,{...scope,businessId:'other'},env))
+ assert.throws(()=>openMerchantSecret(sealed,{...scope,workspaceId:'other'},env))
+})
+const order={_id:'id',totalMinor:1000,currency:'INR',paymentStatus:'unpaid',status:'pending',gatewayOrderId:'order_abc',merchantKeyId:'rzp_test_abc'}
+const payment={id:'pay_abc',order_id:'order_abc',amount:1000,currency:'INR',status:'captured',captured:true,amount_refunded:0}
+test('payment state refuses mismatches, authorizations and invalid refunds',()=>{
+ assert.deepEqual(paymentState(payment,order),{paymentId:'pay_abc',status:'paid',refundedMinor:0})
+ for(const changed of [{amount:999},{currency:'USD'},{order_id:'order_other'},{status:'authorized'},{captured:false},{amount_refunded:1001}])assert.equal(paymentState({...payment,...changed},order),null)
+ assert.equal(paymentState({...payment,status:'refunded',amount_refunded:1000},order).status,'refunded')
+})
+test('merchant API requests use merchant credentials, captured proof and safe receipt',async()=>{
+ const previous=process.env.STORE_PAYMENT_ENCRYPTION_KEY
+ const original=globalThis.fetch
+ process.env.STORE_PAYMENT_ENCRYPTION_KEY=env.STORE_PAYMENT_ENCRYPTION_KEY
+ const secret='merchant-test-secret'
+ const conn={mode:'test',keyId:'rzp_test_abc',encryptedSecret:sealMerchantSecret(secret,scope)}
+ let calls=0
+ try{
+  globalThis.fetch=async(url,options)=>{
+   calls++
+   assert.equal(options.headers.Authorization,'Basic '+Buffer.from(conn.keyId+':'+secret).toString('base64'))
+   assert.ok(url.startsWith('https://api.razorpay.com/v1/'))
+   if(url.endsWith('/orders')){assert.equal(JSON.parse(options.body).amount,1000);return new Response(JSON.stringify({id:'order_abc',amount:1000,currency:'INR'}))}
+   if(url.endsWith('/payments/pay_abc'))return new Response(JSON.stringify(payment))
+   if(url.endsWith('/orders/order_abc/payments'))return new Response(JSON.stringify({items:[payment]}))
+   throw Error('Unexpected URL')
+  }
+  assert.equal((await createMerchantOrder(conn,scope,order)).gatewayOrderId,'order_abc')
+  const proof={gatewayOrderId:'order_abc',paymentId:'pay_abc',signature:createHmac('sha256',secret).update('order_abc|pay_abc').digest('hex')}
+  await assert.rejects(verifyMerchantPayment(conn,scope,order,{...proof,signature:'0'.repeat(64)}))
+  await assert.rejects(verifyMerchantPayment(conn,scope,{...order,merchantKeyId:'rzp_test_other'},proof))
+  await assert.rejects(createMerchantOrder({...conn,mode:'live'},scope,order))
+  assert.equal(calls,1)
+  assert.equal((await verifyMerchantPayment(conn,scope,order,proof)).status,'paid')
+  assert.equal((await reconcileMerchantOrder(conn,scope,order)).status,'paid')
+  assert.equal(calls,3)
+ }finally{
+  globalThis.fetch=original
+  if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous
+ }
+})

@@ -6,6 +6,11 @@ import GrowthAdvice from './models/GrowthAdvice.js'
 import GrowthSchedule from './models/GrowthSchedule.js'
 import GrowthMonitorUsage from './models/GrowthMonitorUsage.js'
 import GrowthEvent from './models/GrowthEvent.js'
+import StoreOrder from './models/StoreOrder.js'
+import StoreProduct from './models/StoreProduct.js'
+import StorePaymentConnection from './models/StorePaymentConnection.js'
+import {ExperiencePreference} from './routes/experience.js'
+import {SiteVisit} from './routes/siteStats.js'
 import {billingEnabled} from './config/entitlements.js'
 import {configureDNS} from './config/dns.js'
 
@@ -101,6 +106,11 @@ await GrowthAdvice.createIndexes()
 await GrowthSchedule.createIndexes()
 await GrowthMonitorUsage.createIndexes()
 await GrowthEvent.createIndexes()
+await StoreOrder.createIndexes()
+await StoreProduct.createIndexes()
+await StorePaymentConnection.createIndexes()
+await SiteVisit.createIndexes()
+await ExperiencePreference.createIndexes()
 if (pilotConfig()) await WhatsAppMessage.createIndexes()
 if (signupConfig()) { await WhatsAppConnection.createIndexes(); await WhatsAppSignupState.createIndexes() }
 await initializeAgenda()

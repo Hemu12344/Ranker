@@ -10,6 +10,8 @@ const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
  businessId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
  reference:{type:String,required:true,immutable:true},
+ requestHash:{type:String,select:false,immutable:true},
+ testOrder:{type:Boolean,default:false,immutable:true},
  items:{type:[item],required:true,validate:v=>v.length>0&&v.length<=20},
  currency:{type:String,enum:['INR'],default:'INR'},
  totalMinor:{type:Number,required:true,min:0,validate:Number.isSafeInteger},
@@ -21,6 +23,8 @@ const schema=new mongoose.Schema({
  merchantKeyId:{type:String,select:false},
  paymentMode:{type:String,enum:['test','live']},
  paidAt:Date,
+ refundedAt:Date,
+ refundedMinor:{type:Number,default:0,min:0},
  paymentAttempt:{type:String,enum:['creating','ready','review']},
  paymentStatus:{type:String,enum:['unpaid','paid','refunded'],default:'unpaid'}
 },{timestamps:true})

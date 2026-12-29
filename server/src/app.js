@@ -5,9 +5,11 @@ import reputation from './routes/reputation.js'
 import presenceAuth from './middleware/requireAuth.js'
 import presenceRoles from './middleware/requireWorkspaceRole.js'
 import presence from './routes/presence.js'
+import {receiveStoreWebhook} from './routes/storePayments.js'
 import campaigns from './routes/campaigns.js'
 import searchRouter from './routes/search.js'
 import accountLinks from './routes/accountLinks.js'
+import experience from './routes/experience.js'
 import {control,guard} from './routes/control.js'
 
 import express from 'express'
@@ -52,6 +54,7 @@ const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders
 app.get('/api/whatsapp/webhook',verifyWebhook)
 app.post('/api/whatsapp/webhook',express.raw({type:'application/json',limit:'256kb'}),receiveWebhook)
 app.post('/api/subscriptions/webhook', express.raw({ type: 'application/json', limit: '100kb' }), webhook)
+app.post('/api/store-webhook/:hook',rateLimit({windowMs:60000,limit:120}),express.raw({type:'application/json',limit:'100kb'}),receiveStoreWebhook)
 app.use('/api', apiLimiter)
 app.use(
   '/api/verifications',
@@ -65,10 +68,13 @@ app.use('/api/workspaces/invitations/register', authLimiter)
 app.use('/api/workspaces/invitations/accept-login', authLimiter)
 // Only authenticated page editors can submit compressed media.
 app.put('/api/presence/manage/:id',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'1500kb'}))
+app.post('/api/presence/manage/:id/products',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'240kb'}))
+app.patch('/api/presence/manage/:id/products/:productId',presenceAuth,presenceRoles('owner','admin'),express.json({limit:'240kb'}))
 app.use(express.json({ limit: '20kb' }))
 
 app.use('/api',guard,control)
 app.use('/api/account',accountLinks)
+app.use('/api/experience',experience)
 app.use('/api/search',searchRouter)
 app.use('/api/whatsapp',whatsapp)
 app.use('/api/platform',platformRoutes)

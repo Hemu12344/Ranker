@@ -3,7 +3,7 @@ import Storefront from './Storefront'
 import StoreManager from './StoreManager'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
-import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
+import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
 import {useEffect,useState} from 'react'
 import {Link,useParams} from 'react-router-dom'
 import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
@@ -25,6 +25,9 @@ function usePage(path){
  return [page,set]
 }
 export default function Presence({b}){
+ return <BusinessPresence key={b._id} b={b}/>
+}
+function BusinessPresence({b}){
  const path='/presence/manage/'+b._id
  const [page,set]=usePage(path)
  if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
@@ -117,20 +120,24 @@ export function PublicPresence(){
 }
 function Visitor({slug,section}){
  const [visit]=useState(visitId)
+ const [source]=useState(()=>trafficSource(document.referrer,location.hostname))
  const [p]=usePage('/presence/public/'+encodeURIComponent(slug))
  useEffect(()=>{
   const old=document.title
   if(p){
    document.title=p.name
-   api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit}).catch(()=>{})
+
   }
   return ()=>{document.title=old}
- },[p,slug,visit])
- return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section}/>{p.website?.enabled&&<Storefront slug={slug} name={p.name}/>}</>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ },[p])
+ useEffect(()=>{
+  if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
+ },[p,slug,visit,source,section])
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
-function Site({p,slug,visit,section}){
+function Site({p,slug,visit,section,shop}){
  const [item,choose]=useState('')
- if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>

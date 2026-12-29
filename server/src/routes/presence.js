@@ -1,4 +1,4 @@
-import {recordVisit,totals} from './siteStats.js'
+import {recordVisit,totals,trafficSources,siteSections} from './siteStats.js'
 import {Router} from 'express'
 import {randomBytes} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
@@ -15,6 +15,8 @@ import StoreProduct from '../models/StoreProduct.js'
 import StoreOrder from '../models/StoreOrder.js'
 import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
+import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder} from '../services/storeOrders.js'
+import {registerStorePaymentRoutes} from './storePayments.js'
 
 const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
@@ -75,13 +77,14 @@ async function visible(req,res,next){
  ])
  if(!business||!getPlanStatus(workspace).allowed)return missing()
  req.listing=page
+ req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json(profile.parse(req.listing.live)))
+router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),storeEnabled:!!req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'}))
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
- const parsed=z.object({visit}).strict().safeParse(req.body)
+ const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
- await recordVisit(req.listing,parsed.data.visit)
+ await recordVisit(req.listing,parsed.data.visit,false,{source:parsed.data.source,section:parsed.data.section})
  res.sendStatus(204)
 })
 const limit=rateLimit({windowMs:15*60000,limit:6,standardHeaders:'draft-7',legacyHeaders:false,
@@ -143,23 +146,30 @@ router.put('/manage/:id',async(req,res)=>{
  }
  res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
 })
-const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).strict()
+const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
- res.json({data:await StoreProduct.find(req.pageScope).sort({createdAt:-1}).limit(200).lean()})
+ res.json({data:await StoreProduct.find(req.pageScope).select('-photo').sort({createdAt:-1}).limit(200).lean()})
 })
 router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
  const parsed=productInput.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Invalid product details.'})
- try{const product=await StoreProduct.create({...req.pageScope,...parsed.data});res.status(201).json({data:product})}
+ try{const product=await StoreProduct.create({...req.pageScope,...parsed.data,hasPhoto:!!parsed.data.photo});res.status(201).json({data:product})}
  catch(e){if(e.code===11000)return res.status(409).json({message:'SKU already exists.'});throw e}
+})
+router.get('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
+ if(!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(404)
+ const product=await StoreProduct.findOne({...req.pageScope,_id:req.params.productId}).lean()
+ if(!product)return res.sendStatus(404)
+ res.json({data:product})
 })
 router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
  if(!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(400)
- const parsed=productInput.omit({sku:true}).partial().safeParse(req.body)
- if(!parsed.success||!Object.keys(parsed.data).length)return res.status(400).json({message:'Invalid product update.'})
- const product=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:req.params.productId},{$set:parsed.data},{returnDocument:'after',runValidators:true})
- if(!product)return res.sendStatus(404)
+ const parsed=productInput.omit({sku:true}).partial().extend({expectedUpdatedAt:z.iso.datetime()}).strict().safeParse(req.body)
+ if(!parsed.success||Object.keys(parsed.data).length<2)return res.status(400).json({message:'Invalid product update.'})
+ const {expectedUpdatedAt,...changes}=parsed.data
+ const product=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:req.params.productId,updatedAt:new Date(expectedUpdatedAt)},{$set:{...changes,...('photo' in changes?{hasPhoto:!!changes.photo}:{})}},{returnDocument:'after',runValidators:true})
+ if(!product)return res.status(409).json({message:'Inventory changed. Refresh before editing this product.'})
  res.json({data:product})
 })
 router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
@@ -169,41 +179,79 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
  const workspace=await Workspace.findById(workspaceId).lean()
  if(!live.website?.enabled||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
- const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description priceMinor currency stock').sort({name:1}).limit(200).lean()
- res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0}))})
+ const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
+ const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
+ res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout})
+})
+router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
+ const {workspaceId,businessId,live}=req.listing
+ if(!live.website?.enabled||websiteTier(req.listingWorkspace)!=='advanced'||!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(404)
+ const product=await StoreProduct.findOne({workspaceId,businessId,_id:req.params.productId,active:true}).select('photo').lean()
+ if(!product?.photo||!photo.safeParse(product.photo).success)return res.sendStatus(404)
+ res.set('Cross-Origin-Resource-Policy','cross-origin')
+ res.type('image/jpeg').send(Buffer.from(product.photo.slice(23),'base64'))
 })
 const checkoutInput=z.object({
- name:line(100).min(1),phone,consent:z.literal(true),
+ name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),
  items:z.array(z.object({productId:z.string().refine(x=>mongoose.isObjectIdOrHexString(x)),quantity:z.number().int().min(1).max(100)}).strict()).min(1).max(20)
 }).strict()
-router.post('/public/:slug/orders',limit,visible,async(req,res)=>{
- const parsed=checkoutInput.safeParse(req.body)
- if(!parsed.success)return res.status(400).json({message:'Invalid order details.'})
+async function publicStore(req,res,next){
  const {workspaceId,businessId,live}=req.listing
  const workspace=await Workspace.findById(workspaceId).lean()
  if(!live.website?.enabled||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
- const {name,phone:customerPhone,items}=parsed.data
+ req.storeScope={workspaceId,businessId}
+ next()
+}
+router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
+ const parsed=checkoutInput.safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Invalid order details.'})
+ const scope=req.storeScope
+ const {name,phone:customerPhone,items,reference,visit:visitor,testOrder=false}=parsed.data
  if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
+ const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder})
+ const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
+ function reply(order,status=200){
+  if(order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
+  return res.status(status).json({data:publicOrder(order)})
+ }
+ const prior=await existing()
+ if(prior)return reply(prior)
+ if(testOrder&&(!testCheckoutEnabled()||!await StorePaymentConnection.exists({...scope,mode:'test'})))return res.status(503).json({message:'Test payments are not enabled for this business.'})
  const session=await mongoose.startSession()
- const reference=randomBytes(16).toString('hex')
  let order
  try{
   await session.withTransaction(async()=>{
+   order=await StoreOrder.findOne({...scope,reference}).select('+requestHash').session(session)
+   if(order)return
    const snapshots=[]
    for(const {productId,quantity} of items){
-    const product=await StoreProduct.findOneAndUpdate({workspaceId,businessId,_id:productId,active:true,stock:{$gte:quantity}},{$inc:{stock:-quantity}},{session,returnDocument:'before'})
+    const query={...scope,_id:productId,active:true,stock:{$gte:quantity}}
+    const product=testOrder?await StoreProduct.findOne(query).session(session):await StoreProduct.findOneAndUpdate(query,{$inc:{stock:-quantity}},{session,returnDocument:'before'})
     if(!product)throw new Error('STORE_STOCK')
     snapshots.push({productId:product._id,name:product.name,sku:product.sku,quantity,unitPriceMinor:product.priceMinor})
    }
    const totalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
-   ;[order]=await StoreOrder.create([{workspaceId,businessId,reference,items:snapshots,totalMinor,customerName:name,customerPhone}],{session})
+   if(testOrder&&totalMinor<100)throw new Error('STORE_MIN')
+   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,totalMinor,customerName:name,customerPhone,...(testOrder?{paymentMode:'test'}:{})}],{session})
+   if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
-  res.status(201).json({data:{reference:order.reference,totalMinor:order.totalMinor,currency:order.currency,status:order.status,paymentStatus:order.paymentStatus}})
+  if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
+  return reply(order,201)
  }catch(e){
   if(e.message==='STORE_STOCK')return res.status(409).json({message:'A product is unavailable or has insufficient stock.'})
+  if(e.message==='STORE_MIN')return res.status(400).json({message:'Test checkout requires at least ₹1.'})
+  if(e.code===11000){const duplicate=await existing();if(duplicate)return reply(duplicate)}
   throw e
  }finally{await session.endSession()}
 })
+router.post('/public/:slug/orders/status',rateLimit({windowMs:60000,limit:12}),visible,publicStore,async(req,res)=>{
+ const parsed=z.object({reference:visit}).strict().safeParse(req.body)
+ if(!parsed.success)return res.sendStatus(400)
+ const order=await StoreOrder.findOne({...req.storeScope,...parsed.data}).lean()
+ if(!order)return res.status(404).json({message:'Order not found yet. Do not place another order until the business confirms.'})
+ res.json({data:publicOrder(order)})
+})
+registerStorePaymentRoutes(router,{visible,publicStore,storeAllowed,roles,rateLimit})
 router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
  if(!mongoose.isObjectIdOrHexString(req.params.orderId))return res.sendStatus(400)
  const parsed=z.object({status:z.enum(['confirmed','fulfilled','cancelled'])}).strict().safeParse(req.body)
@@ -216,8 +264,7 @@ router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
    const current=await StoreOrder.findOne({...req.pageScope,_id:req.params.orderId}).session(session)
    if(!current)throw new Error('STORE_NOT_FOUND')
    if(current.status===target){order=current;return}
-   const allowed={pending:['confirmed','cancelled'],confirmed:['fulfilled','cancelled'],fulfilled:[],cancelled:[]}
-   if(!allowed[current.status]?.includes(target)|| (target==='cancelled'&&current.paymentStatus==='paid'))throw new Error('STORE_TRANSITION')
+   if(!canTransitionOrder(current,target))throw new Error('STORE_TRANSITION')
    if(target==='cancelled'){
     for(const item of current.items){
      const restored=await StoreProduct.updateOne({...req.pageScope,_id:item.productId,stock:{$lte:1000000-item.quantity}},{$inc:{stock:item.quantity}},{session})
@@ -241,26 +288,28 @@ router.get('/manage/:id/store-insights',storeAllowed,async(req,res)=>{
  const scope={workspaceId:new mongoose.Types.ObjectId(req.pageScope.workspaceId),businessId:new mongoose.Types.ObjectId(req.pageScope.businessId)}
  const [inventory,orders]=await Promise.all([
   StoreProduct.aggregate([{$match:scope},{$group:{_id:null,products:{$sum:1},active:{$sum:{$cond:['$active',1,0]}},stock:{$sum:'$stock'},lowStock:{$sum:{$cond:[{$and:['$active',{$lte:['$stock',5]}]},1,0]}}}}]),
-  StoreOrder.aggregate([{$match:{...scope,createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
+  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
  ])
  res.json({data:{days,since,currency:'INR',inventory:inventory[0]||{products:0,active:0,stock:0,lowStock:0},orders:orders[0]||{orders:0,pending:0,fulfilled:0,cancelled:0,paidMinor:0,unpaidMinor:0}}})
 })
 router.get('/manage/:id/payment-connection',roles('owner'),storeAllowed,async(req,res)=>{
- const connection=await StorePaymentConnection.findOne(req.pageScope).select('provider mode verifiedAt').lean()
- res.json({data:connection||null})
+ const connection=await StorePaymentConnection.findOne(req.pageScope).select('provider mode verifiedAt webhookId').lean()
+ res.json({data:connection?{...connection,checkoutEnabled:testCheckoutEnabled()}:null})
 })
 router.post('/manage/:id/payment-connection',roles('owner'),storeAllowed,rateLimit({windowMs:60000,limit:5}),async(req,res)=>{
  const parsed=z.object({keyId:z.string().regex(/^rzp_test_[A-Za-z0-9]+$/).max(100),keySecret:z.string().min(8).max(200)}).strict().safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Valid Razorpay test credentials required. Live connection is not enabled.'})
  const {keyId,keySecret}=parsed.data
+ const previous=await StorePaymentConnection.findOne(req.pageScope).select('keyId').lean()
+ if(previous&&previous.keyId!==keyId)return res.status(409).json({message:'Replacing a merchant account is not supported yet. Existing payments must remain linked to their original account.'})
  let encryptedSecret
  try{encryptedSecret=sealMerchantSecret(keySecret,req.pageScope)}catch{return res.status(503).json({message:'Merchant encryption is not configured.'})}
  try{
   const response=await fetch('https://api.razorpay.com/v1/orders?count=1',{headers:{Authorization:'Basic '+Buffer.from(keyId+':'+keySecret).toString('base64')},signal:AbortSignal.timeout(10000),redirect:'error'})
   if(!response.ok)return res.status(422).json({message:'Merchant credentials could not be verified.'})
  }catch{return res.status(502).json({message:'Merchant verification unavailable.'})}
- const connection=await StorePaymentConnection.findOneAndUpdate(req.pageScope,{$set:{keyId,encryptedSecret,mode:'test',provider:'razorpay',verifiedAt:new Date()},$setOnInsert:{createdBy:req.user._id||req.user.id}},{upsert:true,returnDocument:'after',runValidators:true})
- res.json({data:{provider:connection.provider,mode:connection.mode,verifiedAt:connection.verifiedAt}})
+ const connection=await StorePaymentConnection.findOneAndUpdate({...req.pageScope,keyId},{$set:{keyId,encryptedSecret,mode:'test',provider:'razorpay',verifiedAt:new Date()},$setOnInsert:{createdBy:req.user._id||req.user.id}},{upsert:true,returnDocument:'after',runValidators:true})
+ res.json({data:{provider:connection.provider,mode:connection.mode,verifiedAt:connection.verifiedAt,webhookId:connection.webhookId,checkoutEnabled:testCheckoutEnabled()}})
 })
 export default router
 

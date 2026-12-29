@@ -8,6 +8,7 @@ import GrovayaGuide from './GrovayaGuide'
 import {translate} from './helpGuide.mjs'
 import WorkspaceSwitcher from './src/components/WorkspaceSwitcher'
 import api from './src/services/api'
+import {readExperiencePreference,saveExperiencePreference,fetchExperiencePreference} from './src/services/experience'
 import './dashboard.css'
 
 const sections=[
@@ -29,7 +30,9 @@ const simpleSections=[
  ['AI Help',ScanSearch,[['scans','Check my business'],['tools','Growth tools']]],
  ['More',Settings,[['businesses','My businesses'],['analytics','My progress'],['reports','Reports'],['settings','Account'],['workspace','Workspace'],['team','Team'],['subscription','Subscription'],['notifications','Notifications']]]
 ]
-const readExperience=()=>{try{return JSON.parse(localStorage.getItem('growbhaya_experience')||'{}')||{}}catch{return {}}}
+
+const hinglish={'Home':'Home','Grow My Business':'Business badhao','My Customers':'Mere customers','AI Help':'AI madad','More':'Aur features','Get more customers':'Naye customers laayein','What to do next':'Aage kya karein','Promote my business':'Business promote karein','Create a post':'Post banayein','My website':'Meri website','Customer enquiries':'Customer enquiries','Customer reviews':'Customer reviews','Check my business':'Business check karein','My businesses':'Mere businesses','My progress':'Meri progress','My customers':'Mere customers','Check my visibility':'Online visibility check karein','What should I do next?':'Aage kya karun?'}
+const simpleHindi={'Home':'होम','Grow My Business':'व्यवसाय बढ़ाएँ','My Customers':'मेरे ग्राहक','AI Help':'AI सहायता','More':'अन्य सुविधाएँ','Get more customers':'नए ग्राहक पाएँ','What to do next':'आगे क्या करें','Promote my business':'प्रचार करें','Create a post':'पोस्ट बनाएँ','My website':'मेरी वेबसाइट','Customer enquiries':'ग्राहक पूछताछ','Customer reviews':'ग्राहक समीक्षाएँ','Check my business':'व्यवसाय जाँचें','My businesses':'मेरे व्यवसाय','My progress':'मेरी प्रगति','My customers':'मेरे ग्राहक','Check my visibility':'ऑनलाइन दृश्यता जाँचें','What should I do next?':'आगे क्या करें?'}
 const extras={evidence_gap:'Opportunity explorer',scan_compare:'Comparable scan lab',action_impact:'Action impact',local_prompts:'Local language studio',portfolio:'Agency portfolio'}
 const pageKey=id=>id==='competitors'?'intelligence':id
 function visible(id,role){
@@ -38,7 +41,7 @@ function visible(id,role){
  if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
  return true
 }
-function SimpleHome({name,canSee,role}){
+function SimpleHome({name,canSee,role,tr}){
  const [businesses,setBusinesses]=useState(null)
  const [error,setError]=useState(false)
  useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[])
@@ -46,7 +49,7 @@ function SimpleHome({name,canSee,role}){
  return <section style={{display:'grid',gap:20}}>
  <div className="surface-card" style={{padding:'clamp(18px,4vw,36px)'}}><small>YOUR BUSINESS TODAY</small><h1 style={{fontSize:'clamp(24px,4vw,38px)',margin:'10px 0'}}>Welcome, {name}</h1><p>What would you like to do for your business today?</p></div>
  <div className="surface-card" style={{padding:20}}><h2>My businesses</h2>{error?<p role="alert">Unable to load businesses. Open My businesses to retry.</p>:businesses===null?<p>Loading businesses…</p>:businesses.length?<><strong style={{fontSize:28}}>{businesses.length}</strong><p>{businesses.map(b=>b.name).join(', ')}</p></>:<p>Add your first business to get started.</p>}{canSee('businesses')&&<Link className="secondary-button" to="/dashboard/businesses">{businesses?.length?'Manage businesses':['owner','admin','agency_manager'].includes(role)?'Add a business':'View businesses'}</Link>}</div>
- <h2>Grow your business</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:14}}>{actions.map(([id,title,description,Icon])=><Link className="surface-card" key={id} to={'/dashboard/'+id} style={{padding:20,display:'grid',gap:10,textDecoration:'none',color:'inherit'}}><Icon size={25}/><strong>{title}</strong><small>{description}</small><span>Open <ArrowUpRight size={14} style={{display:'inline'}}/></span></Link>)}</div>
+ <h2>Grow your business</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:14}}>{actions.map(([id,title,description,Icon])=><Link className="surface-card" key={id} to={'/dashboard/'+id} style={{padding:20,display:'grid',gap:10,textDecoration:'none',color:'inherit'}}><Icon size={25}/><strong>{tr(title)}</strong><small>{description}</small><span>Open <ArrowUpRight size={14} style={{display:'inline'}}/></span></Link>)}</div>
  </section>
 }
 function Finder({items,close}){
@@ -65,6 +68,9 @@ function Finder({items,close}){
 }
 export default function DashboardLayout(){
  const {user,workspace,logout}=useAuth()
+ return <DashboardSession key={String(user?.id||user?._id)+':'+String(workspace?.id||workspace?._id)} {...{user,workspace,logout}}/>
+}
+function DashboardSession({user,workspace,logout}){
  const {content}=useSite()
  const location=useLocation()
  const navigate=useNavigate()
@@ -73,10 +79,25 @@ export default function DashboardLayout(){
  const [open,show]=useState(false)
  const [search,find]=useState(false)
  const [plan,update]=useState(null)
- const [mode,setMode]=useState(()=>readExperience().mode==='simple'?'simple':'advanced')
- const changeMode=value=>{setMode(value);try{localStorage.setItem('growbhaya_experience',JSON.stringify({...readExperience(),mode:value}))}catch{/* optional local storage */}}
- const [lang,setLang]=useState(()=>(localStorage.getItem('grovaya-language')||readExperience().language)==='hi'?'hi':'en')
- const tr=label=>translate(label,lang)
+ const [mode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode==='simple'?'simple':'advanced')
+ const [lang,setLang]=useState(()=>readExperiencePreference(user,workspace).language||'en')
+ const preferenceEdited=useRef(false)
+ const [preferenceNote,setPreferenceNote]=useState('')
+ useEffect(()=>{
+  let live=true
+  fetchExperiencePreference(user,workspace).then(p=>{
+   if(live&&!preferenceEdited.current){if(p.mode)setMode(p.mode);if(p.language)setLang(p.language)}
+  }).catch(()=>{})
+  return()=>{live=false}
+ },[user,workspace])
+ function persist(changes){
+  preferenceEdited.current=true
+  setPreferenceNote('')
+  saveExperiencePreference(user,workspace,changes).catch(()=>setPreferenceNote('Preference saved on this device only.'))
+ }
+ const changeMode=value=>{setMode(value);persist({mode:value})}
+ const changeLanguage=value=>{setLang(value);persist({language:value})}
+ const tr=label=>lang==='hinglish'?(hinglish[label]||label):lang==='hi'?(simpleHindi[label]||translate(label,lang)):label
  const role=user?.workspaceRole
  const admin=user?.platformRole==='super_admin'
  const id=location.pathname.split('/')[2]||'overview'
@@ -137,20 +158,21 @@ export default function DashboardLayout(){
    <button className="gv-mobile" aria-label="Open menu" onClick={()=>show(true)}><Menu/></button>
    <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
-   <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>{const value=e.target.value;localStorage.setItem('grovaya-language',value);setLang(value)}} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option></select>
+   <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>changeLanguage(e.target.value)} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select>
    <select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
   </header>
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
+   {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role}/>:<Outlet context={{businessId,selectBusiness,drafts,lang}}/>)}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr}/>:<Outlet context={{businessId,selectBusiness,drafts,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
  {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
- {!blocked&&<GrovayaGuide key={lang} lang={lang} items={items}/>}
+ {!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>}
  </div>
 }
 

@@ -1,0 +1,129 @@
+import mongoose from 'mongoose'
+import {z} from 'zod'
+import {createHmac,timingSafeEqual,randomBytes} from 'node:crypto'
+import StoreOrder from '../models/StoreOrder.js'
+import StorePaymentConnection from '../models/StorePaymentConnection.js'
+import {sealMerchantSecret,openMerchantSecret} from '../services/storePaymentCrypto.js'
+import {createMerchantOrder,verifyMerchantPayment,reconcileMerchantOrder} from '../services/storeRazorpay.js'
+import {publicOrder,testCheckoutEnabled} from '../services/storeOrders.js'
+
+const reference=z.string().regex(/^[a-f0-9]{32}$/)
+const gatewayOrder=z.string().regex(/^order_[A-Za-z0-9]{1,100}$/)
+const gatewayPayment=z.string().regex(/^pay_[A-Za-z0-9]{1,100}$/)
+const connectionFor=scope=>StorePaymentConnection.findOne({...scope,mode:'test'}).select('+encryptedSecret').lean()
+const orderFor=(scope,query)=>StoreOrder.findOne({...scope,...query,testOrder:true,paymentMode:'test'}).select('+merchantKeyId').lean()
+function checkoutView(order,connection){
+ if(order.gatewayOrderId&&order.paymentAttempt==='ready'&&order.paymentStatus==='unpaid'&&order.merchantKeyId===connection?.keyId)
+  return {keyId:connection.keyId,gatewayOrderId:order.gatewayOrderId,amount:order.totalMinor,currency:order.currency}
+ return null
+}
+async function persistPayment(scope,order,state){
+ if(!state)return order
+ // Monotonic provider-verified settlement; duplicate and out-of-order events cannot erase a refund.
+ const filter={...scope,_id:order._id,testOrder:true,paymentMode:'test',gatewayOrderId:order.gatewayOrderId,merchantKeyId:order.merchantKeyId,
+  $and:[{$or:[{gatewayPaymentId:{$exists:false}},{gatewayPaymentId:state.paymentId}]},{$or:[{refundedMinor:{$exists:false}},{refundedMinor:{$lte:state.refundedMinor}}]}]}
+ if(state.status!=='refunded')filter.paymentStatus={$ne:'refunded'}
+ const values={gatewayPaymentId:state.paymentId,paymentStatus:state.status,refundedMinor:state.refundedMinor,paidAt:order.paidAt||new Date(),...(state.status==='refunded'?{refundedAt:order.refundedAt||new Date()}:{})}
+ return await StoreOrder.findOneAndUpdate(filter,{$set:values},{returnDocument:'after'}).lean()||await orderFor(scope,{_id:order._id})
+}
+const webhookScope=scope=>({workspaceId:scope.workspaceId,businessId:String(scope.businessId)+':webhook'})
+export function validWebhookSignature(body,signature,secret){
+ if(!Buffer.isBuffer(body)||!(/^[a-f0-9]{64}$/i.test(signature||'')))return false
+ return timingSafeEqual(createHmac('sha256',secret).update(body).digest(),Buffer.from(signature,'hex'))
+}
+export async function receiveStoreWebhook(req,res){
+ if(!reference.safeParse(req.params.hook).success)return res.sendStatus(404)
+ const connection=await StorePaymentConnection.findOne({webhookId:req.params.hook,mode:'test'}).select('+webhookSecret +encryptedSecret').lean()
+ if(!connection?.webhookSecret)return res.sendStatus(404)
+ const scope={workspaceId:connection.workspaceId,businessId:connection.businessId}
+ let payload
+ try{
+  const secret=openMerchantSecret(connection.webhookSecret,webhookScope(scope))
+  if(!validWebhookSignature(req.body,req.get('X-Razorpay-Signature'),secret))return res.sendStatus(401)
+  payload=JSON.parse(req.body.toString('utf8'))
+ }catch{return res.sendStatus(400)}
+ if(!['payment.captured','order.paid','refund.processed'].includes(payload.event))return res.sendStatus(204)
+ const gid=payload.payload?.payment?.entity?.order_id||payload.payload?.order?.entity?.id
+ const pid=payload.payload?.refund?.entity?.payment_id
+ const query=gatewayOrder.safeParse(gid).success?{gatewayOrderId:gid}:gatewayPayment.safeParse(pid).success?{gatewayPaymentId:pid}:null
+ if(!query)return res.sendStatus(204)
+ const order=await orderFor(scope,query)
+ if(!order)return res.sendStatus(204)
+ try{
+  const state=await reconcileMerchantOrder(connection,scope,order)
+  if(!state)return res.sendStatus(503)
+  await persistPayment(scope,order,state)
+  return res.sendStatus(204)
+ }catch{return res.sendStatus(502)}
+}
+export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllowed,roles,rateLimit}){
+ const limit=rateLimit({windowMs:60000,limit:12,standardHeaders:'draft-7',legacyHeaders:false})
+ const parseRef=z.object({reference}).strict()
+ router.post('/public/:slug/payment/start',limit,visible,publicStore,async(req,res)=>{
+  if(!testCheckoutEnabled())return res.status(503).json({message:'Test checkout is disabled.'})
+  const parsed=parseRef.safeParse(req.body)
+  if(!parsed.success)return res.sendStatus(400)
+  const scope=req.storeScope
+  const [order,connection]=await Promise.all([orderFor(scope,parsed.data),connectionFor(scope)])
+  if(!order||!connection)return res.sendStatus(404)
+  if(order.paymentStatus!=='unpaid')return res.json({data:publicOrder(order)})
+  const cached=checkoutView(order,connection)
+  if(cached)return res.json({data:publicOrder(order),checkout:cached})
+  // Lock before contacting the provider. Never blindly create a second gateway order after an ambiguous response.
+  const claimed=await StoreOrder.findOneAndUpdate({...scope,_id:order._id,testOrder:true,paymentStatus:'unpaid',paymentAttempt:{$exists:false},gatewayOrderId:{$exists:false}},{$set:{paymentAttempt:'creating',merchantKeyId:connection.keyId}},{returnDocument:'after'}).lean()
+  if(!claimed)return res.status(409).json({message:'Payment setup already started. Check payment status or ask the merchant to review this reference.'})
+  try{
+   const checkout=await createMerchantOrder(connection,scope,claimed)
+   const ready=await StoreOrder.findOneAndUpdate({...scope,_id:order._id,paymentAttempt:'creating',merchantKeyId:connection.keyId},{$set:{paymentAttempt:'ready',gatewayOrderId:checkout.gatewayOrderId}},{returnDocument:'after'}).lean()
+   if(!ready)throw Error('Payment setup changed')
+   return res.json({data:publicOrder(ready),checkout})
+  }catch{
+   await StoreOrder.updateOne({...scope,_id:order._id,paymentAttempt:'creating'},{$set:{paymentAttempt:'review'}})
+   return res.status(502).json({message:'Payment setup could not be confirmed. Do not create another payment for this reference; contact the merchant.'})
+  }
+ })
+ router.post('/public/:slug/payment/verify',limit,visible,publicStore,async(req,res)=>{
+  const parsed=z.object({reference,gatewayOrderId:gatewayOrder,paymentId:gatewayPayment,signature:z.string().regex(/^[a-f0-9]{64}$/i)}).strict().safeParse(req.body)
+  if(!parsed.success)return res.sendStatus(400)
+  const scope=req.storeScope
+  const order=await orderFor(scope,{reference:parsed.data.reference})
+  if(!order)return res.sendStatus(404)
+  try{
+   const state=await verifyMerchantPayment(await connectionFor(scope),scope,order,parsed.data)
+   if(!state)return res.sendStatus(409)
+   const updated=await persistPayment(scope,order,state)
+   return res.json({data:publicOrder(updated)})
+  }catch{return res.status(422).json({message:'Payment not confirmed yet. Check status before attempting another payment.'})}
+ })
+ router.post('/public/:slug/payment/status',limit,visible,publicStore,async(req,res)=>{
+  const parsed=parseRef.safeParse(req.body)
+  if(!parsed.success)return res.sendStatus(400)
+  const scope=req.storeScope
+  const order=await orderFor(scope,parsed.data)
+  if(!order)return res.sendStatus(404)
+  if(!order.gatewayOrderId)return res.json({data:publicOrder(order)})
+  try{
+   const state=await reconcileMerchantOrder(await connectionFor(scope),scope,order)
+   return res.json({data:publicOrder(await persistPayment(scope,order,state))})
+  }catch{return res.status(502).json({message:'Unable to check payment. Try again later.'})}
+ })
+ router.post('/manage/:id/orders/:orderId/reconcile',roles('owner'),storeAllowed,limit,async(req,res)=>{
+  if(!mongoose.isObjectIdOrHexString(req.params.orderId))return res.sendStatus(404)
+  const order=await orderFor(req.pageScope,{_id:req.params.orderId})
+  if(!order?.gatewayOrderId)return res.status(409).json({message:'No confirmed gateway order ID. Review this reference in your Razorpay test dashboard.'})
+  try{
+   const state=await reconcileMerchantOrder(await connectionFor(req.pageScope),req.pageScope,order)
+   return res.json({data:publicOrder(await persistPayment(req.pageScope,order,state))})
+  }catch{return res.status(502).json({message:'Merchant reconciliation failed.'})}
+ })
+ router.post('/manage/:id/payment-webhook',roles('owner'),storeAllowed,limit,async(req,res)=>{
+  const parsed=z.object({secret:z.string().min(24).max(200)}).strict().safeParse(req.body)
+  if(!parsed.success)return res.status(400).json({message:'Use a webhook secret of at least 24 characters.'})
+  const scope=req.pageScope
+  let encrypted
+  try{encrypted=sealMerchantSecret(parsed.data.secret,webhookScope(scope))}catch{return res.status(503).json({message:'Merchant encryption is not configured.'})}
+  const updated=await StorePaymentConnection.findOneAndUpdate({...scope,mode:'test',webhookId:{$exists:false}},{$set:{webhookId:randomBytes(16).toString('hex'),webhookSecret:encrypted}},{returnDocument:'after'}).select('webhookId').lean()
+  if(!updated)return res.status(409).json({message:'Connect a test merchant first, or use the existing webhook. Secret rotation is not available yet.'})
+  res.json({data:{webhookId:updated.webhookId}})
+ })
+}
