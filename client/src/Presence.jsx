@@ -1,3 +1,4 @@
+import PhoneField from './PhoneField'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
@@ -77,7 +78,7 @@ function Builder({b,path,page,set}){
     <label>Products & services · one per line ({p.catalogue.length}/20)<textarea rows={5} value={list} onChange={e=>{type(e.target.value);edit(pricedList(p,e.target.value))}}/></label>
     <Prices p={p} edit={edit}/>
     <label>Opening hours<input maxLength={160} value={p.hours} onChange={e=>edit({hours:e.target.value})}/></label>
-    <label>Public WhatsApp · optional<input type="tel" placeholder="+91 followed by 10 digits" value={p.whatsapp} onChange={e=>edit({whatsapp:e.target.value.replace(/[\s()-]/g,'')})}/></label>
+    <PhoneField label="Public WhatsApp (optional)" defaultCountry={b.country} value={p.whatsapp} onChange={whatsapp=>edit({whatsapp})}/>
     <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
     <SiteExtras {...{p,edit,lock}}/>
     <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
@@ -168,7 +169,7 @@ function Enquiry({slug,item,choose,p,visit}){
   {done?<p role="status">Thank you. Your enquiry was sent to {p.name}.</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
    <label>Interested in<select value={item} onChange={e=>choose(e.target.value)}><option value="">General enquiry</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>
    <label>Your name<input name="name" autoComplete="name" required maxLength={100}/></label>
-   <label>Phone with country code<input name="phone" type="tel" placeholder="+91…" required autoComplete="tel" maxLength={30}/></label>
+   <PhoneField label="Mobile number" name="phone" required/>
    <label>How can we help?<textarea name="message" rows={3} required maxLength={290}/></label>
    <label className="pb-consent"><input type="checkbox" name="consent" required/> I agree to share my details with {p.name} so they can contact me about this enquiry.</label>
    {error&&<p role="alert">{error}</p>}

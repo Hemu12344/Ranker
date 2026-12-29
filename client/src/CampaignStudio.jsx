@@ -1,3 +1,5 @@
+import {joinPhone,splitPhone,validPhone} from './phoneNumber.mjs'
+import PhoneField from './PhoneField'
 import {place as businessPlace} from './growthPlan.mjs'
 import GrowthCheck from './GrowthCheck'
 import {useEffect,useRef,useState} from 'react'
@@ -60,6 +62,12 @@ export default function CampaignStudio({b,mode,onUpdate}){
  }
  return <section className="gvstudio">{mode==='growth'?<GrowthCheck b={b} onUpdate={onUpdate} onPrepare={prepare}/>:<Editor key={b._id} b={b} drafts={drafts}/>}</section>
 }
+const contactMode=value=>!value||/^\+?[\d\s()-]+$/.test(value)?'phone':'other'
+function normalizedContact(value,country){
+ if(!value||contactMode(value)!=='phone')return value||''
+ const parsed=splitPhone(value,country)
+ return parsed?joinPhone(parsed.country,parsed.national):value
+}
 function Editor({b,drafts}){
  const dirty=useRef(drafts.has(b._id))
  const {hash}=useLocation()
@@ -68,6 +76,7 @@ function Editor({b,drafts}){
   return()=>clearTimeout(timer)
  },[hash])
  const [d,set]=useState(()=>drafts.get(b._id)?.d||starter(b)),[items,list]=useState([]),[busy,lock]=useState(false),[note,notify]=useState(''),[failed,fail]=useState(false)
+ const [contactType,setContactType]=useState(()=>contactMode(d.contact))
  const [photo,setPhoto]=useState(()=>drafts.get(b._id)?.photo||null)
  useEffect(()=>{
   if(dirty.current||photo) drafts.set(b._id,{d,photo})
@@ -79,22 +88,23 @@ function Editor({b,drafts}){
   api.get(path).then(r=>{if(live)list(r.data.items)}).catch(()=>{if(live)fail(true)})
   return()=>{live=false}
  },[path])
- useEffect(()=>{poster(canvas.current,b,d,photo)},[b,d,photo])
+ useEffect(()=>{poster(canvas.current,b,{...d,contact:contactType==='phone'?normalizedContact(d.contact,b.country):d.contact},photo)},[b,d,photo,contactType])
  const edit=v=>{dirty.current=true;set({...d,...v});notify('')}
- const change=v=>{if(!dirty.current||confirm('Discard unsaved changes?')){dirty.current=false;setPhoto(null);set(v);notify('')}}
- const text=[d.caption,d.contact].filter(Boolean).join('\n')
- const invalid=d.sales>d.enquiries||!d.caption.trim()||!d.headline.trim()
+ const change=v=>{if(!dirty.current||confirm('Discard unsaved changes?')){dirty.current=false;setPhoto(null);set(v);setContactType(contactMode(v.contact));notify('')}}
+ const publicContact=contactType==='phone'?normalizedContact(d.contact,b.country):d.contact
+ const text=[d.caption,publicContact].filter(Boolean).join('\n')
+ const invalid=d.sales>d.enquiries||!d.caption.trim()||!d.headline.trim()||(contactType==='phone'&&!!publicContact&&!validPhone(publicContact))
  async function save(remove=false){
   if(remove&&!confirm('Delete this saved campaign and its totals?'))return
   lock(true)
   try{
-   const {headline,caption,contact,language,style,source,enquiries,sales}=d
-   const body={headline,caption,contact,language,style,source,enquiries,sales}
+   const {headline,caption,language,style,source,enquiries,sales}=d
+   const body={headline,caption,contact:publicContact,language,style,source,enquiries,sales}
    const response=remove?await api.delete(path+'/'+d._id):d._id?await api.patch(path+'/'+d._id,{...body,revision:d.revision}):await api.post(path,body)
    const item=response.data
    list(prev=>remove?prev.filter(x=>x._id!==d._id):[item,...prev.filter(x=>x._id!==item._id)].slice(0,50))
    if(remove)setPhoto(null)
-   set(remove?starter(b):item);dirty.current=false;notify(remove?'Deleted':'Saved to this workspace')
+   set(remove?starter(b):item);setContactType(contactMode((remove?starter(b):item).contact));dirty.current=false;notify(remove?'Deleted':'Saved to this workspace')
   }catch(e){notify(e.response?.data?.message||'Could not save. Your draft is still here.')}
   finally{lock(false)}
  }
@@ -112,7 +122,8 @@ function Editor({b,drafts}){
  <label>Draft language<select value={d.language} onChange={e=>{const language=e.target.value;if(confirm('Rewrite the caption in '+language+'?'))edit({language,caption:starter(b,language,d.headline).caption})}}><option>English</option><option>Hinglish</option><option>Hindi</option></select></label></div>
  <label>Poster headline<input maxLength={64} value={d.headline} onChange={e=>edit({headline:e.target.value})}/></label>
  <label>Post caption<textarea rows={4} maxLength={650} value={d.caption} onChange={e=>edit({caption:e.target.value})}/></label>
- <label>Public contact or website<input maxLength={42} placeholder="Add your business phone or website" value={d.contact} onChange={e=>edit({contact:e.target.value})}/></label>
+ <label>Public contact type<select value={contactType} onChange={e=>{setContactType(e.target.value);edit({contact:''})}}><option value="phone">Mobile number</option><option value="other">Website or other contact</option></select></label>
+ {contactType==='phone'?<PhoneField label="Business mobile number (optional)" defaultCountry={b.country} value={publicContact} onChange={contact=>edit({contact})}/>:<label>Website or other contact<input maxLength={42} placeholder="Add your business website or contact" value={d.contact} onChange={e=>edit({contact:e.target.value})}/></label>}
  <div className="gvrow"><button onClick={async()=>{try{await navigator.clipboard.writeText(text);notify('Caption copied')}catch{notify('Select the caption and copy manually.')}}}><Copy size={15}/>Copy caption</button>
  <a id="share-campaign" target="_blank" rel="noreferrer" href={'https://wa.me/?text='+encodeURIComponent(text)}><Send size={15}/>Share text</a></div></div>
  <div className="gvpreview"><label id="creative-photo">Poster photo · local preview and PNG only

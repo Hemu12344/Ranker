@@ -1,3 +1,4 @@
+import PhoneField from './PhoneField'
 import {useEffect,useState} from 'react'
 import {useSearchParams,useOutletContext,Link} from 'react-router-dom'
 import api from './src/services/api'
@@ -52,7 +53,7 @@ function Board({b,initial}){
  <p>Based on CRM entries only. Campaign Studio manual totals stay separate.</p><p>Website enquiries are not WhatsApp conversations. For a manual follow-up, copy the details into your own business WhatsApp account. The connected pilot inbox above only allows replies to verified incoming WhatsApp chats.</p>
  {draft&&<form onSubmit={e=>{e.preventDefault();save()}}><fieldset disabled={busy}>
  <label>Name or reference<input autoFocus required maxLength={100} value={draft.name} onChange={e=>update('name',e.target.value)}/></label>
- <label>Phone with country code (optional)<input type="tel" placeholder="+91…" value={draft.phone} onChange={e=>update('phone',e.target.value)}/></label>
+ <PhoneField label="Mobile number (optional)" defaultCountry={b.country} value={draft.phone} onChange={phone=>update('phone',phone)}/>
  <label>Campaign<select value={draft.campaign} onChange={e=>update('campaign',e.target.value)}><option value="">Direct enquiry</option>{options}{draft.campaign&&!campaigns.some(c=>c._id===draft.campaign)&&<option value={draft.campaign}>{draft.label} · historical</option>}</select></label>
  <label>Source<select disabled={!!draft.campaign} value={campaigns.find(c=>c._id===draft.campaign)?.source||draft.source} onChange={e=>update('source',e.target.value)}>{['WhatsApp','Instagram','Google Business Profile','Offline','Website','Referral','Other'].map(x=><option key={x}>{x}</option>)}</select></label>
  <label>Stage<select value={draft.stage} onChange={e=>update('stage',e.target.value)}>{stages.map(x=><option key={x}>{x}</option>)}</select></label>

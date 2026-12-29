@@ -1,3 +1,4 @@
+import PhoneField from './PhoneField'
 import {useEffect,useState} from 'react'
 import {useParams} from 'react-router-dom'
 import {Star,Copy,MessageCircle,RefreshCw,ArrowUpRight} from 'lucide-react'
@@ -185,7 +186,7 @@ function Customer({code}){
      <label>Topic<select name="topic">{['Service','Quality','Pricing','Timing','Other'].map(v=><option key={v}>{v}</option>)}</select></label>
      <label>Your feedback<textarea name="message" rows={4} maxLength={800} required placeholder="What worked well or could be better?"/></label>
      <label className="rp-opt"><input type="checkbox" checked={contact} onChange={e=>ask(e.target.checked)}/>I agree to share my number for a WhatsApp reply about this feedback.</label>
-     {contact&&<label>WhatsApp number with country code<input name="phone" required type="tel" placeholder="+91…" maxLength={30}/></label>}
+     {contact&&<PhoneField label="WhatsApp number" name="phone" required/>}
      {error&&<p role="alert">{error}</p>}
      <button disabled={!rating} type="submit">{busy?'Sending…':'Send private feedback'}</button>
     </fieldset></form>}
