@@ -11,6 +11,8 @@ import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
 import { websiteTier, premiumError } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
+import StoreProduct from '../models/StoreProduct.js'
+import StoreOrder from '../models/StoreOrder.js'
 
 const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
@@ -138,6 +140,35 @@ router.put('/manage/:id',async(req,res)=>{
   if(e.keyPattern?.handle)return res.status(409).json({message:'That web address is taken. Try another.'})
  }
  res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
+})
+const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean()}).strict()
+const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
+router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
+ res.json({data:await StoreProduct.find(req.pageScope).sort({createdAt:-1}).limit(200).lean()})
+})
+router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
+ const parsed=productInput.safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Invalid product details.'})
+ try{const product=await StoreProduct.create({...req.pageScope,...parsed.data});res.status(201).json({data:product})}
+ catch(e){if(e.code===11000)return res.status(409).json({message:'SKU already exists.'});throw e}
+})
+router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
+ if(!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(400)
+ const parsed=productInput.omit({sku:true}).partial().safeParse(req.body)
+ if(!parsed.success||!Object.keys(parsed.data).length)return res.status(400).json({message:'Invalid product update.'})
+ const product=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:req.params.productId},{$set:parsed.data},{returnDocument:'after',runValidators:true})
+ if(!product)return res.sendStatus(404)
+ res.json({data:product})
+})
+router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
+ res.json({data:await StoreOrder.find(req.pageScope).sort({createdAt:-1}).limit(100).lean()})
+})
+router.get('/public/:slug/products',visible,async(req,res)=>{
+ const {workspaceId,businessId,live}=req.listing
+ const workspace=await Workspace.findById(workspaceId).lean()
+ if(!live.website?.enabled||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
+ const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description priceMinor currency stock').sort({name:1}).limit(200).lean()
+ res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0}))})
 })
 export default router
 
