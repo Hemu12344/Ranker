@@ -1,4 +1,4 @@
-import { load } from 'cheerio'
+import { extractStaticPage } from '../staticPage.js'
 
 import {
   inspectHTML,
@@ -21,8 +21,6 @@ export function analyzeCrawledPage(
   response,
   website
 ) {
-  const $ = load(response.body)
-
   const policy = classifyCrawlURL(
     response.url,
     website
@@ -40,65 +38,48 @@ export function analyzeCrawledPage(
     }
   }
 
-  const title = $('title')
-    .first()
-    .text()
-    .trim()
+  const page = extractStaticPage(response.body)
+  const { title, description, canonical } = page
+  const internalLinks = new Set()
+  const excludedLinks = new Set()
 
-  const description =
-    $('meta[name="description"]')
-      .first()
-      .attr('content') || ''
-
-  const canonical =
-    $('link[rel="canonical"]')
-      .first()
-      .attr('href') || ''
-
-const internalLinks = new Set()
-
-const excludedLinks = new Set()
-
- $('a[href]').each((_, element) => {
-  const href = $(element).attr('href')
-
-  if (!href || href.startsWith('#')) {
-    return
-  }
-
-  const normalized = normalizeCrawlURL(
-    href,
-    response.url
-  )
-
-  if (
-    !normalized ||
-    !sameWebsite(normalized, website)
-  ) {
-    return
-  }
-
-  const result = classifyCrawlURL(
-    normalized,
-    website
-  )
-
-  if (!result.allowed) {
-    if (excludedLinks.size < 200) {
-      const safeURL = new URL(normalized)
-
-      safeURL.search = ''
-
-      excludedLinks.add(safeURL.href)
+  for (const href of page.hrefs) {
+    if (!href || href.startsWith('#')) {
+      continue
     }
 
-    return
-  }
+    const normalized = normalizeCrawlURL(
+      href,
+      response.url
+    )
 
-  if (result.url !== policy.url) {
-    internalLinks.add(result.url)
+    if (
+      !normalized ||
+      !sameWebsite(normalized, website)
+    ) {
+      continue
+    }
+
+    const result = classifyCrawlURL(
+      normalized,
+      website
+    )
+
+    if (!result.allowed) {
+      if (excludedLinks.size < 200) {
+        const safeURL = new URL(normalized)
+
+        safeURL.search = ''
+
+        excludedLinks.add(safeURL.href)
+      }
+      continue
+    }
+
+    if (result.url !== policy.url) {
+      internalLinks.add(result.url)
+    }
   }
-})
 
   const checks = inspectHTML(
     response.body,
@@ -106,25 +87,12 @@ const excludedLinks = new Set()
     response.url
   )
 
-  const robots = [
-    $('meta[name="robots"]').attr('content'),
-
-    $('meta[name="googlebot"]').attr('content'),
-
-    response.headers['x-robots-tag'],
-  ]
+  const robots = [...page.robots, response.headers['x-robots-tag']]
     .filter(Boolean)
     .join(',')
 
-  const indexable =
-    !/\b(noindex|none)\b/i.test(robots)
-
-  $('script,style,noscript,template').remove()
-
-  const body = $('body')
-    .text()
-    .replace(/\s+/g, ' ')
-    .trim()
+  const indexable = !/\b(noindex|none)\b/i.test(robots)
+  const body = page.bodyText.replace(/\s+/g, ' ').trim()
 
   const wordCount = body
     ? body.split(/\s+/).length

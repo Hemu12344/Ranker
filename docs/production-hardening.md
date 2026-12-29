@@ -20,3 +20,9 @@ Frontend and backend auto-deploy separately. Record the last known compatible co
 - Frontend production dependency audit: zero vulnerabilities reported.
 - Backend production dependency audit: 12 reported vulnerabilities (8 high, 4 moderate), involving the Cheerio parser dependency chain (domutils, parse5, css-what and dependent packages) and swagger-jsdoc's glob/minimatch dependency chain. Do not apply the suggested forced downgrades. Investigate compatible patched parser and documentation dependencies, regenerate the lockfile, re-run crawler/SEO fixtures and the audit on the same commit. Do not approve the launch gate until high/critical issues are resolved or formally assessed and mitigated by the owner.
 - First build's main JS chunk: 414.82 kB minified (previous baseline: 631.63 kB); measure total route transfer, actual mobile load time and all lazy-route behavior separately.
+
+## Dependency remediation
+- Replaced Cheerio's incompatible parser/selector dependency chain with pinned parse5 8.1.1 and a bounded, iterative static HTML extraction pass. No script execution, CSS selectors or network fetching by the parser.
+- Removed the unmounted Swagger dependencies; the full source import guard and regression suite must pass before merging. No public API route is removed.
+- Regenerated the lockfile with npm instead of forcing dependency downgrades. Local production audit reported zero vulnerabilities; CI is the release authority.
+- The extractor rejects over-limit input rather than manufacturing SEO results. The input budget matches the 2 MiB crawler limit; the node/depth budget applies to parsed-tree traversal. It is not proof of worst-case load resistance.

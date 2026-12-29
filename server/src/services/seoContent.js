@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio'
+import { extractStaticPage } from './staticPage.js'
 
 const normalize = value =>
   String(value || '')
@@ -8,23 +8,9 @@ const normalize = value =>
     .trim()
 
 export function analyzeSEOContent(html, business = {}) {
-  const $ = cheerio.load(html)
-
-  $('script, style, noscript, template').remove()
-
-  const title = $('title').first().text().trim()
-  const description =
-    $('meta[name="description"]').attr('content') || ''
-
-  const headings = $('h1,h2,h3,h4,h5,h6')
-    .map((_, element) => ({
-      level: Number(element.tagName.slice(1)),
-      text: $(element).text().trim().slice(0, 250),
-    }))
-    .get()
-    .slice(0, 100)
-
-  const body = normalize($('body').text())
+  const page = extractStaticPage(html)
+  const { title, description, headings } = page
+  const body = normalize(page.bodyText)
 
   const keywords = [
     ...new Set(
