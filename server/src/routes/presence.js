@@ -395,6 +395,7 @@ router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
     }
    }
    current.status=target
+   if(target==='fulfilled')current.fulfilledAt=new Date()
    order=await current.save({session})
   })
   res.json({data:order})
