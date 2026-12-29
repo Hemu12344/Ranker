@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {Link2,ShieldCheck,ArrowUpRight,LoaderCircle} from 'lucide-react'
 import api from './src/services/api'
-import {loadMetaSDK,parseSignupMessage} from './whatsappSignup.js'
+import {loadMetaSDK,parseSignupMessage,signupLoginOptions,META_SIGNUP_SDK_VERSION} from './whatsappSignup.js'
 
 export default function WhatsAppConnect({path,onConnected}){
  const [phase,setPhase]=useState('idle'),[pin,setPin]=useState(''),[error,setError]=useState(''),[hint,setHint]=useState('')
@@ -10,7 +10,7 @@ export default function WhatsAppConnect({path,onConnected}){
  const reset=message=>{pending.current?.cleanup?.();pending.current=null;if(mounted.current){setPin('');setPhase('idle');setError(message||'');setHint('')}}
  async function prepare(){
   setPhase('preparing');setError('')
-  try{const {data}=await api.post(path+'/signup/start');const fb=await loadMetaSDK(data.appId,data.version);if(!mounted.current)return;pending.current={...data,fb,started:Date.now()};setPhase('ready')}
+  try{const {data}=await api.post(path+'/signup/start');const fb=await loadMetaSDK(data.appId,META_SIGNUP_SDK_VERSION);if(!mounted.current)return;pending.current={...data,fb,started:Date.now()};setPhase('ready')}
   catch(e){reset(e.response?.data?.message||'Unable to start Meta signup. Try again.')}
  }
  function launch(){
@@ -43,7 +43,7 @@ export default function WhatsAppConnect({path,onConnected}){
   window.addEventListener('message',listener)
   timer=setTimeout(()=>stop('Signup expired. Close the Meta window and start again.'),Math.max(0,14*60000-(Date.now()-p.started)))
   hintTimer=setTimeout(()=>{if(!done)setHint('Still waiting for Meta. If its window is open, finish the steps there. If no window opened, allow pop-ups and redirects for this site, then cancel and retry in Chrome or Edge.')},20000)
-  try{p.fb.login(response=>{if(done||!mounted.current)return;code=response?.authResponse?.code;if(!code){stop('Meta sign-in was cancelled or did not grant access.');return}void finish()},{config_id:p.configId,response_type:'code',override_default_response_type:true,extras:{setup:{}}})}
+  try{p.fb.login(response=>{if(done||!mounted.current)return;code=response?.authResponse?.code;if(!code){stop('Meta sign-in was cancelled or did not grant access.');return}void finish()},signupLoginOptions(p.configId))}
   catch{stop('Meta sign-in could not open. Allow popups and try again.')}
  }
  return <div className="wa-connect">
