@@ -38,6 +38,17 @@ function visible(id,role){
  if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
  return true
 }
+function SimpleHome({name,canSee,role}){
+ const [businesses,setBusinesses]=useState(null)
+ const [error,setError]=useState(false)
+ useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[])
+ const actions=[['growth','Get more customers','Find opportunities to grow',TrendingUp],['leads','My customers','Manage customer enquiries',Users],['content','Promote my business','Create marketing content',Megaphone],['presence','My website','Manage your online business page',Globe2],['scans','Check my visibility','See how AI finds your business',ScanSearch],['recommendations','What should I do next?','Explore recommended improvements',Target]].filter(([id])=>canSee(id))
+ return <section style={{display:'grid',gap:20}}>
+ <div className="surface-card" style={{padding:'clamp(18px,4vw,36px)'}}><small>YOUR BUSINESS TODAY</small><h1 style={{fontSize:'clamp(24px,4vw,38px)',margin:'10px 0'}}>Welcome, {name}</h1><p>What would you like to do for your business today?</p></div>
+ <div className="surface-card" style={{padding:20}}><h2>My businesses</h2>{error?<p role="alert">Unable to load businesses. Open My businesses to retry.</p>:businesses===null?<p>Loading businesses…</p>:businesses.length?<><strong style={{fontSize:28}}>{businesses.length}</strong><p>{businesses.map(b=>b.name).join(', ')}</p></>:<p>Add your first business to get started.</p>}{canSee('businesses')&&<Link className="secondary-button" to="/dashboard/businesses">{businesses?.length?'Manage businesses':['owner','admin','agency_manager'].includes(role)?'Add a business':'View businesses'}</Link>}</div>
+ <h2>Grow your business</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:14}}>{actions.map(([id,title,description,Icon])=><Link className="surface-card" key={id} to={'/dashboard/'+id} style={{padding:20,display:'grid',gap:10,textDecoration:'none',color:'inherit'}}><Icon size={25}/><strong>{title}</strong><small>{description}</small><span>Open <ArrowUpRight size={14} style={{display:'inline'}}/></span></Link>)}</div>
+ </section>
+}
 function Finder({items,close}){
  const dialog=useRef(null)
  const [query,set]=useState('')
@@ -133,7 +144,7 @@ export default function DashboardLayout(){
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts,lang}}/>}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role}/>:<Outlet context={{businessId,selectBusiness,drafts,lang}}/>)}
   </div>
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
