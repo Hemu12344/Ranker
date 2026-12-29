@@ -21,12 +21,15 @@ function loadCheckout(){
 }
 function readReference(key){try{const r=sessionStorage.getItem(key);return /^[a-f0-9]{32}$/.test(r||'')?r:''}catch{return ''}}
 function writeReference(key,value){try{if(value)sessionStorage.setItem(key,value);else sessionStorage.removeItem(key)}catch{/* Storage optional */}}
+function readWishlist(slug){try{const raw=JSON.parse(localStorage.getItem('growbhaya-wishlist:'+slug)||'[]');return Array.isArray(raw)?[...new Set(raw.filter(id=>typeof id==='string'&&/^[a-f0-9]{24}$/i.test(id)))].slice(0,200):[]}catch{return []}}
 export default function Storefront({slug,name,visit,section='shop'}){
  const path='/presence/public/'+encodeURIComponent(slug), storageKey='growbhaya-store:'+slug
  const cartKey='growbhaya-cart:'+slug
- const [saved,setSaved]=useState({slug,ids:[]}),[savedOnly,setSavedOnly]=useState(false)
- useEffect(()=>{let ids=[];try{const raw=JSON.parse(localStorage.getItem('growbhaya-wishlist:'+slug)||'[]');if(Array.isArray(raw))ids=[...new Set(raw.filter(id=>typeof id==='string'&&/^[a-f0-9]{24}$/i.test(id)))].slice(0,200)}catch{/* optional storage */}setSaved({slug,ids});setSavedOnly(false)},[slug])
+ const [saved,setSaved]=useState(()=>({slug,ids:readWishlist(slug)})),[savedFilter,setSavedFilter]=useState('')
+ if(saved.slug!==slug)setSaved({slug,ids:readWishlist(slug)})
  const savedIds=saved.slug===slug?saved.ids:[]
+ const savedOnly=savedFilter===slug
+ function setSavedOnly(update){setSavedFilter(previous=>update(previous===slug)?slug:'')}
  function toggleSaved(id){const ids=savedIds.includes(id)?savedIds.filter(x=>x!==id):[...savedIds,id].slice(-200);setSaved({slug,ids});try{localStorage.setItem('growbhaya-wishlist:'+slug,JSON.stringify(ids))}catch{/* optional storage */}}
  const shopUrl='/p/'+encodeURIComponent(slug)+'/shop',cartUrl='/p/'+encodeURIComponent(slug)+'/cart',trackUrl='/p/'+encodeURIComponent(slug)+'/track'
  const [products,setProducts]=useState(null),[cart,setCart]=useState(()=>{try{return cleanCart(JSON.parse(localStorage.getItem(cartKey)||'{}'))}catch{return {}}}),[busy,setBusy]=useState(false),[error,setError]=useState(''),[order,setOrder]=useState(null)
