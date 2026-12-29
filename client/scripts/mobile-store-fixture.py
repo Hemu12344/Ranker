@@ -27,8 +27,11 @@ products = [
      "category": "Grains", "description": "Fixture rice", "priceMinor": 14900,
      "currency": "INR", "inStock": True},
     {"_id": "000000000000000000000002", "name": "Flour", "sku": "FLOUR",
-     "category": "Pantry", "description": "Fixture flour", "priceMinor": 6900,
-     "currency": "INR", "inStock": True}
+     "category": "Pantry", "variantGroup": "Flour", "variantLabel": "1 kg", "description": "Fixture flour", "priceMinor": 6900,
+     "currency": "INR", "inStock": True},
+    {"_id": "000000000000000000000003", "name": "Flour", "sku": "FLOUR-2KG",
+     "category": "Pantry", "variantGroup": "Flour", "variantLabel": "2 kg",
+     "description": "Fixture flour", "priceMinor": 12900, "currency": "INR", "inStock": True}
 ]
 
 def mock(route):
@@ -73,12 +76,21 @@ with sync_playwright() as p:
         no_overflow(page)
         page.get_by_role("button", name="Clear cart").click()
         expect(page.get_by_role("heading", name="Your cart is empty")).to_be_visible()
+        page.get_by_role("link", name="Browse products").click()
+        page.get_by_role("button", name="Pantry", exact=True).click()
+        page.get_by_role("combobox", name="Variant for Flour").select_option("000000000000000000000003")
+        page.get_by_role("button", name="Add to cart").click()
+        page.get_by_role("link", name="Cart (1)", exact=True).click()
+        expect(page.get_by_text("Flour · 2 kg", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Product subtotal ₹129.00")).to_be_visible()
+        no_overflow(page)
+        page.get_by_role("button", name="Clear cart").click()
         if width <= 390:
             nav.get_by_role("link", name="Orders", exact=True).click()
         else:
             page.get_by_role("link", name="Track order", exact=True).first.click()
         expect(page.get_by_role("heading", name="Track your order")).to_be_visible()
         no_overflow(page)
-        print(f"PASS {width}px: shop, category, persistent cart, tracking, no horizontal overflow")
+        print(f"PASS {width}px: shop, category, persistent cart, variant selection, tracking, no horizontal overflow")
         page.close()
     browser.close()

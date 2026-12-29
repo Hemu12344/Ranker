@@ -176,7 +176,10 @@ router.put('/manage/:id',async(req,res)=>{
  }
  res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
 })
-const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),category:line(80).optional(),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
+const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),category:line(80).optional(),variantGroup:line(120).optional(),variantLabel:line(80).optional(),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
+const validVariantFields=({variantGroup,variantLabel})=>
+ variantGroup===undefined&&variantLabel===undefined ||
+ typeof variantGroup==='string'&&typeof variantLabel==='string'&&Boolean(variantGroup)===Boolean(variantLabel)
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
  res.json({data:await StoreProduct.find(req.pageScope).select('-photo').sort({createdAt:-1}).limit(200).lean()})
@@ -184,6 +187,7 @@ router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
 router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
  const parsed=productInput.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Invalid product details.'})
+ if(!validVariantFields(parsed.data))return res.status(400).json({message:'Enter both product group and variant option, or leave both blank.'})
  try{const product=await StoreProduct.create({...req.pageScope,...parsed.data,hasPhoto:!!parsed.data.photo});res.status(201).json({data:product})}
  catch(e){if(e.code===11000)return res.status(409).json({message:'SKU already exists.'});throw e}
 })
@@ -198,6 +202,7 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
  const parsed=productInput.omit({sku:true}).partial().extend({expectedUpdatedAt:z.iso.datetime()}).strict().safeParse(req.body)
  if(!parsed.success||Object.keys(parsed.data).length<2)return res.status(400).json({message:'Invalid product update.'})
  const {expectedUpdatedAt,...changes}=parsed.data
+ if(!validVariantFields(changes))return res.status(400).json({message:'Enter both product group and variant option, or leave both blank.'})
  const product=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:req.params.productId,updatedAt:new Date(expectedUpdatedAt)},{$set:{...changes,...('photo' in changes?{hasPhoto:!!changes.photo}:{})}},{returnDocument:'after',runValidators:true})
  if(!product)return res.status(409).json({message:'Inventory changed. Refresh before editing this product.'})
  res.json({data:product})
@@ -209,7 +214,7 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
  const workspace=req.listingWorkspace
  if(storeMode(live.website)==='enquiry'||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
- const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku category description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
+ const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku category variantGroup variantLabel description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
  res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection})})
@@ -267,7 +272,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
     const query={...scope,_id:productId,active:true,stock:{$gte:quantity}}
     const product=testOrder?await StoreProduct.findOne(query).session(session):await StoreProduct.findOneAndUpdate(query,{$inc:{stock:-quantity}},{session,returnDocument:'before'})
     if(!product)throw new Error('STORE_STOCK')
-    snapshots.push({productId:product._id,name:product.name,sku:product.sku,quantity,unitPriceMinor:product.priceMinor})
+    snapshots.push({productId:product._id,name:product.name,sku:product.sku,variantLabel:product.variantLabel||'',quantity,unitPriceMinor:product.priceMinor})
    }
    const totalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
@@ -298,7 +303,7 @@ router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async
  if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
  const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
  if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
- res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,quantity,unitPriceMinor})=>({name,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order)}})
+ res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order)}})
 })
 router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)
