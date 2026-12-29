@@ -16,7 +16,7 @@ import StoreOrder from '../models/StoreOrder.js'
 import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 import {storeMode,missingCommerceDetails,merchantEncryptionReady,liveCheckoutEnabled,merchantMode,isPlatformKey,testEvidence,liveConnectionReady,safeMerchantView,onlineMethodAllowed} from '../services/storeCommerce.js'
-import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder} from '../services/storeOrders.js'
+import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder,nextDeliveryProgress,canLeaveFeedback} from '../services/storeOrders.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
 import {registerBookingRoutes} from './websiteBookings.js'
 import {bookingTimezone} from '../services/websiteBooking.js'
@@ -101,7 +101,7 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:storeMode(req.listing.live.website)!=='enquiry'&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
+router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:storeMode(req.listing.live.website)!=='enquiry'&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'?{trackingEnabled:true}:{}),...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
  const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
@@ -176,7 +176,7 @@ router.put('/manage/:id',async(req,res)=>{
  }
  res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
 })
-const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
+const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),category:line(80).optional(),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
  res.json({data:await StoreProduct.find(req.pageScope).select('-photo').sort({createdAt:-1}).limit(200).lean()})
@@ -209,7 +209,7 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
  const workspace=req.listingWorkspace
  if(storeMode(live.website)==='enquiry'||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
- const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
+ const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku category description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
  res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection})})
@@ -223,9 +223,9 @@ router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
  res.type('image/jpeg').send(Buffer.from(product.photo.slice(23),'base64'))
 })
 const checkoutInput=z.object({
- name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),onlinePayment:z.boolean().optional(),
+ name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),onlinePayment:z.boolean().optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional(),deliveryAddress:line(500).optional(),
  items:z.array(z.object({productId:z.string().refine(x=>mongoose.isObjectIdOrHexString(x)),quantity:z.number().int().min(1).max(100)}).strict()).min(1).max(20)
-}).strict()
+}).strict().refine(v=>(v.fulfillmentMethod==='delivery'?!!v.deliveryAddress?.trim():!v.deliveryAddress?.trim()),{message:'Delivery address is required only for delivery.'})
 async function publicStore(req,res,next){
  const {workspaceId,businessId,live}=req.listing
  const workspace=await Workspace.findById(workspaceId).lean()
@@ -237,10 +237,10 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  const parsed=checkoutInput.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Invalid order details.'})
  const scope=req.storeScope
- const {name,phone:customerPhone,items,reference,visit:visitor,testOrder=false,onlinePayment=false}=parsed.data
+ const {name,phone:customerPhone,items,reference,visit:visitor,testOrder=false,onlinePayment=false,fulfillmentMethod='arrange',deliveryAddress=''}=parsed.data
  if(testOrder&&onlinePayment)return res.status(400).json({message:'Choose a single payment mode.'})
  if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
- const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder,onlinePayment})
+ const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress})
  const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
  function reply(order,status=200){
   if(order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
@@ -271,7 +271,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    }
    const totalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,totalMinor,customerName:name,customerPhone,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,totalMinor,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
@@ -289,6 +289,36 @@ router.post('/public/:slug/orders/status',rateLimit({windowMs:60000,limit:12}),v
  const order=await StoreOrder.findOne({...req.storeScope,...parsed.data}).lean()
  if(!order)return res.status(404).json({message:'Order not found yet. Do not place another order until the business confirms.'})
  res.json({data:publicOrder(order)})
+})
+// Verify the original phone as well as the unguessable order reference.
+const trackingInput=z.object({reference:visit,phone}).strict()
+const trackingLimit=rateLimit({windowMs:60000,limit:12})
+router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async(req,res)=>{
+ const parsed=trackingInput.safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
+ const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
+ if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
+ res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,quantity,unitPriceMinor})=>({name,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order)}})
+})
+router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
+ const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Check your rating and feedback.'})
+ const {reference,phone:customerPhone,rating,comment}=parsed.data
+ const order=await StoreOrder.findOneAndUpdate({...req.storeScope,reference,customerPhone,status:'fulfilled',testOrder:{$ne:true},feedback:{$exists:false}},{$set:{feedback:{rating,comment,submittedAt:new Date()}}},{returnDocument:'after',runValidators:true})
+ if(!order)return res.status(409).json({message:'Feedback is available once per completed, verified order.'})
+ res.json({data:{submitted:true}})
+})
+router.patch('/manage/:id/orders/:orderId/progress',storeAllowed,async(req,res)=>{
+ if(!mongoose.isObjectIdOrHexString(req.params.orderId))return res.sendStatus(400)
+ const parsed=z.object({progress:z.enum(['ready','dispatched','outForDelivery'])}).strict().safeParse(req.body)
+ if(!parsed.success)return res.sendStatus(400)
+ const key={...req.pageScope,_id:req.params.orderId}
+ const order=await StoreOrder.findOne(key).lean()
+ if(!order)return res.sendStatus(404)
+ if(!nextDeliveryProgress(order,parsed.data.progress))return res.status(409).json({message:'Confirm the order and verify payment before changing delivery progress.'})
+ const updated=await StoreOrder.findOneAndUpdate({...key,status:'confirmed',updatedAt:order.updatedAt},{$set:{deliveryProgress:parsed.data.progress}},{returnDocument:'after',runValidators:true})
+ if(!updated)return res.status(409).json({message:'Order changed. Refresh and retry.'})
+ res.json({data:updated})
 })
 registerStorePaymentRoutes(router,{visible,publicStore,storeAllowed,roles,rateLimit})
 registerBookingRoutes(router,{visible,publicStore,storeAllowed,rateLimit})

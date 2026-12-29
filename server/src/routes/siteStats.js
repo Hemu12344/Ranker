@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 
 export const trafficSources=['Direct','Search','Social','Referral','Other']
-export const siteSections=['home','services','about','gallery','faq','contact','shop','book']
+export const siteSections=['home','services','about','gallery','faq','contact','shop','book','cart','track']
 const schema=new mongoose.Schema({
  workspaceId:mongoose.Schema.Types.ObjectId,businessId:mongoose.Schema.Types.ObjectId,
  visit:String,started:{type:Date,default:Date.now,expires:35*86400},converted:Boolean,
