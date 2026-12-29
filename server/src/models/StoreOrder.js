@@ -16,8 +16,16 @@ const schema=new mongoose.Schema({
  customerName:{type:String,required:true,maxlength:100},
  customerPhone:{type:String,required:true,match:/^\+[1-9]\d{6,14}$/},
  status:{type:String,enum:['pending','confirmed','fulfilled','cancelled'],default:'pending'},
+ gatewayOrderId:{type:String,match:/^order_[A-Za-z0-9]+$/},
+ gatewayPaymentId:{type:String,match:/^pay_[A-Za-z0-9]+$/},
+ merchantKeyId:{type:String,select:false},
+ paymentMode:{type:String,enum:['test','live']},
+ paidAt:Date,
+ paymentAttempt:{type:String,enum:['creating','ready','review']},
  paymentStatus:{type:String,enum:['unpaid','paid','refunded'],default:'unpaid'}
 },{timestamps:true})
 schema.index({workspaceId:1,businessId:1,reference:1},{unique:true})
 schema.index({workspaceId:1,businessId:1,createdAt:-1})
+schema.index({gatewayOrderId:1},{unique:true,sparse:true})
+schema.index({gatewayPaymentId:1},{unique:true,sparse:true})
 export default mongoose.model('StoreOrder',schema)
