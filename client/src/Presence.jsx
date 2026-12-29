@@ -1,4 +1,5 @@
 import PhoneField from './PhoneField'
+import Storefront from './Storefront'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
@@ -123,7 +124,7 @@ function Visitor({slug,section}){
   }
   return ()=>{document.title=old}
  },[p,slug,visit])
- return <main className="pb-public">{p?<Site p={p} slug={slug} visit={visit} section={section}/>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section}/>{p.website?.enabled&&<Storefront slug={slug} name={p.name}/>}</>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
 function Site({p,slug,visit,section}){
  const [item,choose]=useState('')
