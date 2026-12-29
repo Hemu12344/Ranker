@@ -13,8 +13,8 @@ test('wait for Meta SDK readiness callback and initialize only once',async()=>{
  let appended=0,initialized=0
  const listeners=new Map()
  const script={addEventListener:(type,fn)=>listeners.set(type,fn),removeEventListener:(type)=>listeners.delete(type),remove(){}}
- global.window={}
- global.document={querySelector:()=>null,createElement:()=>script,head:{appendChild:()=>{appended++}}}
+ globalThis.window={}
+ globalThis.document={querySelector:()=>null,createElement:()=>script,head:{appendChild:()=>{appended++}}}
  try{
   const ready=loadMetaSDK('12345','v27.0');assert.equal(appended,1)
   assert.equal(loadMetaSDK('12345','v27.0'),ready)
@@ -23,5 +23,5 @@ test('wait for Meta SDK readiness callback and initialize only once',async()=>{
   const fb={init:opts=>{initialized++;assert.deepEqual(opts,{appId:'12345',version:'v27.0',autoLogAppEvents:false,xfbml:false})},login(){}}
   window.FB=fb;window.fbAsyncInit()
   assert.equal(await ready,fb);assert.equal(initialized,1);assert.equal(listeners.size,0)
- }finally{delete global.window;delete global.document}
+ }finally{delete globalThis.window;delete globalThis.document}
 })
