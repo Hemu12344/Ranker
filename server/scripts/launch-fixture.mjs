@@ -56,9 +56,13 @@ try {
   await request(a.manage+'/products',403,{token:a.viewer})
   await request(a.manage+'/products',404,{token:b.owner})
   const product = {sku:'RICE',name:'Rice',category:'Grains',description:'CI fixture',priceMinor:14900,stock:5,active:true}
-  const created = (await request(a.manage+'/products',201,{method:'POST',token:a.owner,body:product})).data
+  await request(a.manage+'/products',400,{method:'POST',token:a.owner,body:{...product,variantGroup:'Rice'}})
+  const created = (await request(a.manage+'/products',201,{method:'POST',token:a.owner,body:{...product,variantGroup:'Rice',variantLabel:'1 kg'}})).data
+  const larger = (await request(a.manage+'/products',201,{method:'POST',token:a.owner,body:{...product,sku:'RICE-2KG',name:'Rice large',variantGroup:'Rice',variantLabel:'2 kg',priceMinor:27900,stock:7}})).data
   await request(b.manage+'/products',201,{method:'POST',token:b.owner,body:{...product,name:'Other shop rice'}})
-  assert.equal((await request(a.public+'/products',200)).data[0].name,'Rice')
+  const catalogue=(await request(a.public+'/products',200)).data
+  assert.equal(catalogue.find(p=>p._id===created._id).variantLabel,'1 kg')
+  assert.equal(catalogue.find(p=>p._id===larger._id).priceMinor,27900)
   assert.equal((await request(b.public+'/products',200)).data[0].name,'Other shop rice')
   const reference=ref(), phone='+919000000001'
   const payload={reference,name:'CI Buyer',phone,consent:true,fulfillmentMethod:'pickup',items:[{productId:created._id,quantity:2}]}
@@ -67,20 +71,24 @@ try {
   await request(a.public+'/orders',200,{method:'POST',body:payload})
   await request(b.public+'/orders',409,{method:'POST',body:{...payload,reference:ref()}})
   assert.equal((await StoreProduct.findById(created._id)).stock,3)
+  assert.equal((await StoreProduct.findById(larger._id)).stock,7)
   assert.equal(await StoreOrder.countDocuments({reference}),1)
   const lookup={reference,phone}
   await request(b.public+'/orders/track',404,{method:'POST',body:lookup})
   await request(a.public+'/orders/track',404,{method:'POST',body:{reference,phone:'+919000000002'}})
   await request(a.public+'/orders/feedback',409,{method:'POST',body:{...lookup,rating:5,comment:'fixture'}})
   const persisted=await StoreOrder.findOne({reference})
+  assert.equal(persisted.items[0].variantLabel,'1 kg')
   const ownerOrder=a.manage+'/orders/'+persisted._id
   await request(ownerOrder+'/status',200,{method:'PATCH',token:a.owner,body:{status:'confirmed'}})
   await request(ownerOrder+'/progress',200,{method:'PATCH',token:a.owner,body:{progress:'ready'}})
   await request(ownerOrder+'/status',200,{method:'PATCH',token:a.owner,body:{status:'fulfilled'}})
-  assert.equal((await request(a.public+'/orders/track',200,{method:'POST',body:lookup})).data.canLeaveFeedback,true)
+  const tracking=(await request(a.public+'/orders/track',200,{method:'POST',body:lookup})).data
+  assert.equal(tracking.canLeaveFeedback,true)
+  assert.equal(tracking.items[0].variantLabel,'1 kg')
   await request(a.public+'/orders/feedback',200,{method:'POST',body:{...lookup,rating:5,comment:'fixture'}})
   await request(a.public+'/orders/feedback',409,{method:'POST',body:{...lookup,rating:5,comment:'duplicate'}})
-  console.log('PASS: paid publish, tenant separation, viewer restrictions, checkout, idempotency, stock, pickup tracking and verified feedback')
+  console.log('PASS: paid publish, tenant separation, viewer restrictions, checkout, idempotency, independent variant stock, pickup tracking and verified feedback')
   for(const clients of [5,10,25,50]) {
     const timings=await Promise.all(Array.from({length:clients},async()=>{
       const start=performance.now()
