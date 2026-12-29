@@ -3,6 +3,7 @@ const item=new mongoose.Schema({
  productId:{type:mongoose.Schema.Types.ObjectId,required:true},
  name:{type:String,required:true,maxlength:150},
  sku:{type:String,required:true,maxlength:80},
+ variantLabel:{type:String,default:'',maxlength:80},
  quantity:{type:Number,required:true,min:1,max:100,validate:Number.isSafeInteger},
  unitPriceMinor:{type:Number,required:true,min:0,max:100000000,validate:Number.isSafeInteger}
 },{_id:false})
