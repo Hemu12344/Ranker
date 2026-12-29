@@ -13,6 +13,8 @@ import { websiteTier, premiumError } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
 import StoreProduct from '../models/StoreProduct.js'
 import StoreOrder from '../models/StoreOrder.js'
+import StorePaymentConnection from '../models/StorePaymentConnection.js'
+import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 
 const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
@@ -242,6 +244,23 @@ router.get('/manage/:id/store-insights',storeAllowed,async(req,res)=>{
   StoreOrder.aggregate([{$match:{...scope,createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
  ])
  res.json({data:{days,since,currency:'INR',inventory:inventory[0]||{products:0,active:0,stock:0,lowStock:0},orders:orders[0]||{orders:0,pending:0,fulfilled:0,cancelled:0,paidMinor:0,unpaidMinor:0}}})
+})
+router.get('/manage/:id/payment-connection',roles('owner'),storeAllowed,async(req,res)=>{
+ const connection=await StorePaymentConnection.findOne(req.pageScope).select('provider mode verifiedAt').lean()
+ res.json({data:connection||null})
+})
+router.post('/manage/:id/payment-connection',roles('owner'),storeAllowed,rateLimit({windowMs:60000,limit:5}),async(req,res)=>{
+ const parsed=z.object({keyId:z.string().regex(/^rzp_test_[A-Za-z0-9]+$/).max(100),keySecret:z.string().min(8).max(200)}).strict().safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Valid Razorpay test credentials required. Live connection is not enabled.'})
+ const {keyId,keySecret}=parsed.data
+ let encryptedSecret
+ try{encryptedSecret=sealMerchantSecret(keySecret,req.pageScope)}catch{return res.status(503).json({message:'Merchant encryption is not configured.'})}
+ try{
+  const response=await fetch('https://api.razorpay.com/v1/orders?count=1',{headers:{Authorization:'Basic '+Buffer.from(keyId+':'+keySecret).toString('base64')},signal:AbortSignal.timeout(10000),redirect:'error'})
+  if(!response.ok)return res.status(422).json({message:'Merchant credentials could not be verified.'})
+ }catch{return res.status(502).json({message:'Merchant verification unavailable.'})}
+ const connection=await StorePaymentConnection.findOneAndUpdate(req.pageScope,{$set:{keyId,encryptedSecret,mode:'test',provider:'razorpay',verifiedAt:new Date()},$setOnInsert:{createdBy:req.user._id||req.user.id}},{upsert:true,returnDocument:'after',runValidators:true})
+ res.json({data:{provider:connection.provider,mode:connection.mode,verifiedAt:connection.verifiedAt}})
 })
 export default router
 
