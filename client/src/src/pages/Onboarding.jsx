@@ -19,6 +19,8 @@ LoaderCircle,
 } from 'lucide-react'
 
 import api from '../services/api'
+import {useAuth} from '../context/authState'
+import {saveExperiencePreference} from '../services/experience'
 import {DraftPanel} from './SmartProfile'
 import {useDrafts,splitItems} from './useDrafts'
 import SetupSuggestions from './SetupSuggestions'
@@ -35,8 +37,14 @@ const steps = [
 
 function Onboarding() {
 const navigate = useNavigate()
+const {user,workspace}=useAuth()
 
 const [step, setStep] = useState(0)
+const [businessType, setBusinessType] = useState('small')
+const [language, setLanguage] = useState('en')
+const [goal, setGoal] = useState('customers')
+const simple = businessType === 'small'
+const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
 const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
@@ -102,12 +110,12 @@ setError('Please select at least one AI provider.')
 return
 }
 
-setStep((current) => Math.min(current + 1, 4))
+setStep((current) => simple && current === 1 ? 4 : Math.min(current + 1, 4))
 }
 
 const previousStep = () => {
 setError('')
-setStep((current) => Math.max(current - 1, 0))
+setStep((current) => simple && current === 4 ? 1 : Math.max(current - 1, 0))
 }
 
 const finishSetup = async () => {
@@ -155,6 +163,7 @@ state: business.state.trim(),
 })
 
 if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
+await saveExperience().catch(()=>{})
 localStorage.removeItem('rankai_onboarding_pending')
 
 navigate('/dashboard', { replace: true })
@@ -173,14 +182,17 @@ setSaving(false)
 }
 }
 
-const skipSetup = () => {
+const skipSetup = async () => {
 if (saving) return
-
+setSaving(true)
+await saveExperience().catch(()=>{})
 localStorage.removeItem('rankai_onboarding_pending')
 navigate('/dashboard', { replace: true })
 }
 
-const progress = ((step + 1) / steps.length) * 100
+const displayedSteps = simple ? [0,1,4] : [0,1,2,3,4]
+const displayIndex=displayedSteps.indexOf(step)
+const progress = ((displayIndex + 1) / displayedSteps.length) * 100
 
 return (
 <main className="onboarding-page gv-setup">
@@ -194,7 +206,7 @@ return (
 </div>
 
 <span>
-Gro<span>vaya</span>
+Grow<span>bhaya</span>
 </span>
 </div>
 
@@ -208,7 +220,7 @@ ACCOUNT SETUP
 <div className="onboarding-progress-top">
 <span>Getting started</span>
 <span>
-Step {step + 1} of {steps.length}
+Step {displayIndex + 1} of {displayedSteps.length}
 </span>
 </div>
 
@@ -220,12 +232,13 @@ style={{ width: `${progress}%` }}
 </div>
 
 <div className="onboarding-step-labels">
-{steps.map((label, index) => (
+{displayedSteps.map(index => (
+
 <span
-key={label}
+key={steps[index]}
 className={index <= step ? 'completed' : ''}
 >
-{label}
+{steps[index]}
 </span>
 ))}
 </div>
@@ -252,6 +265,12 @@ how AI assistants discover, describe and recommend
 your business.
 </p>
 
+<div className="onboarding-form-grid single" style={{textAlign:"left"}}>
+<label className="onboarding-field full"><span>Business type</span><select value={businessType} onChange={e=>setBusinessType(e.target.value)}><option value="small">Small / local business</option><option value="medium">Growing business</option><option value="large">Large company</option><option value="agency">Marketing agency</option></select></label>
+<label className="onboarding-field full"><span>Preferred language</span><select value={language} onChange={e=>setLanguage(e.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></label>
+<label className="onboarding-field full"><span>Main goal</span><select value={goal} onChange={e=>setGoal(e.target.value)}><option value="customers">Get more customers</option><option value="sales">Increase sales</option><option value="visibility">Improve online visibility</option><option value="marketing">Automate marketing</option></select></label>
+<p>{simple ? "Quick setup · Simple experience" : "Detailed setup · Advanced experience"}</p>
+</div>
 <div className="onboarding-benefits">
 <div>
 <Target size={19} />
@@ -551,9 +570,7 @@ Your business profile will be saved to your workspace.
 <Bot size={17} />
 <span>Selected providers</span>
 <strong>
-{providers.length
-? providers.join(', ')
-: 'None selected'}
+{simple ? 'Automatic configuration' : providers.length ? providers.join(', ') : 'None selected'}
 </strong>
 </div>
 </div>
@@ -588,7 +605,7 @@ fontSize: '14px',
 )}
 
 <div className="onboarding-actions">
-{step > 0 && step < 4 ? (
+{step > 0 ? (
 <button
 type="button"
 className="onboarding-back-button"

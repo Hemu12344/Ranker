@@ -1,0 +1,35 @@
+import mongoose from 'mongoose'
+const item=new mongoose.Schema({
+ productId:{type:mongoose.Schema.Types.ObjectId,required:true},
+ name:{type:String,required:true,maxlength:150},
+ sku:{type:String,required:true,maxlength:80},
+ quantity:{type:Number,required:true,min:1,max:100,validate:Number.isSafeInteger},
+ unitPriceMinor:{type:Number,required:true,min:0,max:100000000,validate:Number.isSafeInteger}
+},{_id:false})
+const schema=new mongoose.Schema({
+ workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
+ businessId:{type:mongoose.Schema.Types.ObjectId,required:true,immutable:true},
+ reference:{type:String,required:true,immutable:true},
+ requestHash:{type:String,select:false,immutable:true},
+ testOrder:{type:Boolean,default:false,immutable:true},
+ items:{type:[item],required:true,validate:v=>v.length>0&&v.length<=20},
+ currency:{type:String,enum:['INR'],default:'INR'},
+ totalMinor:{type:Number,required:true,min:0,validate:Number.isSafeInteger},
+ customerName:{type:String,required:true,maxlength:100},
+ customerPhone:{type:String,required:true,match:/^\+[1-9]\d{6,14}$/},
+ status:{type:String,enum:['pending','confirmed','fulfilled','cancelled'],default:'pending'},
+ gatewayOrderId:{type:String,match:/^order_[A-Za-z0-9]+$/},
+ gatewayPaymentId:{type:String,match:/^pay_[A-Za-z0-9]+$/},
+ merchantKeyId:{type:String,select:false},
+ paymentMode:{type:String,enum:['test','live']},
+ paidAt:Date,
+ refundedAt:Date,
+ refundedMinor:{type:Number,default:0,min:0},
+ paymentAttempt:{type:String,enum:['creating','ready','review']},
+ paymentStatus:{type:String,enum:['unpaid','paid','refunded'],default:'unpaid'}
+},{timestamps:true})
+schema.index({workspaceId:1,businessId:1,reference:1},{unique:true})
+schema.index({workspaceId:1,businessId:1,createdAt:-1})
+schema.index({gatewayOrderId:1},{unique:true,sparse:true})
+schema.index({gatewayPaymentId:1},{unique:true,sparse:true})
+export default mongoose.model('StoreOrder',schema)

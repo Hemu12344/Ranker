@@ -1,3 +1,4 @@
+import BusinessPulse from './BusinessPulse'
 import GrowthBrief from './GrowthBrief'
 import GrowthProgress from './GrowthProgress'
 import MonitoringPanel from './MonitoringPanel'
@@ -53,7 +54,7 @@ export default function Home({mode='overview'}){
  <p>{manage?'Start with a business name, category and city. Then choose the questions your customers ask and run an AI scan.':'Ask a workspace manager to add or activate a business.'}</p>
  <div>{manage&&<Link to="/dashboard/businesses" state={{createBusiness:true}}><Plus size={16}/>Add business</Link>}<Link to="/dashboard/businesses">View businesses <ArrowUpRight size={15}/></Link></div>
  </section>:mode==='reputation'?<Reputation key={id} b={b}/>:mode==='presence'?<Presence key={id} b={b}/>:mode==='content'?<ContentStudio key={id} b={b}/>:mode==='geo'?<GeoBoard key={id} b={b}/>:mode==='seo'?<SeoLab key={id} b={b}/>:mode==='growth'?<GrowthWorkspace key={id} b={b} manage={manage} lang={lang} onUpdate={x=>set(old=>old.map(y=>y._id===x._id?x:y))}/>:mode!=='overview'?<CampaignStudio key={id+mode} mode={mode} b={b} onUpdate={x=>set(old=>old.map(y=>y._id===x._id?x:y))}/>:<>
- {manage&&<><GrowthBrief key={id} b={b} compact/><Pulse key={id+':'+attempt} b={b} refresh={()=>retry(v=>v+1)}/></>}
+ {manage&&<><BusinessPulse key={id} business={b} linkWebsite={['owner','admin'].includes(user?.workspaceRole)}/><GrowthBrief key={id} b={b} compact/><Pulse key={id+':'+attempt} b={b} refresh={()=>retry(v=>v+1)}/></>}
  <section className="gh-panel"><div className="gh-between"><h2>AI visibility</h2><Link to="/dashboard/analytics">Analytics <ArrowUpRight size={15}/></Link></div>
  <p>All businesses · last 30 days · excludes mock answers</p>
  {summary===false?<p>Workspace insights unavailable.</p>:!summary?<p>Loading…</p>:!summary.answers?<Link to="/dashboard/scans">Run your first scan →</Link>:<>

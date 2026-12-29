@@ -6,8 +6,10 @@ import {useSite} from './siteState'
 import {Theme} from './src/Site'
 import GrovayaGuide from './GrovayaGuide'
 import {translate} from './helpGuide.mjs'
+import BusinessPulse from './BusinessPulse'
 import WorkspaceSwitcher from './src/components/WorkspaceSwitcher'
 import api from './src/services/api'
+import {readExperiencePreference,saveExperiencePreference,fetchExperiencePreference} from './src/services/experience'
 import './dashboard.css'
 
 const sections=[
@@ -22,6 +24,16 @@ const sections=[
  ['Analytics & Reports',ChartColumn,[['analytics','Analytics'],['reports','Reports']]],
  ['Settings',Settings,[['settings','Account'],['workspace','Workspace'],['team','Team Members'],['subscription','Subscription & Billing'],['notifications','Notifications']]]
 ]
+const simpleSections=[
+ ['Home',LayoutDashboard,[['overview','Home']]],
+ ['Grow My Business',TrendingUp,[['growth','Get more customers'],['recommendations','What to do next'],['marketing','Promote my business'],['content','Create a post'],['presence','My website']]],
+ ['My Customers',Users,[['leads','Customer enquiries'],['reputation','Customer reviews']]],
+ ['AI Help',ScanSearch,[['scans','Check my business'],['tools','Growth tools']]],
+ ['More',Settings,[['businesses','My businesses'],['analytics','My progress'],['reports','Reports'],['settings','Account'],['workspace','Workspace'],['team','Team'],['subscription','Subscription'],['notifications','Notifications']]]
+]
+
+const hinglish={'Home':'Home','Grow My Business':'Business badhao','My Customers':'Mere customers','AI Help':'AI madad','More':'Aur features','Get more customers':'Naye customers laayein','What to do next':'Aage kya karein','Promote my business':'Business promote karein','Create a post':'Post banayein','My website':'Meri website','Customer enquiries':'Customer enquiries','Customer reviews':'Customer reviews','Check my business':'Business check karein','My businesses':'Mere businesses','My progress':'Meri progress','My customers':'Mere customers','Check my visibility':'Online visibility check karein','What should I do next?':'Aage kya karun?'}
+const simpleHindi={'Home':'होम','Grow My Business':'व्यवसाय बढ़ाएँ','My Customers':'मेरे ग्राहक','AI Help':'AI सहायता','More':'अन्य सुविधाएँ','Get more customers':'नए ग्राहक पाएँ','What to do next':'आगे क्या करें','Promote my business':'प्रचार करें','Create a post':'पोस्ट बनाएँ','My website':'मेरी वेबसाइट','Customer enquiries':'ग्राहक पूछताछ','Customer reviews':'ग्राहक समीक्षाएँ','Check my business':'व्यवसाय जाँचें','My businesses':'मेरे व्यवसाय','My progress':'मेरी प्रगति','My customers':'मेरे ग्राहक','Check my visibility':'ऑनलाइन दृश्यता जाँचें','What should I do next?':'आगे क्या करें?'}
 const extras={evidence_gap:'Opportunity explorer',scan_compare:'Comparable scan lab',action_impact:'Action impact',local_prompts:'Local language studio',portfolio:'Agency portfolio'}
 const pageKey=id=>id==='competitors'?'intelligence':id
 function visible(id,role){
@@ -29,6 +41,19 @@ function visible(id,role){
  if(['presence','team','reputation'].includes(id))return ['owner','admin'].includes(role)
  if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
  return true
+}
+function SimpleHome({name,canSee,role,tr,businessId,selectBusiness}){
+ const [businesses,setBusinesses]=useState(null)
+ const [error,setError]=useState(false)
+ useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[])
+ const selected=businesses?.find(b=>b._id===businessId)||businesses?.[0]
+ const actions=[['growth','Get more customers','Find opportunities to grow',TrendingUp],['leads','My customers','Manage customer enquiries',Users],['content','Promote my business','Create marketing content',Megaphone],['presence','My website','Manage your online business page',Globe2],['scans','Check my visibility','See how AI finds your business',ScanSearch],['recommendations','What should I do next?','Explore recommended improvements',Target]].filter(([id])=>canSee(id))
+ return <section style={{display:'grid',gap:20}}>
+ <div className="surface-card" style={{padding:'clamp(18px,4vw,36px)'}}><small>YOUR BUSINESS TODAY</small><h1 style={{fontSize:'clamp(24px,4vw,38px)',margin:'10px 0'}}>Welcome, {name}</h1><p>What would you like to do for your business today?</p></div>
+ <div className="surface-card" style={{padding:20}}><h2>My businesses</h2>{error?<p role="alert">Unable to load businesses. Open My businesses to retry.</p>:businesses===null?<p>Loading businesses…</p>:businesses.length?<><strong style={{fontSize:28}}>{businesses.length}</strong><p>{businesses.map(b=>b.name).join(', ')}</p></>:<p>Add your first business to get started.</p>}{canSee('businesses')&&<Link className="secondary-button" to="/dashboard/businesses">{businesses?.length?'Manage businesses':['owner','admin','agency_manager'].includes(role)?'Add a business':'View businesses'}</Link>}</div>
+ {selected&&canSee('growth')&&<><label>View business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option value={b._id} key={b._id}>{b.name}</option>)}</select></label><BusinessPulse key={selected._id} business={selected} linkWebsite={canSee('presence')}/></>}
+ <h2>Grow your business</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:14}}>{actions.map(([id,title,description,Icon])=><Link className="surface-card" key={id} to={'/dashboard/'+id+(selected?'?business='+selected._id:'')} style={{padding:20,display:'grid',gap:10,textDecoration:'none',color:'inherit'}}><Icon size={25}/><strong>{tr(title)}</strong><small>{description}</small><span>Open <ArrowUpRight size={14} style={{display:'inline'}}/></span></Link>)}</div>
+ </section>
 }
 function Finder({items,close}){
  const dialog=useRef(null)
@@ -46,6 +71,9 @@ function Finder({items,close}){
 }
 export default function DashboardLayout(){
  const {user,workspace,logout}=useAuth()
+ return <DashboardSession key={String(user?.id||user?._id)+':'+String(workspace?.id||workspace?._id)} {...{user,workspace,logout}}/>
+}
+function DashboardSession({user,workspace,logout}){
  const {content}=useSite()
  const location=useLocation()
  const navigate=useNavigate()
@@ -54,8 +82,25 @@ export default function DashboardLayout(){
  const [open,show]=useState(false)
  const [search,find]=useState(false)
  const [plan,update]=useState(null)
- const [lang,setLang]=useState(()=>localStorage.getItem('grovaya-language')==='hi'?'hi':'en')
- const tr=label=>translate(label,lang)
+ const [mode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode==='simple'?'simple':'advanced')
+ const [lang,setLang]=useState(()=>readExperiencePreference(user,workspace).language||'en')
+ const preferenceEdited=useRef(false)
+ const [preferenceNote,setPreferenceNote]=useState('')
+ useEffect(()=>{
+  let live=true
+  fetchExperiencePreference(user,workspace).then(p=>{
+   if(live&&!preferenceEdited.current){if(p.mode)setMode(p.mode);if(p.language)setLang(p.language)}
+  }).catch(()=>{})
+  return()=>{live=false}
+ },[user,workspace])
+ function persist(changes){
+  preferenceEdited.current=true
+  setPreferenceNote('')
+  saveExperiencePreference(user,workspace,changes).catch(()=>setPreferenceNote('Preference saved on this device only.'))
+ }
+ const changeMode=value=>{setMode(value);persist({mode:value})}
+ const changeLanguage=value=>{setLang(value);persist({language:value})}
+ const tr=label=>lang==='hinglish'?(hinglish[label]||label):lang==='hi'?(simpleHindi[label]||translate(label,lang)):label
  const role=user?.workspaceRole
  const admin=user?.platformRole==='super_admin'
  const id=location.pathname.split('/')[2]||'overview'
@@ -79,9 +124,9 @@ export default function DashboardLayout(){
   return ()=>{live=false}
  },[workspace?.id,workspace?.plan,role,billing])
  const unlocked=plan?.subscriptionStatus==='active'?plan.tools||[]:[]
- const groups=sections.map(([name,Icon,links])=>{
+ const groups=(mode==='simple'?simpleSections:sections).map(([name,Icon,links])=>{
   const pages=links.filter(([key,,feature])=>canSee(key)&&(!feature||unlocked.includes(feature))).map(([key,label,feature])=>({
-   id:key,group:name,label:feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
+   id:key,group:name,label:mode==='simple'||feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
    to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature?'?tool='+feature:''),
    active:id===key&&(feature?feature===tool:!(key==='tools'&&tool==='website_audit'&&unlocked.includes(tool)))
   }))
@@ -110,23 +155,27 @@ export default function DashboardLayout(){
    <div className="gv-row gv-user"><span>{user?.avatar?<img src={user.avatar} alt="" style={{width:35,height:35,borderRadius:12,objectFit:'cover'}}/>:name[0].toUpperCase()}</span><div><strong>{name}</strong><small>{role?.replaceAll('_',' ')}</small></div><button aria-label={tr('Logout')} onClick={()=>{logout();navigate('/login',{replace:true})}}><LogOut size={17}/></button></div>
   </div>
  </aside>
- <main className="gv-body">
+ <main className={'gv-body'+(mode==='simple'?' gv-simple-body':'')}>
+  <style>{` .gv-simple-bottom{display:none} @media(max-width:767px){.gv-simple-body{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}.gv-simple-bottom{position:fixed;bottom:0;left:0;right:0;z-index:30;display:flex;justify-content:space-around;gap:2px;padding:8px 4px calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface,#fff);color:var(--text-primary,#172033);border-top:1px solid #8884;box-shadow:0 -4px 18px #0001}.gv-simple-bottom a{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;text-decoration:none;color:inherit;font-size:10px;text-align:center}.gv-simple-bottom a[aria-current]{color:#6366f1;font-weight:700}.gv-simple-bottom svg{flex-shrink:0} } `}</style>
   <header className="gv-top">
    <button className="gv-mobile" aria-label="Open menu" onClick={()=>show(true)}><Menu/></button>
    <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
-   <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>{const value=e.target.value;localStorage.setItem('grovaya-language',value);setLang(value)}} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option></select>
+   <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>changeLanguage(e.target.value)} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select>
+   <select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
   </header>
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
+   {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:<Outlet context={{businessId,selectBusiness,drafts,lang}}/>}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness}/>:<Outlet context={{businessId,selectBusiness,drafts,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
+ {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
- {!blocked&&<GrovayaGuide key={lang} lang={lang} items={items}/>}
+ {!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>}
  </div>
 }
 

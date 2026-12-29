@@ -1,7 +1,11 @@
 import PhoneField from './PhoneField'
+import Storefront from './Storefront'
+import StoreManager from './StoreManager'
+import WebsiteCommerceSetup from './WebsiteCommerceSetup'
+import {BookingManager,BookingRequest} from './WebsiteBookings'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
-import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
+import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
 import {useEffect,useState} from 'react'
 import {Link,useParams} from 'react-router-dom'
 import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
@@ -23,10 +27,13 @@ function usePage(path){
  return [page,set]
 }
 export default function Presence({b}){
+ return <BusinessPresence key={b._id} b={b}/>
+}
+function BusinessPresence({b}){
  const path='/presence/manage/'+b._id
  const [page,set]=usePage(path)
  if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
- return <Builder {...{b,path,page,set}}/>
+ return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
  const [p,update]=useState(()=>page.draft||initial(b))
@@ -64,9 +71,10 @@ function Builder({b,path,page,set}){
    </div>}
   </section>
   {page.slug&&<SiteStats path={path}/>}
+  {page.websiteTier==='advanced'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
   <div className="pb-grid">
    <fieldset disabled={busy} className="gh-panel">
-    <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'}/>
+    <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>
     <h2>Classic page layout</h2>
     <Layouts p={p} edit={edit}/>
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
@@ -81,6 +89,7 @@ function Builder({b,path,page,set}){
     <PhoneField label="Public WhatsApp (optional)" defaultCountry={b.country} value={p.whatsapp} onChange={whatsapp=>edit({whatsapp})}/>
     <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
     <SiteExtras {...{p,edit,lock}}/>
+    {page.websiteTier==='advanced'&&<WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/>}
     <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
     <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
    </fieldset>
@@ -114,20 +123,24 @@ export function PublicPresence(){
 }
 function Visitor({slug,section}){
  const [visit]=useState(visitId)
- const [p]=usePage('/presence/public/'+encodeURIComponent(slug))
+ const [source]=useState(()=>trafficSource(document.referrer,location.hostname))
+ const [p]=usePage('/presence/public/'+encodeURIComponent(slug)+'?include=store')
  useEffect(()=>{
   const old=document.title
   if(p){
    document.title=p.name
-   api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit}).catch(()=>{})
+
   }
   return ()=>{document.title=old}
- },[p,slug,visit])
- return <main className="pb-public">{p?<Site p={p} slug={slug} visit={visit} section={section}/>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ },[p])
+ useEffect(()=>{
+  if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
+ },[p,slug,visit,source,section])
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
-function Site({p,slug,visit,section}){
+function Site({p,slug,visit,section,shop,booking}){
  const [item,choose]=useState('')
- if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>

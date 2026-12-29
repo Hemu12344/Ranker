@@ -1,0 +1,31 @@
+import {Router} from 'express'
+import mongoose from 'mongoose'
+import {z} from 'zod'
+import auth from '../middleware/requireAuth.js'
+
+const schema=new mongoose.Schema({
+ userId:{type:mongoose.Schema.Types.ObjectId,required:true},
+ workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
+ businessType:{type:String,enum:['small','medium','large','agency'],default:'small'},
+ language:{type:String,enum:['en','hi','hinglish'],default:'en'},
+ mode:{type:String,enum:['simple','advanced'],default:'simple'},
+ goal:{type:String,enum:['customers','sales','visibility','marketing'],default:'customers'}
+},{timestamps:true})
+schema.index({userId:1,workspaceId:1},{unique:true})
+export const ExperiencePreference=mongoose.model('ExperiencePreference',schema)
+const input=z.object({businessType:z.enum(['small','medium','large','agency']),language:z.enum(['en','hi','hinglish']),mode:z.enum(['simple','advanced']),goal:z.enum(['customers','sales','visibility','marketing'])}).partial().strict()
+const router=Router()
+const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
+const publicValues=p=>p?{businessType:p.businessType,language:p.language,mode:p.mode,goal:p.goal}:null
+router.use(auth)
+router.get('/',async(req,res)=>{
+ res.set('Cache-Control','no-store')
+ res.json({data:publicValues(await ExperiencePreference.findOne(scope(req)).lean())})
+})
+router.patch('/',async(req,res)=>{
+ const parsed=input.safeParse(req.body)
+ if(!parsed.success||!Object.keys(parsed.data).length)return res.sendStatus(400)
+ const p=await ExperiencePreference.findOneAndUpdate(scope(req),{$set:parsed.data},{upsert:true,returnDocument:'after',runValidators:true})
+ res.json({data:publicValues(p)})
+})
+export default router

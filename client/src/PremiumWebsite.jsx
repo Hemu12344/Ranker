@@ -2,25 +2,49 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown } from 'lucide-react'
 import './premiumWebsite.css'
+import api from './src/services/api'
 
-const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]})
+const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,booking:false,services:[],faq:[]})
 
-export function PremiumEditor({p,edit,tier}){
+const industryPresets = [
+ {name:'Restaurant & Café',design:'Editorial',theme:'Forest',cta:'Explore our menu',intro:'Discover our menu and get in touch to plan your visit.'},
+ {name:'Retail & Fashion',design:'Elegant',theme:'Plum',cta:'Enquire about products',intro:'Explore our collection and contact us for product details.'},
+ {name:'Gym & Fitness',design:'Modern',theme:'Ocean',cta:'Ask about membership',intro:'Explore our fitness services and find out how to get started.'},
+ {name:'Clinic & Wellness',design:'Modern',theme:'Forest',cta:'Request an appointment',intro:'Learn about our services and contact us for appointment availability.'},
+ {name:'Professional Services',design:'Editorial',theme:'Ocean',cta:'Discuss your requirements',intro:'Explore our services and tell us how we can help.'}
+]
+
+export function PremiumEditor({p,edit,tier,b,lock}){
+ const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
  const update=values=>edit({website:{...config,...values}})
+ async function generate(){
+  if(!confirm('Replace the website copy, visual style and (on Growth or higher) service descriptions and FAQs with an AI draft?'))return
+  setBusy(true);lock(true);setNote('')
+  try{
+   const {data}=await api.post('/growth/'+b._id+'/website-draft',{language,style:config.design,requirements},{timeout:35000})
+   const {headline,tagline,cta,aboutTitle,provider,design,theme,about,services,faq}=data.data
+   edit({website:{...config,headline,tagline,cta,aboutTitle,...(['Editorial','Modern','Elegant'].includes(design)?{design}:{}),...(advanced&&Array.isArray(services)?{services:services.filter(s=>p.catalogue.includes(s.name))}:{}),...(advanced&&Array.isArray(faq)?{faq}:{})},...(['Ocean','Plum','Forest'].includes(theme)?{theme}:{}),...(advanced&&typeof about==='string'?{about}:{})})
+   setNote('AI draft from '+provider+'. Review all details before saving or publishing.')
+  }catch(e){setNote(e.response?.data?.message||'AI generation failed. Your draft is unchanged.')}
+  finally{setBusy(false);lock(false)}
+ }
  return <section className="premium-edit">
   <div className="pw-edit-heading"><h2>Website experience</h2><span>{allowed?'Paid plan included':'Paid plans'}</span></div>
   <p>Premium sites include separate Home, Services, About and Contact pages. Use your own logo and photos.</p>
   <label className="pw-toggle"><input type="checkbox" checked={config.enabled} disabled={!allowed&&!config.enabled} onChange={e=>update({enabled:e.target.checked})}/> Enable premium multi-page site</label>
   {!allowed&&<Link to="/dashboard/subscription">Explore paid plans →</Link>}
   {config.enabled&&allowed&&<>
+   <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid">{industryPresets.map(preset=><button type="button" key={preset.name} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,headline:config.headline||p.name,tagline:config.tagline||p.about||preset.intro,cta:preset.cta}})}><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
+   <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
    <label>About page title<input maxLength={100} value={config.aboutTitle} placeholder={'About '+p.name} onChange={e=>update({aboutTitle:e.target.value})}/></label>
    {advanced?<details className="pw-edit-details"><summary>Advanced pages and service descriptions <ChevronDown size={15}/></summary>
+    <label className="pw-toggle"><input type="checkbox" checked={!!config.booking} onChange={e=>update({booking:e.target.checked})}/> Accept appointment requests (owner confirms)</label>
     <label className="pw-toggle"><input type="checkbox" checked={config.gallery} onChange={e=>update({gallery:e.target.checked})}/> Include Gallery page</label>
     {p.catalogue.map((name,i)=><label key={i}>{name}<textarea rows={2} maxLength={400} value={config.services.find(s=>s.name===name)?.description||''} onChange={e=>update({services:[...config.services.filter(s=>s.name!==name&&p.catalogue.includes(s.name)),{name,description:e.target.value}].slice(0,20)})}/></label>)}
     <h3>Frequently asked questions</h3>
@@ -31,16 +55,16 @@ export function PremiumEditor({p,edit,tier}){
     </div>)}
     <button type="button" disabled={config.faq.length>=6} onClick={()=>update({faq:[...config.faq,{question:'',answer:''}]})}>Add FAQ</button>
    </details>:<p>Growth and higher plans add gallery, detailed service descriptions and FAQs. <Link to="/dashboard/subscription">Compare plans</Link></p>}
-   {!advanced&&(config.gallery||config.faq.length||config.services.some(s=>s.description))&&<button type="button" onClick={()=>{if(confirm('Remove advanced sections from this draft? Your published site will not change until you publish.'))update({gallery:false,faq:[],services:[]})}}>Remove advanced sections from draft</button>}
+   {!advanced&&(config.gallery||config.booking||config.faq.length||config.services.some(s=>s.description)||['manual','online'].includes(config.commerce?.mode))&&<button type="button" onClick={()=>{if(confirm('Remove advanced sections from this draft? Your published site will not change until you publish.'))update({gallery:false,booking:false,faq:[],services:[],commerce:{mode:'enquiry',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}})}}>Remove advanced sections from draft</button>}
   </>}
  </section>
 }
 
-export default function PremiumWebsite({p,slug,section,choose,enquiry}){
+export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,booking}){
  const c=p.website
  const [preview,setPreview]=useState('home')
  const [mobile,setMobile]=useState(false)
- const pages=[['home','Home'],['services','Services'],['about','About'],...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),['contact','Contact']]
+ const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),...(c.commerce&&c.commerce.mode!=='enquiry'?[['policies','Store policies']]:[]),['contact','Contact']]
  const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
  const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
  const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
@@ -69,6 +93,9 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry}){
   {page==='about'&&<section className="pw-section pw-page pw-about"><div><h1>{c.aboutTitle||'About '+p.name}</h1><p>{p.about}</p>{p.location&&<p><MapPin size={16}/>{p.location}</p>}{p.hours&&<p><Clock3 size={16}/>{p.hours}</p>}{go('contact',action,{className:'pw-btn'})}</div>{cover&&<img src={cover.src} alt={cover.alt||p.name}/>}</section>}
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
   {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
+  {page==='policies'&&<section className="pw-section pw-page"><h1>Store policies</h1>{[['delivery','Delivery & fulfilment'],['refund','Returns & refunds'],['terms','Terms & conditions'],['privacy','Privacy policy']].map(([key,label])=>c.commerce?.[key]&&<article key={key}><h2>{label}</h2><p style={{whiteSpace:'pre-wrap'}}>{c.commerce[key]}</p></article>)}{c.commerce?.supportEmail&&<p>Customer support: <a href={slug?'mailto:'+c.commerce.supportEmail:undefined}>{c.commerce.supportEmail}</a></p>}</section>}
+  {page==='shop'&&shop}
+  {page==='book'&&booking}
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
   {page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
   <footer className="pw-footer"><strong>{p.name}</strong><nav>{pages.map(([id,label])=><span key={id}>{go(id,label)}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
