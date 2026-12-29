@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { performance } from 'node:perf_hooks'
+import express from 'express'
+import mongoose from 'mongoose'
+import jwt from 'jsonwebtoken'
+import presence, { Presence } from '../src/routes/presence.js'
+import health from '../src/routes/health.routes.js'
+import Workspace from '../src/models/workspace.js'
+import Business from '../src/models/Business.js'
+import User from '../src/models/user.js'
+import StoreProduct from '../src/models/StoreProduct.js'
+import StoreOrder from '../src/models/StoreOrder.js'
+
+const uri = 'mongodb://127.0.0.1:27017/growbhaya_launch_fixture?replicaSet=rs0'
+assert.equal(process.env.CI, 'true', 'Run only in the isolated CI environment')
+assert.ok(process.env.JWT_SECRET?.length >= 32)
+await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 })
+const app = express()
+app.use(express.json())
+app.use('/health', health)
+app.use('/presence', presence)
+const server = app.listen(0, '127.0.0.1')
+await new Promise(resolve => server.once('listening', resolve))
+const base = 'http://127.0.0.1:' + server.address().port
+async function request(path, status, { method = 'GET', body, token } = {}) {
+  const res = await fetch(base + path, {
+    method, headers: {'Content-Type':'application/json', ...(token ? {Authorization:'Bearer '+token} : {})},
+    body: body ? JSON.stringify(body) : undefined
+  })
+  const raw = await res.text()
+  assert.equal(res.status, status, method + ' ' + path + ': ' + raw)
+  return raw ? JSON.parse(raw) : null
+}
+const id = () => new mongoose.Types.ObjectId()
+const ref = () => randomBytes(16).toString('hex')
+async function fixture(name) {
+  const workspaceId = id(), businessId = id(), userId = id(), viewerId = id()
+  await Workspace.collection.insertOne({_id:workspaceId,name,plan:'growth',status:'active',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)})
+  await Business.collection.insertOne({_id:businessId,workspaceId,name,isActive:true})
+  for(const [uid,role] of [[userId,'owner'],[viewerId,'client_viewer']]) {
+    await User.collection.insertOne({_id:uid,name:role,email:uid+'@example.invalid',status:'active',emailVerified:true,tokenVersion:0,memberships:[{workspace:workspaceId,role,status:'active'}]})
+  }
+  const token = uid => jwt.sign({userId:String(uid),workspaceId:String(workspaceId),tokenVersion:0},process.env.JWT_SECRET,{expiresIn:'10m'})
+  return {workspaceId,businessId,owner:token(userId),viewer:token(viewerId),manage:'/presence/manage/'+businessId,public:'/presence/public/'+name}
+}
+try {
+  await Promise.all([Presence.init(),StoreOrder.init(),StoreProduct.init()])
+  const a = await fixture('fixture-alpha'), b = await fixture('fixture-bravo')
+  const profile = name => ({name,location:'Demo',about:'Synthetic store for CI',hours:'',whatsapp:'',theme:'Forest',catalogue:['Rice'],website:{enabled:true,design:'Modern',headline:name,tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],commerce:{mode:'manual',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}}})
+  for(const [f,name] of [[a,'fixture-alpha'],[b,'fixture-bravo']]) {
+    await request(f.manage,201,{method:'PUT',token:f.owner,body:{action:'publish',revision:0,handle:name,profile:profile(name)}})
+  }
+  await request(a.manage+'/products',401)
+  await request(a.manage+'/products',403,{token:a.viewer})
+  await request(a.manage+'/products',404,{token:b.owner})
+  const product = {sku:'RICE',name:'Rice',category:'Grains',description:'CI fixture',priceMinor:14900,stock:5,active:true}
+  const created = (await request(a.manage+'/products',201,{method:'POST',token:a.owner,body:product})).data
+  await request(b.manage+'/products',201,{method:'POST',token:b.owner,body:{...product,name:'Other shop rice'}})
+  assert.equal((await request(a.public+'/products',200)).data[0].name,'Rice')
+  assert.equal((await request(b.public+'/products',200)).data[0].name,'Other shop rice')
+  const reference=ref(), phone='+919000000001'
+  const payload={reference,name:'CI Buyer',phone,consent:true,fulfillmentMethod:'pickup',items:[{productId:created._id,quantity:2}]}
+  const order=(await request(a.public+'/orders',201,{method:'POST',body:payload})).data
+  assert.equal(order.totalMinor,29800)
+  await request(a.public+'/orders',200,{method:'POST',body:payload})
+  await request(b.public+'/orders',409,{method:'POST',body:{...payload,reference:ref()}})
+  assert.equal((await StoreProduct.findById(created._id)).stock,3)
+  assert.equal(await StoreOrder.countDocuments({reference}),1)
+  const lookup={reference,phone}
+  await request(b.public+'/orders/track',404,{method:'POST',body:lookup})
+  await request(a.public+'/orders/track',404,{method:'POST',body:{reference,phone:'+919000000002'}})
+  await request(a.public+'/orders/feedback',409,{method:'POST',body:{...lookup,rating:5,comment:'fixture'}})
+  const persisted=await StoreOrder.findOne({reference})
+  const ownerOrder=a.manage+'/orders/'+persisted._id
+  await request(ownerOrder+'/status',200,{method:'PATCH',token:a.owner,body:{status:'confirmed'}})
+  await request(ownerOrder+'/progress',200,{method:'PATCH',token:a.owner,body:{progress:'ready'}})
+  await request(ownerOrder+'/status',200,{method:'PATCH',token:a.owner,body:{status:'fulfilled'}})
+  assert.equal((await request(a.public+'/orders/track',200,{method:'POST',body:lookup})).data.canLeaveFeedback,true)
+  await request(a.public+'/orders/feedback',200,{method:'POST',body:{...lookup,rating:5,comment:'fixture'}})
+  await request(a.public+'/orders/feedback',409,{method:'POST',body:{...lookup,rating:5,comment:'duplicate'}})
+  console.log('PASS: paid publish, tenant separation, viewer restrictions, checkout, idempotency, stock, pickup tracking and verified feedback')
+  for(const clients of [5,10,25,50]) {
+    const timings=await Promise.all(Array.from({length:clients},async()=>{
+      const start=performance.now()
+      await request('/health/ready',200)
+      return performance.now()-start
+    }))
+    timings.sort((x,y)=>x-y)
+    console.log('Readiness concurrency '+clients+'; p95 '+timings[Math.ceil(clients*.95)-1].toFixed(1)+' ms; errors 0')
+  }
+  execFileSync('docker',['exec','growbhaya-ci-mongo','mongodump','--db','growbhaya_launch_fixture','--archive=/tmp/fixture.archive'],{stdio:'inherit'})
+  execFileSync('docker',['exec','growbhaya-ci-mongo','mongorestore','--archive=/tmp/fixture.archive','--nsFrom','growbhaya_launch_fixture.*','--nsTo','growbhaya_restore_fixture.*'],{stdio:'inherit'})
+  const restored=mongoose.connection.useDb('growbhaya_restore_fixture').collection(StoreOrder.collection.name)
+  const copy=await restored.findOne({reference})
+  assert.equal(copy.status,'fulfilled')
+  assert.equal(copy.totalMinor,29800)
+  assert.equal(copy.feedback.rating,5)
+  const inventory=mongoose.connection.useDb('growbhaya_restore_fixture').collection(StoreProduct.collection.name)
+  assert.equal((await inventory.findOne({_id:new mongoose.Types.ObjectId(created._id)})).stock,3)
+  console.log('PASS: synthetic backup restored to separate database with verified stock, order and feedback')
+} finally {
+  await new Promise(resolve=>server.close(resolve))
+  await mongoose.disconnect()
+}

@@ -1,0 +1,84 @@
+"""Exercise built storefront in Chromium against synthetic API responses."""
+import time
+import urllib.request
+from playwright.sync_api import sync_playwright, expect
+
+BASE = "http://127.0.0.1:4173"
+for _ in range(30):
+    try:
+        with urllib.request.urlopen(BASE, timeout=1):
+            break
+    except OSError:
+        time.sleep(1)
+else:
+    raise RuntimeError("Vite preview did not start")
+
+profile = {
+    "name": "Fixture Grocery", "location": "Demo", "hours": "",
+    "about": "A synthetic store for UI testing.", "whatsapp": "",
+    "theme": "Forest", "catalogue": ["Rice", "Flour"],
+    "storeEnabled": True, "trackingEnabled": True,
+    "website": {"enabled": True, "design": "Modern", "headline": "",
+                "tagline": "", "cta": "", "aboutTitle": "", "gallery": False,
+                "services": [], "faq": [], "commerce": {"mode": "manual"}}
+}
+products = [
+    {"_id": "000000000000000000000001", "name": "Rice", "sku": "RICE",
+     "category": "Grains", "description": "Fixture rice", "priceMinor": 14900,
+     "currency": "INR", "inStock": True},
+    {"_id": "000000000000000000000002", "name": "Flour", "sku": "FLOUR",
+     "category": "Pantry", "description": "Fixture flour", "priceMinor": 6900,
+     "currency": "INR", "inStock": True}
+]
+
+def mock(route):
+    path = route.request.url.split("?")[0]
+    if path.endswith("/products"):
+        route.fulfill(json={"data": products, "storeMode": "manual", "testCheckout": False})
+    elif path.endswith("/fixture-shop"):
+        route.fulfill(json=profile)
+    elif path.endswith("/visit"):
+        route.fulfill(status=204)
+    else:
+        route.fulfill(status=404, json={"message": "Fixture has no such endpoint"})
+
+def no_overflow(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), page.url
+
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    for width in (360, 390, 768, 1440):
+        page = browser.new_page(viewport={"width": width, "height": 800})
+        page.route("**/api/**", mock)
+        page.goto(BASE + "/p/fixture-shop/shop")
+        expect(page.get_by_role("heading", name="Rice", exact=True)).to_be_visible()
+        no_overflow(page)
+        nav = page.get_by_role("navigation", name="Quick shop navigation")
+        if width <= 390:
+            expect(nav).to_be_visible()
+            expect(nav.get_by_role("link", name="Shop", exact=True)).to_have_attribute("aria-current", "page")
+        else:
+            expect(nav).to_be_hidden()
+        page.get_by_role("button", name="Grains", exact=True).click()
+        expect(page.get_by_role("heading", name="Flour", exact=True)).to_have_count(0)
+        page.get_by_role("button", name="Add to cart").click()
+        if width <= 390:
+            nav.get_by_role("link", name="Cart", exact=True).click()
+        else:
+            page.get_by_role("link", name="Cart (1)", exact=True).click()
+        expect(page.get_by_role("heading", name="Product subtotal ₹149.00")).to_be_visible()
+        page.get_by_role("button", name="Add one Rice").click()
+        page.reload()
+        expect(page.get_by_role("heading", name="Product subtotal ₹298.00")).to_be_visible()
+        no_overflow(page)
+        page.get_by_role("button", name="Clear cart").click()
+        expect(page.get_by_role("heading", name="Your cart is empty")).to_be_visible()
+        if width <= 390:
+            nav.get_by_role("link", name="Orders", exact=True).click()
+        else:
+            page.get_by_role("link", name="Track order", exact=True).first.click()
+        expect(page.get_by_role("heading", name="Track your order")).to_be_visible()
+        no_overflow(page)
+        print(f"PASS {width}px: shop, category, persistent cart, tracking, no horizontal overflow")
+        page.close()
+    browser.close()

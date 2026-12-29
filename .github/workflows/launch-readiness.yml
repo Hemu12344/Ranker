@@ -1,0 +1,61 @@
+name: Launch readiness fixture
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-commerce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NODE_ENV: test
+      JWT_SECRET: fixture-only-secret-never-used-in-production-123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: server
+      - name: Start disposable MongoDB replica set
+        run: |
+          docker run -d --name growbhaya-ci-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          for i in $(seq 1 45); do
+            if docker exec growbhaya-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | grep -q 1; then break; fi
+            sleep 2
+          done
+          docker exec growbhaya-ci-mongo mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+          for i in $(seq 1 45); do
+            if docker exec growbhaya-ci-mongo mongosh --quiet --eval 'db.hello().isWritablePrimary' 2>/dev/null | grep -q true; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - run: node scripts/launch-fixture.mjs
+        working-directory: server
+      - if: always()
+        run: docker rm -f growbhaya-ci-mongo || true
+  mobile-storefront:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+        env:
+          VITE_API_URL: http://127.0.0.1:4173/api
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Check public storefront at four screen widths with fixture API
+        working-directory: client
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/growbhaya-preview.log 2>&1 &
+          python scripts/mobile-store-fixture.py

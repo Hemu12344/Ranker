@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X } from 'lucide-react'
+import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X, House, Package, Grid2X2 } from 'lucide-react'
 import './premiumWebsite.css'
 import api from './src/services/api'
 
 const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,booking:false,services:[],faq:[]})
 
 const industryPresets = [
+ {name:'Grocery & Local Retail',design:'Modern',theme:'Forest',cta:'Browse our products',intro:'Explore our products and contact us for local delivery or pickup.'},
+ {name:'Salon & Beauty',design:'Elegant',theme:'Ocean',cta:'Request an appointment',intro:'Explore our services and contact us to arrange a visit.'},
+ {name:'Coaching & Education',design:'Editorial',theme:'Plum',cta:'Ask about classes',intro:'Learn about our courses and contact us for details.'},
  {name:'Restaurant & Café',design:'Editorial',theme:'Forest',cta:'Explore our menu',intro:'Discover our menu and get in touch to plan your visit.'},
  {name:'Retail & Fashion',design:'Elegant',theme:'Plum',cta:'Enquire about products',intro:'Explore our collection and contact us for product details.'},
  {name:'Gym & Fitness',design:'Modern',theme:'Ocean',cta:'Ask about membership',intro:'Explore our fitness services and find out how to get started.'},
@@ -73,7 +76,7 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
  const serviceCards=(limit)=>p.catalogue.slice(0,limit).map((name,i)=><article className="pw-service" key={i}><span className="pw-card-icon">{shop?<ShoppingBag size={23}/>:<Store size={23}/>}</span><h3>{name}</h3>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go(shop?'shop':'contact',<>{shop?'Shop products':'Enquire'} <ArrowRight size={16}/></>,{onClick:()=>choose(name)})}</article>)
  const cover=p.photos?.[0]
  const whatsapp=p.whatsapp?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like more information.'):null
- return <article className="pw" data-tone={p.theme} data-design={c.design}>
+ return <article className="pw" data-tone={p.theme} data-design={c.design} data-site-kind={shop?'commerce':booking?'booking':'services'}>
   <header className="pw-header">
    {go('home',<>{p.logo&&<img src={p.logo} alt=""/>}<strong>{p.name}</strong></>,{className:'pw-brand'})}
    <button type="button" className="pw-menu" aria-expanded={mobile} aria-label="Toggle site navigation" onClick={()=>setMobile(!mobile)}>{mobile?<X size={22}/>:<Menu size={22}/>} <span>{mobile?'Close':'Menu'}</span></button>
@@ -105,6 +108,13 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
   {page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
   <footer className="pw-footer"><div><strong>{p.name}</strong>{p.location&&<p>{p.location}</p>}{p.hours&&<p>{p.hours}</p>}</div><nav>{pages.map(([id,label])=><span key={id}>{go(id,label)}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
-  {slug&&page!=='contact'&&page!=='shop'&&page!=='cart'&&page!=='track'&&page!=='book'&&<div className="pw-mobile-action">{go(primary[0],<>{primary[1]}<ArrowRight size={18}/></>,{className:'pw-btn'})}{shop&&go('cart',<><ShoppingBag size={21}/> Cart</>,{className:'pw-outline','aria-label':'Shopping cart'})}{whatsapp&&<a className="pw-outline" href={whatsapp} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={21}/></a>}</div>}
+  {shop&&<nav className="pw-shop-bottom" aria-label="Quick shop navigation">
+   {go('home',<><House size={21} aria-hidden="true"/><span>Home</span></>,{'aria-current':page==='home'?'page':undefined})}
+   {go('shop',<><Grid2X2 size={21} aria-hidden="true"/><span>Shop</span></>,{'aria-current':page==='shop'?'page':undefined})}
+   {go('cart',<><ShoppingBag size={21} aria-hidden="true"/><span>Cart</span></>,{'aria-current':page==='cart'?'page':undefined})}
+   {tracking&&go('track',<><Package size={21} aria-hidden="true"/><span>Orders</span></>,{'aria-current':page==='track'?'page':undefined})}
+   {go('contact',<><MessageCircle size={21} aria-hidden="true"/><span>Contact</span></>,{'aria-current':page==='contact'?'page':undefined})}
+  </nav>}
+  {!shop&&slug&&page!=='contact'&&page!=='shop'&&page!=='cart'&&page!=='track'&&page!=='book'&&<div className="pw-mobile-action">{go(primary[0],<>{primary[1]}<ArrowRight size={18}/></>,{className:'pw-btn'})}{shop&&go('cart',<><ShoppingBag size={21}/> Cart</>,{className:'pw-outline','aria-label':'Shopping cart'})}{whatsapp&&<a className="pw-outline" href={whatsapp} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={21}/></a>}</div>}
  </article>
 }

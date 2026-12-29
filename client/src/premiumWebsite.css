@@ -46,3 +46,17 @@
 
 @container(max-width:980px){.pw-header{flex-wrap:wrap;gap:12px}.pw-header-action{display:none!important}.pw-menu{min-height:44px;display:inline-flex!important;align-items:center;gap:6px;margin-left:auto}.pw-nav:not(.pw-nav-open){display:none}.pw-nav-open{display:flex;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;max-height:65vh;overflow:auto;background:var(--pw-card);padding:12px 18px;border-bottom:1px solid var(--pw-edge);box-shadow:0 12px 20px #0001}.pw-nav-open span>*{display:block;min-height:44px;padding:11px 6px}}
 @media(max-width:400px){.pw-mobile-action{gap:5px!important;padding-inline:8px!important}.pw-mobile-action .pw-outline{padding-inline:9px!important}.pw-mobile-action .pw-btn{padding-inline:12px!important}}
+
+/* Keep essential commerce destinations within thumb reach. The editor preview
+   uses the same container breakpoint, without pinning to the owner's viewport. */
+.pw-shop-bottom{display:none}
+@container(max-width:700px){
+ .pw-shop-bottom{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--pw-card);border-top:1px solid var(--pw-edge);padding:8px}
+ .pw-shop-bottom>a,.pw-shop-bottom>button{display:flex;min-height:52px;min-width:0;flex-direction:column;justify-content:center;align-items:center;gap:4px;color:var(--pw-ink);text-decoration:none;font:inherit;font-size:11px;border:0;background:transparent;border-radius:10px;padding:4px 0}
+ .pw-shop-bottom [aria-current=page]{background:var(--pw-ink);color:var(--pw-card);font-weight:700}
+ .pw-shop-bottom :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+}
+@media(max-width:700px){
+ .pb-public .pw:has(.pw-shop-bottom){padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+ .pb-public .pw-shop-bottom{position:fixed;z-index:8;left:0;right:0;bottom:0;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 25px #0001}
+}
