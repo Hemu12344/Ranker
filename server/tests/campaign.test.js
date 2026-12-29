@@ -278,3 +278,32 @@ test('authenticated editor accepts compressed media over 20 KB and rejects overs
  await request(app).put(manage).set(auth()).send(body(25000)).expect(201)
  await request(app).put(manage).set(auth()).send(body(180000)).expect(400)
 })
+
+test('extended metadata is opt-in and only reveals a boolean capability',async t=>{
+ visitor(t)
+ const response=await request(app).get(listing+'?include=store').expect(200)
+ assert.deepEqual(response.body,{...profile,storeEnabled:false})
+})
+test('detailed analytics exposes scoped aggregates without raw visitor identifiers',async t=>{
+ mockSession(t)
+ t.mock.method(Business,'exists',async()=>true)
+ t.mock.method(SiteVisit,'aggregate',async pipeline=>{
+  assert.equal(String(pipeline[0].$match.workspaceId),workspaceId)
+  assert.equal(String(pipeline[0].$match.businessId),otherId)
+  assert.ok(pipeline[1].$facet)
+  return [{counts:[{visits:6,converted:1,ordered:2}],daily:[{_id:'2026-12-29',visits:6,enquiries:1,orders:2}],sources:[{_id:'Search',visits:6}],sections:[{_id:'home',visits:6}]}]
+ })
+ const r=await request(app).get(manage+'/stats?days=30&detail=1').set(auth()).expect(200)
+ assert.deepEqual(r.body,{visits:6,converted:1,ordered:2,daily:[{_id:'2026-12-29',visits:6,enquiries:1,orders:2}],sources:[{_id:'Search',visits:6}],sections:[{_id:'home',visits:6}]})
+})
+test('attribution accepts only broad source and known section, not identifiers or raw URLs',async t=>{
+ visitor(t)
+ const visit='8'.repeat(32)
+ let saved
+ t.mock.method(SiteVisit,'updateOne',async(filter,op)=>{saved={filter,op}})
+ await request(app).post(listing+'/visit').send({visit,source:'https://example.org/?private=x',section:'home'}).expect(400)
+ await request(app).post(listing+'/visit').send({visit,source:'Search',section:'contact'}).expect(204)
+ assert.equal(saved.op.$setOnInsert.source,'Search')
+ assert.deepEqual(saved.op.$addToSet,{sections:'contact'})
+ assert.deepEqual(saved.filter,{workspaceId,businessId:otherId,visit})
+})

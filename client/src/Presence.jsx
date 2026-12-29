@@ -121,7 +121,7 @@ export function PublicPresence(){
 function Visitor({slug,section}){
  const [visit]=useState(visitId)
  const [source]=useState(()=>trafficSource(document.referrer,location.hostname))
- const [p]=usePage('/presence/public/'+encodeURIComponent(slug))
+ const [p]=usePage('/presence/public/'+encodeURIComponent(slug)+'?include=store')
  useEffect(()=>{
   const old=document.title
   if(p){

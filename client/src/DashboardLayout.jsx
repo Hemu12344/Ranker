@@ -6,6 +6,7 @@ import {useSite} from './siteState'
 import {Theme} from './src/Site'
 import GrovayaGuide from './GrovayaGuide'
 import {translate} from './helpGuide.mjs'
+import BusinessPulse from './BusinessPulse'
 import WorkspaceSwitcher from './src/components/WorkspaceSwitcher'
 import api from './src/services/api'
 import {readExperiencePreference,saveExperiencePreference,fetchExperiencePreference} from './src/services/experience'
@@ -41,15 +42,17 @@ function visible(id,role){
  if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
  return true
 }
-function SimpleHome({name,canSee,role,tr}){
+function SimpleHome({name,canSee,role,tr,businessId,selectBusiness}){
  const [businesses,setBusinesses]=useState(null)
  const [error,setError]=useState(false)
  useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[])
+ const selected=businesses?.find(b=>b._id===businessId)||businesses?.[0]
  const actions=[['growth','Get more customers','Find opportunities to grow',TrendingUp],['leads','My customers','Manage customer enquiries',Users],['content','Promote my business','Create marketing content',Megaphone],['presence','My website','Manage your online business page',Globe2],['scans','Check my visibility','See how AI finds your business',ScanSearch],['recommendations','What should I do next?','Explore recommended improvements',Target]].filter(([id])=>canSee(id))
  return <section style={{display:'grid',gap:20}}>
  <div className="surface-card" style={{padding:'clamp(18px,4vw,36px)'}}><small>YOUR BUSINESS TODAY</small><h1 style={{fontSize:'clamp(24px,4vw,38px)',margin:'10px 0'}}>Welcome, {name}</h1><p>What would you like to do for your business today?</p></div>
  <div className="surface-card" style={{padding:20}}><h2>My businesses</h2>{error?<p role="alert">Unable to load businesses. Open My businesses to retry.</p>:businesses===null?<p>Loading businesses…</p>:businesses.length?<><strong style={{fontSize:28}}>{businesses.length}</strong><p>{businesses.map(b=>b.name).join(', ')}</p></>:<p>Add your first business to get started.</p>}{canSee('businesses')&&<Link className="secondary-button" to="/dashboard/businesses">{businesses?.length?'Manage businesses':['owner','admin','agency_manager'].includes(role)?'Add a business':'View businesses'}</Link>}</div>
- <h2>Grow your business</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:14}}>{actions.map(([id,title,description,Icon])=><Link className="surface-card" key={id} to={'/dashboard/'+id} style={{padding:20,display:'grid',gap:10,textDecoration:'none',color:'inherit'}}><Icon size={25}/><strong>{tr(title)}</strong><small>{description}</small><span>Open <ArrowUpRight size={14} style={{display:'inline'}}/></span></Link>)}</div>
+ {selected&&canSee('growth')&&<><label>View business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option value={b._id} key={b._id}>{b.name}</option>)}</select></label><BusinessPulse key={selected._id} business={selected} linkWebsite={canSee('presence')}/></>}
+ <h2>Grow your business</h2><div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))',gap:14}}>{actions.map(([id,title,description,Icon])=><Link className="surface-card" key={id} to={'/dashboard/'+id+(selected?'?business='+selected._id:'')} style={{padding:20,display:'grid',gap:10,textDecoration:'none',color:'inherit'}}><Icon size={25}/><strong>{tr(title)}</strong><small>{description}</small><span>Open <ArrowUpRight size={14} style={{display:'inline'}}/></span></Link>)}</div>
  </section>
 }
 function Finder({items,close}){
@@ -167,7 +170,7 @@ function DashboardSession({user,workspace,logout}){
   <div className="page-content">
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr}/>:<Outlet context={{businessId,selectBusiness,drafts,lang:lang==='hinglish'?'en':lang}}/>)}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness}/>:<Outlet context={{businessId,selectBusiness,drafts,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
  {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>

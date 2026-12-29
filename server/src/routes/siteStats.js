@@ -24,7 +24,7 @@ export async function recordVisit({workspaceId,businessId},visit,converted=false
  }
 }
 
-export async function totals({workspaceId,businessId},days){
+export async function detailedTotals({workspaceId,businessId},days){
  const since=new Date(Date.now()-days*86400000)
  const [data]=await SiteVisit.aggregate([
   {$match:{workspaceId:new mongoose.Types.ObjectId(workspaceId),businessId:new mongoose.Types.ObjectId(businessId),started:{$gte:since}}},
@@ -37,4 +37,13 @@ export async function totals({workspaceId,businessId},days){
  ])
  const counts=data?.counts?.[0]
  return {visits:counts?.visits||0,converted:counts?.converted||0,ordered:counts?.ordered||0,daily:data?.daily||[],sources:data?.sources||[],sections:data?.sections||[]}
+}
+
+export async function totals({workspaceId,businessId},days){
+ const [counts]=await SiteVisit.aggregate([
+  {$match:{workspaceId:new mongoose.Types.ObjectId(workspaceId),businessId:new mongoose.Types.ObjectId(businessId),
+   started:{$gte:new Date(Date.now()-days*86400000)}}},
+  {$group:{_id:null,visits:{$sum:1},converted:{$sum:{$cond:['$converted',1,0]}}}}
+ ])
+ return {visits:counts?.visits||0,converted:counts?.converted||0}
 }

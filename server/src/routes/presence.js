@@ -1,4 +1,4 @@
-import {recordVisit,totals,trafficSources,siteSections} from './siteStats.js'
+import {recordVisit,totals,detailedTotals,trafficSources,siteSections} from './siteStats.js'
 import {Router} from 'express'
 import {randomBytes} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
@@ -80,7 +80,7 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),storeEnabled:!!req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'}))
+router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:!!req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'}:{})}))
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
  const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
@@ -110,7 +110,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
 router.get('/manage/:id/stats',async(req,res)=>{
  const days=Number(req.query.days)
  if(![7,30].includes(days))return res.sendStatus(400)
- res.json(await totals(req.pageScope,days))
+ res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
 const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace)})
 router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(req.pageScope).lean(),req.workspace)))
@@ -177,7 +177,7 @@ router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
 })
 router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
- const workspace=await Workspace.findById(workspaceId).lean()
+ const workspace=req.listingWorkspace
  if(!live.website?.enabled||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
  const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))

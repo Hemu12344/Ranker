@@ -79,7 +79,7 @@ export function SiteStats({path}){
  const [days,range]=useState(7),[stats,set]=useState(null),[version,retry]=useState(0)
  useEffect(()=>{
   let live=true
-  api.get(path+'/stats',{params:{days}}).then(r=>{
+  api.get(path+'/stats',{params:{days,detail:'1'}}).then(r=>{
    if(live)set(Number.isInteger(r.data.visits)?r.data:false)
   }).catch(()=>{if(live)set(false)})
   return ()=>{live=false}

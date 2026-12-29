@@ -17,6 +17,10 @@ import GrowthProgress from '../models/GrowthProgress.js'
 import GrowthEvent from '../models/GrowthEvent.js'
 import { planRoadmap, compareProgress, memoryTimeline } from '../services/growthProgress.js'
 import { Lead } from './leads.js'
+import {Campaign} from './campaigns.js'
+import {detailedTotals} from './siteStats.js'
+import StoreOrder from '../models/StoreOrder.js'
+import StoreProduct from '../models/StoreProduct.js'
 import { advisorGoals, buildGrowthBrief, localDay } from '../services/growthBrief.js'
 import { advisorProvider, generateGrowthAdvice, generateContentDraft, generateWebsiteDraft } from '../services/growthAdvisor.js'
 
@@ -86,6 +90,26 @@ router.get('/:businessId/brief', async (req, res) => {
     advisor: { configured: Boolean(advisorProvider()), usage: usage ?? null, latest: priorities.length ? { ...last, priorities } : null },
   } })
 })
+router.get('/:businessId/pulse',async(req,res)=>{
+ const days=Number(req.query.days||30)
+ if(![7,30].includes(days))return res.sendStatus(400)
+ const f=scope(req),since=new Date(Date.now()-days*86400000)
+ const recent={...f,createdAt:{$gte:since}}
+ const store=extended(req)
+ const [traffic,leads,campaigns,brief,orders,stock]=await Promise.all([
+  safe(detailedTotals(f,days)),
+  safe(Lead.aggregate([{$match:recent},{$group:{_id:null,total:{$sum:1},website:{$sum:{$cond:[{$eq:['$source','Website']},1,0]}},won:{$sum:{$cond:[{$eq:['$stage','Won']},1,0]}}}}])),
+  safe(Campaign.countDocuments(recent)),
+  safe(getBrief(req)),
+  store?safe(StoreOrder.aggregate([{$match:{...recent,testOrder:{$ne:true},paymentMode:{$ne:'test'}}},{$group:{_id:null,total:{$sum:1},open:{$sum:{$cond:[{$in:['$status',['pending','confirmed']]},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])):null,
+  store?safe(StoreProduct.countDocuments({...f,active:true,stock:{$lte:5}})):null
+ ])
+ res.json({data:{days,traffic:traffic?{visits:traffic.visits,converted:traffic.converted,ordered:traffic.ordered}:null,
+  leads:leads?leads[0]||{total:0,website:0,won:0}:null,campaigns:campaigns??null,
+  intelligence:brief?.metrics?{visibility:brief.metrics.visibility,websiteIssues:brief.metrics.websiteIssues,profileIssues:brief.metrics.profileIssues,dueLeads:brief.metrics.dueLeads}:null,
+  storeIncluded:store,orders:orders?orders[0]||{total:0,open:0,paidMinor:0,unpaidMinor:0}:null,lowStock:stock??null}})
+})
+
 const statusSchema = z.object({ key: z.string().min(1).max(300), status: z.enum(['pending', 'completed', 'dismissed']) }).strict()
 router.patch('/:businessId/actions', requireActivePlan, async (req, res) => {
   const parsed = statusSchema.safeParse(req.body)
