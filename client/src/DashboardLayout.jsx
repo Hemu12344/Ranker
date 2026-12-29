@@ -22,6 +22,14 @@ const sections=[
  ['Analytics & Reports',ChartColumn,[['analytics','Analytics'],['reports','Reports']]],
  ['Settings',Settings,[['settings','Account'],['workspace','Workspace'],['team','Team Members'],['subscription','Subscription & Billing'],['notifications','Notifications']]]
 ]
+const simpleSections=[
+ ['Home',LayoutDashboard,[['overview','Home']]],
+ ['Grow My Business',TrendingUp,[['growth','Get more customers'],['recommendations','What to do next'],['marketing','Promote my business'],['content','Create a post'],['presence','My website']]],
+ ['My Customers',Users,[['leads','Customer enquiries'],['reputation','Customer reviews']]],
+ ['AI Help',ScanSearch,[['scans','Check my business'],['tools','Growth tools']]],
+ ['More',Settings,[['businesses','My businesses'],['analytics','My progress'],['reports','Reports'],['settings','Account'],['workspace','Workspace'],['team','Team'],['subscription','Subscription'],['notifications','Notifications']]]
+]
+const readExperience=()=>{try{return JSON.parse(localStorage.getItem('growbhaya_experience')||'{}')||{}}catch{return {}}}
 const extras={evidence_gap:'Opportunity explorer',scan_compare:'Comparable scan lab',action_impact:'Action impact',local_prompts:'Local language studio',portfolio:'Agency portfolio'}
 const pageKey=id=>id==='competitors'?'intelligence':id
 function visible(id,role){
@@ -54,7 +62,9 @@ export default function DashboardLayout(){
  const [open,show]=useState(false)
  const [search,find]=useState(false)
  const [plan,update]=useState(null)
- const [lang,setLang]=useState(()=>localStorage.getItem('grovaya-language')==='hi'?'hi':'en')
+ const [mode,setMode]=useState(()=>readExperience().mode==='simple'?'simple':'advanced')
+ const changeMode=value=>{setMode(value);try{localStorage.setItem('growbhaya_experience',JSON.stringify({...readExperience(),mode:value}))}catch{/* optional local storage */}}
+ const [lang,setLang]=useState(()=>(localStorage.getItem('grovaya-language')||readExperience().language)==='hi'?'hi':'en')
  const tr=label=>translate(label,lang)
  const role=user?.workspaceRole
  const admin=user?.platformRole==='super_admin'
@@ -79,9 +89,9 @@ export default function DashboardLayout(){
   return ()=>{live=false}
  },[workspace?.id,workspace?.plan,role,billing])
  const unlocked=plan?.subscriptionStatus==='active'?plan.tools||[]:[]
- const groups=sections.map(([name,Icon,links])=>{
+ const groups=(mode==='simple'?simpleSections:sections).map(([name,Icon,links])=>{
   const pages=links.filter(([key,,feature])=>canSee(key)&&(!feature||unlocked.includes(feature))).map(([key,label,feature])=>({
-   id:key,group:name,label:feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
+   id:key,group:name,label:mode==='simple'||feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
    to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature?'?tool='+feature:''),
    active:id===key&&(feature?feature===tool:!(key==='tools'&&tool==='website_audit'&&unlocked.includes(tool)))
   }))
@@ -116,6 +126,7 @@ export default function DashboardLayout(){
    <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
    <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>{const value=e.target.value;localStorage.setItem('grovaya-language',value);setLang(value)}} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option></select>
+   <select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
   </header>
