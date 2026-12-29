@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
 const newCoupon=()=>({id:crypto.randomUUID(),code:'',type:'percent',value:'10',minimumMinor:'0',maxUses:'0',endsAt:'',active:true,used:0})
-const toForm=data=>({...data,delivery:{...data.delivery,feeMinor:String(data.delivery.feeMinor/100),freeAboveMinor:String(data.delivery.freeAboveMinor/100),pins:data.delivery.pins.join(', ')},coupons:data.coupons.map(c=>({...c,id:crypto.randomUUID(),value:String(c.type==='fixed'?c.value/100:c.value),minimumMinor:String(c.minimumMinor/100),maxUses:String(c.maxUses)}))})
+const toForm=data=>({...data,returns:{enabled:false,days:7,...data.returns},delivery:{...data.delivery,feeMinor:String(data.delivery.feeMinor/100),freeAboveMinor:String(data.delivery.freeAboveMinor/100),pins:data.delivery.pins.join(', ')},coupons:data.coupons.map(c=>({...c,id:crypto.randomUUID(),value:String(c.type==='fixed'?c.value/100:c.value),minimumMinor:String(c.minimumMinor/100),maxUses:String(c.maxUses)}))})
 export default function StorePricingSettings({path}){
  const [form,setForm]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0)
  useEffect(()=>{
