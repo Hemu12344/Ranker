@@ -18,6 +18,7 @@ import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 import {storeMode,missingCommerceDetails,merchantEncryptionReady,liveCheckoutEnabled,merchantMode,isPlatformKey,testEvidence,liveConnectionReady,safeMerchantView,onlineMethodAllowed} from '../services/storeCommerce.js'
 import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder,nextDeliveryProgress,canLeaveFeedback} from '../services/storeOrders.js'
 import {StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
+import {registerReturnRoutes,canRequestReturn,returnSummary} from '../services/storeReturns.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
 import {registerBookingRoutes} from './websiteBookings.js'
 import {bookingTimezone} from '../services/websiteBooking.js'
@@ -233,8 +234,8 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku category variantGroup variantLabel description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
- const pricing=await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled').lean()
- res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),deliveryPricing:pricing?.delivery?.enabled===true})
+ const pricing=await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns').lean()
+ res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
 })
 router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
@@ -320,7 +321,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,...totals,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
@@ -349,7 +350,7 @@ router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async
  if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
  const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
  if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
- res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order)}})
+ res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0}})
 })
 router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)
@@ -371,6 +372,7 @@ router.patch('/manage/:id/orders/:orderId/progress',storeAllowed,async(req,res)=
  if(!updated)return res.status(409).json({message:'Order changed. Refresh and retry.'})
  res.json({data:updated})
 })
+registerReturnRoutes(router,{visible,publicStore,storeAllowed,rateLimit})
 registerStorePaymentRoutes(router,{visible,publicStore,storeAllowed,roles,rateLimit})
 registerBookingRoutes(router,{visible,publicStore,storeAllowed,rateLimit})
 router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
