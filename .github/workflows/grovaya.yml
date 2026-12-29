@@ -2,7 +2,7 @@ name: Grovaya CI
 on:
   pull_request:
   push:
-    branches: [main, 'grovaya/**']
+    branches: [main, 'grovaya/**', 'feature/**']
   workflow_dispatch:
 
 permissions:
