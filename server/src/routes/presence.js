@@ -193,6 +193,20 @@ router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
  try{const product=await StoreProduct.create({...req.pageScope,...parsed.data,hasPhoto:!!parsed.data.photo});res.status(201).json({data:product})}
  catch(e){if(e.code===11000)return res.status(409).json({message:'SKU already exists.'});throw e}
 })
+router.post('/manage/:id/products/bulk',storeAllowed,async(req,res)=>{
+ const parsed=z.object({products:z.array(productInput).min(1).max(100)}).strict().safeParse(req.body)
+ if(!parsed.success||parsed.data.products.some(p=>!validVariantFields(p)))return res.status(400).json({message:'Check the product rows, prices, stock and variant fields.'})
+ const products=parsed.data.products
+ if(new Set(products.map(p=>p.sku)).size!==products.length)return res.status(400).json({message:'Duplicate SKUs in the import.'})
+ const session=await mongoose.startSession()
+ try{
+  await session.withTransaction(async()=>{
+   await StoreProduct.insertMany(products.map(p=>({...req.pageScope,...p,hasPhoto:!!p.photo})),{session,ordered:true})
+  })
+  res.status(201).json({data:{created:products.length}})
+ }catch(e){if(e.code===11000||e.writeErrors?.some(x=>x.code===11000))return res.status(409).json({message:'An SKU already exists. No products were imported.'});throw e}
+ finally{await session.endSession()}
+})
 router.get('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
  if(!mongoose.isObjectIdOrHexString(req.params.productId))return res.sendStatus(404)
  const product=await StoreProduct.findOne({...req.pageScope,_id:req.params.productId}).lean()
