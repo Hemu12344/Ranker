@@ -15,6 +15,7 @@ import {control,guard} from './routes/control.js'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
+import { requestId, safeError } from './middleware/requestSafety.js'
 import { rateLimit } from 'express-rate-limit'
 import { webhook } from './controllers/billing.controller.js'
 
@@ -44,10 +45,15 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 app.use(helmet())
+app.use(requestId)
 
 app.use(cors({
+exposedHeaders: ['X-Request-ID'],
 origin: [...new Set([...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean), 'https://ranker.amplify.app', 'https://growbhaya.amplify.app'])],
 }))
+
+// Health checks are side-effect-free and not subject to business API quota.
+app.use('/api/health', healthRoutes)
 
 const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false })
 const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders: 'draft-7', legacyHeaders: false })
@@ -79,7 +85,6 @@ app.use('/api/search',searchRouter)
 app.use('/api/whatsapp',whatsapp)
 app.use('/api/platform',platformRoutes)
 app.use('/api/tools', toolsRoutes)
-app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/businesses', businessRoutes)
 app.use('/api/growth', growth)
@@ -107,33 +112,6 @@ message: 'API endpoint not found.',
 })
 })
 
-app.use((error, req, res, next) => {
-console.error('API error:', error.message)
-
-if (res.headersSent) {
-return next(error)
-}
-
-// res.status(error.status || 500).json({
-// success: false,
-// message:
-// error.status && error.status < 500
-// ? error.message
-// : 'Internal server error.',
-// })
-
-const statusCode = error.name === 'ValidationError' || error.name === 'CastError' ? 400 : error.statusCode || error.status || 500
-
-res.status(statusCode).json({
-success: false,
-message:
-statusCode < 500
-? error.message
-: 'Internal server error.',
-})
-
-})
+app.use(safeError)
 
 export default app
-
-

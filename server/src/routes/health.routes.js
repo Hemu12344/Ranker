@@ -1,14 +1,30 @@
 import { Router } from 'express'
+import mongoose from 'mongoose'
 
-const router = Router()
+export function createHealthRouter(databaseState = () => mongoose.connection.readyState) {
+  const router = Router()
+  router.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store')
+    next()
+  })
+  // Liveness is independent of upstream services.
+  router.get('/live', (_req, res) => res.json({ success: true, service: 'Growbhaya API', status: 'alive' }))
+  // Render uses /api/health. A disconnected Mongo connection must not be
+  // reported as ready. Optional AI, payments and messaging are not dependencies
+  // of this health check. This checks the driver's connection state, not a DB ping.
+  const readiness = (_req, res) => {
+    const ready = databaseState() === 1
+    res.status(ready ? 200 : 503).json({
+      success: ready,
+      message: ready ? 'Growbhaya backend is running successfully!' : 'Service temporarily unavailable.',
+      service: 'Growbhaya API',
+      status: ready ? 'ready' : 'not_ready',
+      timestamp: new Date().toISOString(),
+    })
+  }
+  router.get('/', readiness)
+  router.get('/ready', readiness)
+  return router
+}
 
-router.get('/', (req, res) => {
-res.status(200).json({
-success: true,
-message: 'Grovaya backend is running successfully!',
-service: 'Grovaya API',
-timestamp: new Date().toISOString(),
-})
-})
-
-export default router
+export default createHealthRouter()

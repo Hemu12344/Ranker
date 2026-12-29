@@ -1,9 +1,9 @@
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
-import {PublicFeedback} from './Reputation'
-import {PublicPresence} from './Presence'
+const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
+const PublicPresence=lazy(()=>import('./Presence').then(module=>({default:module.PublicPresence})))
 const Leads=lazy(()=>import('./Leads'))
-import Home from './Home'
+const Home=lazy(()=>import('./Home'))
 import { scheduleEffect } from './scheduleEffect.js'
 import Verify from './Verify'
 import './upgrade.css'
@@ -15,7 +15,7 @@ import Account,{VerifyEmail} from './Account'
 import Landing, { Theme } from './src/Site'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
-import DashboardLayout from './DashboardLayout'
+const DashboardLayout=lazy(()=>import('./DashboardLayout'))
 import { useEffect, useState, lazy, Suspense } from 'react'
 
 import {
@@ -763,7 +763,7 @@ Back to dashboard
 // APP ROUTES
 
 export default function App() {
-const { isAuthenticated, loading, user, workspace } = useAuth()
+const { isAuthenticated, loading, user, workspace, sessionUnavailable, refreshUser, logout } = useAuth()
 const {content}=useSite()
 const {pathname}=useLocation()
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
@@ -782,6 +782,18 @@ size={34}
 )
 }
 
+if (sessionUnavailable && (pathname === '/login' || pathname === '/onboarding' || pathname === '/owner' || pathname.startsWith('/dashboard'))) {
+return <main className="flex min-h-screen items-center justify-center bg-[#080b14] px-6 text-white">
+  <section role="alert" className="surface-card max-w-md p-6">
+    <h1 className="text-xl font-semibold">Unable to verify your session</h1>
+    <p className="my-4">Your connection or Growbhaya may be temporarily unavailable. Retry without signing in again.</p>
+    <div className="flex flex-wrap gap-3">
+      <button className="primary-button" onClick={()=>refreshUser()}>Retry connection</button>
+      <button className="secondary-button" onClick={logout}>Sign in again</button>
+    </div>
+  </section>
+</main>
+}
 if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
 <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Growbhaya…</div>}>

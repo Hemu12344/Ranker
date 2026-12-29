@@ -53,24 +53,29 @@ const shutdown = async (signal) => {
 if (isShuttingDown) return
 isShuttingDown = true
 
-console.log(`n${signal} received. Shutting down Grovaya...`)
+console.log(`${signal} received. Shutting down Growbhaya...`)
+const deadline = setTimeout(() => {
+  console.error('Shutdown deadline reached; exiting for restart.')
+  httpServer?.closeAllConnections?.()
+  process.exit(1)
+}, 25000)
+deadline.unref()
 
 try {
-if (httpServer) {
-await new Promise((resolve, reject) => {
-httpServer.close((error) => {
-if (error) reject(error)
-else resolve()
-})
-})
-}
+const closeHttp = httpServer ? new Promise((resolve, reject) => {
+httpServer.close((error) => error ? reject(error) : resolve())
+httpServer.closeIdleConnections?.()
+}) : Promise.resolve()
 
-await stopGrowthMonitoring()
+await Promise.all([closeHttp, stopGrowthMonitoring()])
 await stopAgenda()
-console.log('Grovaya shutdown completed.')
+await mongoose.disconnect()
+clearTimeout(deadline)
+console.log('Growbhaya shutdown completed.')
 process.exit(0)
-} catch (error) {
-console.error('Shutdown error:', error.message)
+} catch {
+clearTimeout(deadline)
+console.error('Growbhaya shutdown failed.')
 process.exit(1)
 }
 }

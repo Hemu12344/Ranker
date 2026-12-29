@@ -115,7 +115,7 @@ message: "Invalid authentication token.",
 });
 }
 
-console.error("Authentication middleware error:", error);
+console.error(JSON.stringify({ event: "auth_verification_error", requestId: req.requestId }));
 
 return res.status(500).json({
 success: false,
