@@ -11,6 +11,7 @@ import Workspace from '../src/models/workspace.js'
 import Business from '../src/models/Business.js'
 import User from '../src/models/user.js'
 import StoreProduct from '../src/models/StoreProduct.js'
+import {StorePricing} from '../src/services/storePricing.js'
 import StoreOrder from '../src/models/StoreOrder.js'
 
 const uri = 'mongodb://127.0.0.1:27017/growbhaya_launch_fixture?replicaSet=rs0'
@@ -46,7 +47,7 @@ async function fixture(name) {
   return {workspaceId,businessId,owner:token(userId),viewer:token(viewerId),manage:'/presence/manage/'+businessId,public:'/presence/public/'+name}
 }
 try {
-  await Promise.all([Presence.init(),StoreOrder.init(),StoreProduct.init()])
+  await Promise.all([Presence.init(),StoreOrder.init(),StoreProduct.init(),StorePricing.init()])
   const a = await fixture('fixture-alpha'), b = await fixture('fixture-bravo')
   const profile = name => ({name,location:'Demo',about:'Synthetic store for CI',hours:'',whatsapp:'',theme:'Forest',catalogue:['Rice'],website:{enabled:true,design:'Modern',headline:name,tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],commerce:{mode:'manual',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}}})
   for(const [f,name] of [[a,'fixture-alpha'],[b,'fixture-bravo']]) {
@@ -88,6 +89,27 @@ try {
   assert.equal(tracking.items[0].variantLabel,'1 kg')
   await request(a.public+'/orders/feedback',200,{method:'POST',body:{...lookup,rating:5,comment:'fixture'}})
   await request(a.public+'/orders/feedback',409,{method:'POST',body:{...lookup,rating:5,comment:'duplicate'}})
+  const settings={revision:0,delivery:{enabled:true,feeMinor:3500,freeAboveMinor:50000,pins:['281001']},coupons:[{code:'SAVE10',type:'percent',value:10,minimumMinor:10000,maxUses:1,endsAt:'',active:true}]}
+  await request(a.manage+'/pricing',200,{method:'PUT',token:a.owner,body:settings})
+  const pricingInput={items:[{productId:larger._id,quantity:1}],couponCode:'SAVE10',fulfillmentMethod:'delivery',deliveryPin:'281001'}
+  const quote=(await request(a.public+'/quote',200,{method:'POST',body:pricingInput})).data
+  assert.equal(quote.totalMinor,28610)
+  assert.equal(quote.shippingMinor,3500)
+  assert.equal(quote.discountMinor,2790)
+  await request(a.public+'/quote',400,{method:'POST',body:{...pricingInput,deliveryPin:'110001'}})
+  const offerPayload={...pricingInput,name:'CI Buyer',phone,consent:true,deliveryAddress:'Fixture address',reference:ref(),expectedTotalMinor:1}
+  await request(a.public+'/orders',400,{method:'POST',body:offerPayload})
+  assert.equal((await StoreProduct.findById(larger._id)).stock,7)
+  const discounted=(await request(a.public+'/orders',201,{method:'POST',body:{...offerPayload,reference:ref(),expectedTotalMinor:quote.totalMinor}})).data
+  assert.equal(discounted.totalMinor,28610)
+  assert.equal(discounted.couponCode,'SAVE10')
+  assert.equal((await StoreProduct.findById(larger._id)).stock,6)
+  await request(a.public+'/quote',400,{method:'POST',body:pricingInput})
+  const bulk={products:[{...product,sku:'BULK-1',active:false},{...product,sku:'BULK-2',active:false}]}
+  await request(a.manage+'/products/bulk',201,{method:'POST',token:a.owner,body:bulk})
+  await request(a.manage+'/products/bulk',409,{method:'POST',token:a.owner,body:{products:[{...product,sku:'BULK-ROLLBACK'},{...product,sku:'BULK-1'}]}})
+  assert.equal(await StoreProduct.countDocuments({workspaceId:a.workspaceId,sku:'BULK-ROLLBACK'}),0)
+  console.log('PASS: merchant coupons, quoted shipping, PIN coverage, amount mismatch rollback, redemption cap and atomic bulk import')
   console.log('PASS: paid publish, tenant separation, viewer restrictions, checkout, idempotency, independent variant stock, pickup tracking and verified feedback')
   for(const clients of [5,10,25,50]) {
     const timings=await Promise.all(Array.from({length:clients},async()=>{
