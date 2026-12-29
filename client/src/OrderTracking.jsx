@@ -1,0 +1,30 @@
+import {useState} from 'react'
+import api from './src/services/api'
+import PhoneField from './PhoneField'
+import {orderProgress} from './experienceTools.mjs'
+import './storefront.css'
+const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
+export default function OrderTracking({slug}){
+ const path='/presence/public/'+encodeURIComponent(slug)+'/orders'
+ const [reference,setReference]=useState(()=>{try{return sessionStorage.getItem('growbhaya-store:'+slug)||''}catch{return ''}})
+ const [record,setRecord]=useState(null),[proof,setProof]=useState(null),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[rating,setRating]=useState(5),[comment,setComment]=useState('')
+ async function track(e){
+  e.preventDefault();if(busy)return
+  const f=new FormData(e.currentTarget),details={reference:reference.trim().toLowerCase(),phone:String(f.get('phone')||'').replace(/[\s()-]/g,'')}
+  setBusy(true);setNote('');setRecord(null);setProof(null)
+  try{const r=await api.post(path+'/track',details);setRecord(r.data.data);setProof(details)}
+  catch(err){setNote(err.response?.data?.message||'Unable to find your order. Try again.')}
+  finally{setBusy(false)}
+ }
+ async function submit(e){
+  e.preventDefault();if(!proof||busy||!record?.canLeaveFeedback)return
+  setBusy(true);setNote('')
+  try{await api.post(path+'/feedback',{...proof,rating,comment:comment.trim()});setRecord(r=>({...r,canLeaveFeedback:false,feedbackSubmitted:true}));setNote('Thank you. Your feedback has been sent to the business.')}
+  catch(err){setNote(err.response?.data?.message||'Unable to submit feedback.')}
+  finally{setBusy(false)}
+ }
+ return <section className="storefront store-tracking"><h2>Track your order</h2><p>Enter your order reference and the mobile number used at checkout.</p><form onSubmit={track}><fieldset disabled={busy}><label>Order reference<input required pattern="[a-fA-F0-9]{32}" maxLength={32} value={reference} onChange={e=>{setReference(e.target.value);setRecord(null);setProof(null)}} placeholder="32-character order reference" autoComplete="off"/></label><PhoneField label="Original mobile number" name="phone" required/><button className="store-primary" type="submit">{busy?'Checking…':'Find my order'}</button></fieldset></form>
+ {note&&<p role="status">{note}</p>}
+ {record&&<article className="store-order-card"><h3>{record.testOrder?'Test order':'Order progress'}</h3><p className="store-reference">{record.reference}</p><ol className="store-timeline">{orderProgress(record).map(step=><li key={step}>{step}</li>)}</ol><p>Payment: {record.paymentStatus==='paid'?'Verified paid':record.paymentStatus==='refunded'?'Refunded':'Not verified paid'}</p>{record.items?.map((item,i)=><div className="store-order-line" key={i}><span>{item.name} × {item.quantity}</span><strong>{money(item.unitPriceMinor*item.quantity)}</strong></div>)}<strong>Total: {money(record.totalMinor)}</strong>{record.feedbackSubmitted&&<p>Feedback received. Thank you!</p>}{record.canLeaveFeedback&&<form onSubmit={submit}><h3>How was your order?</h3><label>Rating<select value={rating} onChange={e=>setRating(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><label>Your feedback (optional)<textarea maxLength={500} rows={3} value={comment} onChange={e=>setComment(e.target.value)} placeholder="Tell the business about your experience"/></label><p>Your feedback is shared privately with the business.</p><button className="store-primary" disabled={busy} type="submit">Send feedback</button></form>}</article>}
+ </section>
+}

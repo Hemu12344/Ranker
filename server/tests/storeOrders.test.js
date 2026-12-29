@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHmac} from 'node:crypto'
-import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder} from '../src/services/storeOrders.js'
+import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder,nextDeliveryProgress,canLeaveFeedback} from '../src/services/storeOrders.js'
 import {sealMerchantSecret,openMerchantSecret} from '../src/services/storePaymentCrypto.js'
 import {paymentState,verifyMerchantPayment,createMerchantOrder,reconcileMerchantOrder} from '../src/services/storeRazorpay.js'
 const scope={workspaceId:'workspace-a',businessId:'business-a'}
@@ -96,4 +96,31 @@ test('live orders require verified captured payment and preserve stock after gat
  assert.equal(canTransitionOrder({...pending,paymentStatus:'paid'},'confirmed'),true)
  assert.equal(canTransitionOrder({...pending,paymentStatus:'paid',refundedMinor:10},'confirmed'),false)
  assert.equal(canTransitionOrder({...pending,paymentStatus:'refunded'},'cancelled'),true)
+})
+
+test('fulfillment information is included in idempotency hash without changing legacy hashes',()=>{
+ const base={name:'Buyer',phone:'+919876543210',items,testOrder:false}
+ assert.equal(orderRequestHash(base),orderRequestHash({...base,fulfillmentMethod:'arrange',deliveryAddress:''}))
+ assert.notEqual(orderRequestHash(base),orderRequestHash({...base,fulfillmentMethod:'pickup'}))
+ assert.notEqual(orderRequestHash({...base,fulfillmentMethod:'delivery',deliveryAddress:'A'}),orderRequestHash({...base,fulfillmentMethod:'delivery',deliveryAddress:'B'}))
+})
+test('only confirmed eligible orders can advance delivery progress',()=>{
+ const confirmed={status:'confirmed',paymentStatus:'unpaid',fulfillmentMethod:'delivery'}
+ assert.equal(nextDeliveryProgress(confirmed,'dispatched'),true)
+ assert.equal(nextDeliveryProgress(confirmed,'ready'),false)
+ assert.equal(nextDeliveryProgress({...confirmed,status:'pending'},'dispatched'),false)
+ assert.equal(nextDeliveryProgress({...confirmed,testOrder:true},'dispatched'),false)
+ assert.equal(nextDeliveryProgress({...confirmed,paymentMode:'live'},'dispatched'),false)
+ assert.equal(nextDeliveryProgress({...confirmed,paymentMode:'live',paymentStatus:'paid'},'dispatched'),true)
+ assert.equal(nextDeliveryProgress({...confirmed,deliveryProgress:'dispatched'},'outForDelivery'),true)
+ assert.equal(nextDeliveryProgress({...confirmed,deliveryProgress:'outForDelivery'},'dispatched'),false)
+ assert.equal(nextDeliveryProgress({...confirmed,fulfillmentMethod:'pickup'},'ready'),true)
+})
+test('feedback requires real fulfilled order and public status excludes sensitive data',()=>{
+ assert.equal(canLeaveFeedback({status:'fulfilled'}),true)
+ assert.equal(canLeaveFeedback({status:'fulfilled',testOrder:true}),false)
+ assert.equal(canLeaveFeedback({status:'confirmed'}),false)
+ assert.equal(canLeaveFeedback({status:'fulfilled',feedback:{rating:4}}),false)
+ const view=publicOrder({status:'fulfilled',customerName:'private',customerPhone:'private',deliveryAddress:'private',feedback:{rating:4,comment:'private'}})
+ assert.equal(view.deliveryAddress,undefined);assert.equal(view.feedback,undefined);assert.equal(view.feedbackSubmitted,true)
 })

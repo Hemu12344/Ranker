@@ -1,5 +1,6 @@
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
+import OrderTracking from './OrderTracking'
 import StoreManager from './StoreManager'
 import WebsiteCommerceSetup from './WebsiteCommerceSetup'
 import {BookingManager,BookingRequest} from './WebsiteBookings'
@@ -142,12 +143,13 @@ function Visitor({slug,section}){
  useEffect(()=>{
   if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
  },[p,slug,visit,source,section])
- return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit} section={section}/>:null} tracking={p.trackingEnabled||p.storeEnabled?<OrderTracking slug={slug}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
-function Site({p,slug,visit,section,shop,booking}){
+function Site({p,slug,visit,section,shop,booking,tracking}){
  const [item,choose]=useState('')
  if(!slug&&p.website?.enabled){if(['manual','online'].includes(p.website.commerce?.mode))shop=<section className="pb-preview-shop"><h2>Shop preview</h2><p>Live products are managed separately in Products, orders & bookings. This preview shows your draft catalogue only.</p>{p.catalogue.map((name,i)=><article key={i}><strong>{name}</strong><span>{p.prices?.[i]||'Price set in product manager'}</span><button disabled>Add to cart</button></article>)}</section>;if(p.website.booking)booking=<section className="pb-preview-shop"><h2>Appointment request</h2><p>Visitors can request a time once the page is published with bookings enabled.</p><button disabled>Request appointment</button></section>}
- if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ if(!slug&&shop)tracking=<section className="pb-preview-shop"><h2>Order tracking preview</h2><p>Customers enter their reference and mobile number to view fulfilment progress and submit feedback after delivery.</p><button disabled>Find my order</button></section>
+ if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} tracking={tracking} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site pb-simple-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
