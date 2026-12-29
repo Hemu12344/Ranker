@@ -1,5 +1,6 @@
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
+import StoreManager from './StoreManager'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps} from './siteTools.mjs'
@@ -65,6 +66,7 @@ function Builder({b,path,page,set}){
    </div>}
   </section>
   {page.slug&&<SiteStats path={path}/>}
+  {page.websiteTier==='advanced'&&<StoreManager key={b._id} path={path}/>}
   <div className="pb-grid">
    <fieldset disabled={busy} className="gh-panel">
     <PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>
