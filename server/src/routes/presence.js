@@ -1,3 +1,4 @@
+import {Movement, movement, recordStock} from '../services/inventoryLedger.js'
 import {recordVisit,totals,detailedTotals,trafficSources,siteSections} from './siteStats.js'
 import {Router} from 'express'
 import {randomBytes} from 'node:crypto'
@@ -184,6 +185,24 @@ const validVariantFields=({variantGroup,variantLabel})=>
  typeof variantGroup==='string'&&typeof variantLabel==='string'&&Boolean(variantGroup)===Boolean(variantLabel)
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 registerPricingRoutes(router,{storeAllowed})
+router.get('/manage/:id/stock-history',storeAllowed,async(req,res)=>{
+ const filter={...req.pageScope}
+ if(req.query.before){
+  if(!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
+  filter._id={$lt:req.query.before}
+ }
+ const rows=await Movement.find(filter).sort({_id:-1}).limit(51).select('sku event delta balance createdAt').lean()
+ res.json({data:rows.slice(0,50),more:rows.length>50})
+})
+router.get('/manage/:id/catalogue-export',storeAllowed,async(req,res)=>{
+ const filter={...req.pageScope}
+ if(req.query.after){
+  if(!mongoose.isObjectIdOrHexString(req.query.after))return res.sendStatus(400)
+  filter._id={$gt:req.query.after}
+ }
+ const rows=await StoreProduct.find(filter).sort({_id:1}).select('sku name category priceMinor stock variantGroup variantLabel active').limit(201).lean()
+ res.json({data:rows.slice(0,200),more:rows.length>200})
+})
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
  res.json({data:await StoreProduct.find(req.pageScope).select('-photo').sort({createdAt:-1}).limit(200).lean()})
 })
@@ -191,7 +210,11 @@ router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
  const parsed=productInput.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Invalid product details.'})
  if(!validVariantFields(parsed.data))return res.status(400).json({message:'Enter both product group and variant option, or leave both blank.'})
- try{const product=await StoreProduct.create({...req.pageScope,...parsed.data,hasPhoto:!!parsed.data.photo});res.status(201).json({data:product})}
+ try{const product=await mongoose.connection.transaction(async session=>{
+  const [created]=await StoreProduct.create([{...req.pageScope,...parsed.data,hasPhoto:!!parsed.data.photo}],{session})
+  await recordStock(created,'Opening',created.stock,session,req.user._id)
+  return created
+ });res.status(201).json({data:product})}
  catch(e){if(e.code===11000)return res.status(409).json({message:'SKU already exists.'});throw e}
 })
 router.post('/manage/:id/products/bulk',storeAllowed,async(req,res)=>{
@@ -202,7 +225,8 @@ router.post('/manage/:id/products/bulk',storeAllowed,async(req,res)=>{
  const session=await mongoose.startSession()
  try{
   await session.withTransaction(async()=>{
-   await StoreProduct.insertMany(products.map(p=>({...req.pageScope,...p,hasPhoto:!!p.photo})),{session,ordered:true})
+   const imported=await StoreProduct.insertMany(products.map(p=>({...req.pageScope,...p,hasPhoto:!!p.photo})),{session,ordered:true})
+   await Movement.insertMany(imported.map(row=>movement(row,'Import',row.stock,req.user._id)),{session,ordered:true})
   })
   res.status(201).json({data:{created:products.length}})
  }catch(e){if(e.code===11000||e.writeErrors?.some(x=>x.code===11000))return res.status(409).json({message:'An SKU already exists. No products were imported.'});throw e}
@@ -220,7 +244,14 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
  if(!parsed.success||Object.keys(parsed.data).length<2)return res.status(400).json({message:'Invalid product update.'})
  const {expectedUpdatedAt,...changes}=parsed.data
  if(!validVariantFields(changes))return res.status(400).json({message:'Enter both product group and variant option, or leave both blank.'})
- const product=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:req.params.productId,updatedAt:new Date(expectedUpdatedAt)},{$set:{...changes,...('photo' in changes?{hasPhoto:!!changes.photo}:{})}},{returnDocument:'after',runValidators:true})
+ const product=await mongoose.connection.transaction(async session=>{
+  const key={...req.pageScope,_id:req.params.productId,updatedAt:new Date(expectedUpdatedAt)}
+  const previous=await StoreProduct.findOne(key).select('stock').session(session)
+  if(!previous)return null
+  const updated=await StoreProduct.findOneAndUpdate(key,{$set:{...changes,...('photo' in changes?{hasPhoto:!!changes.photo}:{})}},{session,returnDocument:'after',runValidators:true})
+  if(updated&&updated.stock!==previous.stock)await recordStock(updated,'Adjustment',updated.stock-previous.stock,session,req.user._id)
+  return updated
+ })
  if(!product)return res.status(409).json({message:'Inventory changed. Refresh before editing this product.'})
  res.json({data:product})
 })
@@ -310,8 +341,9 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    const snapshots=[]
    for(const {productId,quantity} of items){
     const query={...scope,_id:productId,active:true,stock:{$gte:quantity}}
-    const product=testOrder?await StoreProduct.findOne(query).session(session):await StoreProduct.findOneAndUpdate(query,{$inc:{stock:-quantity}},{session,returnDocument:'before'})
+    const product=testOrder?await StoreProduct.findOne(query).session(session):await StoreProduct.findOneAndUpdate(query,{$inc:{stock:-quantity}},{session,returnDocument:'after'})
     if(!product)throw new Error('STORE_STOCK')
+    if(!testOrder)await recordStock(product,'Order',-quantity,session)
     snapshots.push({productId:product._id,name:product.name,sku:product.sku,variantLabel:product.variantLabel||'',quantity,unitPriceMinor:product.priceMinor})
    }
    const subtotalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
@@ -390,8 +422,9 @@ router.patch('/manage/:id/orders/:orderId/status',storeAllowed,async(req,res)=>{
    if(!canTransitionOrder(current,target))throw new Error('STORE_TRANSITION')
    if(target==='cancelled'){
     for(const item of current.items){
-     const restored=await StoreProduct.updateOne({...req.pageScope,_id:item.productId,stock:{$lte:1000000-item.quantity}},{$inc:{stock:item.quantity}},{session})
-     if(!restored.matchedCount)throw new Error('STORE_RESTORE')
+     const restored=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:item.productId,stock:{$lte:1000000-item.quantity}},{$inc:{stock:item.quantity}},{session,returnDocument:'after'})
+     if(!restored)throw new Error('STORE_RESTORE')
+     await recordStock(restored,'Cancellation',item.quantity,session,req.user._id)
     }
    }
    current.status=target
