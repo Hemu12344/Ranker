@@ -108,3 +108,36 @@
   .gs-panel aside img {object-position:50% 28%}
 }
 @media(max-width:355px){.gs-language svg{display:none}.gs-shell .gs-language select{padding:6px}}
+
+.gs-reach,.gs-access {max-width:850px;margin:0 auto 22px;overflow-wrap:anywhere;line-height:1.55}
+.gs-reach {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.gs-reach>div,.gs-reach>h1,.gs-reach>p,.gs-reach article:last-child {grid-column:1/-1;margin:0}
+.gs-reach>div,.gs-reach h2,.gs-reach a,.gs-rival {display:flex;align-items:center;gap:10px}
+.gs-reach>div,.gs-rival {justify-content:space-between}
+.gs-reach h1 {font-size:clamp(24px,4vw,32px);line-height:1.2;letter-spacing:-.03em}
+.gs-reach>h1+p {margin-top:-12px;color:var(--copy)}
+.gs-reach article,.gs-access {padding:clamp(16px,3vw,26px);border-radius:20px;min-width:0}
+.gs-reach h2,.gs-access h2 {font-size:19px;line-height:1.35;letter-spacing:-.02em;margin:0 0 15px}
+.gs-reach h2 svg {flex:none;color:var(--accent)}
+.gs-live {background:var(--tint);border-radius:14px;padding:14px;margin:14px 0}
+.gs-reach article.surfaceV {margin:0}
+.gs-reach article p {font-size:15px;margin:9px 0}
+.gs-reach article p strong,.gs-rival span {color:var(--accent);font-weight:700}
+.gs-reach small {display:block;font-size:14px;margin-bottom:6px}
+.gs-reach a,.gs-reach button,.gs-access button {font:inherit;font-size:14px;font-weight:650;min-height:44px}
+.gs-reach a {color:var(--accent);width:fit-content;text-decoration:underline;text-underline-offset:4px}
+.gv .gs-reach article button,.gv .gs-access button.primary-button {justify-content:center;font-weight:650;padding:10px 16px;border-radius:12px;background:#6044cd;color:white;cursor:pointer;border:1px solid transparent}
+.gs-reach button:disabled,.gs-access button:disabled {opacity:.6;cursor:default}
+.gv .gs-reach>div button,.gv .gs-access button.secondary-button {border:1px solid var(--edge);padding:10px 14px;background:var(--paper);color:inherit;border-color:var(--edge)}
+.gs-rival {padding:12px 0;border-bottom:1px solid var(--edge)}
+.gs-rival span {flex-shrink:0}
+.gs-reach form {display:flex;align-items:end;gap:12px;margin-top:18px}
+.gs-reach label {display:grid;gap:6px;font-size:14px;font-weight:650;flex:1;min-width:0}
+.gs-reach input {padding:12px;border:1px solid var(--edge);border-radius:12px;background:var(--paper);color:inherit;font:inherit;font-size:16px;min-width:0;width:100%}
+.gs-access button {margin:6px 8px 0 0}
+.gs-reach [role=alert],.gs-access [role=alert] {padding:12px;border-radius:10px;background:#ffeae6;color:#8c3022}
+@media(max-width:740px){
+ .gs-reach {grid-template-columns:minmax(0,1fr);gap:12px}
+ .gs-reach form {display:grid;grid-template-columns:minmax(0,1fr)}
+ .gs-reach article button {width:100%}
+}

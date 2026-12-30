@@ -1,3 +1,8 @@
+import {siteForAudit,reachSummary} from '../services/simpleReach.js'
+import {Presence} from './presence.js'
+import { geoBoard } from '../services/geoBoard.js'
+import { hasTool } from '../config/entitlements.js'
+import { requireActivePlan } from '../middleware/requireEntitlement.js'
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { rateLimit } from 'express-rate-limit'
@@ -30,12 +35,10 @@ router.get('/website/:businessId',requireTool('website_audit'),async(req,res)=>{
 })
 router.post('/website/:businessId',requireTool('website_audit'),auditLimit,async(req,res)=>{
   const business=await businessFor(req)
-  if (!business.website) throw fail(400,'Add a public website to your business first.')
-  const audit = await auditWebsite(
-  business.website,
-  business
-)
-  result(res,await WebsiteAudit.create({...scope(req),...audit}))
+  const website = business.website?.trim() || siteForAudit(business,await publishedPage(req))
+  if (!website) throw fail(400,'Add a public website to your business first.')
+  const audit = await auditWebsite(website,business)
+  result(res,await WebsiteAudit.create({...scope(req),...audit,requestedUrl:website}))
 })
 router.get('/gaps/:businessId',requireTool('evidence_gap'),async(req,res)=>{
   const business=await businessFor(req)
@@ -80,20 +83,39 @@ router.get('/portfolio',requireTool('portfolio'),async(req,res)=>{
   }))
   result(res,items)
 })
-export default router
+function publishedPage(req) {
+  return Presence.findOne({...scope(req),live:{$ne:null}})
+    .select('slug handle live.name live.location live.about live.catalogue live.hours').lean()
+}
 
-import { geoBoard } from '../services/geoBoard.js'
-import { hasTool } from '../config/entitlements.js'
-import { requireActivePlan } from '../middleware/requireEntitlement.js'
-router.get('/geo-board/:businessId',requireActivePlan,async(req,res)=>{
-  const business = await businessFor(req)
+async function visibility(req,business,includeNames=false) {
   const deep = hasTool(req.workspace,'evidence_gap')
   const fields = 'completedAt createdAt results.provider results.status results.prompt results.rawResponse results.geoAnalysis.mentionStatus'
   const [scans,approved] = await Promise.all([
     Scan.find({...scope(req),status:'completed'})
       .select(fields+(deep?' results.model results.competitorDetails results.sources results.evidenceType':''))
       .sort({completedAt:-1,_id:-1}).limit(20).lean(),
-    deep ? Competitor.find({...scope(req),status:'approved'}).select('name').limit(200).lean() : []
+    deep || includeNames ? Competitor.find({...scope(req),status:'approved'}).select('name').limit(200).lean() : []
   ])
-  result(res,geoBoard(scans,business,approved,deep))
+  return {board:geoBoard(scans,business,approved,deep),approved,latestScan:scans[0]?.completedAt||null}
+}
+
+router.get('/geo-board/:businessId',requireActivePlan,async(req,res)=>{
+  const business=await businessFor(req)
+  const website=business.website?.trim() || siteForAudit(business,await publishedPage(req))
+  result(res,(await visibility(req,{...business,website})).board)
 })
+router.get('/simple-reach/:businessId',requireActivePlan,async(req,res)=>{
+  const business=await businessFor(req)
+  const allowed=hasTool(req.workspace,'website_audit')
+  const page=await publishedPage(req)
+  const website=siteForAudit(business,page)
+  const evidence=await visibility(req,{...business,website},true)
+  const targets=[website]
+  if (URL.canParse(website)) targets.push(new URL(website).href)
+  const audit=allowed && website ? await WebsiteAudit.findOne({...scope(req),$or:[{requestedUrl:website},{url:{$in:targets}}]})
+    .select('auditedAt checks.status').sort({auditedAt:-1}).lean() : null
+  res.set('Cache-Control','no-store')
+  result(res,reachSummary({business,website,allowed,audit,page,...evidence}))
+})
+export default router

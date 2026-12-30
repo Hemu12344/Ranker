@@ -17,6 +17,7 @@ import Landing, { Theme } from './src/Site'
 import { pageList } from './src/components/publicPages'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
+const Reach=lazy(()=>import('./simple/Reach'))
 const DashboardLayout=lazy(()=>import('./DashboardLayout'))
 import { useEffect, useState, lazy, Suspense } from 'react'
 
@@ -430,6 +431,7 @@ text="Create your first business to start an AI visibility scan."
 // SCAN HISTORY PAGE
 
 function ScanHistory() {
+const requestedBusiness = new URLSearchParams(useLocation().search).get('business')
 const [businesses, setBusinesses] = useState([])
 const [scans, setScans] = useState([])
 const [selected, setSelected] = useState('')
@@ -467,7 +469,7 @@ const list = res.data.data || []
 
 if (!ignore) {
 setBusinesses(list)
-setSelected(list[0]?._id || '')
+setSelected(requestedBusiness ? list.find(b=>b._id===requestedBusiness)?._id || '' : list[0]?._id || '')
 }
 } catch {
 if (!ignore) {
@@ -483,7 +485,7 @@ fetchBusinesses()
 return () => {
 ignore = true
 }
-}, [])
+}, [requestedBusiness])
 
 useEffect(() => scheduleEffect(() => {
 let ignore = false
@@ -828,9 +830,10 @@ isAuthenticated ? (
 
 <Route element={<AuthGuard />}>
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
-<Route path="/onboarding" element={<Onboarding/>}/>
-<Route path="/dashboard" element={user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
+<Route path="/onboarding" element={workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
+<Route path="/dashboard" element={user?.workspaceRole==='owner'&&!workspace?.advancedAccess&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
+<Route path="reach" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Reach/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>
 <Route path="geo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="geo"/>}/>
 <Route path="growth" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Home mode="growth"/>:<Navigate to="/dashboard" replace/>}/>

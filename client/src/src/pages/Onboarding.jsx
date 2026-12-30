@@ -46,7 +46,7 @@ return <FullSetup/>
 
 function FullSetup({initialType,initialLanguage,onBack}) {
 const navigate = useNavigate()
-const {user,workspace}=useAuth()
+const {user,workspace,refreshUser}=useAuth()
 
 const [step, setStep] = useState(initialType ? 1 : 0)
 const [businessType, setBusinessType] = useState(initialType || 'small')
@@ -184,6 +184,7 @@ if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
 await saveExperience()
 localStorage.removeItem('rankai_onboarding_pending')
 
+if(workspace?.simpleSetup?.first) void refreshUser()
 navigate('/dashboard'+(typeof createdBusiness.current==='string'?'?business='+encodeURIComponent(createdBusiness.current):''), { replace: true })
 } catch (err) {
 console.error(

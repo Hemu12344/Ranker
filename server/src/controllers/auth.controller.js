@@ -259,6 +259,7 @@ user: safeUser(req.user, membership.role),
 workspace: {
   ...getWorkspaceResponse(req.workspace),
   ...await setupFeatures(req),
+  advancedAccess:req.dashboardAccess,
 },
 },
 });

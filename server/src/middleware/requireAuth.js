@@ -98,6 +98,7 @@ req.user = user;
 req.workspace = workspace;
 req.workspaceId = workspace._id;
 req.workspaceRole = membership.role;
+req.dashboardAccess = membership.advancedDashboard;
 
 return next();
 } catch (error) {

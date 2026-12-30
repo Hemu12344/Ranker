@@ -15,6 +15,8 @@ import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import Workspace from '../src/models/workspace.js'
 import Business from '../src/models/Business.js'
+import Scan from '../src/models/Scan.js'
+import Competitor from '../src/models/competitor.js'
 import User from '../src/models/user.js'
 import StoreOrder from '../src/models/StoreOrder.js'
 
@@ -56,6 +58,17 @@ async function fixture(name) {
 }
 try{
  const a=await fixture('pilot-grocery'),b=await fixture('second-store')
+ // Completed fixture evidence. No provider call, DNS lookup or charge.
+ const shop={businessId:a.businessId,workspaceId:a.workspaceId}
+ const rival={name:'Market Grocery',verified:true}
+ await Competitor.collection.insertOne({...shop,name:rival.name,normalizedName:'market grocery',status:'approved'})
+ const sample={prompt:'Where can I buy rice near the market?',status:'completed',evidenceType:'search_grounded'}
+ await Scan.collection.insertOne({...shop,status:'completed',completedAt:new Date(),results:[
+   {...sample,provider:'openai',rawResponse:'pilot-grocery',geoAnalysis:{mentionStatus:'mentioned'},
+     sources:[{url:'https://www.growbhaya.com/p/pilot-grocery'}]},
+   {...sample,provider:'gemini',rawResponse:rival.name,geoAnalysis:{mentionStatus:'not_mentioned'},
+     sources:[{url:'https://www.growbhaya.com/p/second-store'}],competitorDetails:[rival]},
+ ]})
  const policy={revision:0,cash:{delivery:false,pickup:true},delivery:{enabled:false,pins:[],feeMinor:0,freeAboveMinor:0},coupons:[]}
  const configure=async actor=>(await fetch(base+'/api'+a.manage+'/pricing',{method:'PUT',
   headers:{Authorization:'Bearer '+actor,'Content-Type':'application/json'},body:JSON.stringify(policy)})).status
@@ -76,6 +89,12 @@ try{
  assert.equal(events[0].before.delivery,false)
  const signup=await User.findOne({email:'signup@example.invalid'})
  assert.equal(signup.emailVerified,true)
+ assert.equal(signup.memberships[0].advancedDashboard.status,'pending')
+ const reach=actor=>fetch(base+'/api/tools/simple-reach/'+a.businessId,{headers:{Authorization:'Bearer '+actor}})
+ assert.equal((await reach(b.owner)).status,404)
+ const published=await reach(a.owner)
+ assert.equal(published.status,200)
+ assert.equal((await published.json()).data.website,'https://www.growbhaya.com/p/pilot-grocery')
  const workspace=await Workspace.findById(signup.memberships[0].workspace)
  assert.equal(workspace.name,"Demo Owner's Workspace")
  assert.equal(workspace.plan,'trial')

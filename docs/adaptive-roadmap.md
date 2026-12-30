@@ -79,6 +79,8 @@ Ahead/behind counts are by ancestry relative to 05076e7. Several earlier branche
 | Agency or chain · Advanced | Portfolio, location filters, team responsibilities, competitor comparisons and client reports. Each drill-down rechecks grants. | P5 |
 | Growbhaya operator · /owner | Platform health, configuration, customer support, payments and logged interventions. Confirm any global change and reject stale revisions. | P0 for operations. Extend in P4 with spend by provider, queue errors, pause and audit history. |
 
+**Local service parity.** The [Simple pilot](simple-pilot.md) shares the existing SEO, GEO, AI visibility and competitor services. Only the detailed dashboard needs a local customer's request and explicit Growbhaya approval. Existing plan limits still apply. Before releasing P2, verify on a published shop that both views show the same eligible evidence and that a revoked user keeps the same business, tools and history. Include this acceptance test in the P2 estimate. Schedule ongoing work only after budget and consent controls pass.
+
 Use the smallest suitable authorized model for each tool. Begin with existing Gemini and OpenAI adapters. Add an adapter only for a measured gap in language, transcription, images or cost. Before activation, test redaction, a timeout, an invalid answer, a quota refusal and a manual path. A new provider requires its own budget and approval for any customer-data transfer. Never fan a request out to every model automatically. Credentials stay server-side.
 
 ## Delivery sequence

@@ -21,3 +21,7 @@
   .ops-control {grid-template-columns:1fr 106px;gap:8px}
   .ops-control > div {grid-column:1/-1}
 }
+.access-requests article {display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;padding:18px 0;border-top:1px solid var(--edge)}
+.access-requests button {border-radius:11px;padding:10px 15px;min-height:44px;background:var(--tint);color:var(--ink);margin:3px;cursor:pointer;font-weight:600}
+.access-requests article button:first-child {background:#6241ce;color:white}
+.access-requests button:disabled {cursor:wait;opacity:.65}

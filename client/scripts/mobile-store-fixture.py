@@ -1,4 +1,5 @@
 """Exercise built storefront in Chromium against synthetic API responses."""
+import os
 import shutil
 import time
 import urllib.request
@@ -205,11 +206,21 @@ with sync_playwright() as p:
     for width in (360, 1280):
         current = {"revision": 3, "content":{"pages":{}, "pauseSignup":False, "pauseCheckout":False, "maintenance":False}}
         writes = []
+        access_decisions = []
         def operator(route):
             path = route.request.url.split("?")[0]
             if path.endswith("/auth/me"):
                 route.fulfill(json={"data":{"user":{"id":"platform","platformRole":"super_admin","emailVerified":True,
                     "name":"Test operator","memberships":[],"workspaceRole":"owner"},"workspace":{"id":"fixture"}}})
+            elif path.endswith("/platform/dashboard-access"):
+                state = ["pending","approved","revoked"][len(access_decisions)]
+                row = {"name":"Asha","workspace":"Asha Kirana","email":"shop@example.invalid","userId":"person",
+                       "workspaceId":"shop","access":{"revision":len(access_decisions)+1,"changedAt":"2026-12-29T08:00:00Z"}}
+                route.fulfill(json={"rows":[row] if "status="+state in route.request.url else [],"more":False})
+            elif path.endswith("/platform/dashboard-access/person/shop"):
+                assert route.request.method=="PATCH"
+                access_decisions.append(route.request.post_data_json)
+                route.fulfill(json={"data":{}})
             elif path.endswith("/platform/metrics"):
                 route.fulfill(json={"operations":{"www":True,"apex":True,"links":"www","pilotCount":0,
                     "revision":"abcdef12","places":True,"setup":"gemini","testCheckout":True,
@@ -243,7 +254,20 @@ with sync_playwright() as p:
         expect(page.get_by_role("button", name="Resume new accounts")).to_be_enabled()
         assert len(writes) == 2 and writes[-1] == {"revision":3,"content":{"pages":{}, "pauseSignup":True,"pauseCheckout":False,"maintenance":False}}
         no_overflow(page)
+        page.get_by_role("button",name="Access",exact=True).click()
+        expect(page.get_by_text("Asha Kirana",exact=True)).to_be_visible()
+        no_overflow(page)
+        if os.getenv("SCREEN_DIR"):
+            page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],f"owner-access-{width}.png"),full_page=True)
+        page.get_by_role("button",name="Approve",exact=True).click()
+        expect(page.get_by_text("No pending requests.")).to_be_visible()
+        page.get_by_role("button",name="Approved",exact=True).click()
+        page.get_by_role("button",name="Revoke",exact=True).click()
+        expect(page.get_by_text("No approved requests.")).to_be_visible()
+        assert access_decisions == [{"action":"approve","revision":1},{"action":"revoke","revision":2}]
+        no_overflow(page)
         page.close()
+        print(f"PASS {width}px: owner can approve and revoke a dashboard request")
         print(f"PASS {width}px: operator status, dismissal, revision conflict and confirmed change")
 
     page = browser.new_page(viewport={"width":360,"height":800})

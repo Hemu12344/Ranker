@@ -1,3 +1,4 @@
+import AccessRequest from './simple/AccessRequest'
 import {labels} from './simple/copy.mjs'
 import ShopActions from './simple/ShopActions'
 import {useCallback,useEffect,useRef,useState} from 'react'
@@ -90,10 +91,10 @@ function Finder({items,close}){
  </dialog>
 }
 export default function DashboardLayout(){
- const {user,workspace,logout}=useAuth()
- return <DashboardSession key={String(user?.id||user?._id)+':'+String(workspace?.id||workspace?._id)} {...{user,workspace,logout}}/>
+ const {user,workspace,logout,refreshUser}=useAuth()
+ return <DashboardSession key={String(user?.id||user?._id)+':'+String(workspace?.id||workspace?._id)} {...{user,workspace,logout,refreshUser}}/>
 }
-function DashboardSession({user,workspace,logout}){
+function DashboardSession({user,workspace,logout,refreshUser}){
  const {content}=useSite()
  const location=useLocation()
  const navigate=useNavigate()
@@ -105,7 +106,17 @@ function DashboardSession({user,workspace,logout}){
  const [open,show]=useState(false)
  const [search,find]=useState(false)
  const [plan,update]=useState(null)
- const [mode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode || (workspace?.simpleSetup?.first?'simple':'advanced'))
+ const access=workspace?.advancedAccess
+ const locked=access ? access.status!=='approved' : Boolean(workspace?.simpleSetup?.first)
+ const [preferredMode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode || (workspace?.simpleSetup?.first?'simple':'advanced'))
+ const mode=locked?'simple':preferredMode
+ useEffect(()=>{
+   if (!['approved','pending'].includes(access?.status)) return
+   const reload=()=>{if(document.visibilityState==='visible')void refreshUser()}
+   window.addEventListener('focus',reload)
+   const timer=setInterval(reload,60000)
+   return ()=>{window.removeEventListener('focus',reload);clearInterval(timer)}
+ },[access?.status,refreshUser])
  const [goal,setGoal]=useState(()=>readExperiencePreference(user,workspace).goal||'customers')
  const [lang,setLang]=useState(()=>readExperiencePreference(user,workspace).language||'en')
  const preferenceEdited=useRef(false)
@@ -122,7 +133,18 @@ function DashboardSession({user,workspace,logout}){
   setPreferenceNote('')
   saveExperiencePreference(user,workspace,changes).catch(()=>setPreferenceNote('Preference saved on this device only.'))
  }
- const changeMode=value=>{setMode(value);persist({mode:value})}
+ const changeMode=async value=>{
+   if (locked) return
+   if (!access) {setMode(value);persist({mode:value});return}
+   try {
+     const {data}=await api.patch('/experience',{mode:value})
+     setMode(data.data.mode)
+     setPreferenceNote('')
+   } catch {
+     setPreferenceNote(labels(lang).requestFailed)
+     await refreshUser()
+   }
+ }
  const changeLanguage=value=>{setLang(value);persist({language:value})}
  const tr=label=>lang==='hinglish'?(hinglish[label]||label):lang==='hi'?(simpleHindi[label]||translate(label,lang)):label
  const role=user?.workspaceRole
@@ -188,16 +210,17 @@ function DashboardSession({user,workspace,logout}){
    <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
    <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>changeLanguage(e.target.value)} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select>
-   <select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>
+   {!locked&&<select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>}
    {simpleGuide&&help}
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
   </header>
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
+   {!blocked&&id==='settings'&&access&&role==='owner'&&<AccessRequest language={lang} access={access}/>}
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,lang:lang==='hinglish'?'en':lang}}/>)}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
  {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>

@@ -20,7 +20,7 @@ export default function ShopActions({language, business, name, canSee, orders}) 
     {name&&<h1>{name}</h1>}<h2>{t.today}</h2>
     <nav aria-label={t.today}>
       {tasks.map(([id,page,Icon])=>{
-        const to=business?businessLink(page,business,['orders','products'].includes(id)?id:undefined):'/onboarding'
+        const to=business?businessLink(id==='reach'?'reach':page,business,['orders','products'].includes(id)?id:undefined):'/onboarding'
         return <Link key={id} to={to}><Icon size={22}/><strong>{t[id]}</strong><ArrowUpRight size={17}/></Link>
       })}
     </nav>

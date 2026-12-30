@@ -1,3 +1,4 @@
+import {dashboardQueue,decideDashboard} from '../services/dashboardAccess.js'
 import {Router} from 'express'
 import mongoose from 'mongoose'
 import requireAuth from '../middleware/requireAuth.js'
@@ -7,6 +8,8 @@ import PlatformAudit from '../models/PlatformAudit.js'
 import { PLANS } from '../config/entitlements.js'
 const router=Router()
 router.use(requireAuth,requirePlatformRole('super_admin'))
+router.get('/dashboard-access',dashboardQueue)
+router.patch('/dashboard-access/:userId/:workspaceId',decideDashboard)
 router.get('/workspaces',async(req,res)=>{
  const page=Math.min(100000,Math.max(1,Math.trunc(Number(req.query.page)||1)))
  const [rows,total]=await Promise.all([Workspace.find().select('name plan status trialEndsAt paidEndsAt billingMode createdAt').sort({createdAt:-1}).skip((page-1)*50).limit(50).lean(),Workspace.countDocuments()])

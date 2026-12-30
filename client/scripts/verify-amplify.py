@@ -8,7 +8,7 @@ from time import sleep
 from urllib.error import HTTPError, URLError
 from urllib.request import build_opener, HTTPRedirectHandler
 
-ROUTES = ["/", "/demo", "/login", "/pricing", "/owner", "/onboarding", "/dashboard/presence"]
+ROUTES = ["/", "/demo", "/login", "/pricing", "/owner", "/onboarding", "/dashboard/presence", "/dashboard/reach", "/dashboard/settings"]
 
 
 class DirectOnly(HTTPRedirectHandler):

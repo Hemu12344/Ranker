@@ -1,3 +1,4 @@
+import {dashboardLocked,requestDashboard} from '../services/dashboardAccess.js'
 import {confirmFirstShop} from '../services/simpleSetup.js'
 import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
 import {requireActivePlan} from '../middleware/requireEntitlement.js'
@@ -19,17 +20,21 @@ export const ExperiencePreference=mongoose.model('ExperiencePreference',schema)
 const input=z.object({businessType:z.enum(['small','medium','large','agency']),language:z.enum(['en','hi','hinglish']),mode:z.enum(['simple','advanced']),goal:z.enum(['customers','sales','visibility','marketing'])}).partial().strict()
 const router=Router()
 const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
-const publicValues=p=>p?{businessType:p.businessType,language:p.language,mode:p.mode,goal:p.goal}:null
+const publicValues=(p,access)=>p?{businessType:p.businessType,language:p.language,mode:dashboardLocked(access)?'simple':p.mode,goal:p.goal}:null
 router.use(auth)
+router.post('/advanced-request',requireWorkspaceRole('owner'),requestDashboard)
 router.post('/simple/confirm',requireWorkspaceRole('owner'),requireActivePlan,confirmFirstShop(ExperiencePreference))
 router.get('/',async(req,res)=>{
  res.set('Cache-Control','no-store')
- res.json({data:publicValues(await ExperiencePreference.findOne(scope(req)).lean())})
+ res.json({data:publicValues(await ExperiencePreference.findOne(scope(req)).lean(),req.dashboardAccess)})
 })
 router.patch('/',async(req,res)=>{
  const parsed=input.safeParse(req.body)
  if(!parsed.success||!Object.keys(parsed.data).length)return res.sendStatus(400)
+ if (parsed.data.mode==='advanced' && dashboardLocked(req.dashboardAccess)) {
+   return res.status(403).json({code:'APPROVAL_REQUIRED',message:'Request advanced dashboard access from Settings.'})
+ }
  const p=await ExperiencePreference.findOneAndUpdate(scope(req),{$set:parsed.data},{upsert:true,returnDocument:'after',runValidators:true})
- res.json({data:publicValues(p)})
+ res.json({data:publicValues(p,req.dashboardAccess)})
 })
 export default router

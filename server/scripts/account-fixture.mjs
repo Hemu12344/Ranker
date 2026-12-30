@@ -1,3 +1,4 @@
+import {createToken} from '../src/controllers/auth.controller.js'
 // Synthetic accounts, local replica set, mock SMTP and no external provider calls.
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
@@ -82,9 +83,51 @@ try{
  assert.equal((await Business.findById(businessId)).description,input.offer)
  assert.equal(await PlatformAudit.countDocuments({action:'confirm_first_shop'}),1)
  assert.equal((await get('/api/experience',verified)).body.data.language,'hinglish')
+ assert.equal((await me()).advancedAccess.status,'locked')
+ assert.equal((await get(auth+'/me',switched)).body.data.workspace.advancedAccess,undefined)
+ await patch(verified,{businessType:'agency',mode:'advanced'}).expect(403)
+ await patch(verified,{advancedAccess:'approved'}).expect(400)
+ await get('/api/competitors/business/'+businessId,verified).expect(200)
+ await get('/api/tools/geo-board/'+businessId,verified).expect(200)
+ const reach='/api/tools/simple-reach/'+businessId
+ await get(reach,switched).expect(403)
+ assert.equal((await get(reach,verified).expect(200)).body.data.website,'')
+ await post('/api/seo/business/'+businessId+'/run',{},verified).expect(201)
+ const platform='/api/platform/dashboard-access'
+ const ask=revision=>post('/api/experience/advanced-request',{revision},verified)
+ await get(platform,verified).expect(403)
+ await post('/api/experience/advanced-request',{revision:0,workspaceId:other.id},verified).expect(400)
+ await post('/api/experience/advanced-request',{revision:0},switched).expect(403)
+ await ask(0).expect(200)
+ await ask(0).expect(409)
+ await patch(verified,{mode:'advanced'}).expect(403)
+ const operator=await User.create({email:'operator@example.invalid',name:'Test operator',password:key(),emailVerified:true,
+  platformRole:'super_admin',memberships:[{workspace:other._id,role:'owner',status:'active'}]})
+ const adminToken=createToken(operator,other.id)
+ const decide=(action,revision,actor=adminToken,workspace=registered.workspace.id)=>
+   request(api).patch(platform+'/'+registered.user.id+'/'+workspace).set('Authorization','Bearer '+actor).send({action,revision})
+ const pending=(await get(platform,adminToken).expect(200)).body.rows
+ assert.equal(pending.length,1)
+ assert.equal(pending[0].workspaceId,registered.workspace.id)
+ await decide('approve',1,verified).expect(403)
+ await decide('approve',1,adminToken,other.id).expect(403)
+ await decide('decline',1).expect(200)
+ await decide('approve',1).expect(409)
+ await ask(2).expect(200)
+ const approvals=await Promise.all([decide('approve',3),decide('approve',3)])
+ assert.deepEqual(approvals.map(r=>r.status).sort(),[200,409])
+ assert.equal((await me()).advancedAccess.status,'approved')
+ assert.equal((await get(platform+'?status=approved',adminToken)).body.rows.length,1)
  await patch(verified,{mode:'advanced'}).expect(200)
  await confirm(input).expect(200)
  assert.equal((await get('/api/experience',verified)).body.data.mode,'advanced')
+ await decide('revoke',4).expect(200)
+ assert.equal((await get('/api/experience',verified)).body.data.mode,'simple')
+ await patch(verified,{mode:'advanced'}).expect(403)
+ assert.equal((await me()).plan,'trial')
+ assert.equal(await PlatformAudit.countDocuments({action:'dashboard_approve'}),1)
+ assert.equal(await PlatformAudit.countDocuments({action:'dashboard_revoke'}),1)
+ console.log('PASS: same SEO, GEO and competitor APIs while locked, operator approval, stale decision, isolation and revoke')
  await confirm({...input,name:'Changed'}).expect(409)
  process.env.SIMPLE_SETUP_WORKSPACES=''
  await confirm(input).expect(404)

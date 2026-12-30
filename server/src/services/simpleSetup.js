@@ -1,3 +1,4 @@
+import {enrollLocalOwner} from './dashboardAccess.js'
 import {createHash} from 'node:crypto'
 import mongoose from 'mongoose'
 import {z} from 'zod'
@@ -47,6 +48,7 @@ export function confirmFirstShop(Preference) {
         if (await Business.exists({workspaceId}).session(session)) return null
         const businessId = new mongoose.Types.ObjectId()
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
+        await enrollLocalOwner(user._id,workspaceId,session)
         await Business.create([{_id:businessId,workspaceId,name,city,country:'India',category,description:about || offer}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:'confirm_first_shop',
