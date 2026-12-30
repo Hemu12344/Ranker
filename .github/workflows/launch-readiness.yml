@@ -53,7 +53,7 @@ jobs:
         env:
           VITE_API_URL: http://127.0.0.1:4173/api
       - run: pip install playwright==1.51.0
-      - run: python -m playwright install --with-deps chromium
+      - run: command -v google-chrome || python -m playwright install --with-deps chromium
       - name: Check public storefront at four screen widths with fixture API
         working-directory: client
         run: |
