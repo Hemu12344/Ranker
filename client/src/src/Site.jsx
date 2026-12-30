@@ -35,6 +35,7 @@ export function Theme() {
   return (
     <button
       className="themeButton"
+      type="button"
       aria-label={'Switch to ' + (light ? 'dark' : 'light') + ' mode'}
       onClick={() => {
         const t = light ? 'dark' : 'light'
