@@ -1,3 +1,4 @@
+import {paymentTotals} from '../services/storeFulfilment.js'
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { z } from 'zod'
@@ -102,7 +103,7 @@ router.get('/:businessId/pulse',async(req,res)=>{
   safe(Lead.aggregate([{$match:recent},{$group:{_id:null,total:{$sum:1},website:{$sum:{$cond:[{$eq:['$source','Website']},1,0]}},won:{$sum:{$cond:[{$eq:['$stage','Won']},1,0]}}}}])),
   safe(Campaign.countDocuments(recent)),
   safe(getBrief(req)),
-  store?safe(StoreOrder.aggregate([{$match:{...recent,testOrder:{$ne:true},paymentMode:{$ne:'test'}}},{$group:{_id:null,total:{$sum:1},open:{$sum:{$cond:[{$in:['$status',['pending','confirmed']]},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])):null,
+  store?safe(StoreOrder.aggregate([{$match:{...recent,testOrder:{$ne:true},paymentMode:{$ne:'test'}}},{$group:{_id:null,total:{$sum:1},open:{$sum:{$cond:[{$in:['$status',['pending','confirmed']]},1,0]}},...paymentTotals}}])):null,
   store?safe(StoreProduct.countDocuments({...f,active:true,stock:{$lte:5}})):null,
   store?safe(WebsiteBooking.countDocuments({...f,status:'requested'})):null
  ])

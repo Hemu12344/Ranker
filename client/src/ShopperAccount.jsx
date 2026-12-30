@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
-export default function ShopperAccount({path,token,onSession,onAddress,onReorder,onReward}){
+export default function ShopperAccount({expanded,path,token,onSession,onAddress,onReorder,onReward}){
  const [email,setEmail]=useState('')
  const [challenge,setChallenge]=useState('')
  const [profile,setProfile]=useState(null)
@@ -46,7 +46,7 @@ export default function ShopperAccount({path,token,onSession,onAddress,onReorder
   }catch(err){setNote(action==='logout'?'Signed out locally. Server logout could not be confirmed.':err.response?.data?.message||'Please try again.')}
   finally{setBusy(false)}
  }
- return <details className="store-pricing-settings">
+ return <details open={expanded||undefined} className="store-pricing-settings">
   <summary>{token?'My account & orders':'Sign in to save orders (optional)'}</summary>
   <form onSubmit={submit}><fieldset disabled={busy}>
    {token?<>{profile&&<>
@@ -63,6 +63,9 @@ export default function ShopperAccount({path,token,onSession,onAddress,onReorder
      <small>Only signed-in orders count. Returns and refunds may change eligibility.</small>
     </>}
     {note&&<p role="status">{note}</p>}
+     {!!profile.wallet?.entries?.length&&<details><summary>{profile.wallet.balance} reward points · ₹1 each</summary>
+     {profile.wallet.entries.map(row=><p key={row.reference}>…{row.reference.slice(-6)} · Earned {row.credit} · Used {row.debit} · Restored {row.restored}{row.hold?' · Return pending':''}</p>)}
+    </details>}
     <h3>Recent orders</h3>
     {!profile.orders.length&&<p>Orders placed while signed in will appear here.</p>}
     {profile.orders.map(order=><div key={order.reference} className="store-order-card">

@@ -2,6 +2,13 @@ import mongoose from 'mongoose'
 
 const businessSchema = new mongoose.Schema(
 {
+registration: {
+ type: new mongoose.Schema({
+  kind: {type:String,enum:['gst','declared'],required:true},
+  name:String, suffix:String, actor:mongoose.Schema.Types.ObjectId, checkedAt:Date,
+ },{_id:false}),
+ select:false,
+},
 workspaceId: {
 type: mongoose.Schema.Types.ObjectId,
 ref: 'Workspace',
@@ -95,6 +102,11 @@ default: '',
 trim: true,
 },
 
+address: {type:String,trim:true,maxlength:500,default:''},
+postalCode: {type:String,trim:true,maxlength:16,default:''},
+phone: {type:String,trim:true,maxlength:40,default:''},
+hours: {type:String,trim:true,maxlength:1500,default:''},
+googlePlaceId: {type:String,trim:true,maxlength:300,default:''},
 googleBusinessUrl: {
 type: String,
 default: '',

@@ -33,6 +33,20 @@ jobs:
           exit 1
       - run: node scripts/launch-fixture.mjs
         working-directory: server
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: command -v google-chrome || python -m playwright install --with-deps chromium
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+        working-directory: client
+        env:
+          VITE_API_URL: /api
+          NODE_ENV: production
+          npm_config_include: dev
+      - name: Check mobile cash order through return against MongoDB
+        run: node scripts/cash-pilot.mjs
+        working-directory: server
       - if: always()
         run: docker rm -f growbhaya-ci-mongo || true
   mobile-storefront:

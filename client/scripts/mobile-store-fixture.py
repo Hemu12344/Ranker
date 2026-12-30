@@ -151,10 +151,56 @@ with sync_playwright() as p:
         if path.endswith("/auth/me"):
             route.fulfill(json={"data":{"user":{"id":"fixture","_id":"fixture","emailVerified":True,"email":"owner@example.com","name":"Demo owner","memberships":[],"workspaceRole":"owner"},
                 "workspace":{"id":"shop","name":"A very long workspace name for the mobile layout test"}}})
+        elif path.endswith("/businesses/places"):
+            route.fulfill(json={"data":[{"googlePlaceId":"demo","name":"Demo Market","category":"Grocery","city":"Mathura","state":"Uttar Pradesh","postalCode":"281001","address":"Test Street","country":"India","phone":"+919000000001"}]})
         elif path.endswith("/businesses"):
             route.fulfill(json={"data":[]})
         else:
             route.fulfill(status=404, json={"message":"Unavailable in fixture"})
+
+    page = browser.new_page(viewport={"width":360,"height":800})
+    page.route("**/api/**",workspace)
+    page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+    page.goto(BASE+"/onboarding")
+    page.locator(".onboarding-next-button").click(timeout=10000)
+    page.get_by_label("Business or shop name").fill("Demo Market")
+    page.get_by_label("City, area or PIN code").fill("Mathura")
+    page.locator(".listing-fields button").click()
+    page.locator(".listing-option").click()
+    expect(page.locator('input[name=postalCode]')).to_have_value("281001")
+    page.locator('input[name=address]').fill("Corrected Street")
+    no_overflow(page)
+    page.locator(".onboarding-next-button").click()
+    expect(page.locator(".onboarding-summary")).to_contain_text("Corrected Street")
+    page.get_by_label("GSTIN (optional)").fill("09abcde1234f1z1")
+    expect(page.get_by_label("GSTIN (optional)")).to_have_value("09ABCDE1234F1Z1")
+    no_overflow(page)
+    page.close()
+    print("PASS: mobile listing selection, editable address and review")
+
+    def gate(route):
+        path = route.request.url.split("?")[0]
+        if path.endswith("/businesses"):
+            route.fulfill(json={"data":[{"_id":"demo","name":"Demo Market","city":"Mathura","country":"India"}]})
+        elif path.endswith("/presence/manage/demo"):
+            route.fulfill(json={"needsRegistration":True,"revision":0,"websiteTier":"basic"})
+        elif path.endswith("/businesses/demo/registration"):
+            assert route.request.post_data_json == {"unregistered":True}
+            route.fulfill(json={"kind":"declared"})
+        else:
+            workspace(route)
+
+    page = browser.new_page(viewport={"width":360,"height":800})
+    page.route("**/api/**",gate)
+    page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+    page.goto(BASE+"/dashboard/presence")
+    expect(page.get_by_text("Check GSTIN and continue")).to_be_disabled(timeout=15000)
+    page.locator(".gst-declaration input").check()
+    no_overflow(page)
+    page.get_by_text("Continue to editor",exact=True).click()
+    expect(page.locator(".site-registration")).to_have_count(0)
+    page.close()
+    print("PASS: mobile website registration and small merchant declaration")
 
     for width in (320,360,390,768):
         page = browser.new_page(viewport={"width":width,"height":740}, has_touch=True, color_scheme="light")

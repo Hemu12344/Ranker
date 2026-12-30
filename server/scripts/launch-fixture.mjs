@@ -1,3 +1,4 @@
+import businesses from '../src/routes/business.routes.js'
 import assert from 'node:assert/strict'
 import {Buyer} from '../src/services/storeBuyer.js'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -23,6 +24,7 @@ const app = express()
 // CI-only loopback proxy simulates distinct guest and signed-in customers.
 app.set('trust proxy','loopback')
 app.use(express.json())
+app.use('/businesses',businesses)
 app.use('/health', health)
 app.use('/presence', presence)
 const server = app.listen(0, '127.0.0.1')
@@ -54,6 +56,10 @@ try {
   const a = await fixture('fixture-alpha'), b = await fixture('fixture-bravo')
   const profile = name => ({name,location:'Demo',about:'Synthetic store for CI',hours:'',whatsapp:'',theme:'Forest',catalogue:['Rice'],website:{enabled:true,design:'Modern',headline:name,tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],commerce:{mode:'manual',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}}})
   for(const [f,name] of [[a,'fixture-alpha'],[b,'fixture-bravo']]) {
+    await request(f.manage,409,{method:'PUT',token:f.owner,body:{action:'publish',revision:0,handle:name,profile:profile(name)}})
+    const registration='/businesses/'+f.businessId+'/registration'
+    await request(registration,403,{method:'POST',token:f.viewer,body:{unregistered:true}})
+    await request(registration,200,{method:'POST',token:f.owner,body:{unregistered:true}})
     await request(f.manage,201,{method:'PUT',token:f.owner,body:{action:'publish',revision:0,handle:name,profile:profile(name)}})
   }
   await request(a.manage+'/products',401)
