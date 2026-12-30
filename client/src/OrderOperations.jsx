@@ -2,7 +2,7 @@ import {useRef,useState} from 'react'
 import api from './src/services/api'
 
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
-export default function OrderOperations({order:o,path,reload}){
+export default function OrderOperations({carrier,order:o,path,reload}){
  const [message,setMessage]=useState('')
  const [busy,setBusy]=useState(false)
  const lock=useRef(false)
@@ -12,6 +12,14 @@ export default function OrderOperations({order:o,path,reload}){
  const delivery=o.fulfillmentMethod==='delivery'
  const refund=o.returnRequest?.refundMinor??o.totalMinor
  const cash=o.cash&&o.status==='confirmed'
+ async function checkCarrier(){
+  setBusy(true)
+  try{
+   const response=await api.post(path+'/orders/'+o._id+'/carrier-status')
+   setMessage('Shiprocket · '+response.data.status)
+  }catch{setMessage('Tracking unavailable. Check the carrier portal.')}
+  finally{setBusy(false)}
+ }
  async function draft(event){
   event.preventDefault()
   const fields=new FormData(event.currentTarget)
@@ -59,6 +67,7 @@ export default function OrderOperations({order:o,path,reload}){
   {o.cash&&<strong>{delivery?'COD':'Pay at pickup'} · {money(o.totalMinor)}</strong>}
   {o.deliveryEstimate&&<p>{o.deliveryEstimate}</p>}{o.slot&&<p>Requested window · {o.slot}</p>}
   {o.shipment&&<p>{o.shipment.awb?o.shipment.carrier+' · '+o.shipment.awb:'Assigned to '+o.shipment.assignedTo}</p>}
+  {carrier&&o.shipment?.awb&&<button type="button" disabled={busy} onClick={checkCarrier}>Check Shiprocket status</button>}
   {preparing&&delivery&&!o.shipment&&<details><summary>Assign delivery or add courier</summary>
    <form data-action="assign" onSubmit={submit}><label>Delivery person<input required name="assignedTo" maxLength={100}/></label><button disabled={busy}>Assign delivery</button></form>
    <form data-action="courier" onSubmit={submit}><p>Book with the carrier first. These details are visible to the buyer.</p>

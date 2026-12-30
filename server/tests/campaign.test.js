@@ -371,3 +371,29 @@ test('delivery feedback write is scoped, atomic, and only for real fulfilled ord
  await request(app).post(listing+'/orders/feedback').send({...data,rating:6}).expect(400)
  assert.equal(writes,2)
 })
+
+test('website drafts require a current registration even when bypassing the editor',async t=>{
+ mockSession(t)
+ t.mock.method(Business,'exists',async query=>!query['registration.kind'])
+ await request(app).put(manage).set(auth()).send({action:'draft',revision:0,profile}).expect(409)
+ await request(app).put(manage).set(auth()).send({action:'publish',revision:0,profile}).expect(409)
+})
+
+test('small merchant declaration is scoped and cannot set a verified status',async t=>{
+ mockSession(t)
+ t.mock.method(Business,'findOne',filter=>{
+  assert.equal(filter.workspaceId,workspaceId)
+  assert.equal(filter._id,otherId)
+  return {select:()=>({lean:async()=>({name:'Local store'})})}
+ })
+ t.mock.method(Business,'updateOne',async(filter,update)=>{
+  assert.equal(filter.workspaceId,workspaceId)
+  assert.equal(filter.name,'Local store')
+  assert.equal(update.$set.registration.kind,'declared')
+  assert.equal(update.$set.registration.actor,userId)
+  return {matchedCount:1}
+ })
+ const url='/api/businesses/'+otherId+'/registration'
+ await request(app).post(url).set(auth()).send({kind:'gst'}).expect(400)
+ await request(app).post(url).set(auth()).send({unregistered:true,kind:'gst'}).expect(200,{kind:'declared'})
+})

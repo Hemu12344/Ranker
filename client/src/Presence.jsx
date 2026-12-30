@@ -1,3 +1,4 @@
+import Registration from './Registration'
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
 import OrderTracking from './OrderTracking'
@@ -35,6 +36,13 @@ function BusinessPresence({b}){
  const path='/presence/manage/'+b._id
  const [page,set]=usePage(path)
  if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
+ if(page.needsRegistration)return <><Registration business={b} onDone={()=>set({...page,needsRegistration:false})}
+  onHide={page.live?async()=>{
+   const {data}=await api.put(path,{revision:page.revision,action:'unpublish'})
+   set({...data,needsRegistration:true})
+  }:undefined}/>
+  {page.websiteTier==='advanced'&&(page.live||page.draft)&&<><StoreManager path={path}/><BookingManager path={path}/></>}
+ </>
  return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
@@ -98,7 +106,7 @@ function Builder({b,path,page,set}){
      <small>Last 30 page edits until you save or publish.</small>
     </div>
     <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
-    {!simple&&<PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
+    {!simple&&<PremiumEditor studio p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
     {!p.website?.enabled&&<><h2>Choose a page style</h2><Layouts p={p} edit={edit}/></>}
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
     <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>

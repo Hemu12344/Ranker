@@ -1,3 +1,5 @@
+import BusinessLookup from './src/pages/BusinessLookup'
+import {GstField} from './Registration'
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
@@ -220,6 +222,8 @@ setMessage('')
 try {
 const payload = {
 name: form.name,
+...(!editing&&form.gstin?{gstin:form.gstin}:{}),
+phone:form.phone,address:form.address,postalCode:form.postalCode,hours:form.hours,googlePlaceId:form.googlePlaceId,
 category: form.category,
 city: form.city,
 area: form.area,
@@ -304,8 +308,7 @@ Add business
 <div>
 <h2>{editing?'Edit business':'Register a business'}</h2>
 <p>
-Enter the details Growbhaya will use to generate
-relevant AI search prompts.
+Review the location and contact details for this branch.
 </p>
 </div>
 
@@ -319,12 +322,17 @@ aria-label="Close form"
 </button>
 </div>
 
+<BusinessLookup key={editing||'new'} business={form} setBusiness={setForm}/>
+{!editing&&<GstField optional value={form.gstin||''} onChange={gstin=>setForm(old=>({...old,gstin}))}/>}
 <div className="form-grid">
 {[
 ['name', 'Business name', 'Business name', true],
 ['category', 'Category', 'Business category', true],
 ['city', 'City', 'City', true],
 ['state','State','State',false],
+['address','Street address','Building and street',false],
+['postalCode','PIN / postal code','Postal code',false],
+['phone','Business phone','Phone number',false],
 ['country','Country','Country',false],
 ['serviceAreas','Service areas','Comma-separated cities or areas',false],
 ['products','Products','Comma-separated products',false],
@@ -344,7 +352,7 @@ aria-label="Close form"
 
 <input
 name={name}
-value={form[name]}
+value={form[name]??''}
 onChange={update}
 placeholder={placeholder}
 required={required}
@@ -352,6 +360,10 @@ required={required}
 </label>
 ))}
 
+<label className="field full-field">
+<span>Opening hours</span>
+<textarea name="hours" value={form.hours||''} onChange={update} rows="3"/>
+</label>
 <label className="field full-field">
 <span>Business description</span>
 
@@ -403,7 +415,7 @@ Cancel
 <Loading />
 ) : businesses.length ? (
 businesses.map((business) => (
-<div key={business._id} className="business-edit-row"><BusinessRow business={business}/>{canEdit&&<div className="flex gap-2 flex-wrap"><button className="secondary-button" onClick={()=>{setEditing(business._id);setForm(Object.fromEntries(['name','category','city','area','website','description','services','keywords','aliases','products','state','country','targetAudience','serviceAreas','googleBusinessUrl'].map(key=>[key,Array.isArray(business[key])?business[key].join(', '):business[key]||''])));setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}}>Edit</button><button className="secondary-button" disabled={saving} onClick={async()=>{setSaving(true);try{await api.patch('/businesses/'+business._id,{isActive:business.isActive===false});await load();setMessage('Business status updated.')}catch(e){setError(e.response?.data?.message||'Could not update business.')}finally{setSaving(false)}}}>{business.isActive===false?'Restore':'Archive'}</button></div>}</div>
+<div key={business._id} className="business-edit-row"><BusinessRow business={business}/>{canEdit&&<div className="flex gap-2 flex-wrap"><button className="secondary-button" onClick={()=>{setEditing(business._id);setForm(Object.fromEntries(['name','category','city','area','website','description','services','keywords','aliases','products','state','country','targetAudience','serviceAreas','googleBusinessUrl','address','phone','postalCode','hours','googlePlaceId'].map(key=>[key,Array.isArray(business[key])?business[key].join(', '):business[key]||''])));setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}}>Edit</button><button className="secondary-button" disabled={saving} onClick={async()=>{setSaving(true);try{await api.patch('/businesses/'+business._id,{isActive:business.isActive===false});await load();setMessage('Business status updated.')}catch(e){setError(e.response?.data?.message||'Could not update business.')}finally{setSaving(false)}}}>{business.isActive===false?'Restore':'Archive'}</button></div>}</div>
 ))
 ) : (
 <EmptyState

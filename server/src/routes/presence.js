@@ -1,3 +1,5 @@
+import {hasRegistration} from '../services/businessCheck.js'
+import {connected,registerCarrier} from '../services/carrierStatus.js'
 import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
 import {productTax,registerTax} from '../services/storeTax.js'
 import {applyPoints} from '../services/storeWallet.js'
@@ -47,7 +49,10 @@ const photo=z.string().max(215000).refine(value=>{
  const bytes=Buffer.from(content,'base64')
  return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
 })
+const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
 const premium=z.object({
+ sectionOrder:sectionList.refine(rows=>rows.length===6).optional(),
+ hiddenSections:sectionList.optional(),
  shopLayout:z.enum(['grocery','fashion','menu']).optional(),
  enabled:z.boolean(), design:z.enum(['Editorial','Modern','Elegant']),
  headline:line(120), tagline:line(240), cta:line(40),
@@ -142,7 +147,10 @@ router.get('/manage/:id/stats',async(req,res)=>{
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
 const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace)})
-router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(req.pageScope).lean(),req.workspace)))
+router.get('/manage/:id',async(req,res)=>res.json({
+ ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
+ needsRegistration:!await hasRegistration(req.pageScope)
+}))
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
  const invalid=()=>res.status(400).json({message:'Check the page fields and international WhatsApp number.'})
@@ -153,6 +161,7 @@ router.put('/manage/:id',async(req,res)=>{
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
+  if(!await hasRegistration(req.pageScope))return res.status(409).json({message:'Complete business registration before creating your website.'})
   if(action==='publish'){
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
@@ -192,6 +201,7 @@ const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next(
 registerPricingRoutes(router,{storeAllowed})
 registerFulfilment(router,storeAllowed,roles)
 registerTax(router,storeAllowed,roles)
+registerCarrier(router,storeAllowed)
 router.get('/manage/:id/stock-history',storeAllowed,async(req,res)=>{
  const filter={...req.pageScope}
  if(req.query.before){
@@ -270,7 +280,7 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
 router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
  if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
  const rows=await StoreOrder.find(pageFilter(req.pageScope,req.query.before)).sort({_id:-1}).limit(101).lean()
- res.json({data:rows.slice(0,100),more:rows.length>100})
+ res.json({carrierEnabled:connected(req.pageScope),data:rows.slice(0,100),more:rows.length>100})
 })
 router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing

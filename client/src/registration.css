@@ -1,0 +1,12 @@
+.site-registration,.gst-field{color:#192a3d;background:white;border:1px solid #d7dfe8;border-radius:14px;padding:18px;text-align:left;overflow-wrap:anywhere}
+.site-registration{max-width:540px;margin:24px auto}
+.site-registration fieldset{margin:0;border:0;padding:0;min-width:0}
+.site-registration .gst-field{padding:0;border:0}
+.gst-field label{display:grid;gap:8px;font-size:14px;font-weight:600}
+.gst-field input{width:100%;min-width:0;box-sizing:border-box;letter-spacing:.05em;color:#132a41;background:white;padding:12px;font-size:16px;border:1px solid #a9b6c7;border-radius:8px}
+.site-registration p,.gst-field p{color:#4b5d72;line-height:1.5;font-size:14px;margin:10px 0}
+.site-registration .gst-declaration{display:flex;align-items:flex-start;gap:10px;margin:18px 0}
+.gst-declaration input{width:18px;height:18px;flex:none}
+.site-registration button{background:#214c9a;color:white;border:none;border-radius:8px;min-height:44px;padding:10px 14px;margin:6px 6px 0 0;cursor:pointer}
+.site-registration button:disabled{opacity:.55}
+.site-registration [role=alert]{color:#992520}

@@ -21,3 +21,10 @@ The launch-readiness workflow also exercises the existing backup and restore fix
 ## Rollout
 
 Deploy backend first. Keep new cash options and rewards disabled until both builds are verified. Existing manual orders retain their original payment state. To pause intake, disable new cash options and stop new orders while keeping the upgraded backend available to service outstanding orders. Do not downgrade the order handler with outstanding cash orders or new website layout fields.
+
+## Business registration and website access
+
+- Set GOOGLE_PLACES_API_KEY on the server with Places API (New) enabled and restricted. Check billing, Google Maps attribution and data retention terms before rollout. Merchants can enter details manually. A public listing only suggests branch details.
+- For Indian GST registration checks configure CASHFREE_VERIFICATION_ID and CASHFREE_VERIFICATION_SECRET for Cashfree Secure ID. This integration calls the production endpoint when credentials are present. Confirm provider access, pricing, privacy disclosures and a consented live test before rollout. A successful check matches an active GSTIN and legal or trade name. It does not establish control of the business or authorize tax invoices. Registration evidence stores the last four characters, matched name, actor and timestamp. Store tax settings remain separate.
+- Signup can defer the check. Before website creation, owners and admins can check a GSTIN or explicitly declare that the business is unregistered. Declarations remain unverified. A name change requires a matching registration record before further saves. Existing websites remain live and merchants can still unpublish and access existing order operations.
+- Optional Shiprocket tracking uses SHIPROCKET_TOKEN, SHIPROCKET_WORKSPACE_ID and SHIPROCKET_BUSINESS_ID for one merchant. Refresh credentials before expiry. Only an exact AWB match can show carrier status. Booking and fulfillment updates remain manual.

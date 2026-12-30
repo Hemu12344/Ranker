@@ -20,3 +20,19 @@
 .gv-setup .onboarding-header-label{display:none}
 .gv-setup .gv-note{min-height:4.5em}
 }
+
+.listing-search{border:1px solid #dbdce9;border-radius:14px;background:#f7f8fc;color:#202435;text-align:left;padding:18px;margin:18px 0}
+.listing-search p{font-size:14px;color:#50596e;margin:6px 0 12px}
+.listing-search p:empty{display:none}
+.listing-fields{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}
+.listing-fields label{display:grid;gap:6px;font-weight:600;font-size:13px;min-width:0}
+.listing-fields input,.listing-search button{border-radius:9px;padding:10px 12px;border:1px solid #c8ccda;background:white;color:#202435;min-width:0;min-height:44px;font:inherit}
+.listing-search button{display:flex;align-items:center;gap:8px;cursor:pointer}
+.listing-fields button{background:#5433ab;color:white;justify-content:center}
+.listing-fields button:disabled{opacity:.65}
+.listing-option{width:100%;margin-top:9px;text-align:left;font-size:14px}
+.listing-option span{flex:1;overflow-wrap:anywhere}
+.listing-option small{display:block;color:#50596e}
+.listing-option:hover,.listing-search :focus-visible{outline:2px solid #6940d8}
+@media(max-width:680px){.listing-fields{grid-template-columns:1fr}.listing-search{padding:13px}}
+.onboarding-page.gv-setup{overflow-x:clip}
