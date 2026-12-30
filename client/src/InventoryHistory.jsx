@@ -3,7 +3,7 @@ import api from './src/services/api'
 
 function cell(value){
  const raw=String(value??'')
- const safe=/^[\s\u0000-\u001f]*[=+@-]/.test(raw)?"'"+raw:raw
+ const safe=/^[\s\p{Cc}]*[=+@-]/u.test(raw)?"'"+raw:raw
  return '"'+safe.replaceAll('"','""')+'"'
 }
 
