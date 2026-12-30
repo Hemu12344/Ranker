@@ -128,6 +128,15 @@ try {
   await request(a.manage+'/products/bulk',201,{method:'POST',token:a.owner,body:bulk})
   await request(a.manage+'/products/bulk',409,{method:'POST',token:a.owner,body:{products:[{...product,sku:'BULK-ROLLBACK'},{...product,sku:'BULK-1'}]}})
   assert.equal(await StoreProduct.countDocuments({workspaceId:a.workspaceId,sku:'BULK-ROLLBACK'}),0)
+  await request(a.manage+'/stock-history',403,{token:a.viewer})
+  await request(a.manage+'/catalogue-export',404,{token:b.owner})
+  const exportRows=(await request(a.manage+'/catalogue-export',200,{token:a.owner})).data
+  assert.equal(exportRows.length,4)
+  const history=(await request(a.manage+'/stock-history',200,{token:a.owner})).data
+  assert.deepEqual(history.filter(x=>x.sku==='RICE-2KG').map(x=>[x.event,x.delta,x.balance]),[['Return',1,7],['Order',-1,6],['Opening',7,7]])
+  assert.equal(history.filter(x=>x.event==='Import').length,2)
+  assert.equal(history.filter(x=>x.sku==='RICE'&&x.event==='Order').length,1)
+  console.log('PASS: inventory ledger balances, scoped CSV data and idempotent restock')
   console.log('PASS: merchant coupons, quoted shipping, PIN coverage, amount mismatch rollback, redemption cap and atomic bulk import')
   console.log('PASS: paid publish, tenant separation, viewer restrictions, checkout, idempotency, independent variant stock, pickup tracking and verified feedback')
   for(const clients of [5,10,25,50]) {
