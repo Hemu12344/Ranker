@@ -1,3 +1,5 @@
+import SiteAssistant from './simple/SiteAssistant'
+import {useAuth} from './src/context/authState'
 import {publicOrigin} from './publicOrigin.mjs'
 import Registration from './Registration'
 import PhoneField from './PhoneField'
@@ -40,7 +42,10 @@ function BusinessPresence({b}){
  return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
- const {experienceMode}=useOutletContext()||{}
+ const {experienceMode,language}=useOutletContext()||{}
+ const {user,workspace}=useAuth()
+ const [manual,setManual]=useState(false)
+ const [session]=useState(()=>localStorage.getItem('rankai_token'))
  const simple=experienceMode==='simple'
  const [params]=useSearchParams()
  const tool=params.get('tool')
@@ -66,22 +71,28 @@ function Builder({b,path,page,set}){
   pop(stack.slice(0,-1))
   update(entry.p);type(entry.list);say('')
  }
- async function save(action){
+ async function save(action,profile=p){
   if(action==='publish'&&alias&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
   if(action==='publish'&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
   if(action==='unpublish'&&!confirm('Hide this page and stop new enquiries?'))return
   lock(true);say('')
   try{
-   const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile:p})})
+   const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
    set({...r.data,needsRegistration:page.needsRegistration})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
    say(action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
+   return true
   }catch(e){
    if(e.response?.data?.code==='REGISTRATION_REQUIRED')set({...page,needsRegistration:true})
    say(e.response?.data?.message||'Could not save. Check your connection.')
   }
   finally{lock(false)}
  }
+ const localBuilder=simple&&workspace?.simpleSetup&&workspace.advancedAccess&&user.workspaceRole==='owner'&&b.localOffer
+ if(localBuilder&&!direct&&!manual&&!page.live) return <SiteAssistant b={b} language={language} Site={Site} profile={p}
+   setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
+   registration={page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null}
+   edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
  return <div className="pb">
   <section className="gh-panel">
    <div className="gh-between"><h2>{page.live?'Published version':'Private draft'}</h2>

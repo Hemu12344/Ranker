@@ -1,3 +1,4 @@
+import {privateNumber} from './shopBrief.js'
 import {enrollLocalOwner} from './dashboardAccess.js'
 import {createHash} from 'node:crypto'
 import mongoose from 'mongoose'
@@ -6,7 +7,7 @@ import Business from '../models/Business.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 
-const text = limit => z.string().trim().min(1).max(limit).regex(/[^\s]/)
+const text = limit => z.string().trim().min(1).max(limit).regex(/[^\s]/).refine(v=>!privateNumber.test(v))
 export const confirmation = z.object({
   approved: z.literal(true),
   language: z.enum(['en','hi','hinglish']),
@@ -49,7 +50,7 @@ export function confirmFirstShop(Preference) {
         const businessId = new mongoose.Types.ObjectId()
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
         await enrollLocalOwner(user._id,workspaceId,session)
-        await Business.create([{_id:businessId,workspaceId,name,city,country:'India',category,description:about || offer}],{session})
+        await Business.create([{_id:businessId,workspaceId,name,city,country:'India',category,localOffer:offer,description:about || offer}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:'confirm_first_shop',
           reason:'Owner confirmed private business profile',after:{businessId}}],{session})

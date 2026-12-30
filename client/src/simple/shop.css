@@ -141,3 +141,16 @@
  .gs-reach form {display:grid;grid-template-columns:minmax(0,1fr)}
  .gs-reach article button {width:100%}
 }
+
+.gs-chat {display:grid;gap:12px;margin:20px 0}
+.gs-chat>button:not(.gs-primary),.gs-chat>p {display:flex;align-items:center;gap:12px;overflow-wrap:anywhere;border-radius:17px;padding:13px;text-align:left}
+.gs-chat>button:not(.gs-primary) {justify-content:space-between;background:var(--gs-lilac);color:var(--gs-ink);margin-left:22px;font-size:15px}
+.gs-chat>p {font-size:17px;font-weight:600;line-height:1.45;margin:4px 0 0;background:var(--gs-card);border:1px solid var(--gs-border)}
+.gs-chat svg {flex:none;color:var(--gs-purple)}
+.gs-chat .gs-primary svg {color:white}
+.gs-chat .gs-reply {display:flex;gap:10px;align-items:center}
+.gs-chat .gs-reply textarea {font-size:16px;line-height:1.4;margin:0;min-width:0;flex:1}
+.gs-chat .gs-reply button {height:54px;width:54px;flex:none;border-radius:50%;background:var(--gs-lilac);border:1px solid var(--gs-border)}
+.gs-chat .gs-reply button[aria-pressed=true]{background:#ffe4e1}
+.gs-credits {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;line-height:1.5}
+.gs-credits strong {color:var(--gs-purple)}

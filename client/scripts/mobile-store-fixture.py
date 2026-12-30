@@ -279,13 +279,19 @@ with sync_playwright() as p:
     page.close()
     print("PASS: shop owners cannot access platform controls")
 
+    briefs = []
     suggestions = []
     saves = []
     def guided(route):
         path = route.request.url.split("?")[0]
         if path.endswith("/auth/me"):
             route.fulfill(json={"data":{"user":{"id":"local","emailVerified":True,"name":"Local","workspaceRole":"owner"},
-                "workspace":{"id":"first","simpleSetup":{"first":True,"ai":True,"orders":False}}}})
+                "workspace":{"id":"first","simpleSetup":{"first":True,"ai":True,"orders":False,"brief":"claude","credits":{"remaining":3,"limit":3}}}}})
+        elif path.endswith("/simple/brief"):
+            briefs.append(route.request.post_data_json)
+            route.fulfill(json={"data":{"name":"Fresh Bread","city":"Mathura","offer":"Bread"}})
+        elif path.endswith("/simple/credits"):
+            route.fulfill(json={"remaining":2,"limit":3})
         elif path.endswith("/setup-suggestions"):
             suggestions.append(route.request.post_data_json)
             if len(suggestions) == 1:
@@ -303,10 +309,16 @@ with sync_playwright() as p:
     page.add_init_script("localStorage.setItem('rankai_token','fixture')")
     page.goto(BASE+"/onboarding")
     page.get_by_role("button",name="Take my shop online",exact=False).click()
-    page.get_by_label("Shop or business name").fill("Fresh Bread")
-    page.get_by_label("City or town").fill("Mathura")
-    page.get_by_label("What do you sell or offer?").fill("Bread")
-    page.get_by_role("button",name="Review my details").click()
+    story="Fresh Bread in Mathura sells Bread"
+    page.get_by_label("Shop or business name").fill(story)
+    extract=page.get_by_role("button",name="Find all three details")
+    page.once("dialog",lambda d:d.dismiss())
+    extract.click()
+    assert not briefs
+    page.once("dialog",lambda d:d.accept())
+    extract.click()
+    expect(page.get_by_text("2 / 3",exact=True)).to_be_visible()
+    assert briefs==[{"provider":"claude","text":story,"consent":True}]
     ask=page.get_by_role("button",name="Get AI suggestions")
     assert not suggestions and not saves
     ask.click()
@@ -329,6 +341,57 @@ with sync_playwright() as p:
     assert len(saves)==1
     page.close()
     print("PASS: opt-in AI, quota fallback, explicit category approval, existing business and changed session")
+
+    ranked=[]
+    def premium(route):
+        path=route.request.url.split("?")[0]
+        if path.endswith("/auth/me"):
+            route.fulfill(json={"data":{"user":{"id":"local","emailVerified":True,"name":"Owner","workspaceRole":"owner"},
+              "workspace":{"id":"first","plan":"starter","advancedAccess":{"status":"locked","revision":0},
+              "simpleSetup":{"first":False,"designAI":"gemini","credits":{"remaining":10,"limit":10}}}}})
+        elif path.endswith("/businesses"):
+            route.fulfill(json={"data":[{"_id":"demo","name":"Asha Salon","category":"Salon","city":"Mathura","localOffer":"Haircuts, styling","description":"Haircuts in Mathura"}]})
+        elif path.endswith("/presence/manage/demo"):
+            assert route.request.method=="GET"
+            route.fulfill(json={"needsRegistration":False,"revision":0,"websiteTier":"premium"})
+        elif path.endswith("/experience"):
+            route.fulfill(json={"data":{"mode":"simple","language":"en"}})
+        elif path.endswith("/simple/styles"):
+            ranked.append(route.request.post_data_json)
+            route.fulfill(json={"data":{"picks":[8,5,0]}})
+        elif path.endswith("/simple/credits"):
+            route.fulfill(json={"remaining":9,"limit":10})
+        else:
+            workspace(route)
+    page=browser.new_page(viewport={"width":390,"height":840})
+    page.route("**/api/**",premium)
+    page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+    page.goto(BASE+"/dashboard/presence")
+    designs=page.locator(".gs-templates button")
+    expect(designs).to_have_count(3, timeout=15000)
+    page.get_by_role("button",name="See all 9 looks").click()
+    expect(designs).to_have_count(9)
+    assert not ranked
+    page.once("dialog",lambda dialog:dialog.accept())
+    page.get_by_role("button",name="Ask AI for the top 3").click()
+    expect(designs).to_have_count(3)
+    expect(designs.nth(2)).to_have_attribute("aria-pressed","true")
+    expect(page.get_by_text("AI #1",exact=True)).to_be_visible()
+    assert len(ranked)==1 and len(ranked[0]["styles"])==9 and ranked[0]["consent"] is True
+    designs.first.click()
+    expect(designs.first).to_have_attribute("aria-pressed","true")
+    expect(page.locator(".gs-approval small")).to_contain_text("9 / 10")
+    no_overflow(page)
+    if os.getenv("SCREEN_DIR"):
+        page.set_viewport_size({"width":390,"height":1380})
+        page.evaluate("scrollTo(0,0)")
+        page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"premium-sample.png"),animations="disabled")
+        page.set_viewport_size({"width":390,"height":840})
+    page.get_by_role("button",name="Toggle site navigation").click()
+    page.get_by_role("navigation",name="Website navigation").get_by_role("button",name="Services",exact=True).click()
+    expect(page.get_by_role("heading",name="Products & services",exact=True)).to_be_visible()
+    page.close()
+    print("PASS: premium local owner explores nine looks, approves a model shortlist and chooses a multi-page preview")
 
     def gate(route):
         path = route.request.url.split("?")[0]

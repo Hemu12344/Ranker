@@ -1,3 +1,4 @@
+import {meteredDraft,shopBalance} from '../src/services/shopCredits.js'
 import {createToken} from '../src/controllers/auth.controller.js'
 // Synthetic accounts, local replica set, mock SMTP and no external provider calls.
 import assert from 'node:assert/strict'
@@ -67,6 +68,21 @@ try{
  process.env.SIMPLE_SETUP_WORKSPACES=registered.workspace.id
  assert.equal((await me()).simpleSetup.first,true)
  assert.equal((await me()).simpleSetup.orders,false)
+ const briefPath='/api/experience/simple/brief'
+ await post(briefPath,{text:'Demo',consent:false,provider:'claude'},verified).expect(400)
+ await post(briefPath,{text:'Demo',consent:true,provider:'claude'},switched).expect(403)
+ assert.equal((await me()).simpleSetup.credits.remaining,3)
+ const creditReq={workspace:await Workspace.findById(registered.workspace.id),user:{_id:new mongoose.Types.ObjectId(registered.user.id)}}
+ const use=(input,work=async()=>true)=>meteredDraft(creditReq,'brief','gemini',input,work)
+ await assert.rejects(use('failed',async()=>{throw Error('timeout')}))
+ assert.equal((await shopBalance(creditReq.workspace)).remaining,3)
+ const duplicate=await Promise.all([use('same'),use('same')])
+ assert.equal(duplicate.filter(Boolean).length,1)
+ const calls=await Promise.all(Array.from({length:8},(_,i)=>use(i)))
+ assert.equal(calls.filter(Boolean).length,2)
+ assert.equal((await get('/api/experience/simple/credits',verified)).body.remaining,0)
+ assert.equal((await shopBalance({...creditReq.workspace.toObject(),plan:'starter',billingMode:'manual',paidEndsAt:new Date(Date.now()+60000)})).remaining,7)
+ console.log('PASS: failed provider releases credit, duplicates, concurrent cap and upgrade carryover')
  await confirm(input,switched).expect(403)
  await confirm({...input,workspaceId:other.id}).expect(400)
  await confirm({...input,approved:false}).expect(400)

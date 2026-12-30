@@ -1,3 +1,4 @@
+import ShopChat from './ShopChat'
 import {useEffect, useRef, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {
@@ -32,6 +33,7 @@ export default function GuidedSetup({FullSetup}) {
   const navigate=useNavigate()
   const key=draftKey(user.id || user._id,workspace.id)
   const [draft,setDraft]=useState(()=>loadDraft(key,readExperiencePreference(user,workspace).language))
+  const [credits,setCredits]=useState(workspace.simpleSetup.credits)
   const [alternate,setAlternate]=useState('')
   const [preview,setPreview]=useState(false)
   const [saving,setSaving]=useState('')
@@ -79,10 +81,12 @@ export default function GuidedSetup({FullSetup}) {
     if (choice==='local') update({step:'details'})
     else setAlternate(choice==='web'?'medium':'agency')
   }
-  function review(e) {
-    e.preventDefault()
-    if (!validDetails(draft)) return setWarning('invalid')
-    update({step:'review',category:category.trim() || offer.trim()})
+  async function refresh() {
+    if(!credits||!current())return
+    try {
+      const r=await api.get('/experience/simple/credits',{expectedSession:session})
+      if(current())setCredits(r.data)
+    } catch {setCredits(null)}
   }
   function dashboard(id) {
     if (!current()) return setWarning('expired')
@@ -120,6 +124,7 @@ export default function GuidedSetup({FullSetup}) {
       if (!controller.signal.aborted) setWarning(!current()?'expired':action==='suggest'?'unavailable':
         err.response?.status===409?'existing':'failed')
     } finally {
+      if(action==='suggest')void refresh()
       flight.current=null
       if (!controller.signal.aborted) setSaving('')
     }
@@ -148,6 +153,7 @@ export default function GuidedSetup({FullSetup}) {
           {!preview&&<div aria-hidden="true">{[0,1,2].map(n=><i key={n} data-done={index>=n}/>)}</div>}
         </div>
         <h1 ref={heading} tabIndex={-1}>{t[title]}</h1>
+        {credits&&!preview&&index>0&&<div className="gs-credits"><small>{t.credits} <strong>{credits.remaining} / {credits.limit}</strong></small><small>{t.free}</small></div>}
         {preview?<div className="gs-preview">
           <p>{t.sampleNote}</p>
           <div className="gs-proof"><strong>Sharma Kirana</strong><span><MapPin size={15}/>Mathura</span><p>{t.example}</p></div>
@@ -166,18 +172,12 @@ export default function GuidedSetup({FullSetup}) {
             <button type="button" onClick={()=>setPreview(true)}><Eye size={17}/>{t.peek}</button>
           </div>
         </>:step==='details'?<>
-          <p>{t.intro}</p>
-          <form onSubmit={review} noValidate>
-            <label>{t.name}<input value={name} maxLength={120} autoComplete="organization" placeholder="Sharma Kirana" onChange={e=>update({name:e.target.value,category:''})}/></label>
-            <label>{t.city}<input value={city} maxLength={100} autoComplete="address-level2" placeholder="Mathura" onChange={e=>update({city:e.target.value,category:''})}/></label>
-            <label>{t.offer}<textarea rows={2} maxLength={180} value={offer} placeholder={t.example} onChange={e=>update({offer:e.target.value,category:''})}/></label>
-            <button className="gs-primary">{t.next}<ArrowRight size={18}/></button>
-          </form>
+          <ShopChat key={language} {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
         </>:<>
           <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>
           <label>{t.category}<input value={category} disabled={busy} maxLength={180} onChange={e=>update({category:e.target.value})}/></label>
           {workspace.simpleSetup.ai&&<div className="gs-suggest">
-            <button type="button" disabled={busy} onClick={()=>submit('suggest')}><Sparkles size={16}/>{saving==='suggest'?t.loading:t.help}</button>
+            <button type="button" disabled={busy||credits?.remaining===0} onClick={()=>submit('suggest')}><Sparkles size={16}/>{saving==='suggest'?t.loading:t.help}{credits&&" · 1 credit"}</button>
             <small>{t.consent}</small>
             <div>{suggestions.map(value=><button key={value} type="button" aria-pressed={category===value} disabled={busy} onClick={()=>update({category:value})}>{value}</button>)}</div>
             {proposed&&!about&&<section className="gs-proof"><small>{t.check}</small><p>{proposed}</p>

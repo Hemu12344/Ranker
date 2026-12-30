@@ -1,3 +1,6 @@
+import {websiteDraftProviders} from '../services/growthAdvisor.js'
+import {shopBalance} from '../services/shopCredits.js'
+import {briefProvider} from '../services/shopBrief.js'
 import Business from '../models/Business.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import {websiteTier} from '../services/premiumWebsite.js'
@@ -232,6 +235,10 @@ async function setupFeatures(req) {
   const existing=await Business.exists({workspaceId:req.workspaceId})
   return {simpleSetup:{
     first:!existing,
+    credits:await shopBalance(req.workspace),
+    websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
+    designAI:req.dashboardAccess?briefProvider()?.provider:undefined,
+    brief:!existing?briefProvider()?.provider:undefined,
     orders:websiteTier(req.workspace)==='advanced',
     ai:Boolean(key && model),
   }}

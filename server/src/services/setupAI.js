@@ -1,3 +1,5 @@
+import {meteredDraft} from './shopCredits.js'
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import SetupBudget from '../models/SetupBudget.js'
 import {createHash} from 'node:crypto'
 const fields=['name','country','state','city','area','category','services','products']
@@ -59,7 +61,9 @@ export async function suggest(req,res){
  try{
   if(!await SetupBudget.reserve(ws,'suggestions'))
    return failure(res,429,'Suggestion limit reached. Continue manually or try later.')
-  const data=await generate(b,provider,model,key)
+  const work=()=>generate(b,provider,model,key)
+  const data=req.workspace && simpleSetupEnabled(ws)?await meteredDraft(req,'suggest',provider,b,work):await work()
+  if(!data)return failure(res,429,'Limit reached or request already received.')
   if(cache.size>=500)cache.delete(cache.keys().next().value)
   cache.set(id,{data,until:Date.now()+600000})
   return res.json({success:true,data})

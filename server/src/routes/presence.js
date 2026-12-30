@@ -1,3 +1,4 @@
+import PlatformAudit from '../models/PlatformAudit.js'
 import {needsRegistration} from '../services/businessCheck.js'
 import {connected,registerCarrier} from '../services/carrierStatus.js'
 import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
@@ -181,12 +182,30 @@ router.put('/manage/:id',async(req,res)=>{
  if(alias)values.handle=alias
  const handleGuard=alias?{$or:[{handle:{$exists:false}},{handle:alias}]}:{}
  try{
-  if(!revision){
-   const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
-   return res.status(201).json(view(page,req.workspace))
+  if(req.dashboardAccess){
+   if(req.workspaceRole!=='owner')return res.sendStatus(403)
+   const page=await mongoose.connection.transaction(async session=>{
+    const saved=!revision
+      ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
+      :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after',session})
+    if(!saved)return null
+    await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
+      reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,
+        revision:saved.revision,public:Boolean(saved.live)}}],{session})
+    return saved
+   })
+   if(page)return res.status(revision?200:201).json(view(page,req.workspace))
+  }else{
+   if(action!=='draft'&&req.workspaceRole!=='owner'&&await Business.exists({
+     _id:req.pageScope.businessId,workspaceId:req.workspaceId,localOffer:{$exists:true}
+   }))return res.sendStatus(403)
+   if(!revision){
+    const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
+    return res.status(201).json(view(page,req.workspace))
+   }
+   const page=await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after'})
+   if(page)return res.json(view(page,req.workspace))
   }
-  const page=await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after'})
-  if(page)return res.json(view(page,req.workspace))
  }catch(e){
   if(e.code!==11000)throw e
   if(e.keyPattern?.handle)return res.status(409).json({message:'That web address is taken. Try another.'})

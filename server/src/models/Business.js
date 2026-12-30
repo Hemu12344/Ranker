@@ -34,6 +34,8 @@ required: true,
 trim: true,
 },
 
+localOffer: {type:String,trim:true,maxlength:180},
+
 description: {
 type: String,
 trim: true,

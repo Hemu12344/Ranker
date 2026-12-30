@@ -18,8 +18,8 @@ import './launchDashboard.css'
 import {translate} from './helpGuide.mjs'
 
 export default function Home({mode='overview'}){
- const {user}=useAuth()
- const {businessId,selectBusiness,lang}=useOutletContext()
+ const {user,workspace}=useAuth()
+ const {businessId,selectBusiness,lang,experienceMode}=useOutletContext()
  const [qs,setQs]=useSearchParams()
  const [rows,set]=useState(null),[failed,fail]=useState(false),[attempt,retry]=useState(0)
  const [summary,update]=useState(null)
@@ -44,10 +44,11 @@ export default function Home({mode='overview'}){
  const id=b?._id
  useEffect(()=>{if(id)selectBusiness(id)},[id,selectBusiness])
  const title={reputation:'Reputation',presence:'Presence Builder',content:'Content Studio',geo:'GEO Intelligence',overview:'Overview',seo:'SEO Intelligence',growth:'Growth Centre',marketing:'Marketing Studio'}[mode]
+ const local=mode==='presence'&&experienceMode==='simple'&&workspace?.simpleSetup&&workspace.advancedAccess&&b?.localOffer&&rows?.length===1
  return <div className="grohome">
- <div className="gh-head"><div><p>{new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</p><h1>{translate(title,lang)}</h1></div>
+ {!local&&<div className="gh-head"><div><p>{new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long'})}</p><h1>{translate(title,lang)}</h1></div>
  <div>{b&&<select aria-label="Active business" value={id} onChange={e=>{selectBusiness(e.target.value);setQs({business:e.target.value})}}>{rows.map(x=><option key={x._id} value={x._id}>{x.name} · {x.city}</option>)}</select>}
- {manage&&b&&<Link to="/dashboard/businesses" state={{createBusiness:true}}><Plus size={16}/> Business</Link>}</div></div>
+ {manage&&b&&<Link to="/dashboard/businesses" state={{createBusiness:true}}><Plus size={16}/> Business</Link>}</div></div>}
  {failed?<button onClick={()=>{fail(false);retry(v=>v+1)}}>Retry loading businesses</button>:!rows?<p>Loading your workspace…</p>:!b?<section className="gv-start">
  <span><Target size={26}/></span>
  <h2>{manage?'Set up your first growth check':'No active business'}</h2>

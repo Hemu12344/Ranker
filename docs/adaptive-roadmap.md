@@ -81,6 +81,8 @@ Ahead/behind counts are by ancestry relative to 05076e7. Several earlier branche
 
 **Local service parity.** The [Simple pilot](simple-pilot.md) shares the existing SEO, GEO, AI visibility and competitor services. Only the detailed dashboard needs a local customer's request and explicit Growbhaya approval. Existing plan limits still apply. Before releasing P2, verify on a published shop that both views show the same eligible evidence and that a revoked user keeps the same business, tools and history. Include this acceptance test in the P2 estimate. Schedule ongoing work only after budget and consent controls pass.
 
+**Assisted local websites.** The [guided builder and proposed credits](simple-pilot.md) reuse existing site tiers. P2 acceptance now includes voice with a text fallback, a user-chosen layout per category, an editable preview, an explicit save, a distinct publish decision, an exhausted quota path, duplicate suppression and measured cost per completed site. Keep existing website owners on the URL-first Growth route when it ships. No global plan repricing in the pilot.
+
 Use the smallest suitable authorized model for each tool. Begin with existing Gemini and OpenAI adapters. Add an adapter only for a measured gap in language, transcription, images or cost. Before activation, test redaction, a timeout, an invalid answer, a quota refusal and a manual path. A new provider requires its own budget and approval for any customer-data transfer. Never fan a request out to every model automatically. Credentials stay server-side.
 
 ## Delivery sequence
@@ -109,3 +111,9 @@ Use the same merchant, task, device, language, permissions and time window for e
 | Existing site vs SEO and GEO tools | Time to first verified fix, crawl evidence before and after, and leads attributed to that page | Recheck the same URL and separate technical findings from measured traffic and conversions. |
 | AI visibility | Citation and mention rates on a frozen prompt set, with provider, date, locale and source URL | Include failures and uncertain responses. No credit for invented citations or generic recommendations. |
 | Agency vs reporting products | Active minutes to deliver approved, reproducible, client-specific reports across three properties | No unauthorized client data, undisclosed estimates or duplicate provider spend. |
+
+## Technology decisions
+
+Keep the current account, workspace, billing and approval boundaries in the shared API. Use the existing MongoDB transactions for this pilot. Choose the next infrastructure by measured customer outcomes and cost. For public merchant sites, first compare static generation at publication and server rendering on crawlable HTML, freshness, rollback time and cost per visit. For recurring scans, test durable jobs against restart, duplicate delivery, cancellation and budget exhaustion before enabling schedules. Introduce separate reporting storage only if indexed queries miss the agreed latency and cost targets on a representative portfolio. Document data ownership, isolation, migration, observability and rollback for each change.
+
+Before adjusting subscriptions, compare actual provider input and output tokens, paid searches, failed attempts, hosting, taxes, fees, onboarding and support at typical and maximum permitted use. Record the plan version and consumption in the workspace ledger and honor existing subscriptions. The pilot setup credits are operational caps. They are not a new tariff or an unlimited allowance.

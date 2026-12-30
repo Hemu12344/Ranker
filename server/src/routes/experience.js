@@ -1,3 +1,6 @@
+import {shopBalance} from '../services/shopCredits.js'
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
+import {shopBrief,recommendStyles} from '../services/shopBrief.js'
 import {dashboardLocked,requestDashboard} from '../services/dashboardAccess.js'
 import {confirmFirstShop} from '../services/simpleSetup.js'
 import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
@@ -23,6 +26,12 @@ const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
 const publicValues=(p,access)=>p?{businessType:p.businessType,language:p.language,mode:dashboardLocked(access)?'simple':p.mode,goal:p.goal}:null
 router.use(auth)
 router.post('/advanced-request',requireWorkspaceRole('owner'),requestDashboard)
+router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{
+ if(!simpleSetupEnabled(req.workspaceId))return res.sendStatus(404)
+ res.set('Cache-Control','no-store').json(await shopBalance(req.workspace))
+})
+router.post('/simple/styles',requireWorkspaceRole('owner'),requireActivePlan,recommendStyles)
+router.post('/simple/brief',requireWorkspaceRole('owner'),requireActivePlan,shopBrief)
 router.post('/simple/confirm',requireWorkspaceRole('owner'),requireActivePlan,confirmFirstShop(ExperiencePreference))
 router.get('/',async(req,res)=>{
  res.set('Cache-Control','no-store')
