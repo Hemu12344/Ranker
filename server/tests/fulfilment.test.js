@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
-import {applyAction,validateChoice} from '../src/services/storeFulfilment.js'
+import {applyAction,validateChoice,trackingURL} from '../src/services/storeFulfilment.js'
 import {orderRequestHash,canTransitionOrder} from '../src/services/storeOrders.js'
 
 function order(method='delivery'){
@@ -103,4 +103,11 @@ test('PIN zones apply their own fee, ETA and shared free-delivery threshold',()=
  assert.equal(calculateStorePrice(quote).deliveryEstimate,'Central · 2 hours')
  assert.equal(calculateStorePrice({...quote,subtotalMinor:50000}).shippingMinor,0)
  assert.throws(()=>calculateStorePrice({...quote,pin:'110002'}),/STORE_DELIVERY/)
+})
+
+test('courier tracking requires a valid HTTPS link without embedded credentials',()=>{
+ assert.equal(trackingURL.safeParse('https://example.invalid/track').success,true)
+ for(const invalid of ['oops','http://example.invalid','https://buyer@example.invalid','https://']){
+  assert.equal(trackingURL.safeParse(invalid).success,false)
+ }
 })

@@ -22,8 +22,12 @@ export function validateChoice({cash,slot,fulfillmentMethod:method,onlinePayment
 const amount=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
 const line=z.string().trim().min(1).max(100)
 const key=z.uuid()
+export const trackingURL=z.string().trim().max(500).refine(value=>{
+ const link=URL.parse(value)
+ return link?.protocol==='https:'&&!link.username&&!link.password
+})
 const actionInput=z.discriminatedUnion('action',[
- z.object({key,action:z.literal('courier'),carrier:line,awb:line,url:z.url({protocol:/^https$/}).max(500).refine(v=>!new URL(v).username&&!new URL(v).password)}).strict(),
+ z.object({key,action:z.literal('courier'),carrier:line,awb:line,url:trackingURL}).strict(),
  z.object({key,action:z.literal('assign'),assignedTo:line}).strict(),
  z.object({key,action:z.literal('collect'),amountMinor:amount}).strict(),
  z.object({key,action:z.literal('settle'),amountMinor:amount,feeMinor:amount,reference:line}).strict(),
