@@ -46,3 +46,18 @@ Reproduce in a disposable environment using [core checks](../.github/workflows/g
 3. Exercise Google, invitation, email, MFA recovery, account isolation, real provider **sandbox** retries and signed callbacks in staging. Confirm deployed backup and restore, old client compatibility, owner access and rollback. Local doubles cover logic only. No live checkout or messaging during acceptance.
 4. Run a merchant and buyer walkthrough on real mobile devices. Record failures, fixes, operating cost and support time. Stop on tenant leakage, duplicate grants, missed approvals or unexplained inventory changes.
 5. After P0 acceptance, start [adaptive onboarding then Simple](adaptive-roadmap.md). Full localization, resumable intent routing, voice/photo drafts, managed launch with a mock registrar, separate Growth and Advanced dashboards and cross-provider monetary limits remain planned.
+
+## Recheck of e778121 on 31 December IST
+
+**Isolated integration passed. Keep production on hold.** This is the baseline for the first opt-in Simple increment.
+
+| Evidence | Observation |
+|---|---|
+| [PR #33](https://github.com/Hemu12344/growbhaya/pull/33) | [Core](https://github.com/Hemu12344/growbhaya/actions/runs/52836579565), [both audits](https://github.com/Hemu12344/growbhaya/actions/runs/52836579594) and [both launch jobs](https://github.com/Hemu12344/growbhaya/actions/runs/52836579608) passed at e77812193a2e8a264704fb1eb2ab9bd13b0b795c. |
+| [Amplify preview](https://pr-33-dud6--growbhaya-b9nwrd.amplify.app) | Attempt 6t0hie7qd3 reported BRANCH_LIMIT_EXCEEDED. Deployment vacv461n7n for the same revision subsequently succeeded and the GitHub check turned green. No quota increase or branch removal. Reuse this draft branch. |
+| Artifact identity | The HTML lacked the revision tag. A clean archive build without injected revision exactly matched the preview responses on /, /demo, /pricing, /login, /owner, /onboarding and /dashboard/presence and all 80 files in dist/assets. Index SHA-256 was 744c5ab98ad6878e8dcca702009b2c238f6b4f18953fef74490bc697fea7998e. |
+| API | A clean archive of the same commit started with workers against a disposable MongoDB 7 replica set. Health, revision, pricing and auth preflight passed for www, apex and the explicitly configured preview. An unrelated origin was denied browser access. Graceful stop passed. |
+| Mobile integration | Exercised the identical frontend bundle in Chromium. A test-only browser route sent API requests exclusively to the isolated Express service. Passed signup, OTP via fake mail, buyer checkout, separate owner cancellation of a confirmation dialog then approval, dispatch, return, refund and inventory reconciliation. No browser write to the live service. |
+| Repeatability | Passed isolated login, MFA, recovery, revocation, stale settings, role checks, subscription retry and callback simulation, stock/points races and a second 34-document synthetic restore with zero failures. |
+
+The connected Render workspace had only the production service. It still ran dep-dcqglpvf3r2c73cdaetg at d528d5e. The bare domain and preview did not receive a login allow-origin response there. The preview is suitable for public page inspection only. Keep pending release checks above, including provider sandbox and paired staging, separate from the isolated branch tests. If preview capacity recurs, inspect the latest check for the exact head and the existing preview before retrying. Inventory stale preview resources and domain mappings with the AWS administrator before retiring anything. Deleting a Git branch is not a quota remedy.
