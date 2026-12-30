@@ -1,3 +1,4 @@
+import SetupBudget from '../src/models/SetupBudget.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {lookup} from '../src/services/placeLookup.js'
@@ -7,7 +8,8 @@ function response(){
 test('public place search returns editable branch data, omits closed listings and protects the key',async t=>{
  const old=process.env.GOOGLE_PLACES_API_KEY
  t.after(()=>{if(old===undefined)delete process.env.GOOGLE_PLACES_API_KEY;else process.env.GOOGLE_PLACES_API_KEY=old})
- const req={body:{query:'Kirana',location:'Mathura'}}
+ t.mock.method(SetupBudget,'reserve',async (id,tool)=>id==='shop'&&tool==='places')
+ const req={workspaceId:'shop',body:{query:'Kirana',location:'Mathura'}}
  const res=response()
  delete process.env.GOOGLE_PLACES_API_KEY
  await lookup(req,res)
@@ -52,4 +54,11 @@ test('GST check requires active matching provider record and stores only suffix'
   assert.equal((await check(patch)).status,422)
  assert.equal((await checkRegistration('Demo',id,{})).status,503)
  assert.equal((await checkRegistration('Demo','123',env)).status,400)
+})
+
+test('provider credentials alone never activate a real verification request', async t=>{
+ const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('unexpected network')})
+ const result=await checkRegistration('Demo','09ABCDE1234F1Z1',{CASHFREE_VERIFICATION_ID:'fixture',CASHFREE_VERIFICATION_SECRET:'fixture'})
+ assert.equal(result.status,503)
+ assert.equal(network.mock.callCount(),0)
 })

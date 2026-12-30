@@ -1,3 +1,4 @@
+import SetupBudget from '../models/SetupBudget.js'
 import {createHash} from 'node:crypto'
 const fields=['name','country','state','city','area','category','services','products']
 const arrays=['categories','services','products','keywords','audiences']
@@ -31,12 +32,12 @@ export async function generate(b,provider,model,key,request=fetch){
  const google=provider==='gemini'
  const url=google?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent':'https://api.openai.com/v1/chat/completions'
  const payload=google?{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1800}}:{model,messages:[{role:'user',content:prompt}],response_format:{type:'json_object'},max_completion_tokens:1800}
- const response=await request(url,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json',...(google?{'x-goog-api-key':key}:{Authorization:'Bearer '+key})},body:JSON.stringify(payload)})
+ const response=await request(url,{method:'POST',signal:AbortSignal.timeout(20000),redirect:'error',headers:{'Content-Type':'application/json',...(google?{'x-goog-api-key':key}:{Authorization:'Bearer '+key})},body:JSON.stringify(payload)})
  if(!response.ok)throw Error('Provider unavailable')
  const data=await response.json()
  return parse(google?data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join(''):data.choices?.[0]?.message?.content)
 }
-const cache=new Map(), budgets=new Map()
+const cache=new Map()
 const failure=(res,status,message)=>res.status(status).json({success:false,message})
 export async function suggest(req,res){
  const b=input(req.body)
@@ -47,13 +48,11 @@ export async function suggest(req,res){
  if(!key||!model)return failure(res,503,'Setup AI is not configured. You can fill in the form manually.')
  const now=Date.now(), ws=String(req.workspaceId)
  const id=createHash('sha256').update(JSON.stringify([ws,provider,model,b])).digest('hex')
- for(const map of [cache,budgets])for(const [k,v] of map)if(v.until<=now)map.delete(k)
+ for(const [k,v] of cache)if(v.until<=now)cache.delete(k)
  if(req.body.regenerate!==true&&cache.has(id))return res.json({success:true,data:cache.get(id).data})
- const budget=budgets.get(ws)||{count:0,until:now+3600000}
- if(budget.count>=8||(!budgets.has(ws)&&budgets.size>=5000))return failure(res,429,'Suggestion limit reached. Continue manually or try later.')
- budget.count++
- budgets.set(ws,budget)
  try{
+  if(!await SetupBudget.reserve(ws,'suggestions'))
+   return failure(res,429,'Suggestion limit reached. Continue manually or try later.')
   const data=await generate(b,provider,model,key)
   if(cache.size>=500)cache.delete(cache.keys().next().value)
   cache.set(id,{data,until:Date.now()+600000})

@@ -12,7 +12,7 @@ export async function reserveMfaAttempt(userId){
   const now=Date.now(),bucket=Math.floor(now/600000)
   try{
     const result=await MfaAttempt.findOneAndUpdate({_id:String(userId)+':'+bucket,attempts:{$lt:10}},
-       {$inc:{attempts:1},$setOnInsert:{expires:new Date((bucket+2)*600000)}},{upsert:true,new:true})
+       {$inc:{attempts:1},$setOnInsert:{expires:new Date((bucket+2)*600000)}},{upsert:true,returnDocument:'after'})
     return Boolean(result)
   }catch(e){if(e.code===11000)return false;throw e}
 }

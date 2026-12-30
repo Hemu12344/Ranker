@@ -39,14 +39,14 @@ export async function confirmMfa(req,res){
   const step=matchStep(decryptSeed(user.mfaSetup.secret,user._id),code)
   if(step===null)return invalid(res)
   const {codes,hashes}=makeRecovery(user._id)
-  const updated=await User.findOneAndUpdate(filter,{$set:{mfaEnabled:true,mfaSecret:user.mfaSetup.secret,mfaLastStep:step,mfaRecovery:hashes},$unset:{mfaSetup:1},$inc:{tokenVersion:1}},{new:true})
+  const updated=await User.findOneAndUpdate(filter,{$set:{mfaEnabled:true,mfaSecret:user.mfaSetup.secret,mfaLastStep:step,mfaRecovery:hashes},$unset:{mfaSetup:1},$inc:{tokenVersion:1}},{returnDocument:'after'})
   if(!updated)return changed(res)
   res.json({token:responseToken(req,updated,true),codes})
 }
 export async function disableMfa(req,res){
   noStore(res);if(!recent(req,res))return
   if(!req.mfaVerified||!req.user.mfaEnabled)return changed(res)
-  const updated=await User.findOneAndUpdate({...identity(req),mfaEnabled:true},{$set:{mfaEnabled:false},$unset:{mfaSecret:1,mfaLastStep:1,mfaRecovery:1,mfaSetup:1},$inc:{tokenVersion:1}},{new:true})
+  const updated=await User.findOneAndUpdate({...identity(req),mfaEnabled:true},{$set:{mfaEnabled:false},$unset:{mfaSecret:1,mfaLastStep:1,mfaRecovery:1,mfaSetup:1},$inc:{tokenVersion:1}},{returnDocument:'after'})
   if(!updated)return changed(res)
   res.json({token:responseToken(req,updated,false)})
 }
@@ -54,7 +54,7 @@ export async function renewRecovery(req,res){
   noStore(res);if(!recent(req,res))return
   if(!req.mfaVerified||!req.user.mfaEnabled)return changed(res)
   const {codes,hashes}=makeRecovery(req.user._id)
-  const updated=await User.findOneAndUpdate({...identity(req),mfaEnabled:true},{$set:{mfaRecovery:hashes},$inc:{tokenVersion:1}},{new:true})
+  const updated=await User.findOneAndUpdate({...identity(req),mfaEnabled:true},{$set:{mfaRecovery:hashes},$inc:{tokenVersion:1}},{returnDocument:'after'})
   if(!updated)return changed(res)
   res.json({token:responseToken(req,updated,true),codes})
 }
@@ -63,7 +63,7 @@ export async function verifyMfa(req,res){
   const {challenge,code}=req.body||{}
   if(typeof challenge!=='string'||!(/^[a-f0-9]{64}$/).test(challenge)||typeof code!=='string'||code.length>32)return invalid(res)
   const filter={_id:challengeHash(challenge),expires:{$gt:new Date()},attempts:{$lt:5}}
-  const attempt=await MfaChallenge.findOneAndUpdate(filter,{$inc:{attempts:1}},{new:true})
+  const attempt=await MfaChallenge.findOneAndUpdate(filter,{$inc:{attempts:1}},{returnDocument:'after'})
   if(!attempt)return invalid(res)
   if(!await reserveMfaAttempt(attempt.userId))return limited(res)
   const token=await mongoose.connection.transaction(async session=>{
@@ -88,7 +88,7 @@ export async function verifyMfa(req,res){
       if(step===null)return null
       filter.mfaLastStep={$lt:step};update.$set.mfaLastStep=step
     }
-    const updated=await User.findOneAndUpdate(filter,update,{new:true,session})
+    const updated=await User.findOneAndUpdate(filter,update,{returnDocument:'after',session})
     if(!updated)return null
     if(!await MfaChallenge.findOneAndDelete({_id:active._id},{session}))throw Error('MFA challenge already consumed')
     return createToken(updated,active.workspaceId,{mfaVerified:true})

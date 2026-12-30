@@ -1,3 +1,4 @@
+import SetupBudget from './models/SetupBudget.js'
 import {Buyer} from './services/storeBuyer.js'
 import {Movement} from './services/inventoryLedger.js'
 import mongoose from 'mongoose'
@@ -114,6 +115,7 @@ await GrowthAction.createIndexes()
 await GrowthAdvice.createIndexes()
 await GrowthSchedule.createIndexes()
 await GrowthMonitorUsage.createIndexes()
+await SetupBudget.createIndexes()
 await GrowthEvent.createIndexes()
 await WebsiteBooking.createIndexes()
 await Buyer.createIndexes()

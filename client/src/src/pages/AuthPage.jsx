@@ -32,6 +32,7 @@ password: '',
 workspaceName: '',
 })
 
+const quickSignup = import.meta.env.VITE_QUICK_SIGNUP === 'true'
 const isRegister = !content.pauseSignup && mode === 'register'
 
 const updateField = (event) => {
@@ -64,8 +65,8 @@ const handleSubmit = async (event) => {
     return
   }
 
-  if (isRegister && !workspaceName) {
-    showValidation('Workspace name is required.')
+  if (isRegister && workspaceName && workspaceName.length < 2) {
+    showValidation('Use at least two characters for your workspace name or leave it blank.')
     return
   }
 
@@ -114,7 +115,7 @@ const handleSubmit = async (event) => {
         name,
         email,
         password,
-        workspaceName,
+        ...(workspaceName ? {workspaceName} : {}),
       })
 
       navigate('/onboarding', {
@@ -168,11 +169,16 @@ return <main className="ga">
       <h2>{isRegister?'Create your account':'Welcome back'}</h2>
       <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Growbhaya workspace.'}</p>
       {challenge?<MfaLogin challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
+      {isRegister&&<p className="ga-terms">By signing up, you agree to the <Link to="/terms" target="_blank" rel="noopener">Terms</Link> and acknowledge the <Link to="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.</p>}
       <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
           <label>Full name<input name="name" required autoComplete="name" maxLength={100} placeholder="Your full name" value={form.name} onChange={updateField}/></label>
-          <label>Workspace name<input name="workspaceName" required maxLength={100} placeholder="Your business or team" value={form.workspaceName} onChange={updateField}/></label>
+          <details className="ga-workspace" open={!quickSignup}>
+            <summary>Choose a workspace name (optional)</summary>
+            <label>Workspace name<input name="workspaceName" minLength={2} maxLength={100} placeholder="Your business or team" value={form.workspaceName} onChange={updateField}/></label>
+            <small>Leave blank to use your name. You can set up your business later.</small>
+          </details>
         </>}
         <label>Email address<input type="email" required autoComplete="email" name="email" maxLength={254} placeholder="you@company.com" value={form.email} onChange={updateField}/></label>
         <div><div className="ga-between"><label htmlFor="ga-pass">Password</label>{!isRegister&&<Link to="/account/forgot">Forgot password?</Link>}</div>

@@ -1,3 +1,4 @@
+import SetupBudget from '../models/SetupBudget.js'
 import {z} from 'zod'
 const input=z.object({query:z.string().trim().min(2).max(160),location:z.string().trim().min(2).max(140)}).strict()
 export function profile(p){
@@ -17,6 +18,8 @@ export async function lookup(req,res){
  const key=process.env.GOOGLE_PLACES_API_KEY
  if(!key)return res.status(503).json({message:'Google search is not configured. Enter your details below.'})
  try{
+  if(!await SetupBudget.reserve(req.workspaceId,'places'))
+   return res.status(429).json({message:'Search limit reached. Enter details manually or try again later.'})
   const response=await fetch('https://places.googleapis.com/v1/places:searchText',{
    method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
    headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.primaryTypeDisplayName,places.internationalPhoneNumber,places.googleMapsUri,places.websiteUri,places.regularOpeningHours.weekdayDescriptions,places.businessStatus'},

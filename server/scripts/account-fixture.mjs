@@ -1,0 +1,103 @@
+// Synthetic accounts, local replica set, mock SMTP and no external provider calls.
+import assert from 'node:assert/strict'
+import {randomBytes} from 'node:crypto'
+import {mock} from 'node:test'
+import {setTimeout as delay} from 'node:timers/promises'
+import mongoose from 'mongoose'
+import nodemailer from 'nodemailer'
+import request from 'supertest'
+import api from '../src/app.js'
+import User from '../src/models/user.js'
+import Workspace from '../src/models/workspace.js'
+import SetupBudget from '../src/models/SetupBudget.js'
+import {totp} from '../src/services/mfaCrypto.js'
+
+assert.equal(process.env.NODE_ENV,'test')
+const key=()=>randomBytes(32).toString('hex')
+Object.assign(process.env,{
+ JWT_SECRET:key(),MFA_ENCRYPTION_KEY:key(),MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',
+ SMTP_PORT:'2525',SMTP_USER:'fixture',SMTP_PASS:'fixture',
+ CLIENT_URL:'https://shop.example/,https://secondary.example',
+})
+const email='owner@example.invalid',password=key()
+let message
+mock.method(nodemailer,'createTransport',()=>({sendMail:async mail=>{
+ assert.equal(mail.to.address,email)
+ message=mail.text
+}}))
+const auth='/api/auth', account='/api/account'
+const post=(url,body,token)=>{
+ const call=request(api).post(url)
+ if(token)call.set('Authorization','Bearer '+token)
+ return call.send(body)
+}
+const get=(url,token)=>request(api).get(url).set('Authorization','Bearer '+token)
+const patch=(token,body)=>request(api).patch('/api/experience').set('Authorization','Bearer '+token).send(body)
+await mongoose.connect('mongodb://127.0.0.1:27017/account_'+key().slice(0,16)+'?replicaSet=rs0',{serverSelectionTimeoutMS:15000})
+try{
+ const registered=(await post(auth+'/register',{name:'Local Owner',workspaceName:'Grocery',email,password}).expect(201)).body.data
+ assert.equal(registered.workspace.name,'Grocery')
+ await get('/api/businesses',registered.token).expect(403)
+ await post(account+'/verify',{},registered.token).expect(200)
+ const code=message.match(/code is (\d{6})/)[1]
+ const verified=(await post(account+'/otp',{code},registered.token).expect(200)).body.token
+ await get(auth+'/me',registered.token).expect(401)
+ const other=await Workspace.create({name:'Second workspace'})
+ const change=()=>post(auth+'/switch-workspace',{workspaceId:other.id},verified)
+ await change().expect(403)
+ await User.updateOne({_id:registered.user.id},{$push:{memberships:{workspace:other._id,role:'client_viewer',status:'active'}}})
+ await patch(verified,{mode:'advanced',language:'hi'}).expect(200)
+ const switched=(await change().expect(200)).body.data.token
+ assert.equal((await get('/api/experience',switched).expect(200)).body.data,null)
+ await patch(switched,{mode:'simple',language:'hinglish'}).expect(200)
+ await patch(switched,{workspaceId:registered.workspace.id}).expect(400)
+ await post('/api/businesses',{name:'Shop',category:'Food',city:'Mathura'},switched).expect(403)
+ const prefs=(await get('/api/experience',verified).expect(200)).body.data
+ assert.equal(prefs.mode,'advanced')
+ assert.equal(prefs.language,'hi')
+ await User.updateOne({_id:registered.user.id,'memberships.workspace':other._id},{$set:{'memberships.$.status':'suspended'}})
+ await get('/api/experience',switched).expect(401)
+ console.log('PASS: registration, email verification, token rotation, workspace switch, locale isolation and revocation')
+
+ message=null
+ await post(account+'/forgot',{email}).expect(200)
+ for(let i=0;i<100&&!message;i++)await delay(50)
+ const link=new URL(message.split('\n')[1])
+ assert.equal(link.origin,'https://shop.example')
+ assert.equal(link.pathname,'/account/reset')
+ const reset={kind:'reset',token:link.hash.slice(1),password:key()}
+ await post(account+'/confirm',reset).expect(200)
+ await post(account+'/confirm',reset).expect(400)
+ await get(auth+'/me',verified).expect(401)
+ const login=async()=> (await post(auth+'/login',{email,password:reset.password}).expect(200)).body.data
+ const session=await login()
+ const setup=(await post(auth+'/mfa/setup',{},session.token).expect(200)).body
+ const confirmation={id:setup.id,code:totp(setup.secret,Math.floor(Date.now()/30000))}
+ const codes=(await post(auth+'/mfa/confirm',confirmation,session.token).expect(200)).body.codes
+ await get(auth+'/me',session.token).expect(401)
+ const challenge=await login()
+ assert.ok(challenge.mfaRequired&&!challenge.token)
+ const proof={challenge:challenge.challenge,code:codes[0]}
+ const token=(await post(auth+'/mfa/verify',proof).expect(200)).body.data.token
+ await post(auth+'/mfa/verify',proof).expect(400)
+ await get(auth+'/me',token).expect(200)
+ await post(auth+'/logout-all',{},token).expect(200)
+ await get(auth+'/me',token).expect(401)
+ console.log('PASS: single-use recovery, MFA enrollment, second factor, replay rejection and logout')
+
+ const first=registered.workspace.id
+ const results=await Promise.all(Array.from({length:20},()=>SetupBudget.reserve(first,'suggestions')))
+ assert.equal(results.filter(Boolean).length,8)
+ assert.equal(await SetupBudget.reserve(other.id,'suggestions'),true)
+ assert.equal(await SetupBudget.reserve(first,'places'),true)
+ assert.equal(await SetupBudget.reserve(first,'unknown'),false)
+ const row=await SetupBudget.findById('suggestions:'+first)
+ assert.equal(row.attempts.length,8)
+ await SetupBudget.updateOne({_id:row.id},{$set:{attempts:[new Date(Date.now()-3600001),...row.attempts.slice(1)]}})
+ assert.equal(await SetupBudget.reserve(first,'suggestions'),true)
+ assert.equal(await SetupBudget.reserve(first,'suggestions'),false)
+ console.log('PASS: 20 simultaneous reservations admit exactly 8, scoped by workspace and tool, rolling expiry')
+}finally{
+ await mongoose.connection.dropDatabase()
+ await mongoose.disconnect()
+}
