@@ -5,6 +5,7 @@ import {ResponsiveContainer,CartesianGrid,LineChart,Line,XAxis,YAxis,Tooltip,Leg
 import api from './src/services/api'
 import PlatformAdmin from './src/pages/PlatformAdmin'
 import { Theme } from './src/Site'
+import Operations from './owner/Operations'
 import { useSite } from './siteState'
 const rupee=n=>'₹'+(n/100).toLocaleString('en-IN')
 const date=s=>s?new Date(s).toLocaleString('en-IN'):'—'
@@ -41,15 +42,26 @@ function Editor({site}){
 export default function Owner(){
  const [params,set]=useSearchParams(),tab=params.get('tab')||'Overview',site=useSite()
  const [data,D]=useState(),[error,E]=useState(''),[tick,T]=useState(0)
- useEffect(() => scheduleEffect(()=>{E('');api.get('/platform/metrics').then(r=>D(r.data)).catch(()=>E('Unable to load operator metrics.'))}),[tick,tab])
+ const reloadSite=()=>window.dispatchEvent(new Event('published'))
+ useEffect(() => scheduleEffect(()=>{
+   const controller = new AbortController()
+   E('')
+   D(undefined)
+   api.get('/platform/metrics',{signal:controller.signal})
+     .then(r=>{if(!controller.signal.aborted)D(r.data)})
+     .catch(()=>{if(!controller.signal.aborted)E('Unable to load operator metrics. Refresh to try again.')})
+   return ()=>controller.abort()
+ }),[tick,tab])
  const [clock] = useState(() => Date.now())
  const points=Array.from({length:31},(_,i)=>{const d=new Date(clock+19800000-(30-i)*86400000).toISOString().slice(0,10);return {date:d.slice(5),users:0,scans:0,failed:0,rupees:0,...data?.receipts?.find(r=>r._id===d),...data?.signups?.find(r=>r._id===d),...data?.activity?.find(r=>r._id===d)}})
- return <main className="ownerV"><header className="spread"><Link to="/dashboard">← Workspace</Link><Theme/></header><div className="spread"><h1>Owner dashboard</h1><button onClick={()=>T(tick+1)}>Refresh metrics</button></div>
- <nav>{['Overview','Customers','Workspaces','Payments','Pages','Activity'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>set({tab:t})}>{t}</button>)}</nav>
+ return <main className="ownerV"><header className="spread"><Link to="/dashboard">← Workspace</Link><Theme/></header><div className="spread"><h1>Owner dashboard</h1><button onClick={()=>{T(tick+1);reloadSite()}}>Refresh metrics</button></div>
+ <nav>{['Overview','Operations','Customers','Workspaces','Payments','Pages','Activity'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>set({tab:t})}>{t}</button>)}</nav>
  {error&&<p role="alert">{error}</p>}
- {tab==='Overview'&&(data?<><div className="statsV">{[['Accounts',data.users],['Workspaces',data.spaces],['Live receipts · 30d',rupee(data.paid)],['Failed scans · 30d',points.reduce((n,x)=>n+x.failed,0)]].map(([k,v])=><article key={k} className="surfaceV"><small>{k}</small><h2>{v}</h2></article>)}</div>
+ {!error&&!data&&['Operations','Overview','Activity'].includes(tab)&&<p role="status">Loading metrics…</p>}
+ {tab==='Operations'&&data&&<Operations data={data} site={site} refresh={reloadSite}/>}
+ {tab==='Overview'&&data&&<><div className="statsV">{[['Accounts',data.users],['Workspaces',data.spaces],['Live receipts · 30d',rupee(data.paid)],['Failed scans · 30d',points.reduce((n,x)=>n+x.failed,0)]].map(([k,v])=><article key={k} className="surfaceV"><small>{k}</small><h2>{v}</h2></article>)}</div>
  <section className="surfaceV"><h2>Platform activity</h2><p>Last 30 days · IST · Includes development scans</p><ResponsiveContainer height={300} width="100%"><LineChart data={points}><CartesianGrid stroke="var(--edge)" vertical={false}/><XAxis dataKey="date" minTickGap={32}/><YAxis allowDecimals={false} width={38}/><Tooltip contentStyle={{background:'var(--paper)'}}/><Legend/>{['scans','users','failed'].map((k,i)=><Line key={k} dataKey={k} name={['Scans','New accounts','Failed scans'][i]} stroke={['#9171ff','#0dafa4','#f06b58'][i]} dot={false} strokeWidth={3}/>)}</LineChart></ResponsiveContainer></section>
- <section className="surfaceV"><h2>Live receipts · INR</h2><ResponsiveContainer height={200} width="100%"><LineChart data={points}><XAxis dataKey="date" minTickGap={32}/><YAxis/><Tooltip contentStyle={{background:'var(--paper)'}}/><Line dataKey="rupees" name="INR" stroke="#0dafa4" dot={false} strokeWidth={3}/></LineChart></ResponsiveContainer>Razorpay · {data.billing} · {data.count} live paid orders in the last 30 days. Excludes refunded orders and test payments.</section></>:<p>Loading metrics…</p>)}
+ <section className="surfaceV"><h2>Live receipts · INR</h2><ResponsiveContainer height={200} width="100%"><LineChart data={points}><XAxis dataKey="date" minTickGap={32}/><YAxis/><Tooltip contentStyle={{background:'var(--paper)'}}/><Line dataKey="rupees" name="INR" stroke="#0dafa4" dot={false} strokeWidth={3}/></LineChart></ResponsiveContainer>Razorpay · {data.billing} · {data.count} live paid orders in the last 30 days. Excludes refunded orders and test payments.</section></>}
  {tab==='Workspaces'&&<PlatformAdmin/>}{['Payments','Customers'].includes(tab)&&<Directory key={tab} tab={tab}/>}
  {tab==='Pages'&&(site.revision!=null?<Editor key={site.revision} site={site}/>:<p>Waiting for page settings…</p>)}
  {tab==='Activity'&&<section className="surfaceV"><h2>Latest 25 operator changes</h2>{data?.audit.map(a=><article key={a._id}><b>{a.action}</b> · {a.actor?.email} · {date(a.createdAt)}<p>{a.reason} · {a.workspace}</p></article>)}{data&&!data.audit.length&&'No changes recorded.'}</section>}</main>

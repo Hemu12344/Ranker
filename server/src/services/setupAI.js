@@ -39,12 +39,17 @@ export async function generate(b,provider,model,key,request=fetch){
 }
 const cache=new Map()
 const failure=(res,status,message)=>res.status(status).json({success:false,message})
+export function setupProvider(e=process.env){
+ const provider=e.SETUP_AI_PROVIDER
+ const key=provider==='gemini'?e.GEMINI_API_KEY||e.GOOGLE_API_KEY:provider==='openai'?e.OPENAI_API_KEY:null
+ const model=e.SETUP_AI_MODEL||(provider==='gemini'?e.GEMINI_MODEL:e.OPENAI_MODEL)
+ return {provider,key,model}
+}
+
 export async function suggest(req,res){
  const b=input(req.body)
  if(!req.workspaceId||!b)return failure(res,400,'Enter business name, country and city.')
- const e=process.env, provider=e.SETUP_AI_PROVIDER
- const key=provider==='gemini'?e.GEMINI_API_KEY||e.GOOGLE_API_KEY:provider==='openai'?e.OPENAI_API_KEY:null
- const model=e.SETUP_AI_MODEL||(provider==='gemini'?e.GEMINI_MODEL:e.OPENAI_MODEL)
+ const {provider,key,model}=setupProvider()
  if(!key||!model)return failure(res,503,'Setup AI is not configured. You can fill in the form manually.')
  const now=Date.now(), ws=String(req.workspaceId)
  const id=createHash('sha256').update(JSON.stringify([ws,provider,model,b])).digest('hex')

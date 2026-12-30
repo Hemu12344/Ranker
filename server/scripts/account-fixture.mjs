@@ -9,6 +9,7 @@ import request from 'supertest'
 import api from '../src/app.js'
 import User from '../src/models/user.js'
 import Workspace from '../src/models/workspace.js'
+import PlatformAudit from '../src/models/PlatformAudit.js'
 import SetupBudget from '../src/models/SetupBudget.js'
 import {totp} from '../src/services/mfaCrypto.js'
 
@@ -81,6 +82,23 @@ try{
  const token=(await post(auth+'/mfa/verify',proof).expect(200)).body.data.token
  await post(auth+'/mfa/verify',proof).expect(400)
  await get(auth+'/me',token).expect(200)
+ const settings=(await get('/api/site',token).expect(200)).body
+ const publish=()=>request(api).put('/api/platform/site').set('Authorization','Bearer '+token)
+   .send({revision:settings.revision,content:{...settings.content,pauseSignup:true}})
+ await publish().expect(403)
+ await get('/api/platform/metrics',token).expect(403)
+ await User.updateOne({_id:registered.user.id},{$set:{platformRole:'super_admin'}})
+ assert.equal((await get('/api/platform/metrics',token).expect(200)).body.operations.apex,true)
+ await publish().expect(200)
+ await publish().expect(409)
+ assert.equal((await get('/api/site',token).expect(200)).body.content.pauseSignup,true)
+ const history=await PlatformAudit.find({action:'publish_site'}).lean()
+ assert.equal(history.length,1)
+ assert.equal(history[0].before.pauseSignup,false)
+ assert.equal(history[0].after.pauseSignup,true)
+ await User.updateOne({_id:registered.user.id},{$set:{platformRole:'user'}})
+ await publish().expect(403)
+ console.log('PASS: platform role required, one audited settings change, stale update and revoked role rejected')
  await post(auth+'/logout-all',{},token).expect(200)
  await get(auth+'/me',token).expect(401)
  console.log('PASS: single-use recovery, MFA enrollment, second factor, replay rejection and logout')

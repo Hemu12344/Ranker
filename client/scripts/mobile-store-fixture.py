@@ -202,6 +202,59 @@ with sync_playwright() as p:
     page.close()
     print("PASS: mobile listing selection, editable address and review")
 
+    for width in (360, 1280):
+        current = {"revision": 3, "content":{"pages":{}, "pauseSignup":False, "pauseCheckout":False, "maintenance":False}}
+        writes = []
+        def operator(route):
+            path = route.request.url.split("?")[0]
+            if path.endswith("/auth/me"):
+                route.fulfill(json={"data":{"user":{"id":"platform","platformRole":"super_admin","emailVerified":True,
+                    "name":"Test operator","memberships":[],"workspaceRole":"owner"},"workspace":{"id":"fixture"}}})
+            elif path.endswith("/platform/metrics"):
+                route.fulfill(json={"operations":{"www":True,"apex":True,"links":"www","pilotCount":0,
+                    "revision":"abcdef12","places":True,"setup":"gemini","testCheckout":True,
+                    "liveCheckout":False,"messages":False},"billing":"disabled","audit":[]})
+            elif path.endswith("/platform/site"):
+                writes.append(route.request.post_data_json)
+                if len(writes) == 1:
+                    route.fulfill(status=409,json={"message":"Another edit was published. Refresh first."})
+                else:
+                    current.update(revision=4, content=writes[-1]["content"])
+                    route.fulfill(json={"revision":4})
+            elif path.endswith("/site"):
+                route.fulfill(json=current)
+            else:
+                workspace(route)
+
+        page = browser.new_page(viewport={"width":width,"height":850})
+        page.route("**/api/**", operator)
+        page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+        page.goto(BASE+"/owner?tab=Operations")
+        expect(page.get_by_text("www.growbhaya.com", exact=True)).to_be_visible()
+        no_overflow(page)
+        pause = page.get_by_role("button", name="Pause new accounts")
+        page.once("dialog", lambda dialog: dialog.dismiss())
+        pause.click()
+        assert not writes
+        page.on("dialog", lambda dialog: dialog.accept())
+        pause.click()
+        expect(page.get_by_role("alert")).to_contain_text("Another edit was published")
+        pause.click()
+        expect(page.get_by_role("button", name="Resume new accounts")).to_be_enabled()
+        assert len(writes) == 2 and writes[-1] == {"revision":3,"content":{"pages":{}, "pauseSignup":True,"pauseCheckout":False,"maintenance":False}}
+        no_overflow(page)
+        page.close()
+        print(f"PASS {width}px: operator status, dismissal, revision conflict and confirmed change")
+
+    page = browser.new_page(viewport={"width":360,"height":800})
+    page.route("**/api/**", workspace)
+    page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+    page.goto(BASE+"/owner?tab=Operations")
+    expect(page).to_have_url(BASE+"/dashboard")
+    expect(page.locator(".ops-controls")).to_have_count(0)
+    page.close()
+    print("PASS: shop owners cannot access platform controls")
+
     def gate(route):
         path = route.request.url.split("?")[0]
         if path.endswith("/businesses"):

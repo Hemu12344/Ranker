@@ -383,3 +383,20 @@ test('business photo permissions and JPEG validation',async t=>{
  assert.equal(validPhoto(''),true)
  assert.equal(validPhoto('data:image/jpeg;base64,'+Buffer.from([255,216,255,224,255,217]).toString('base64')),true)
 })
+
+import { operatorOverview } from '../src/services/operatorOverview.js'
+test('operator status distinguishes configuration from activation and excludes secrets',()=>{
+ const env={CLIENT_URL:'https://www.growbhaya.com',SETUP_AI_PROVIDER:'gemini',GEMINI_API_KEY:'sensitive-value',
+  SETUP_AI_MODEL:'model',GOOGLE_PLACES_API_KEY:'sensitive-value',STORE_CASH_REWARDS_WORKSPACES:workspaceId+','+workspaceId}
+ const data=operatorOverview(env)
+ assert.equal(data.links,'www')
+ assert.equal(data.setup,'gemini')
+ assert.equal(data.pilotCount,1)
+ assert.equal(data.liveCheckout,false)
+ assert.equal(data.apex,true)
+ assert.equal(data.www,true)
+ assert.ok(!JSON.stringify(data).includes('sensitive-value'))
+ assert.ok(!JSON.stringify(data).includes(workspaceId))
+ assert.equal(operatorOverview({}).links,'unset')
+ assert.equal(operatorOverview({}).setup,null)
+})
