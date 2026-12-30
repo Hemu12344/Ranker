@@ -136,4 +136,37 @@ with sync_playwright() as p:
         no_overflow(page)
         print(f"PASS {width}px: shop, category, persistent cart, variant selection, coupon quote, tracking, return request, no horizontal overflow")
         page.close()
+    def workspace(route):
+        path = route.request.url.split("?")[0]
+        if path.endswith("/auth/me"):
+            route.fulfill(json={"data":{"user":{"id":"fixture","name":"Demo owner","workspaceRole":"owner"},
+                "workspace":{"id":"shop","name":"A very long workspace name for the mobile layout test"}}})
+        elif path.endswith("/businesses"):
+            route.fulfill(json={"data":[]})
+        else:
+            route.fulfill(status=404, json={"message":"Unavailable in fixture"})
+
+    for width in (320,360,390,768):
+        page = browser.new_page(viewport={"width":width,"height":740})
+        page.route("**/api/**", workspace)
+        page.goto(BASE + "/")
+        expect(page.locator(".dv-bar")).to_be_visible()
+        no_overflow(page)
+        page.locator(".dv-bar .dv-menu").click(timeout=5000)
+        expect(page.locator("#dv-nav")).to_be_visible()
+        page.evaluate("localStorage.setItem('rankai_token','fixture')")
+        page.goto(BASE + "/dashboard")
+        expect(page.locator(".gv-top")).to_be_visible()
+        for mode in ("simple","advanced"):
+            page.locator('select[aria-label="Dashboard mode"]').select_option(mode)
+            page.wait_for_timeout(350)
+            no_overflow(page)
+            for element in page.locator(".gv-top > *").all():
+                rect = element.bounding_box()
+                assert rect and rect["x"] >= -1 and rect["x"]+rect["width"] <= width+1, (width,mode,rect)
+            page.get_by_label("Open menu",exact=True).click(timeout=5000)
+            expect(page.locator(".gv-side")).to_be_visible()
+            page.get_by_label("Close menu",exact=True).click(timeout=5000)
+        print(f"PASS {width}px landing, workspace, simple and advanced navigation")
+        page.close()
     browser.close()
