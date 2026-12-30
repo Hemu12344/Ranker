@@ -75,7 +75,7 @@ export function registerBuyerRoutes(router,{visible,publicStore,rateLimit}){
   })
   router.get(base,async(req,res)=>{
     const orders=await StoreOrder.find({...req.storeScope,buyerId:req.buyer._id,testOrder:{$ne:true}})
-      .sort({createdAt:-1}).limit(50).select('reference status totalMinor createdAt').lean()
+      .sort({createdAt:-1}).limit(50).select('reference status totalMinor createdAt items.productId items.quantity items.name items.variantLabel').lean()
     const pricing=await StorePricing.findOne(req.storeScope).select('coupons').lean()
     const coupons=pricing?.coupons||[]
     const completed=coupons.some(c=>c.minOrders&&c.active)?await completedOrders(req.storeScope,req.buyer):0
