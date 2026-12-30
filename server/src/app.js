@@ -14,6 +14,7 @@ import {control,guard} from './routes/control.js'
 
 import express from 'express'
 import cors from 'cors'
+import { browserOrigins } from './config/clientOrigins.js'
 import helmet from 'helmet'
 import { requestId, safeError } from './middleware/requestSafety.js'
 import { rateLimit } from 'express-rate-limit'
@@ -50,7 +51,7 @@ app.use(requestId)
 
 app.use(cors({
 exposedHeaders: ['X-Request-ID', 'Retry-After', 'RateLimit', 'RateLimit-Reset', 'RateLimit-Remaining', 'RateLimit-Limit', 'RateLimit-Policy'],
-origin: [...new Set([...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean), 'https://ranker.amplify.app', 'https://growbhaya.amplify.app'])],
+origin: browserOrigins(),
 }))
 
 // Health checks are side-effect-free and not subject to business API quota.
