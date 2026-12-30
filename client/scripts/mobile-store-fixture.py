@@ -138,9 +138,8 @@ with sync_playwright() as p:
         page.close()
     def workspace(route):
         path = route.request.url.split("?")[0]
-        print("fixture",path)
         if path.endswith("/auth/me"):
-            route.fulfill(json={"data":{"user":{"id":"fixture","_id":"fixture","email":"owner@example.com","name":"Demo owner","memberships":[],"workspaceRole":"owner"},
+            route.fulfill(json={"data":{"user":{"id":"fixture","_id":"fixture","emailVerified":True,"email":"owner@example.com","name":"Demo owner","memberships":[],"workspaceRole":"owner"},
                 "workspace":{"id":"shop","name":"A very long workspace name for the mobile layout test"}}})
         elif path.endswith("/businesses"):
             route.fulfill(json={"data":[]})
@@ -157,10 +156,8 @@ with sync_playwright() as p:
         expect(page.locator("#dv-nav")).to_be_visible()
         page.evaluate("localStorage.setItem('rankai_token','fixture')")
         page.on("pageerror", lambda e: print("page error",str(e)[:300]))
-        page.on("console", lambda e: print("console",e.text[:260]) if e.type=="error" else None)
         page.goto(BASE + "/dashboard")
         page.wait_for_timeout(800)
-        print(page.url,page.locator("body").inner_text()[:260])
         expect(page.locator(".gv-top")).to_be_visible()
         for mode in ("simple","advanced"):
             page.locator('select[aria-label="Dashboard mode"]').select_option(mode)
