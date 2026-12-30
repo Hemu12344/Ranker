@@ -18,7 +18,7 @@ export default function StorePricingSettings({path}){
   setBusy(true);setStatus('')
   const minor=value=>Math.round(Number(value)*100)
   try{
-   const {data}=await api.put(path+'/pricing',{revision:form.revision,delivery:{enabled:!!form.delivery.enabled,feeMinor:minor(form.delivery.feeMinor),freeAboveMinor:minor(form.delivery.freeAboveMinor),pins:form.delivery.pins.split(/[\s,]+/).filter(Boolean)},returns:{enabled:!!form.returns.enabled,days:Number(form.returns.days)},coupons:form.coupons.map(({code,type,value,minimumMinor,maxUses,endsAt,active})=>({code,type,value:type==='fixed'?minor(value):Number(value),minimumMinor:minor(minimumMinor),maxUses:Number(maxUses),endsAt,active}))})
+   const {data}=await api.put(path+'/pricing',{revision:form.revision,delivery:{enabled:!!form.delivery.enabled,feeMinor:minor(form.delivery.feeMinor),freeAboveMinor:minor(form.delivery.freeAboveMinor),pins:form.delivery.pins.split(/[\s,]+/).filter(Boolean)},returns:{enabled:!!form.returns.enabled,days:Number(form.returns.days)},coupons:form.coupons.map(({code,type,value,minimumMinor,minOrders,maxUses,endsAt,active})=>({code,type,value:type==='fixed'?minor(value):Number(value),minimumMinor:minor(minimumMinor),minOrders:Number(minOrders||0),maxUses:Number(maxUses),endsAt,active}))})
    setForm(toForm(data.data));setStatus('Pricing saved. New checkouts use these settings.')
   }catch(e){setStatus(e.response?.data?.message||'Unable to save pricing.')}
   finally{setBusy(false)}
@@ -43,6 +43,8 @@ export default function StorePricingSettings({path}){
     <label>Discount type<select value={c.type} onChange={e=>coupon(c.id,'type',e.target.value)}><option value="percent">Percentage</option><option value="fixed">Fixed amount (₹)</option></select></label>
     <label>{c.type==='percent'?'Discount (%)':'Discount (₹)'}<input type="number" min="1" max={c.type==='percent'?100:1000000} step={c.type==='percent'?1:'.01'} required value={c.value} onChange={e=>coupon(c.id,'value',e.target.value)}/></label>
     <label>Minimum order (₹)<input type="number" required min="0" step=".01" value={c.minimumMinor} onChange={e=>coupon(c.id,'minimumMinor',e.target.value)}/></label>
+    <label>Loyalty · completed orders required (0 = everyone)<input type="number" min="0" max="1000" required value={c.minOrders??0} onChange={e=>coupon(c.id,'minOrders',e.target.value)}/></label>
+    <small>Signed-in buyers unlock this offer after enough fulfilled orders. Tests, refunds and open or accepted returns do not count. The redemption limit is shared across the store.</small>
     <label>Maximum redemptions (0 = unlimited)<input type="number" required min="0" max="1000000" value={c.maxUses} onChange={e=>coupon(c.id,'maxUses',e.target.value)}/></label>
     <label>Expiry date (optional)<input type="date" value={c.endsAt} onChange={e=>coupon(c.id,'endsAt',e.target.value)}/></label>
     <label><input type="checkbox" checked={c.active} onChange={e=>coupon(c.id,'active',e.target.checked)}/> Active</label>

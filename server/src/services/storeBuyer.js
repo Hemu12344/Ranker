@@ -1,3 +1,4 @@
+import {StorePricing,completedOrders,rewardsFor} from './storePricing.js'
 import mongoose from 'mongoose'
 import {createHash, createHmac, randomBytes, randomInt} from 'node:crypto'
 import {z} from 'zod'
@@ -74,8 +75,11 @@ export function registerBuyerRoutes(router,{visible,publicStore,rateLimit}){
   })
   router.get(base,async(req,res)=>{
     const orders=await StoreOrder.find({...req.storeScope,buyerId:req.buyer._id,testOrder:{$ne:true}})
-      .sort({createdAt:-1}).limit(50).select('reference status totalMinor createdAt').lean()
-    res.json({email:req.buyer.email,address:req.buyer.address||'',orders})
+      .sort({createdAt:-1}).limit(50).select('reference status totalMinor createdAt items.productId items.quantity items.name items.variantLabel').lean()
+    const pricing=await StorePricing.findOne(req.storeScope).select('coupons').lean()
+    const coupons=pricing?.coupons||[]
+    const completed=coupons.some(c=>c.minOrders&&c.active)?await completedOrders(req.storeScope,req.buyer):0
+    res.json({rewards:rewardsFor(coupons,completed),email:req.buyer.email,address:req.buyer.address||'',orders})
   })
   router.put(base+'/address',async(req,res)=>{
     const parsed=z.string().trim().max(500).safeParse(req.body?.address)

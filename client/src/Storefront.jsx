@@ -32,6 +32,7 @@ function StoreSession({slug,name,visit,section='shop'}){
  const [address,setAddress]=useState('')
  function changeBuyer(token){
   setBuyer(token)
+  setCoupon("");setQuote(null)
   try{if(token)sessionStorage.setItem(buyerKey,token);else sessionStorage.removeItem(buyerKey)}catch{/* memory only */}
  }
  useEffect(()=>{
@@ -68,14 +69,28 @@ function StoreSession({slug,name,visit,section='shop'}){
  const count=selected.reduce((n,p)=>n+cart[p._id],0)
  const total=selected.reduce((n,p)=>n+p.priceMinor*cart[p._id],0)
  const quoteInput={items:selected.map(p=>({productId:p._id,quantity:cart[p._id]})),fulfillmentMethod,...(coupon.trim()?{couponCode:coupon.trim().toUpperCase()}:{}),...(fulfillmentMethod==='delivery'&&pin.trim()?{deliveryPin:pin.trim()}:{})}
- const quoteKey=JSON.stringify(quoteInput)
+ const quoteKey=JSON.stringify([quoteInput,buyer])
  const currentQuote=quote?.key===quoteKey?quote.data:null
  const needsQuote=Boolean(coupon.trim()||deliveryPricing&&fulfillmentMethod==='delivery')
  async function reviewTotal(){
   if(!begin())return
-  try{const r=await api.post(path+'/quote',quoteInput);setQuote({key:quoteKey,data:r.data.data})}
+  try{const r=await api.post(path+'/quote',quoteInput,buyer?{headers:{'X-Store-Session':buyer}}:{});setQuote({key:quoteKey,data:r.data.data})}
   catch(e){setQuote(null);setError(e.response?.data?.message||'Unable to calculate your total.')}
   finally{end()}
+ }
+ function reorder(items){
+  if(!products||busy||reference)return 'Wait for the shop to finish loading.'
+  const next={...cart}
+  for(const item of items){
+   const product=products.find(p=>p._id===item.productId)
+   if(!product?.inStock)return item.name+' unavailable. Cart unchanged.'
+   const quantity=(next[item.productId]||0)+item.quantity
+   if(quantity>100)return 'Limit of 100 per product. Cart unchanged.'
+   next[item.productId]=quantity
+  }
+  if(Object.keys(next).length>20)return 'Limit of 20 products. Cart unchanged.'
+  setCart(next)
+  return 'Added to cart. Review current prices and quantities before ordering.'
  }
  function change(id,delta){setCart(c=>{const next=Object.fromEntries(Object.entries(c).filter(([key])=>products?.some(p=>p._id===key)));const quantity=Math.max(0,Math.min(100,(c[id]||0)+delta));if(quantity)next[id]=quantity;else delete next[id];return next})}
  function begin(){if(locked.current)return false;locked.current=true;setBusy(true);setError('');return true}
@@ -128,7 +143,11 @@ function StoreSession({slug,name,visit,section='shop'}){
  if(!products&&!reference)return <p role="status">Loading shop…</p>
  if(!products?.length&&!error&&!reference&&section!=='cart')return <p>No products are currently available. Contact the business for details.</p>
  return <section className="storefront" aria-label="Shop" id="shop"><div className="store-heading"><div><h2>{section==='cart'?'Your shopping cart':'Shop '+name}</h2><p>{section==='cart'?'Review your items and choose how you receive your order.':'Explore our products and place an order directly with us.'}</p></div><div className="store-actions"><Link className="store-link" to={shopUrl}>Shop</Link><Link className="store-link" to={cartUrl}>Cart ({count})</Link><Link className="store-link" to={trackUrl}>Track order</Link></div></div>
- {!reference&&<ShopperAccount path={path} token={buyer} onSession={changeBuyer} onAddress={setAddress}/>}
+ {!reference&&<ShopperAccount onReorder={reorder} onReward={code=>{
+  if(section!=='cart')return 'Open Cart, then choose this reward in My account.'
+  setCoupon(code);setQuote(null)
+  return 'Code added. Check your total in the cart before ordering.'
+ }} path={path} token={buyer} onSession={changeBuyer} onAddress={setAddress}/>}
  {error&&<p className="store-notice" role="alert">{error}</p>}
  {reference?<div className="store-confirmation" role="status">
  <h3>{order?order.testOrder?'Test order':'Order received':'Check order confirmation'}</h3><p>Reference: <strong className="store-reference">{reference}</strong></p><button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(reference);setError('Order reference copied.')}catch{setError('Copy your reference from the text above.')}}}>Copy reference</button><p>Keep this reference to track your order later with your original mobile number.</p>

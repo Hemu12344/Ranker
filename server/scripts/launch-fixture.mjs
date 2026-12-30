@@ -20,6 +20,8 @@ assert.equal(process.env.CI, 'true', 'Run only in the isolated CI environment')
 assert.ok(process.env.JWT_SECRET?.length >= 32)
 await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 })
 const app = express()
+// CI-only loopback proxy simulates distinct guest and signed-in customers.
+app.set('trust proxy','loopback')
 app.use(express.json())
 app.use('/health', health)
 app.use('/presence', presence)
@@ -28,7 +30,7 @@ await new Promise(resolve => server.once('listening', resolve))
 const base = 'http://127.0.0.1:' + server.address().port
 async function request(path, status, { method = 'GET', body, token, buyer } = {}) {
   const res = await fetch(base + path, {
-    method, headers: {'Content-Type':'application/json', ...(buyer?{'X-Store-Session':buyer}:{}), ...(token ? {Authorization:'Bearer '+token} : {})},
+    method, headers: {'Content-Type':'application/json', ...(buyer?{'X-Forwarded-For':'192.0.2.15','X-Store-Session':buyer}:{}), ...(token ? {Authorization:'Bearer '+token} : {})},
     body: body ? JSON.stringify(body) : undefined
   })
   const raw = await res.text()
@@ -152,6 +154,25 @@ try {
   const account=await request(a.public+'/buyer',200,{buyer})
   assert.equal(account.address,'Synthetic address')
   assert.deepEqual(account.orders.map(o=>o.reference),[cancelPayload.reference])
+  assert.equal(account.orders[0].items[0].productId,larger._id)
+  await StorePricing.updateOne({workspaceId:a.workspaceId,businessId:a.businessId},{$push:{coupons:{
+    code:'RETURN10',minOrders:1,value:10,type:'percent',minimumMinor:0,active:true,used:0,maxUses:0
+  }}})
+  const rewardQuote={method:'POST',body:{items:cancelPayload.items,couponCode:'RETURN10'}}
+  const rewards=async()=> (await request(a.public+'/buyer',200,{buyer})).rewards
+  assert.equal((await rewards())[0].code,undefined)
+  await request(a.public+'/quote',400,{...rewardQuote,buyer})
+  const sample={reference:cancelPayload.reference}
+  await StoreOrder.updateOne(sample,{$set:{status:'fulfilled'}})
+  assert.equal((await rewards())[0].code,'RETURN10')
+  await request(a.public+'/quote',400,rewardQuote)
+  const offer=(await request(a.public+'/quote',200,{...rewardQuote,buyer})).data
+  assert.ok(offer.discountMinor>0)
+  await StoreOrder.updateOne(sample,{$set:{paymentStatus:'refunded'}})
+  assert.equal((await rewards())[0].remaining,1)
+  await request(a.public+'/orders',400,{method:'POST',buyer,body:{...cancelPayload,reference:ref(),couponCode:'RETURN10',expectedTotalMinor:offer.totalMinor}})
+  await StoreOrder.updateOne(sample,{$set:{status:'pending',paymentStatus:'unpaid'}})
+  console.log('PASS: reward unlock, guest rejection and refund between quote and checkout')
   await request(a.public+'/buyer/logout',204,{method:'POST',buyer})
   await request(a.public+'/buyer',403,{buyer})
   console.log('PASS: seeded buyer OTP, replay prevention, store isolation, saved address, order ownership and logout')

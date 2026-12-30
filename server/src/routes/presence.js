@@ -19,7 +19,7 @@ import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 import {storeMode,missingCommerceDetails,merchantEncryptionReady,liveCheckoutEnabled,merchantMode,isPlatformKey,testEvidence,liveConnectionReady,safeMerchantView,onlineMethodAllowed} from '../services/storeCommerce.js'
 import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder,nextDeliveryProgress,canLeaveFeedback} from '../services/storeOrders.js'
-import {StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
+import {completedOrders,StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
 import {registerReturnRoutes,canRequestReturn,returnSummary} from '../services/storeReturns.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
 import {registerBookingRoutes} from './websiteBookings.js'
@@ -307,7 +307,8 @@ router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,p
  }
  try{
   const pricing=await StorePricing.findOne(scope).lean()
-  res.json({data:calculateStorePrice({subtotalMinor,pricing,coupon,method,pin})})
+  const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,await currentBuyer(req)):0
+  res.json({data:calculateStorePrice({completed,subtotalMinor,pricing,coupon,method,pin})})
  }catch(e){const message=pricingError(e);if(message)return res.status(400).json({message});throw e}
 })
 router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
@@ -351,7 +352,8 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    }
    const subtotalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
    const pricing=await StorePricing.findOne(scope).session(session).lean()
-   const totals=calculateStorePrice({subtotalMinor,pricing,coupon,method:fulfillmentMethod,pin})
+   const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,buyer,session):0
+   const totals=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method:fulfillmentMethod,pin})
    if((expectedTotalMinor!==undefined||coupon||totals.shippingMinor>0)&&expectedTotalMinor!==totals.totalMinor)throw new Error('STORE_PRICE_CHANGED')
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
