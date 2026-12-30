@@ -1,3 +1,4 @@
+import {currentBuyer,registerBuyerRoutes} from '../services/storeBuyer.js'
 import {Movement, movement, recordStock} from '../services/inventoryLedger.js'
 import {recordVisit,totals,detailedTotals,trafficSources,siteSections} from './siteStats.js'
 import {Router} from 'express'
@@ -316,10 +317,12 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  const {name,phone:customerPhone,items,reference,visit:visitor,testOrder=false,onlinePayment=false,fulfillmentMethod='arrange',deliveryAddress='',couponCode:coupon='',deliveryPin:pin='',expectedTotalMinor}=parsed.data
  if(testOrder&&onlinePayment)return res.status(400).json({message:'Choose a single payment mode.'})
  if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
+ const buyer=await currentBuyer(req)
+ if(req.get('X-Store-Session')&&!buyer)return res.status(400).json({message:'Session expired. Sign in again or choose guest checkout.'})
  const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
  const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
  function reply(order,status=200){
-  if(order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
+  if(String(order.buyerId||'')!==String(buyer?._id||'')||order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
   return res.status(status).json({data:publicOrder(order)})
  }
  const prior=await existing()
@@ -353,7 +356,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
@@ -404,6 +407,7 @@ router.patch('/manage/:id/orders/:orderId/progress',storeAllowed,async(req,res)=
  if(!updated)return res.status(409).json({message:'Order changed. Refresh and retry.'})
  res.json({data:updated})
 })
+registerBuyerRoutes(router,{visible,publicStore,rateLimit})
 registerReturnRoutes(router,{visible,publicStore,storeAllowed,rateLimit})
 registerStorePaymentRoutes(router,{visible,publicStore,storeAllowed,roles,rateLimit})
 registerBookingRoutes(router,{visible,publicStore,storeAllowed,rateLimit})
