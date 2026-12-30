@@ -146,6 +146,31 @@ with sync_playwright() as p:
         no_overflow(page)
         print(f"PASS {width}px: shop, category, persistent cart, variant selection, coupon quote, tracking, return request, no horizontal overflow")
         page.close()
+    def signup_failure(route):
+        if route.request.url.endswith("/auth/register"):
+            assert route.request.post_data_json["workspaceName"] == "Demo shop"
+            route.fulfill(status=503, json={"message":"Unavailable in fixture"})
+        else:
+            route.fulfill(status=404, json={"message":"Unavailable in fixture"})
+
+    page = browser.new_page(viewport={"width":390,"height":820})
+    page.route("**/api/**",signup_failure)
+    page.goto(BASE+"/login?mode=register")
+    page.get_by_label("Full name").fill("Demo Owner")
+    if not page.locator(".ga-workspace").evaluate("(node)=>node.open"):
+        page.locator(".ga-workspace summary").click()
+    page.locator("input[name=workspaceName]").fill("Demo shop")
+    page.get_by_label("Email address").fill("signup@example.invalid")
+    page.locator("input[name=password]").fill("Local-only-retry")
+    page.locator(".ga-submit").click()
+    expect(page.get_by_role("alert")).to_be_visible()
+    expect(page.locator("input[name=workspaceName]")).to_have_value("Demo shop")
+    expect(page.get_by_label("Email address")).to_have_value("signup@example.invalid")
+    expect(page.locator(".ga-submit")).to_be_enabled()
+    no_overflow(page)
+    page.close()
+    print("PASS: optional workspace, error recovery and signup input retention")
+
     def workspace(route):
         path = route.request.url.split("?")[0]
         if path.endswith("/auth/me"):
@@ -172,8 +197,7 @@ with sync_playwright() as p:
     no_overflow(page)
     page.locator(".onboarding-next-button").click()
     expect(page.locator(".onboarding-summary")).to_contain_text("Corrected Street")
-    page.get_by_label("GSTIN (optional)").fill("09abcde1234f1z1")
-    expect(page.get_by_label("GSTIN (optional)")).to_have_value("09ABCDE1234F1Z1")
+    expect(page.get_by_text("GSTIN",exact=False)).to_have_count(0)
     no_overflow(page)
     page.close()
     print("PASS: mobile listing selection, editable address and review")
@@ -194,10 +218,13 @@ with sync_playwright() as p:
     page.route("**/api/**",gate)
     page.add_init_script("localStorage.setItem('rankai_token','fixture')")
     page.goto(BASE+"/dashboard/presence")
-    expect(page.get_by_text("Check GSTIN and continue")).to_be_disabled(timeout=15000)
+    expect(page.get_by_text("Save declaration",exact=True)).to_be_disabled(timeout=15000)
+    expect(page.get_by_text("Save draft",exact=True)).to_be_enabled()
+    expect(page.get_by_role("button",name="Publish page")).to_be_disabled()
     page.locator(".gst-declaration input").check()
     no_overflow(page)
-    page.get_by_text("Continue to editor",exact=True).click()
+    page.get_by_text("Save declaration",exact=True).click()
+    expect(page.get_by_role("button",name="Publish page")).to_be_enabled()
     expect(page.locator(".site-registration")).to_have_count(0)
     page.close()
     print("PASS: mobile website registration and small merchant declaration")

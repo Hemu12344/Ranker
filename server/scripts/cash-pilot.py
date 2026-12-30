@@ -1,4 +1,4 @@
-"""Real checkout in a mobile browser. Only the owner uses API calls."""
+"""Real checkout in a mobile browser. Owner confirmation uses a separate browser session. Mail delivery is simulated."""
 import json
 import shutil
 import sys
@@ -19,9 +19,25 @@ with sync_playwright() as p:
         assert response.status == status, (path,response.status,response.text()[:400])
         if status < 300:
             return response.json().get("data")
-    registration = base+"/api/businesses/"+config["manage"].split("/")[-1]+"/registration"
-    result = page.request.post(registration, data={"unregistered": True}, headers={"Authorization":"Bearer "+config["owner"]})
-    assert result.ok and result.json()["kind"] == "declared", result.text()[:400]
+    signup = browser.new_page(viewport={"width":360,"height":800})
+    signup.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+    signup.goto(base+"/login?mode=register")
+    signup.get_by_label("Full name").fill("Demo Owner")
+    signup.get_by_label("Email address").fill("signup@example.invalid")
+    signup.locator('input[name=password]').fill("Fixture-only-2026")
+    expect(signup.get_by_role("link",name="Privacy Policy")).to_be_visible()
+    assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    with signup.expect_response("**/api/auth/register") as created:
+        signup.get_by_role("button",name="Create account",exact=True).click()
+    assert created.value.status == 201
+    assert "workspaceName" not in created.value.request.post_data_json
+    expect(signup.get_by_text("Check your inbox",exact=True)).to_be_visible(timeout=15000)
+    code = signup.request.get(base+"/fixture/inbox").json()["code"]
+    signup.get_by_label("Verification code").fill(code)
+    signup.get_by_role("button",name="Verify and continue").click()
+    expect(signup.get_by_role("heading",name="Set up your business")).to_be_visible(timeout=15000)
+    signup.close()
+    print("PASS: 360px signup without workspace name and OTP via fake mailbox")
     profile = dict(name="Pilot Grocery",location="Demo",about="A test grocery",hours="",whatsapp="",theme="Forest",catalogue=["Rice"],
                    website=dict(enabled=True,design="Modern",headline="Pilot Grocery",tagline="",cta="",aboutTitle="",gallery=False,services=[],faq=[],
                                 commerce=dict(mode="manual",supportEmail="",delivery="",refund="",terms="",privacy="")))
@@ -61,7 +77,25 @@ with sync_playwright() as p:
     api(ops,collect,status=403,actor="viewer")
     api(ops,collect,status=404,actor="other")
     api(ops,collect,status=409)
-    api(path+"/status",dict(status="confirmed"),"PATCH")
+    owner = browser.new_page(viewport={"width":390,"height":840})
+    owner.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+    owner.add_init_script("localStorage.setItem('rankai_token',"+json.dumps(config['owner'])+")")
+    owner.goto(base+"/dashboard/presence")
+    owner.get_by_role("button",name="Products, orders & bookings").click(timeout=20000)
+    owner.get_by_role("group",name="Store management sections").get_by_role("button",name="Orders").click()
+    confirm=owner.get_by_role("button",name="Confirm order",exact=True)
+    expect(confirm).to_be_visible(timeout=12000)
+    assert owner.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    owner.once("dialog",lambda d:d.dismiss())
+    confirm.click()
+    assert api("/orders")[0]["status"]=="pending"
+    owner.once("dialog",lambda d:d.accept())
+    with owner.expect_response("**/orders/*/status") as changed:
+        confirm.click()
+    assert changed.value.status==200
+    assert api("/orders")[0]["status"]=="confirmed"
+    owner.close()
+    print("PASS: 390px owner order review, dismissal and explicit confirmation")
     api(path+"/status",dict(status="fulfilled"),"PATCH",409)
     api(ops,operation("courier",carrier="Demo",awb="TR123",url="https://example.invalid/track"))
     for step in ["dispatched","outForDelivery"]:
@@ -69,6 +103,7 @@ with sync_playwright() as p:
     api(ops,operation("collect",amountMinor=1),status=409)
     api(ops,collect)
     api(ops,collect)
+    api(ops,dict(collect,amountMinor=1),status=409)
     for value,state in [(17000,"discrepancy"),(18000,"settled")]:
         result=api(ops,operation("settle",amountMinor=value,feeMinor=400,reference="S1"))
         assert result["remittance"]==state

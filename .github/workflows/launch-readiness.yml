@@ -20,7 +20,7 @@ jobs:
         working-directory: server
       - name: Start disposable MongoDB replica set
         run: |
-          docker run -d --name growbhaya-ci-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          docker run -d --ulimit nofile=8192:8192 --name growbhaya-ci-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
           for i in $(seq 1 45); do
             if docker exec growbhaya-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | grep -q 1; then break; fi
             sleep 2
@@ -33,6 +33,12 @@ jobs:
           exit 1
       - run: node scripts/launch-fixture.mjs
         working-directory: server
+      - name: Verify account recovery, MFA, workspace isolation and setup limits
+        run: node scripts/account-fixture.mjs
+        working-directory: server
+      - name: Verify subscription recovery and signed callbacks with a local gateway double
+        run: node scripts/billing-fixture.mjs
+        working-directory: server
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -42,6 +48,7 @@ jobs:
         working-directory: client
         env:
           VITE_API_URL: /api
+          VITE_QUICK_SIGNUP: "true"
           NODE_ENV: production
           npm_config_include: dev
       - name: Check mobile cash order through return against MongoDB

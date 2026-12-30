@@ -32,10 +32,11 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run lint
-          node --test scripts/*.test.mjs
+          node --test scripts/*.test.mjs tests/*.test.js tests/*.test.mjs
           npm run build
       - name: Backend
         working-directory: server
         run: |
           npm ci --no-audit --no-fund
           npm test
+          node --test src/services/*.test.mjs

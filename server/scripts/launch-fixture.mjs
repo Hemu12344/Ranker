@@ -54,6 +54,7 @@ async function fixture(name) {
 try {
   await Promise.all([Buyer.init(),Presence.init(),StoreOrder.init(),StoreProduct.init(),StorePricing.init()])
   const a = await fixture('fixture-alpha'), b = await fixture('fixture-bravo')
+  process.env.REGISTRATION_TEST_WORKSPACES = [a.workspaceId,b.workspaceId].join(',')
   const profile = name => ({name,location:'Demo',about:'Synthetic store for CI',hours:'',whatsapp:'',theme:'Forest',catalogue:['Rice'],website:{enabled:true,design:'Modern',headline:name,tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],commerce:{mode:'manual',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}}})
   for(const [f,name] of [[a,'fixture-alpha'],[b,'fixture-bravo']]) {
     await request(f.manage,409,{method:'PUT',token:f.owner,body:{action:'publish',revision:0,handle:name,profile:profile(name)}})
