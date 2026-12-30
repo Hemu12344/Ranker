@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { randomBytes } from 'node:crypto'
+import {Buyer} from '../src/services/storeBuyer.js'
+import { createHmac, randomBytes } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 import express from 'express'
@@ -25,9 +26,9 @@ app.use('/presence', presence)
 const server = app.listen(0, '127.0.0.1')
 await new Promise(resolve => server.once('listening', resolve))
 const base = 'http://127.0.0.1:' + server.address().port
-async function request(path, status, { method = 'GET', body, token } = {}) {
+async function request(path, status, { method = 'GET', body, token, buyer } = {}) {
   const res = await fetch(base + path, {
-    method, headers: {'Content-Type':'application/json', ...(token ? {Authorization:'Bearer '+token} : {})},
+    method, headers: {'Content-Type':'application/json', ...(buyer?{'X-Store-Session':buyer}:{}), ...(token ? {Authorization:'Bearer '+token} : {})},
     body: body ? JSON.stringify(body) : undefined
   })
   const raw = await res.text()
@@ -47,7 +48,7 @@ async function fixture(name) {
   return {workspaceId,businessId,owner:token(userId),viewer:token(viewerId),manage:'/presence/manage/'+businessId,public:'/presence/public/'+name}
 }
 try {
-  await Promise.all([Presence.init(),StoreOrder.init(),StoreProduct.init(),StorePricing.init()])
+  await Promise.all([Buyer.init(),Presence.init(),StoreOrder.init(),StoreProduct.init(),StorePricing.init()])
   const a = await fixture('fixture-alpha'), b = await fixture('fixture-bravo')
   const profile = name => ({name,location:'Demo',about:'Synthetic store for CI',hours:'',whatsapp:'',theme:'Forest',catalogue:['Rice'],website:{enabled:true,design:'Modern',headline:name,tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],commerce:{mode:'manual',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}}})
   for(const [f,name] of [[a,'fixture-alpha'],[b,'fixture-bravo']]) {
@@ -136,8 +137,24 @@ try {
   assert.deepEqual(history.filter(x=>x.sku==='RICE-2KG').map(x=>[x.event,x.delta,x.balance]),[['Return',1,7],['Order',-1,6],['Opening',7,7]])
   assert.equal(history.filter(x=>x.event==='Import').length,2)
   assert.equal(history.filter(x=>x.sku==='RICE'&&x.event==='Order').length,1)
+  const email='shopper@example.invalid',challenge=randomBytes(20).toString('hex'),code='012345'
+  const codeHash=createHmac('sha256',process.env.JWT_SECRET).update('buyer:'+challenge+':'+code).digest('hex')
+  await Buyer.create({email,challenge,codeHash,workspaceId:a.workspaceId,businessId:a.businessId,expiresAt:new Date(Date.now()+60000),attempts:0})
+  const verification={method:'POST',body:{email,challenge,code}}
+  await request(a.public+'/buyer/verify',400,{method:'POST',body:{email,challenge,code:'923456'}})
+  const buyer=(await request(a.public+'/buyer/verify',200,verification)).token
+  await request(a.public+'/buyer/verify',400,verification)
+  await request(b.public+'/buyer',403,{buyer})
+  assert.equal((await request(a.public+'/buyer',200,{buyer})).orders.length,0)
+  await request(a.public+'/buyer/address',200,{buyer,method:'PUT',body:{address:'Synthetic address'}})
   const cancelPayload={...payload,reference:ref(),items:[{productId:larger._id,quantity:1}]}
-  await request(a.public+'/orders',201,{method:'POST',body:cancelPayload})
+  await request(a.public+'/orders',201,{method:'POST',body:cancelPayload,buyer})
+  const account=await request(a.public+'/buyer',200,{buyer})
+  assert.equal(account.address,'Synthetic address')
+  assert.deepEqual(account.orders.map(o=>o.reference),[cancelPayload.reference])
+  await request(a.public+'/buyer/logout',204,{method:'POST',buyer})
+  await request(a.public+'/buyer',403,{buyer})
+  console.log('PASS: seeded buyer OTP, replay prevention, store isolation, saved address, order ownership and logout')
   const cancelOrder=await StoreOrder.findOne({reference:cancelPayload.reference})
   for(let attempt=0;attempt<2;attempt++){
     await request(a.manage+'/orders/'+cancelOrder._id+'/status',200,{method:'PATCH',token:a.owner,body:{status:'cancelled'}})
