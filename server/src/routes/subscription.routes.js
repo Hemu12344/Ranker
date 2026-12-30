@@ -1,5 +1,5 @@
 import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
-import { createOrder, verifyPayment, listOrders, reconcileOrder } from '../controllers/billing.controller.js'
+import { cancelOrder, createOrder, verifyPayment, listOrders, reconcileOrder } from '../controllers/billing.controller.js'
 import { Router } from 'express'
 
 import requireAuth from '../middleware/requireAuth.js'
@@ -20,4 +20,5 @@ router.get('/orders', requireWorkspaceRole('owner'), listOrders)
 router.post('/orders', requireWorkspaceRole('owner'), createOrder)
 router.post('/verify', requireWorkspaceRole('owner'), verifyPayment)
 router.post('/orders/:id/reconcile', requireWorkspaceRole('owner'), reconcileOrder)
+router.post('/orders/:id/cancel', requireWorkspaceRole('owner'), cancelOrder)
 export default router

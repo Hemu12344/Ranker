@@ -1,5 +1,8 @@
 import { useSite } from '../../siteState'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import AuthFeedback from '../../AuthFeedback'
+import { authFeedback, formatWait } from '../../authFeedback.mjs'
+import { useCooldown } from '../../useCooldown'
 import { Link, useNavigate } from 'react-router-dom'
 import {ArrowRight,Eye,EyeOff,TrendingUp,ArrowLeft,ScanSearch} from 'lucide-react'
 import { Theme } from '../Site'
@@ -16,7 +19,10 @@ const { login, register } = useAuth()
 const [mode, setMode] = useState(new URLSearchParams(window.location.search).get('mode')==='register'?'register':'login')
 const [showPassword, setShowPassword] = useState(false)
 const [loading, setLoading] = useState(false)
-const [error, setError] = useState('')
+const [error, setError] = useState(null)
+const cooldown = useCooldown('auth')
+const inFlight = useRef(false)
+const showValidation = message => setError({ title: 'Check your details', message, tone: 'error' })
 const [challenge,setChallenge]=useState('')
 
 const [form, setForm] = useState({
@@ -36,17 +42,15 @@ const updateField = (event) => {
     [name]: value,
   }))
 
-  if (error) {
-    setError('')
-  }
+  if (error && !cooldown.remaining) setError(null)
 }
 
 const handleSubmit = async (event) => {
   event.preventDefault()
 
-  if (loading) return
+  if (inFlight.current || cooldown.remaining) return
 
-  setError('')
+  setError(null)
 
   const email = form.email.trim().toLowerCase()
   const password = form.password
@@ -56,38 +60,38 @@ const handleSubmit = async (event) => {
   // Registration validation
 
   if (isRegister && name.length < 2) {
-    setError('Please enter a valid name.')
+    showValidation('Please enter a valid name.')
     return
   }
 
   if (isRegister && !workspaceName) {
-    setError('Workspace name is required.')
+    showValidation('Workspace name is required.')
     return
   }
 
   // Email validation
 
   if (!email) {
-    setError('Email address is required.')
+    showValidation('Email address is required.')
     return
   }
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
   if (!emailRegex.test(email)) {
-    setError('Please enter a valid email address.')
+    showValidation('Please enter a valid email address.')
     return
   }
 
   // Password validation
 
   if (!password) {
-    setError('Password is required.')
+    showValidation('Password is required.')
     return
   }
 
   if (isRegister && password.length < 8) {
-    setError(
+    showValidation(
       'Password must contain at least 8 characters.'
     )
     return
@@ -97,10 +101,11 @@ const handleSubmit = async (event) => {
     isRegister &&
     new TextEncoder().encode(password).length > 72
   ) {
-    setError('Password must not exceed 72 UTF-8 bytes.')
+    showValidation('Password must not exceed 72 UTF-8 bytes.')
     return
   }
 
+  inFlight.current = true
   setLoading(true)
 
   try {
@@ -124,48 +129,11 @@ const handleSubmit = async (event) => {
       })
     }
   } catch (err) {
-    const status = err.response?.status
-    const serverMessage = err.response?.data?.message
-
-    if (
-      err.code === 'ECONNABORTED' ||
-      err.code === 'ETIMEDOUT'
-    ) {
-      setError(
-        'Request timed out. Please try again.'
-      )
-    } else if (status === 401) {
-      setError('Invalid email or password.')
-    } else if (status === 403) {
-      setError(
-        serverMessage ||
-        'Access denied. Please contact support.'
-      )
-    } else if (status === 409) {
-      setError(
-        serverMessage ||
-        'An account with this email already exists.'
-      )
-    } else if (status === 429) {
-      setError(
-        'Too many attempts. Please try again later.'
-      )
-    } else if (status >= 500) {
-      setError(
-        'Server is temporarily unavailable. Please try again.'
-      )
-    } else if (err.request && !err.response) {
-      setError(
-        'Unable to connect to Growbhaya. Check your connection.'
-      )
-    } else {
-      setError(
-        serverMessage ||
-        err.message ||
-        'Something went wrong. Please try again.'
-      )
-    }
+    const feedback = authFeedback(err, isRegister ? 'register' : 'login')
+    setError(feedback)
+    if (feedback.retryAfter) cooldown.start(feedback.retryAfter)
   } finally {
+    inFlight.current = false
     setLoading(false)
   }
 }
@@ -173,7 +141,7 @@ const switchMode = () => {
   setMode(isRegister?'login':'register')
   setForm({...form,password:''})
   setShowPassword(false)
-  setError('')
+  if (!cooldown.remaining) setError(null)
   navigate(isRegister?'/login':'/login?mode=register',{replace:true})
 }
 return <main className="ga">
@@ -200,7 +168,7 @@ return <main className="ga">
       <h2>{isRegister?'Create your account':'Welcome back'}</h2>
       <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Growbhaya workspace.'}</p>
       {challenge?<MfaLogin challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
-      <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading}/>
+      <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
           <label>Full name<input name="name" required autoComplete="name" maxLength={100} placeholder="Your full name" value={form.name} onChange={updateField}/></label>
@@ -210,8 +178,8 @@ return <main className="ga">
         <div><div className="ga-between"><label htmlFor="ga-pass">Password</label>{!isRegister&&<Link to="/account/forgot">Forgot password?</Link>}</div>
         <div className="ga-pass"><input id="ga-pass" name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?'At least 8 characters':'Enter your password'} value={form.password} onChange={updateField}/>
         <button type="button" aria-label={showPassword?'Hide password':'Show password'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
-        {error&&<p role="alert">{error}</p>}
-        <button className="ga-submit" disabled={loading}>{loading?'Please wait…':isRegister?'Create account':'Sign in'} <ArrowRight size={17}/></button>
+        <AuthFeedback feedback={error || (cooldown.remaining ? {title: 'Too many attempts', message: 'For your security, please wait before trying again.', tone: 'warning', retryAfter: cooldown.remaining} : null)} remaining={cooldown.remaining}/>
+        <button className="ga-submit" disabled={loading || cooldown.remaining > 0}>{loading?'Please wait…':cooldown.remaining?'Try again in '+formatWait(cooldown.remaining):isRegister?'Create account':'Sign in'} <ArrowRight size={17}/></button>
       </form>
       {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?'Already have an account?':'New to Growbhaya?'} <button disabled={loading} onClick={switchMode}>{isRegister?'Sign in':'Create account'}</button></footer>}
       </>}

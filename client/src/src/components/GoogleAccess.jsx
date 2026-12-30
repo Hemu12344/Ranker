@@ -1,4 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
+import AuthFeedback from '../../AuthFeedback'
+import { authFeedback, formatWait } from '../../authFeedback.mjs'
+import { useCooldown } from '../../useCooldown'
 import {useNavigate} from 'react-router-dom'
 import api from '../services/api'
 import MfaLogin from './MfaLogin'
@@ -29,17 +32,20 @@ export default function GoogleAccess({register,busy}){
   const navigate=useNavigate()
   const {refreshUser}=useAuth()
   const [status,setStatus]=useState('waiting')
-  const [error,setError]=useState('')
+  const [error,setError]=useState(null)
+  const {remaining:cooldownRemaining,start:startCooldown}=useCooldown('auth')
+  const inFlight=useRef(false)
   const [attempt,retry]=useState(0)
   const [pending,setPending]=useState(null)
   const [challenge,setChallenge]=useState('')
   const [working,setWorking]=useState(false)
   const run=useRef(null)
-  const reset=()=>{setChallenge('');setPending(null);setError('');setStatus('waiting');retry(v=>v+1)}
+  const reset=()=>{setChallenge('');setPending(null);setError(null);setStatus('waiting');retry(v=>v+1)}
   async function submit(credential,password){
-    if(busy||working)return
+    if(busy||inFlight.current||cooldownRemaining)return
+    inFlight.current=true
     setWorking(true)
-    setError('')
+    setError(null)
     try{
       const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password})
       if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
@@ -51,10 +57,18 @@ export default function GoogleAccess({register,busy}){
       navigate(data.data.created?'/onboarding':'/dashboard',{replace:true})
     }catch(e){
       const result=e.response?.data
-      if(result?.code==='CONFIRM_LINK')setPending(credential)
-      else reset()
-      setError(result?.message||'Google sign-in failed. Try again or use email.')
-    }finally{setWorking(false)}
+      if(result?.code==='CONFIRM_LINK'){
+        setPending(credential)
+        setError({title:'Confirm your account',message:'Enter your existing password to link Google securely.',tone:'warning'})
+      }else{
+        const next=authFeedback(e,'login')
+        if(next.retryAfter){
+          startCooldown(next.retryAfter)
+          setStatus('api')
+        }else reset()
+        setError(next)
+      }
+    }finally{inFlight.current=false;setWorking(false)}
   }
   useEffect(()=>{run.current=submit})
   useEffect(()=>scheduleEffect(()=>{
@@ -76,22 +90,30 @@ export default function GoogleAccess({register,busy}){
       renderTimer=setTimeout(()=>{
         if(live&&!el.querySelector('iframe,button,[role=button]'))setStatus('failed')
       },4000)
-    }).catch(e=>{if(live)setStatus(e.isAxiosError?'api':'failed')})
+    }).catch(e=>{
+      if(!live)return
+      setStatus(e.isAxiosError?'api':'failed')
+      if(e.response?.status===429){
+        const next=authFeedback(e,'login')
+        startCooldown(next.retryAfter)
+        setError(next)
+      }
+    })
     return ()=>{live=false;clearTimeout(renderTimer);el?.replaceChildren()}
-  }),[register,attempt])
+  }),[register,attempt,startCooldown])
   if(challenge)return <MfaLogin challenge={challenge} onCancel={reset}/>
   return <div className="ga-google">
-    <div ref={target} inert={working||busy} hidden={Boolean(pending)}/>
+    <div ref={target} inert={working||busy||cooldownRemaining>0} hidden={Boolean(pending)}/>
     {status==='waiting'&&<small role="status">Checking Google sign-in…</small>}
     {['off','api','failed'].includes(status)&&<div role="status">
       <p>{status==='off'?'Google sign-in is not enabled yet.':status==='api'?'Google sign-in service is unavailable.':'The Google button could not load.'}</p>
-      <small>Use email below or <button type="button" onClick={reset}>try Google again</button>.</small>
+      <small>Use email below or <button type="button" disabled={working||busy||cooldownRemaining>0} onClick={reset}>{cooldownRemaining?'try again in '+formatWait(cooldownRemaining):'try Google again'}</button>.</small>
     </div>}
     {working&&<small role="status">Verifying your account…</small>}
-    {error&&<p role="alert">{error}</p>}
+    <AuthFeedback feedback={error} remaining={cooldownRemaining}/>
     {pending&&<form onSubmit={e=>{e.preventDefault();submit(pending,e.currentTarget.elements.confirm.value)}}>
-      <label>Existing Grovaya password<input type="password" name="confirm" required autoComplete="current-password"/></label>
-      <button className="ga-submit" disabled={working||busy}>Link Google and sign in</button>
+      <label>Existing Growbhaya password<input type="password" name="confirm" required autoComplete="current-password"/></label>
+      <button className="ga-submit" disabled={working||busy||cooldownRemaining>0}>Link Google and sign in</button>
       <button type="button" disabled={working} onClick={reset}>Cancel</button>
     </form>}
     {(status==='ready'||pending)&&<div className="ga-or">or use email</div>}
