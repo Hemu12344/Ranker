@@ -1,3 +1,4 @@
+import {recordStock} from './inventoryLedger.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
 import StoreOrder from '../models/StoreOrder.js'
@@ -50,8 +51,9 @@ export function registerReturnRoutes(router,{visible,publicStore,storeAllowed,ra
     if(action==='receive'){
      if(typeof restock!=='boolean')throw new Error('RETURN_STOCK_CHOICE')
      if(restock)for(const item of order.items){
-      const result=await StoreProduct.updateOne({...req.pageScope,_id:item.productId,stock:{$lte:1000000-item.quantity}},{$inc:{stock:item.quantity}},{session})
-      if(!result.matchedCount)throw new Error('RETURN_STOCK')
+      const result=await StoreProduct.findOneAndUpdate({...req.pageScope,_id:item.productId,stock:{$lte:1000000-item.quantity}},{$inc:{stock:item.quantity}},{session,returnDocument:'after'})
+      if(!result)throw new Error('RETURN_STOCK')
+      await recordStock(result,'Return',item.quantity,session,req.user._id)
      }
      order.returnRequest.restocked=restock
     }
