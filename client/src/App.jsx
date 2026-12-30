@@ -13,6 +13,7 @@ const WebsiteCrawler = lazy(
 )
 import Account,{VerifyEmail} from './Account'
 import Landing, { Theme } from './src/Site'
+import { pageList } from './src/components/publicPages'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
 const DashboardLayout=lazy(()=>import('./DashboardLayout'))
@@ -771,6 +772,8 @@ const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-i
 const legalPage = getLegalPage(pathname)
 if (legalPage) return <LegalPage page={legalPage} Theme={Theme} />
 
+if (pageList.some(page => page.path === (pathname.replace(/\/$/, '') || '/'))) return <Landing/>
+
 if (loading) {
 return (
 <div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">
@@ -800,7 +803,7 @@ return (
  {page&&(pathname!=='/login'||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>
-<Route path="/" element={<Landing/>} />
+
 <Route path="/accept-invitation" element={<AcceptInvitation/>}/>
 <Route
 path="/login"

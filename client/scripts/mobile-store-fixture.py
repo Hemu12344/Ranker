@@ -73,7 +73,7 @@ def no_overflow(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), page.url
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=shutil.which("google-chrome"))
+    browser = p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
     for width in (360, 390, 768, 1440):
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.route("**/api/**", mock)
@@ -164,6 +164,14 @@ with sync_playwright() as p:
         no_overflow(page)
         page.locator(".dv-bar .dv-menu").click(timeout=5000)
         expect(page.locator("#dv-nav")).to_be_visible()
+        page.get_by_role("button", name="Products", exact=True).click()
+        page.locator("#dv-nav").get_by_role("link", name="Website builder", exact=False).click()
+        expect(page).to_have_url(BASE + "/products/website-builder")
+        expect(page.locator(".dv-bar")).to_have_count(1)
+        no_overflow(page)
+        page.reload()
+        expect(page.locator("main h1")).to_be_visible()
+        expect(page).to_have_url(BASE + "/products/website-builder")
         page.evaluate("localStorage.setItem('rankai_token','fixture')")
         page.on("pageerror", lambda e: print("page error",str(e)[:300]))
         page.goto(BASE + "/dashboard")

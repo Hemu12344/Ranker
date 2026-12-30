@@ -1,0 +1,93 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
+import { ArrowRight, ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
+import { Wordmark } from './BusinessPreview'
+import { products, resources, solutions } from './publicPages'
+
+function Panel({name, items, path}) {
+  return <div className="gb-panel" id={'menu-'+name}>
+    <div className="gb-panel-list">
+      {items.map(({path,icon:Icon,name,summary})=>
+        <NavLink to={path} key={path}>
+          <span><Icon size={20}/></span>
+          <div><b>{name}</b><small>{summary}</small></div>
+        </NavLink>
+      )}
+    </div>
+    <Link className="gb-menu-spot" to={path || '/demo'}>
+      <img src={name==='Solutions'?'/growth/merchant.webp':'/growth/meadow.webp'} alt=""/>
+      {path?'All '+name.toLowerCase():'Try the demo'}<ArrowUpRight size={17}/>
+    </Link>
+  </div>
+}
+
+export default function PublicNav({content,link,trial,signed}) {
+  const [mobile,setMobile] = useState(false)
+  const [active,setActive] = useState('')
+  const header = useRef(null)
+  const toggle = useRef(null)
+  const nav = [
+    ...(content.features===false?[]:[
+      {name:'Products',items:products,path:'/products'},
+      {name:'Solutions',items:solutions,path:'/solutions'},
+    ]),
+    {name:'Resources',items:resources.filter(item=>content.faq!==false || item.path!=='/faq')},
+  ]
+  function close() {
+    setMobile(false)
+    setActive('')
+  }
+  useEffect(()=>{
+    function outside(event) {
+      if (!header.current?.contains(event.target)) close()
+    }
+    function escape(event) {
+      if (event.key!=='Escape') return
+      if (active) {
+        header.current?.querySelector('[aria-controls="menu-'+active+'"]')?.focus()
+        setActive('')
+      } else if (mobile) {
+        toggle.current.focus()
+        close()
+      }
+    }
+    document.addEventListener('pointerdown',outside)
+    document.addEventListener('focusin',outside)
+    document.addEventListener('keydown',escape)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside)
+      document.removeEventListener('focusin',outside)
+      document.removeEventListener('keydown',escape)
+    }
+  },[mobile,active])
+  return <header ref={header} className="gb-header" onClick={event=>{
+    if(event.target.closest('a')) close()
+  }} onMouseLeave={()=>{if(!mobile)setActive('')}}>
+    <div className="dv-bar">
+      <Link to="/" aria-label="Growbhaya home" onMouseEnter={()=>setActive('')}><Wordmark/></Link>
+      <nav id="dv-nav" className={mobile?'gb-expanded':''} aria-label="Main">
+        {nav.map(item=><div className="gb-trigger" key={item.name}>
+          <button aria-expanded={active===item.name} aria-controls={'menu-'+item.name}
+            onPointerEnter={e=>{if(e.pointerType==='mouse'&&!mobile)setActive(item.name)}}
+            onClick={e=>{
+              if (!mobile && e.detail && e.nativeEvent.pointerType==='mouse') setActive(item.name)
+              else setActive(active===item.name?'':item.name)
+            }}>
+            {item.name}<ChevronDown size={15}/>
+          </button>
+          {active===item.name&&<Panel {...item}/>}
+        </div>)}
+        {content.pricing!==false&&<NavLink to="/pricing" onMouseEnter={()=>setActive('')}>Pricing</NavLink>}
+        {trial&&<Link className="gb-mobile-login" to="/login">Sign in</Link>}
+      </nav>
+      <div className="gb-actions" onMouseEnter={()=>setActive('')}>
+        {trial&&<Link to="/login">Sign in</Link>}
+        <Link className="gb-primary" to={link}>{signed?'Dashboard':trial?'Get started':'Sign in'}<ArrowRight size={16}/></Link>
+        <button className="dv-menu" ref={toggle} aria-label={mobile?'Close menu':'Menu'} aria-controls="dv-nav" aria-expanded={mobile}
+          onClick={()=>{setActive(''); setMobile(!mobile)}}>
+          {mobile?<X/>:<Menu/>}
+        </button>
+      </div>
+    </div>
+  </header>
+}
