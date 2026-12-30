@@ -58,7 +58,10 @@ def mock(route):
     elif path.endswith("/buyer/verify"):
         route.fulfill(json={"token": "a"*64})
     elif path.endswith("/buyer"):
-        route.fulfill(json={"email":"buyer@example.com","orders":[],"address":""})
+        route.fulfill(json={"email":"buyer@example.com","orders":[{
+            "reference":"a"*32,"createdAt":"2026-01-01","status":"fulfilled","totalMinor":14900,
+            "items":[{"name":"Rice","productId":products[0]["_id"],"quantity":1}]}],
+            "rewards":[{"code":"LOYAL10","type":"percent","value":10,"remaining":0}],"address":""})
     elif path.endswith("/buyer/logout"):
         route.fulfill(status=204)
     elif path.endswith("/visit"):
@@ -85,9 +88,16 @@ with sync_playwright() as p:
         page.locator('input[name="code"]').fill("123456")
         page.get_by_text("Verify code").click()
         expect(page.get_by_text("Recent orders")).to_be_visible()
+        expect(page.get_by_text("Use LOYAL10")).to_be_visible()
+        page.get_by_text("Add again at current prices").click()
+        expect(page.get_by_text("Added to cart. Review current prices and quantities before ordering.")).to_be_visible()
+        page.wait_for_function("JSON.parse(localStorage.getItem('growbhaya-cart:fixture-shop') || '{}')['000000000000000000000001'] === 1")
         no_overflow(page)
         page.get_by_text("Sign out", exact=True).click()
         login.click()
+        page.evaluate("localStorage.removeItem('growbhaya-cart:fixture-shop')")
+        page.reload()
+        expect(page.get_by_role("heading", name="Rice", exact=True)).to_be_visible()
         nav = page.get_by_role("navigation", name="Quick shop navigation")
         if width <= 390:
             expect(nav).to_be_visible()
