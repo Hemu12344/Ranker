@@ -1,5 +1,4 @@
 import BusinessLookup from './src/pages/BusinessLookup'
-import {GstField} from './Registration'
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
@@ -223,7 +222,6 @@ setMessage('')
 try {
 const payload = {
 name: form.name,
-...(!editing&&form.gstin?{gstin:form.gstin}:{}),
 phone:form.phone,address:form.address,postalCode:form.postalCode,hours:form.hours,googlePlaceId:form.googlePlaceId,
 category: form.category,
 city: form.city,
@@ -324,7 +322,6 @@ aria-label="Close form"
 </div>
 
 <BusinessLookup key={editing||'new'} business={form} setBusiness={setForm}/>
-{!editing&&<GstField optional value={form.gstin||''} onChange={gstin=>setForm(old=>({...old,gstin}))}/>}
 <div className="form-grid">
 {[
 ['name', 'Business name', 'Business name', true],

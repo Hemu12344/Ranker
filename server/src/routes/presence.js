@@ -1,4 +1,4 @@
-import {hasRegistration} from '../services/businessCheck.js'
+import {needsRegistration} from '../services/businessCheck.js'
 import {connected,registerCarrier} from '../services/carrierStatus.js'
 import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
 import {productTax,registerTax} from '../services/storeTax.js'
@@ -24,7 +24,7 @@ import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 import {storeMode,missingCommerceDetails,merchantEncryptionReady,liveCheckoutEnabled,merchantMode,isPlatformKey,testEvidence,liveConnectionReady,safeMerchantView,onlineMethodAllowed} from '../services/storeCommerce.js'
 import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder,nextDeliveryProgress,canLeaveFeedback} from '../services/storeOrders.js'
-import {completedOrders,StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
+import {checkoutPricing,completedOrders,StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
 import {registerReturnRoutes,canRequestReturn,returnSummary} from '../services/storeReturns.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
 import {registerBookingRoutes} from './websiteBookings.js'
@@ -149,7 +149,7 @@ router.get('/manage/:id/stats',async(req,res)=>{
 const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace)})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
- needsRegistration:!await hasRegistration(req.pageScope)
+ needsRegistration:await needsRegistration(req.pageScope)
 }))
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
@@ -161,8 +161,8 @@ router.put('/manage/:id',async(req,res)=>{
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
-  if(!await hasRegistration(req.pageScope))return res.status(409).json({message:'Complete business registration before creating your website.'})
   if(action==='publish'){
+   if(await needsRegistration(req.pageScope))return res.status(409).json({code:'REGISTRATION_REQUIRED',message:'The owner needs to confirm registration before publishing.'})
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
@@ -290,7 +290,7 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const products=await StoreProduct.find(pageFilter({workspaceId,businessId,active:true},req.query.before)).select('name sku category variantGroup variantLabel description hasPhoto priceMinor currency stock').sort({_id:-1}).limit(201).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
- const pricing=await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns slots cash earnPercent').lean()
+ const pricing=checkoutPricing(await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns slots cash earnPercent').lean(),workspaceId)
  res.json({more:products.length>200,data:products.slice(0,200).map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),earnPercent:pricing?.earnPercent,cash:pricing?.cash,slots:pricing?.slots,deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
 })
 router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
@@ -330,7 +330,7 @@ router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,p
   subtotalMinor+=row.priceMinor*item.quantity
  }
  try{
-  const pricing=await StorePricing.findOne(scope).lean()
+  const pricing=checkoutPricing(await StorePricing.findOne(scope).lean(),scope.workspaceId)
   const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,await currentBuyer(req)):0
   const data=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method,pin})
   await applyPoints(data,{pricing,scope,buyer:parsed.data.joinRewards?await currentBuyer(req):null,input:parsed.data})
@@ -379,7 +379,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
     snapshots.push({tax:product.tax,productId:product._id,name:product.name,sku:product.sku,variantLabel:product.variantLabel||'',quantity,unitPriceMinor:product.priceMinor})
    }
    const subtotalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
-   const pricing=await StorePricing.findOne(scope).session(session).lean()
+   const pricing=checkoutPricing(await StorePricing.findOne(scope).session(session).lean(),scope.workspaceId)
    const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,buyer,session):0
    const totals=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method:fulfillmentMethod,pin})
    // Serialize simultaneous redemptions across carts containing disjoint SKUs.

@@ -36,13 +36,6 @@ function BusinessPresence({b}){
  const path='/presence/manage/'+b._id
  const [page,set]=usePage(path)
  if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
- if(page.needsRegistration)return <><Registration business={b} onDone={()=>set({...page,needsRegistration:false})}
-  onHide={page.live?async()=>{
-   const {data}=await api.put(path,{revision:page.revision,action:'unpublish'})
-   set({...data,needsRegistration:true})
-  }:undefined}/>
-  {page.websiteTier==='advanced'&&(page.live||page.draft)&&<><StoreManager path={path}/><BookingManager path={path}/></>}
- </>
  return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
@@ -76,10 +69,13 @@ function Builder({b,path,page,set}){
   lock(true);say('')
   try{
    const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile:p})})
-   set(r.data)
+   set({...r.data,needsRegistration:page.needsRegistration})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
    say(action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
-  }catch(e){say(e.response?.data?.message||'Could not save. Check your connection.')}
+  }catch(e){
+   if(e.response?.data?.code==='REGISTRATION_REQUIRED')set({...page,needsRegistration:true})
+   say(e.response?.data?.message||'Could not save. Check your connection.')
+  }
   finally{lock(false)}
  }
  return <div className="pb">
@@ -122,7 +118,8 @@ function Builder({b,path,page,set}){
     <details className="pb-extra-details"><summary>Photos, logo, reviews & location</summary><SiteExtras {...{p,edit,lock}}/></details>
     {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
     {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
-    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
+    {page.needsRegistration&&<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>}
+    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" disabled={page.needsRegistration} onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
     <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
    </fieldset>
    <div className="pb-preview-pane"><div className="pb-preview-bar"><strong>Website preview</strong><div>{[['desktop','Desktop'],['mobile','Mobile']].map(([key,label])=><button type="button" key={key} aria-pressed={device===key} onClick={()=>setDevice(key)}>{label}</button>)}</div></div><p className="pb-preview">Private preview · no real enquiries, orders or bookings</p><div className={'pb-device pb-device-'+device}><Site p={p}/></div></div>

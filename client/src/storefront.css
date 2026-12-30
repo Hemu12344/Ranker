@@ -95,3 +95,5 @@
 .pw[data-layout="menu"] .pilot .store-grid article>:not(.pilot-favorite,.store-photo,.store-primary,.pilot-qty){grid-column:1}
 .pw[data-layout="menu"] .pilot .store-grid article .store-photo{grid-column:2;grid-row:1/4;aspect-ratio:1;height:auto}
 .pw[data-layout="menu"] .pilot .store-grid .pilot-qty{grid-column:1/-1;max-width:180px}
+.store-pricing-settings .store-policy-notice{font-size:15px;line-height:1.55;padding:12px 14px;border-inline-start:3px solid currentColor;background:color-mix(in srgb,currentColor 5%,transparent);border-radius:4px;overflow-wrap:anywhere}
+.store-pricing-settings input:disabled{cursor:not-allowed;opacity:.65}

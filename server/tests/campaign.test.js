@@ -372,14 +372,31 @@ test('delivery feedback write is scoped, atomic, and only for real fulfilled ord
  assert.equal(writes,2)
 })
 
-test('website drafts require a current registration even when bypassing the editor',async t=>{
+function registrationTest(t){
+ const previous={NODE_ENV:process.env.NODE_ENV,REGISTRATION_TEST_WORKSPACES:process.env.REGISTRATION_TEST_WORKSPACES}
+ t.after(()=>{for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value})
+ process.env.NODE_ENV='test'
+ process.env.REGISTRATION_TEST_WORKSPACES=workspaceId
+}
+
+test('private drafts remain available while an opted-in test workspace requires a declaration to publish',async t=>{
+ registrationTest(t)
+ t.mock.method(Presence,'create',async item=>item)
  mockSession(t)
  t.mock.method(Business,'exists',async query=>!query['registration.kind'])
- await request(app).put(manage).set(auth()).send({action:'draft',revision:0,profile}).expect(409)
- await request(app).put(manage).set(auth()).send({action:'publish',revision:0,profile}).expect(409)
+ await request(app).put(manage).set(auth()).send({action:'draft',revision:0,profile}).expect(201)
+ const publish=()=>request(app).put(manage).set(auth()).send({action:'publish',revision:0,profile})
+ await publish().expect(409)
+ process.env.REGISTRATION_TEST_WORKSPACES=otherId
+ await publish().expect(201)
+ process.env.NODE_ENV='production'
+ process.env.REGISTRATION_TEST_WORKSPACES=workspaceId
+ await publish().expect(201)
+ await request(app).post('/api/businesses/'+otherId+'/registration').set(auth()).send({unregistered:true}).expect(404)
 })
 
 test('small merchant declaration is scoped and cannot set a verified status',async t=>{
+ registrationTest(t)
  mockSession(t)
  t.mock.method(Business,'findOne',filter=>{
   assert.equal(filter.workspaceId,workspaceId)
@@ -395,5 +412,6 @@ test('small merchant declaration is scoped and cannot set a verified status',asy
  })
  const url='/api/businesses/'+otherId+'/registration'
  await request(app).post(url).set(auth()).send({kind:'gst'}).expect(400)
- await request(app).post(url).set(auth()).send({unregistered:true,kind:'gst'}).expect(200,{kind:'declared'})
+ await request(app).post(url).set(auth()).send({unregistered:true,kind:'gst'}).expect(400)
+ await request(app).post(url).set(auth()).send({unregistered:true}).expect(200,{kind:'declared'})
 })

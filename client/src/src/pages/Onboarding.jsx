@@ -1,4 +1,3 @@
-import {GstField} from '../../Registration'
 import BusinessLookup from './BusinessLookup'
 import { mockOnly, defaultProviders } from '../../siteState'
 import { useState, useRef } from 'react'
@@ -47,7 +46,6 @@ const [goal, setGoal] = useState('customers')
 const simple = businessType === 'small'
 const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
 const createdBusiness = useRef(null)
-const [gstin,setGstin]=useState('')
 const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
@@ -154,7 +152,6 @@ setSaving(true)
 try {
 if (!createdBusiness.current) {
 const response=await api.post('/businesses', {
-gstin,
 name: business.name.trim(),
 address:business.address.trim(),phone:business.phone.trim(),postalCode:business.postalCode.trim(),
 hours:business.hours.trim(),googlePlaceId:business.googlePlaceId,googleBusinessUrl:business.googleBusinessUrl.trim(),
@@ -521,7 +518,6 @@ Review your business information and complete setup.
 Your business profile will be saved to your workspace.
 </p>
 
-<GstField optional value={gstin} onChange={setGstin}/>
 <div className="onboarding-summary">
 <div>
 <Building2 size={17} />

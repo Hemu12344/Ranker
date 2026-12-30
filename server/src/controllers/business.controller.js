@@ -1,4 +1,3 @@
-import {checkRegistration,proof} from '../services/businessCheck.js'
 import mongoose from 'mongoose'
 import Business from '../models/Business.js'
 
@@ -124,16 +123,14 @@ businessData.socialProfiles = body.socialProfiles
 }
 
 if(body.gstin !== undefined && body.gstin !== ''){
- const result=await checkRegistration(businessData.name,body.gstin)
- if(result.error)return res.status(result.status).json({message:result.error})
- businessData.registration=proof(result,businessData.name,req.user)
+ return res.status(400).json({message:'Leave GSTIN blank to create your business. Verification is unavailable.'})
 }
 const business = await Business.create(businessData)
 
 return res.status(201).json({
 success: true,
 message: 'Business created successfully.',
-data: businessData.registration ? business.toObject({useProjection:true}) : business,
+data: business,
 })
 } catch (error) {
 next(error)

@@ -18,7 +18,7 @@ const router = Router()
 
 router.use(requireAuth)
 const checks=rateLimit({windowMs:3600000,limit:12,keyGenerator:req=>String(req.workspaceId),message:{message:'GST check limit reached. Try again in an hour.'}})
-router.post('/:businessId/registration',requireActivePlan,requireWorkspaceRole('owner','admin'),checks,registerForWebsite)
+router.post('/:businessId/registration',requireActivePlan,requireWorkspaceRole('owner'),checks,registerForWebsite)
 router.post('/places',requireActivePlan,requireWorkspaceRole('owner','admin','agency_manager'),
  rateLimit({windowMs:3600000,limit:20,keyGenerator:req=>String(req.workspaceId),message:{message:'Search limit reached. You can still enter details manually.'}}),lookup)
 router.post('/setup-suggestions', requireActivePlan, requireWorkspaceRole('owner', 'admin', 'agency_manager'), suggest)

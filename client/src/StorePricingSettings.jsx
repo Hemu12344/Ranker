@@ -2,7 +2,8 @@ import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
 const newCoupon=()=>({id:crypto.randomUUID(),code:'',type:'percent',value:'10',minimumMinor:'0',maxUses:'0',endsAt:'',active:true,used:0})
-const toForm=data=>({...data,zones:(data.zones||[]).map(z=>({...z,fee:String(z.feeMinor/100),pins:z.pins.join(', '),id:crypto.randomUUID()})),slotText:(data.slots||[]).join(', '),returns:{enabled:false,days:7,...data.returns},delivery:{...data.delivery,feeMinor:String(data.delivery.feeMinor/100),freeAboveMinor:String(data.delivery.freeAboveMinor/100),pins:data.delivery.pins.join(', ')},coupons:data.coupons.map(c=>({...c,id:crypto.randomUUID(),value:String(c.type==='fixed'?c.value/100:c.value),minimumMinor:String(c.minimumMinor/100),maxUses:String(c.maxUses)}))})
+const policy=data=>({delivery:!!data.cash?.delivery,pickup:!!data.cash?.pickup,rate:Number(data.earnPercent||0)})
+const toForm=data=>({...data,saved:policy(data),zones:(data.zones||[]).map(z=>({...z,fee:String(z.feeMinor/100),pins:z.pins.join(', '),id:crypto.randomUUID()})),slotText:(data.slots||[]).join(', '),returns:{enabled:false,days:7,...data.returns},delivery:{...data.delivery,feeMinor:String(data.delivery.feeMinor/100),freeAboveMinor:String(data.delivery.freeAboveMinor/100),pins:data.delivery.pins.join(', ')},coupons:data.coupons.map(c=>({...c,id:crypto.randomUUID(),value:String(c.type==='fixed'?c.value/100:c.value),minimumMinor:String(c.minimumMinor/100),maxUses:String(c.maxUses)}))})
 export default function StorePricingSettings({path}){
  const [form,setForm]=useState(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[reload,setReload]=useState(0)
  useEffect(()=>{
@@ -16,6 +17,11 @@ export default function StorePricingSettings({path}){
  function coupon(id,key,value){setForm(f=>({...f,coupons:f.coupons.map(c=>c.id===id?{...c,[key]:value}:c)}))}
  async function save(e){
   e.preventDefault();if(busy)return
+  const next=policy(form)
+  if(Object.keys(next).some(k=>next[k]!==form.saved[k])){
+   const cash=[next.delivery&&'delivery',next.pickup&&'pickup'].filter(Boolean).join(' and ')||'off'
+   if(!window.confirm('Apply to new orders? Cash collection: '+cash+'. Rewards: '+next.rate+' points per ₹100. Existing orders stay unchanged.'))return
+  }
   setBusy(true);setStatus('')
   const minor=value=>Math.round(Number(value)*100)
   try{
@@ -26,7 +32,7 @@ export default function StorePricingSettings({path}){
  }
  return <section className="store-pricing-settings"><h3>Offers & delivery charges</h3>
   <p>Set your offers and local delivery fees. The checkout verifies the final amount on the server.</p>
-  {!form?<button type="button" onClick={()=>setReload(n=>n+1)}>Reload pricing</button>:<form onSubmit={save}><fieldset disabled={busy}>
+  {!form&&!status?<p role="status">Loading offers and delivery settings…</p>:!form?<button type="button" onClick={()=>{setStatus('');setReload(n=>n+1)}}>Reload pricing</button>:<form onSubmit={save}><fieldset disabled={busy}>
    <details><summary>Seller GST details · owner</summary>
     <p>New orders only. Generates review drafts, not issued tax documents.</p>
     <label><input type="checkbox" checked={!!form.seller} onChange={e=>setForm({...form,seller:e.target.checked?{legalName:'',address:'',gstin:'',shippingRateBps:0}:null})}/> Prepare GST drafts</label>
@@ -50,13 +56,14 @@ export default function StorePricingSettings({path}){
     <button type="button" disabled={form.zones.length>=10} onClick={()=>setForm({...form,zones:[...form.zones,{id:crypto.randomUUID(),name:'',pins:'',fee:'0',eta:''}]})}>Add delivery zone</button>
    </>}
    <h3>Cash collection</h3>
-    {['delivery','pickup'].map(method=><label key={method}><input type="checkbox" checked={!!form.cash?.[method]} onChange={e=>setForm({...form,cash:{...form.cash,[method]:e.target.checked}})}/>{method==='delivery'?'Cash on delivery · requires delivery pricing':'Pay at pickup'}</label>)}
+    {!form.canChangePolicy&&<p className="store-policy-notice">{form.pilot?'Ask the owner to change cash collection or rewards.':'Cash and rewards are paused for new orders. Contact support about pilot access. Saved settings are shown below.'}</p>}
+    {['delivery','pickup'].map(method=><label key={method}><input type="checkbox" disabled={!form.canChangePolicy} checked={!!form.cash?.[method]} onChange={e=>setForm({...form,cash:{...form.cash,[method]:e.target.checked}})}/>{method==='delivery'?'Cash on delivery · requires delivery pricing':'Pay at pickup'}</label>)}
     <label>Delivery windows (optional, comma-separated)<input placeholder="10 am – noon, 5 – 7 pm" value={form.slotText} onChange={e=>setForm({...form,slotText:e.target.value})}/></label>
     <h3>Returns</h3><label><input type="checkbox" checked={!!form.returns.enabled} onChange={e=>returnPolicy('enabled',e.target.checked)}/> Accept full-order return requests</label>
    {form.returns.enabled&&<label>Days after delivery<input required type="number" min="1" max="30" value={form.returns.days} onChange={e=>returnPolicy('days',e.target.value)}/></label>}
    <p>The return window applies to new orders. You approve requests and decide whether received items can be restocked.</p>
    <h3>Reward points</h3>
-    <label>Points per ₹100 paid for products (0 disables rewards)<input type="number" min="0" max="25" step="1" value={form.earnPercent??0} onChange={e=>setForm({...form,earnPercent:e.target.value})}/></label>
+    <label>Points per ₹100 paid for products (0 disables rewards)<input disabled={!form.canChangePolicy} type="number" min="0" max="25" step="1" value={form.earnPercent??0} onChange={e=>setForm({...form,earnPercent:e.target.value})}/></label>
     <small>One point gives ₹1 off. Eligible buyers opt in at checkout. Shipping earns no points. Returns can reduce the available balance.</small>
     <h3>Discount coupons</h3>
    <p>Limit uses or set an expiry date. Each successful order uses one redemption; test orders do not use redemptions.</p>
@@ -74,7 +81,7 @@ export default function StorePricingSettings({path}){
     {!c.used&&<button type="button" onClick={()=>setForm(f=>({...f,coupons:f.coupons.filter(x=>x.id!==c.id)}))}>Remove coupon</button>}
    </div>)}
    <button type="button" disabled={form.coupons.length>=30} onClick={()=>setForm(f=>({...f,coupons:[...f.coupons,newCoupon()]}))}>Add coupon</button>
-   <div className="store-actions"><button type="submit" className="store-primary">{busy?'Saving…':'Save offers & delivery'}</button><button type="button" onClick={()=>{setForm(null);setReload(n=>n+1)}}>Reload saved settings</button></div>
+   <div className="store-actions"><button type="submit" className="store-primary">{busy?'Saving…':'Save offers & delivery'}</button><button type="button" onClick={()=>{setForm(null);setStatus('');setReload(n=>n+1)}}>Reload saved settings</button></div>
   </fieldset></form>}
   <p role="status">{status}</p>
  </section>

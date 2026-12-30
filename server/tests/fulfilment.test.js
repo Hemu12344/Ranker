@@ -111,3 +111,17 @@ test('courier tracking requires a valid HTTPS link without embedded credentials'
   assert.equal(trackingURL.safeParse(invalid).success,false)
  }
 })
+
+import {commercePilot,checkoutPricing} from '../src/services/storePricing.js'
+test('cash and reward rollout requires an exact workspace and pause preserves saved policy',()=>{
+ const env={STORE_CASH_REWARDS_WORKSPACES:' abc, def '}
+ assert.equal(commercePilot('abc',env),true)
+ for(const id of ['a','abcd','other',undefined])assert.equal(commercePilot(id,env),false)
+ assert.equal(commercePilot('abc',{}),false)
+ const original={cash:{pickup:true},earnPercent:3,delivery:{enabled:true},returns:{enabled:true}}
+ const paused=checkoutPricing(original,'other')
+ assert.equal(paused.earnPercent,0)
+ assert.equal(paused.delivery.enabled,true)
+ assert.equal(original.earnPercent,3)
+ assert.throws(()=>validateChoice({cash:true,fulfillmentMethod:'pickup'},paused,100),/STORE_METHOD/)
+})

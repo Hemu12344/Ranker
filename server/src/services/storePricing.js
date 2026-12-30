@@ -1,3 +1,4 @@
+import PlatformAudit from '../models/PlatformAudit.js'
 import {sellerTax} from './storeTax.js'
 import StoreOrder from '../models/StoreOrder.js'
 import mongoose from 'mongoose'
@@ -75,9 +76,27 @@ export async function reservePromotion({scope,pricing,coupon,session,testOrder})
  const result=await StorePricing.updateOne({...scope,revision:pricing.revision,'coupons.code':coupon},{$inc:{'coupons.$.used':1,revision:1}},{session})
  if(!result.modifiedCount)throw new Error('STORE_PRICE_CHANGED')
 }
+export function commercePilot(workspaceId, env=process.env){
+ return Boolean(workspaceId) && (env.STORE_CASH_REWARDS_WORKSPACES||'')
+  .split(',').some(value=>value.trim()===String(workspaceId))
+}
+
+// Pause new intake without changing the stored policy, order history or redemptions.
+export function checkoutPricing(pricing,workspaceId){
+ if(!pricing||commercePilot(workspaceId))return pricing
+ return {...pricing,cash:undefined,earnPercent:0}
+}
+function policy(pricing){
+ return {delivery:!!pricing?.cash?.delivery,pickup:!!pricing?.cash?.pickup,earnPercent:pricing?.earnPercent||0}
+}
+function settings(req,record){
+ const pilot=commercePilot(req.workspaceId)
+ return {...pricingView(record),pilot,canChangePolicy:pilot&&req.workspaceRole==='owner'}
+}
+
 export function registerPricingRoutes(router,{storeAllowed}){
  router.get('/manage/:id/pricing',storeAllowed,async(req,res)=>{
-  res.json({data:pricingView(await StorePricing.findOne(req.pageScope).lean())})
+  res.json({data:settings(req,await StorePricing.findOne(req.pageScope).lean())})
  })
  router.put('/manage/:id/pricing',storeAllowed,async(req,res)=>{
   const parsed=pricingInput.safeParse(req.body)
@@ -93,6 +112,11 @@ export function registerPricingRoutes(router,{storeAllowed}){
   if(req.workspaceRole!=='owner'&&JSON.stringify(seller??null)!==JSON.stringify(current?.seller??null))return res.status(403).json({message:'The owner must configure seller GST details.'})
   const earnPercent=parsed.data.earnPercent??current?.earnPercent??0
   const cash=parsed.data.cash??current?.cash
+  const before=policy(current),after=policy({cash,earnPercent})
+  const changed=Object.keys(before).some(k=>before[k]!==after[k])
+  if(changed&&req.workspaceRole!=='owner')return res.status(403).json({message:'Only the owner can change cash collection and reward rates.'})
+  if(changed&&!commercePilot(req.workspaceId)&&(after.delivery||after.pickup||after.earnPercent))
+   return res.status(403).json({message:'Cash collection and rewards are paused for this workspace.'})
   const slots=[...new Set(parsed.data.slots??current?.slots??[])]
   if(cash?.delivery&&!delivery.enabled)return res.status(400).json({message:'Enable delivery pricing and configure PIN codes for COD. A zero fee is allowed.'})
   const used=new Map(current?.coupons?.map(c=>[c.code,c.used])||[])
@@ -100,10 +124,24 @@ export function registerPricingRoutes(router,{storeAllowed}){
   const next=coupons.map(c=>({...c,minOrders:c.minOrders??current?.coupons?.find(old=>old.code===c.code)?.minOrders??0,used:used.get(c.code)||0}))
   for(const c of current?.coupons||[])if(c.used>0&&!next.some(n=>n.code===c.code))next.push({...c,active:false})
   if(next.length>30)return res.status(400).json({message:'At most 30 current and historical coupon codes can be stored.'})
+  const values={zones,seller,earnPercent,cash,slots,delivery,returns:returnPolicy,coupons:next}
+  async function save(session){
+   const record=current
+    ?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:values,$inc:{revision:1}},{session,returnDocument:'after'})
+    :await new StorePricing({...req.pageScope,...values,revision:1}).save({session})
+   if(record&&changed){
+    await PlatformAudit.create([{
+     workspace:req.workspaceId,actor:req.user._id,action:'store_cash_rewards',
+     reason:'Business '+req.pageScope.businessId+' pricing revision '+record.revision,
+     before,after
+    }],{session})
+   }
+   return record
+  }
   try{
-   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{zones,seller,earnPercent,cash,slots,delivery,returns:returnPolicy,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,zones,seller,earnPercent,cash,slots,delivery,returns:returnPolicy,coupons:next,revision:1})
+   const record=changed?await mongoose.connection.transaction(save):await save(null)
    if(!record)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
-   res.json({data:pricingView(record.toObject())})
+   res.json({data:settings(req,record.toObject())})
   }catch(e){if(e.code===11000)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'});throw e}
  })
 }
