@@ -1,3 +1,5 @@
+import {Buyer} from './services/storeBuyer.js'
+import {Movement} from './services/inventoryLedger.js'
 import mongoose from 'mongoose'
 import Workspace from './models/workspace.js'
 import { extendExistingTrials } from './services/trialExtension.js'
@@ -114,6 +116,8 @@ await GrowthSchedule.createIndexes()
 await GrowthMonitorUsage.createIndexes()
 await GrowthEvent.createIndexes()
 await WebsiteBooking.createIndexes()
+await Buyer.createIndexes()
+await Movement.createIndexes()
 await StoreOrder.createIndexes()
 await StoreProduct.createIndexes()
 await StorePricing.createIndexes()

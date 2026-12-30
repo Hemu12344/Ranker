@@ -1,4 +1,5 @@
 """Exercise built storefront in Chromium against synthetic API responses."""
+import shutil
 import time
 import urllib.request
 from playwright.sync_api import sync_playwright, expect
@@ -52,6 +53,14 @@ def mock(route):
                                      "canRequestReturn": True, "canLeaveFeedback": False}})
     elif path.endswith("/orders/return"):
         route.fulfill(status=201, json={"data": {"status": "requested"}})
+    elif path.endswith("/buyer/code"):
+        route.fulfill(json={"challenge": "test"})
+    elif path.endswith("/buyer/verify"):
+        route.fulfill(json={"token": "a"*64})
+    elif path.endswith("/buyer"):
+        route.fulfill(json={"email":"buyer@example.com","orders":[],"address":""})
+    elif path.endswith("/buyer/logout"):
+        route.fulfill(status=204)
     elif path.endswith("/visit"):
         route.fulfill(status=204)
     else:
@@ -61,13 +70,24 @@ def no_overflow(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), page.url
 
 with sync_playwright() as p:
-    browser = p.chromium.launch()
+    browser = p.chromium.launch(executable_path=shutil.which("google-chrome"))
     for width in (360, 390, 768, 1440):
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.route("**/api/**", mock)
         page.goto(BASE + "/p/fixture-shop/shop")
         expect(page.get_by_role("heading", name="Rice", exact=True)).to_be_visible()
         no_overflow(page)
+        login = page.get_by_text("Sign in to save orders", exact=False)
+        login.click()
+        page.locator('input[type="email"]:visible').first.fill("buyer@example.com")
+        page.locator('input[name="consent"]').check()
+        page.get_by_text("Email me a code").click()
+        page.locator('input[name="code"]').fill("123456")
+        page.get_by_text("Verify code").click()
+        expect(page.get_by_text("Recent orders")).to_be_visible()
+        no_overflow(page)
+        page.get_by_text("Sign out", exact=True).click()
+        login.click()
         nav = page.get_by_role("navigation", name="Quick shop navigation")
         if width <= 390:
             expect(nav).to_be_visible()

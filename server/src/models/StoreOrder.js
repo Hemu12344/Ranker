@@ -21,6 +21,7 @@ const schema=new mongoose.Schema({
  couponCode:{type:String,default:'',maxlength:24},
  deliveryPin:{type:String,default:'',maxlength:6},
  totalMinor:{type:Number,required:true,min:0,validate:Number.isSafeInteger},
+ buyerId:{type:mongoose.Schema.Types.ObjectId,immutable:true},
  customerName:{type:String,required:true,maxlength:100},
  customerPhone:{type:String,required:true,match:/^\+[1-9]\d{6,14}$/},
  fulfillmentMethod:{type:String,enum:['arrange','pickup','delivery'],default:'arrange'},
@@ -45,4 +46,5 @@ schema.index({workspaceId:1,businessId:1,reference:1},{unique:true})
 schema.index({workspaceId:1,businessId:1,createdAt:-1})
 schema.index({gatewayOrderId:1},{unique:true,sparse:true})
 schema.index({gatewayPaymentId:1},{unique:true,sparse:true})
+schema.index({workspaceId:1,businessId:1,buyerId:1,createdAt:-1})
 export default mongoose.model('StoreOrder',schema)
