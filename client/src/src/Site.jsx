@@ -1,11 +1,32 @@
 import { Site, useSite } from '../siteState'
 import LandingPage from '../src/components/landingPage'
-import { useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect } from 'react'
 
 import { Moon, Sun } from 'lucide-react'
 import api from '../src/services/api'
 import { useAuth } from '../src/context/authState'
+
+const Appearance = createContext(null)
+
 export function SiteProvider({ children }) {
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme)
+  function applyTheme(next) {
+    document.documentElement.dataset.theme = next
+    setTheme(next)
+  }
+  function changeTheme(next) {
+    applyTheme(next)
+    localStorage.setItem('rank-theme', next)
+  }
+  useEffect(() => {
+    const system = window.matchMedia('(prefers-color-scheme: dark)')
+    function followSystem() {
+      if (!localStorage.getItem('rank-theme')) applyTheme(system.matches ? 'dark' : 'light')
+    }
+    system.addEventListener('change', followSystem)
+    return () => system.removeEventListener('change', followSystem)
+  }, [])
+
   const [site, set] = useState({ content: { pages: {} } })
   useEffect(() => {
     let active = true
@@ -26,25 +47,27 @@ export function SiteProvider({ children }) {
       window.removeEventListener('published', reload)
     }
   }, [])
-  return <Site.Provider value={site}>{children}</Site.Provider>
-}
-export function Theme() {
-  const [light, set] = useState(
-    document.documentElement.dataset.theme === 'light',
+  return (
+    <Appearance.Provider value={{ theme, changeTheme }}>
+      <Site.Provider value={site}>{children}</Site.Provider>
+    </Appearance.Provider>
   )
+}
+
+export function Theme({ showLabel = false }) {
+  const { theme, changeTheme } = useContext(Appearance)
+  const light = theme === 'light'
+  const next = light ? 'dark' : 'light'
   return (
     <button
-      className="themeButton"
+      className={showLabel ? 'gb-appearance' : 'themeButton'}
       type="button"
-      aria-label={'Switch to ' + (light ? 'dark' : 'light') + ' mode'}
-      onClick={() => {
-        const t = light ? 'dark' : 'light'
-        document.documentElement.dataset.theme = t
-        localStorage.setItem('rank-theme', t)
-        set(!light)
-      }}
+      aria-label={showLabel ? 'Appearance, switch to ' + next + ' mode' : 'Switch to ' + next + ' mode'}
+      onClick={() => changeTheme(next)}
     >
+      {showLabel && <span>Appearance</span>}
       {light ? <Moon size={18} /> : <Sun size={18} />}
+      {showLabel && (light ? 'Dark mode' : 'Light mode')}
     </button>
   )
 }

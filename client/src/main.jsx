@@ -11,7 +11,8 @@ import { AuthProvider } from './src/context/AuthContext.jsx'
 import './index.css'
 import './mobileWorkspace.css'
 
-document.documentElement.dataset.theme=localStorage.getItem('rank-theme')||'dark'
+const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+document.documentElement.dataset.theme = localStorage.getItem('rank-theme') || preferredTheme
 ReactDOM.createRoot(document.getElementById('root')).render(
 <React.StrictMode>
 <ReleaseErrorBoundary>
