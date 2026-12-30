@@ -19,6 +19,9 @@ with sync_playwright() as p:
         assert response.status == status, (path,response.status,response.text()[:400])
         if status < 300:
             return response.json().get("data")
+    registration = base+"/api/businesses/"+config["manage"].split("/")[-1]+"/registration"
+    result = page.request.post(registration, data={"unregistered": True}, headers={"Authorization":"Bearer "+config["owner"]})
+    assert result.ok and result.json()["kind"] == "declared", result.text()[:400]
     profile = dict(name="Pilot Grocery",location="Demo",about="A test grocery",hours="",whatsapp="",theme="Forest",catalogue=["Rice"],
                    website=dict(enabled=True,design="Modern",headline="Pilot Grocery",tagline="",cta="",aboutTitle="",gallery=False,services=[],faq=[],
                                 commerce=dict(mode="manual",supportEmail="",delivery="",refund="",terms="",privacy="")))

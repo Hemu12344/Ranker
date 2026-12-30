@@ -54,6 +54,10 @@ try {
   const a = await fixture('fixture-alpha'), b = await fixture('fixture-bravo')
   const profile = name => ({name,location:'Demo',about:'Synthetic store for CI',hours:'',whatsapp:'',theme:'Forest',catalogue:['Rice'],website:{enabled:true,design:'Modern',headline:name,tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],commerce:{mode:'manual',supportEmail:'',delivery:'',refund:'',terms:'',privacy:''}}})
   for(const [f,name] of [[a,'fixture-alpha'],[b,'fixture-bravo']]) {
+    await request(f.manage,409,{method:'PUT',token:f.owner,body:{action:'publish',revision:0,handle:name,profile:profile(name)}})
+    const registration='/businesses/'+f.businessId+'/registration'
+    await request(registration,403,{method:'POST',token:f.viewer,body:{unregistered:true}})
+    await request(registration,200,{method:'POST',token:f.owner,body:{unregistered:true}})
     await request(f.manage,201,{method:'PUT',token:f.owner,body:{action:'publish',revision:0,handle:name,profile:profile(name)}})
   }
   await request(a.manage+'/products',401)
