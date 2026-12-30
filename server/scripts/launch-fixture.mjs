@@ -20,6 +20,8 @@ assert.equal(process.env.CI, 'true', 'Run only in the isolated CI environment')
 assert.ok(process.env.JWT_SECRET?.length >= 32)
 await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 })
 const app = express()
+// CI-only loopback proxy simulates distinct guest and signed-in customers.
+app.set('trust proxy','loopback')
 app.use(express.json())
 app.use('/health', health)
 app.use('/presence', presence)
@@ -28,7 +30,7 @@ await new Promise(resolve => server.once('listening', resolve))
 const base = 'http://127.0.0.1:' + server.address().port
 async function request(path, status, { method = 'GET', body, token, buyer } = {}) {
   const res = await fetch(base + path, {
-    method, headers: {'Content-Type':'application/json', ...(buyer?{'X-Store-Session':buyer}:{}), ...(token ? {Authorization:'Bearer '+token} : {})},
+    method, headers: {'Content-Type':'application/json', ...(buyer?{'X-Forwarded-For':'192.0.2.15','X-Store-Session':buyer}:{}), ...(token ? {Authorization:'Bearer '+token} : {})},
     body: body ? JSON.stringify(body) : undefined
   })
   const raw = await res.text()
