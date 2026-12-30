@@ -1,3 +1,6 @@
+import {confirmFirstShop} from '../services/simpleSetup.js'
+import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
+import {requireActivePlan} from '../middleware/requireEntitlement.js'
 import {Router} from 'express'
 import mongoose from 'mongoose'
 import {z} from 'zod'
@@ -18,6 +21,7 @@ const router=Router()
 const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
 const publicValues=p=>p?{businessType:p.businessType,language:p.language,mode:p.mode,goal:p.goal}:null
 router.use(auth)
+router.post('/simple/confirm',requireWorkspaceRole('owner'),requireActivePlan,confirmFirstShop(ExperiencePreference))
 router.get('/',async(req,res)=>{
  res.set('Cache-Control','no-store')
  res.json({data:publicValues(await ExperiencePreference.findOne(scope(req)).lean())})

@@ -9,6 +9,7 @@ import request from 'supertest'
 import api from '../src/app.js'
 import User from '../src/models/user.js'
 import Workspace from '../src/models/workspace.js'
+import Business from '../src/models/Business.js'
 import PlatformAudit from '../src/models/PlatformAudit.js'
 import SetupBudget from '../src/models/SetupBudget.js'
 import {totp} from '../src/services/mfaCrypto.js'
@@ -56,6 +57,39 @@ try{
  const prefs=(await get('/api/experience',verified).expect(200)).body.data
  assert.equal(prefs.mode,'advanced')
  assert.equal(prefs.language,'hi')
+ const confirm=(body,token=verified)=>post('/api/experience/simple/confirm',body,token)
+ const input={name:'Test shop',city:'Mathura',offer:'Milk and bread',category:'Grocery',language:'hinglish',approved:true}
+ const me=async()=> (await get(auth+'/me',verified).expect(200)).body.data.workspace
+ process.env.SIMPLE_SETUP_WORKSPACES=''
+ assert.equal((await me()).simpleSetup,undefined)
+ await confirm(input).expect(404)
+ process.env.SIMPLE_SETUP_WORKSPACES=registered.workspace.id
+ assert.equal((await me()).simpleSetup.first,true)
+ assert.equal((await me()).simpleSetup.orders,false)
+ await confirm(input,switched).expect(403)
+ await confirm({...input,workspaceId:other.id}).expect(400)
+ await confirm({...input,approved:false}).expect(400)
+ await confirm({...input,city:'281001'}).expect(400)
+ assert.equal(await Business.countDocuments({}),0)
+ const resultsSetup=await Promise.all([confirm(input),confirm(input)])
+ assert.deepEqual(resultsSetup.map(r=>r.status).sort(),[200,201])
+ const businessId=resultsSetup[0].body.businessId
+ assert.equal(resultsSetup[1].body.businessId,businessId)
+ assert.equal((await me()).simpleSetup.first,false)
+ assert.equal((await me()).plan,'trial')
+ assert.equal(await Business.countDocuments({}),1)
+ assert.equal(await Business.countDocuments({workspaceId:other._id}),0)
+ assert.equal((await Business.findById(businessId)).description,input.offer)
+ assert.equal(await PlatformAudit.countDocuments({action:'confirm_first_shop'}),1)
+ assert.equal((await get('/api/experience',verified)).body.data.language,'hinglish')
+ await patch(verified,{mode:'advanced'}).expect(200)
+ await confirm(input).expect(200)
+ assert.equal((await get('/api/experience',verified)).body.data.mode,'advanced')
+ await confirm({...input,name:'Changed'}).expect(409)
+ process.env.SIMPLE_SETUP_WORKSPACES=''
+ await confirm(input).expect(404)
+ assert.equal(await Business.countDocuments({}),1)
+ console.log('PASS: owner-only private creation, one concurrent grant, replay after mode switch and rollback')
  await User.updateOne({_id:registered.user.id,'memberships.workspace':other._id},{$set:{'memberships.$.status':'suspended'}})
  await get('/api/experience',switched).expect(401)
  console.log('PASS: registration, email verification, token rotation, workspace switch, locale isolation and revocation')

@@ -1,3 +1,7 @@
+import Business from '../models/Business.js'
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
+import {websiteTier} from '../services/premiumWebsite.js'
+import {setupProvider} from '../services/setupAI.js'
 import mongoose from 'mongoose'
 import {issueMfaChallenge} from '../services/mfaSession.js'
 import jwt from "jsonwebtoken";
@@ -222,6 +226,17 @@ message: "Login failed.",
 }
 };
 
+async function setupFeatures(req) {
+  if (req.workspaceRole !== 'owner' || !simpleSetupEnabled(req.workspaceId)) return {}
+  const {key,model}=setupProvider()
+  const existing=await Business.exists({workspaceId:req.workspaceId})
+  return {simpleSetup:{
+    first:!existing,
+    orders:websiteTier(req.workspace)==='advanced',
+    ai:Boolean(key && model),
+  }}
+}
+
 export const getMe = async (req, res) => {
 try {
 const membership = req.user.memberships.find(
@@ -241,7 +256,10 @@ return res.status(200).json({
 success: true,
 data: {
 user: safeUser(req.user, membership.role),
-workspace: getWorkspaceResponse(req.workspace),
+workspace: {
+  ...getWorkspaceResponse(req.workspace),
+  ...await setupFeatures(req),
+},
 },
 });
 } catch (error) {
