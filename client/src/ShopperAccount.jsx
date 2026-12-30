@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
-export default function ShopperAccount({path,token,onSession,onAddress}){
+export default function ShopperAccount({path,token,onSession,onAddress,onReorder,onReward}){
  const [email,setEmail]=useState('')
  const [challenge,setChallenge]=useState('')
  const [profile,setProfile]=useState(null)
@@ -53,11 +53,25 @@ export default function ShopperAccount({path,token,onSession,onAddress}){
     <strong>{profile.email}</strong>
     <label>Saved delivery address<textarea name="address" maxLength={500} defaultValue={profile.address}/></label>
     <button type="submit" value="save">Save address</button>
+    {profile.rewards?.length>0&&<><h3>Shop rewards</h3>
+     {profile.rewards.map((reward,i)=><div key={i} className="store-order-card">
+      <strong>{reward.type==='percent'?reward.value+'%':'₹'+(reward.value/100).toFixed(2)} off</strong>
+      {reward.minimumMinor>0&&<span>Minimum ₹{(reward.minimumMinor/100).toFixed(2)}</span>}
+      {reward.endsAt&&<small>Through {reward.endsAt} UTC</small>}
+      {reward.code?<button type="button" onClick={()=>setNote(onReward(reward.code))}>Use {reward.code}</button>:<span>{reward.remaining} more completed orders to unlock</span>}
+     </div>)}
+     <small>Only signed-in orders count. Returns and refunds may change eligibility.</small>
+    </>}
+    {note&&<p role="status">{note}</p>}
     <h3>Recent orders</h3>
     {!profile.orders.length&&<p>Orders placed while signed in will appear here.</p>}
     {profile.orders.map(order=><div key={order.reference} className="store-order-card">
      <strong>{new Date(order.createdAt).toLocaleDateString('en-IN')} · ₹{(order.totalMinor/100).toFixed(2)} · {order.status}</strong>
      <span className="store-reference">{order.reference}</span>
+     {order.items?.length>0&&<>
+      {order.items.map(item=><span key={item.productId}>{item.quantity} × {item.name} {item.variantLabel}</span>)}
+      <button type="button" onClick={()=>setNote(onReorder(order.items))}>Add again at current prices</button>
+     </>}
     </div>)}
    </>}<button type="submit" value="logout" formNoValidate>Sign out</button></>:challenge?<>
     <label>Code sent to {email}<input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label>
@@ -68,7 +82,7 @@ export default function ShopperAccount({path,token,onSession,onAddress}){
     <label><input type="checkbox" name="consent" required/> Save my order history with this shop.</label>
     <button type="submit">Email me a code</button>
    </>}
-   <p role="status">{busy?'Please wait…':note}</p>
+   <p role="status">{busy?'Please wait…':token&&profile?'':note}</p>
   </fieldset></form>
  </details>
 }
