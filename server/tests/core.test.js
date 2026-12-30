@@ -52,7 +52,7 @@ test('payment signature rejects tampering and capture must match order',()=>{
  const order={providerOrderId:'order_abc',amount:99900,currency:'INR'}
  const payment={id:'pay_def',order_id:'order_abc',status:'captured',amount:99900,currency:'INR'}
  assert.equal(matchesCapturedPayment(payment,order),true)
- for(const changed of [{amount:1},{status:'authorized'},{order_id:'order_other'},{amount_refunded:1},{currency:'USD'}])assert.equal(matchesCapturedPayment({...payment,...changed},order),false)
+ for(const changed of [{amount:1},{captured:false},{status:'authorized'},{order_id:'order_other'},{amount_refunded:1},{currency:'USD'}])assert.equal(matchesCapturedPayment({...payment,...changed},order),false)
 })
 test('website audits reject internal hosts, unsafe URLs and non-public IPs',()=>{
  for(const ip of ['127.0.0.1','10.1.2.3','169.254.169.254','192.168.1.1','172.16.0.1','100.64.0.1','0.0.0.0','::1','198.18.0.1','203.0.113.1'])assert.equal(isPublicIPv4(ip),false,ip)

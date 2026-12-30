@@ -5,6 +5,6 @@ export const verifyHmac = (data, signature, secret) => {
   return timingSafeEqual(expected, Buffer.from(signature, 'hex'))
 }
 export const matchesCapturedPayment = (payment, order) =>
-  Boolean(payment?.status === 'captured' && payment.order_id === order.providerOrderId &&
+  Boolean(payment?.status === 'captured' && payment.captured !== false && payment.order_id === order.providerOrderId &&
     payment.amount === order.amount && payment.currency === order.currency &&
     (payment.amount_refunded || 0) === 0 && /^pay_[A-Za-z0-9]+$/.test(payment.id || ''))

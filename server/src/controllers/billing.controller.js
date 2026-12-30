@@ -15,7 +15,7 @@ const safeOrder = order => ({
 const gateway = async (path, method = 'GET', body) => {
   if (!billingEnabled()) throw fail(503, 'Payment service has not been enabled.')
   const response = await fetch('https://api.razorpay.com/v1' + path, {
-    method, headers: { Authorization: 'Basic ' + Buffer.from(process.env.RAZORPAY_KEY_ID + ':' + process.env.RAZORPAY_KEY_SECRET).toString('base64'), 'Content-Type': 'application/json' },
+    method, redirect: 'error', headers: { Authorization: 'Basic ' + Buffer.from(process.env.RAZORPAY_KEY_ID + ':' + process.env.RAZORPAY_KEY_SECRET).toString('base64'), 'Content-Type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000),
   })
   if (!response.ok) throw fail(502, 'Payment provider request failed. Please retry or contact support.')
@@ -126,24 +126,37 @@ export const reconcileOrder = async (req, res) => {
   if (!payment) throw fail(409, 'No captured payment yet.')
   res.json({ success: true, data: safeOrder(await fulfill(order.providerOrderId, payment)) })
 }
+const paymentIdValid = id => typeof id === 'string' && /^pay_[A-Za-z0-9]{1,100}$/.test(id)
+const providerOrderValid = id => typeof id === 'string' && /^order_[A-Za-z0-9]{1,100}$/.test(id)
+
 export const webhook = async (req, res) => {
   if (!billingEnabled() || !Buffer.isBuffer(req.body) || !verifyHmac(req.body, req.get('x-razorpay-signature'), process.env.RAZORPAY_WEBHOOK_SECRET)) throw fail(400, 'Invalid webhook signature.')
   let event
   try { event = JSON.parse(req.body.toString('utf8')) } catch { throw fail(400, 'Invalid webhook JSON.') }
+  if (!event || typeof event.event !== 'string') throw fail(400, 'Invalid webhook event.')
   if (event.event === 'payment.captured') {
     const payment = event.payload?.payment?.entity
-    if (payment && await BillingOrder.exists({ providerOrderId: payment.order_id, mode: mode() })) {
+    if (!paymentIdValid(payment?.id) || !providerOrderValid(payment.order_id)) throw fail(400, 'Invalid payment identifiers.')
+    if (await BillingOrder.exists({ providerOrderId: payment.order_id, mode: mode() })) {
       // Fetch current state so delayed events cannot activate refunded payments.
       const current = await gateway('/payments/' + payment.id)
-      if (current.status === 'captured' && !current.amount_refunded) await fulfill(current.order_id, current)
+      if (current.id !== payment.id || current.order_id !== payment.order_id) throw fail(409, 'Payment event does not match provider record.')
+      if (current.status === 'captured' && !current.amount_refunded) await fulfill(payment.order_id, current)
     }
   }
   if (event.event === 'refund.processed') {
     const paymentId = event.payload?.refund?.entity?.payment_id
-    if (paymentId && /^pay_[A-Za-z0-9]+$/.test(paymentId)) {
+    if (!paymentIdValid(paymentId)) throw fail(400, 'Invalid payment identifier.')
+    const paid = await BillingOrder.findOne({ providerPaymentId: paymentId, mode: mode(), status: 'paid' }).lean()
+    if (paid) {
       const payment = await gateway('/payments/' + paymentId)
-      if (payment.amount_refunded > 0) await mongoose.connection.transaction(async session => {
-        const order = await BillingOrder.findOneAndUpdate({ providerPaymentId: paymentId, mode: mode(), status: 'paid' }, { status: 'refunded' }, { returnDocument: 'after', session })
+      if (payment.id !== paymentId || payment.order_id !== paid.providerOrderId ||
+          payment.amount !== paid.amount || payment.currency !== paid.currency ||
+          !Number.isSafeInteger(payment.amount_refunded) || payment.amount_refunded <= 0 || payment.amount_refunded > paid.amount)
+        throw fail(409, 'Refund event does not match provider record.')
+      await mongoose.connection.transaction(async session => {
+        const order = await BillingOrder.findOneAndUpdate({ _id: paid._id, workspaceId: paid.workspaceId,
+          providerPaymentId: paymentId, mode: mode(), status: 'paid' }, { status: 'refunded' }, { returnDocument: 'after', session })
         if (order) {
           // Conservative: freeze paid access pending operator reconciliation of any overlapping renewals.
           await Workspace.updateOne({ _id: order.workspaceId, billingMode: order.mode }, { paidEndsAt: new Date() }, { session })
