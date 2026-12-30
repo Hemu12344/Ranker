@@ -152,6 +152,25 @@ try {
   const account=await request(a.public+'/buyer',200,{buyer})
   assert.equal(account.address,'Synthetic address')
   assert.deepEqual(account.orders.map(o=>o.reference),[cancelPayload.reference])
+  assert.equal(account.orders[0].items[0].productId,larger._id)
+  await StorePricing.updateOne({workspaceId:a.workspaceId,businessId:a.businessId},{$push:{coupons:{
+    code:'RETURN10',minOrders:1,value:10,type:'percent',minimumMinor:0,active:true,used:0,maxUses:0
+  }}})
+  const rewardQuote={method:'POST',body:{items:cancelPayload.items,couponCode:'RETURN10'}}
+  const rewards=async()=> (await request(a.public+'/buyer',200,{buyer})).rewards
+  assert.equal((await rewards())[0].code,undefined)
+  await request(a.public+'/quote',400,{...rewardQuote,buyer})
+  const sample={reference:cancelPayload.reference}
+  await StoreOrder.updateOne(sample,{$set:{status:'fulfilled'}})
+  assert.equal((await rewards())[0].code,'RETURN10')
+  await request(a.public+'/quote',400,rewardQuote)
+  const offer=(await request(a.public+'/quote',200,{...rewardQuote,buyer})).data
+  assert.ok(offer.discountMinor>0)
+  await StoreOrder.updateOne(sample,{$set:{paymentStatus:'refunded'}})
+  assert.equal((await rewards())[0].remaining,1)
+  await request(a.public+'/orders',400,{method:'POST',buyer,body:{...cancelPayload,reference:ref(),couponCode:'RETURN10',expectedTotalMinor:offer.totalMinor}})
+  await StoreOrder.updateOne(sample,{$set:{status:'pending',paymentStatus:'unpaid'}})
+  console.log('PASS: reward unlock, guest rejection and refund between quote and checkout')
   await request(a.public+'/buyer/logout',204,{method:'POST',buyer})
   await request(a.public+'/buyer',403,{buyer})
   console.log('PASS: seeded buyer OTP, replay prevention, store isolation, saved address, order ownership and logout')
