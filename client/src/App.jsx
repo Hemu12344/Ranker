@@ -776,6 +776,7 @@ export default function App() {
 const { isAuthenticated, loading, user, workspace, sessionUnavailable, refreshUser, logout } = useAuth()
 const {content}=useSite()
 const {pathname}=useLocation()
+const guided=pathname==='/onboarding'&&user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
 
 const legalPage = getLegalPage(pathname)
@@ -809,7 +810,7 @@ return <main className="flex min-h-screen items-center justify-center bg-[#080b1
 if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
 <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Growbhaya…</div>}>
- {page&&(pathname!=='/login'||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
+ {page&&((pathname!=='/login'&&!guided)||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&!guided&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>
 
@@ -828,7 +829,7 @@ isAuthenticated ? (
 <Route element={<AuthGuard />}>
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="/onboarding" element={<Onboarding/>}/>
-<Route path="/dashboard" element={user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
+<Route path="/dashboard" element={user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
 <Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>
 <Route path="geo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="geo"/>}/>

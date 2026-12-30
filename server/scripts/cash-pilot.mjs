@@ -23,7 +23,8 @@ process.env.JWT_SECRET=randomBytes(48).toString('hex')
 Object.assign(process.env,{
  MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',SMTP_PORT:'2525',SMTP_USER:'fake',SMTP_PASS:'fake',
  STORE_LIVE_CHECKOUT:'false',STORE_TEST_CHECKOUT:'false',RANKAI_BILLING_MODE:'test',GOOGLE_CLIENT_ID:'',
- STORE_CASH_REWARDS_WORKSPACES:'',REGISTRATION_TEST_WORKSPACES:''
+ STORE_CASH_REWARDS_WORKSPACES:'',REGISTRATION_TEST_WORKSPACES:'',
+ SIMPLE_SETUP_WORKSPACES:'*',SETUP_AI_PROVIDER:''
 })
 const nonce=randomBytes(8).toString('hex')
 await mongoose.connect('mongodb://127.0.0.1:27017/pilot_'+nonce+'?replicaSet=rs0')
@@ -78,6 +79,12 @@ try{
  const workspace=await Workspace.findById(signup.memberships[0].workspace)
  assert.equal(workspace.name,"Demo Owner's Workspace")
  assert.equal(workspace.plan,'trial')
+ const first=await Business.find({workspaceId:workspace._id})
+ assert.equal(first.length,1)
+ assert.equal(first[0].name,'Asha Kirana')
+ assert.equal(first[0].category,'Kirana')
+ assert.equal(await PlatformAudit.countDocuments({workspace:workspace._id,action:'confirm_first_shop'}),1)
+ assert.equal(await mongoose.model('Presence').countDocuments({workspaceId:workspace._id}),0)
  assert.equal(workspace.owner.toString(),signup.id)
  console.log('PASS: one owner approval logged, separate verified trial created')
  const order=await StoreOrder.findOne({cash:true,status:'fulfilled'})

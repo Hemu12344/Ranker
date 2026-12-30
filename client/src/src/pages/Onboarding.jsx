@@ -1,3 +1,4 @@
+import GuidedSetup from '../../simple/GuidedSetup'
 import BusinessLookup from './BusinessLookup'
 import { mockOnly, defaultProviders } from '../../siteState'
 import { useState, useRef } from 'react'
@@ -36,12 +37,20 @@ const steps = [
 ]
 
 function Onboarding() {
+const {user,workspace}=useAuth()
+if (user?.workspaceRole==='owner' && workspace?.simpleSetup?.first) {
+  return <GuidedSetup key={user.id+':'+workspace.id} FullSetup={FullSetup}/>
+}
+return <FullSetup/>
+}
+
+function FullSetup({initialType,initialLanguage,onBack}) {
 const navigate = useNavigate()
 const {user,workspace}=useAuth()
 
-const [step, setStep] = useState(0)
-const [businessType, setBusinessType] = useState('small')
-const [language, setLanguage] = useState('en')
+const [step, setStep] = useState(initialType ? 1 : 0)
+const [businessType, setBusinessType] = useState(initialType || 'small')
+const [language, setLanguage] = useState(initialLanguage || 'en')
 const [goal, setGoal] = useState('customers')
 const simple = businessType === 'small'
 const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
@@ -117,6 +126,7 @@ setStep((current) => simple && current === 1 ? 4 : Math.min(current + 1, 4))
 }
 
 const previousStep = () => {
+if (onBack && step === 1) return onBack()
 setError('')
 setStep((current) => simple && current === 4 ? 1 : Math.max(current - 1, 0))
 }

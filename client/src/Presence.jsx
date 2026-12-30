@@ -10,7 +10,7 @@ import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
 import {useEffect,useState} from 'react'
-import {Link,useParams,useOutletContext} from 'react-router-dom'
+import {Link,useParams,useOutletContext,useSearchParams} from 'react-router-dom'
 import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
 import api from './src/services/api'
 import {place} from './growthPlan.mjs'
@@ -42,7 +42,10 @@ function BusinessPresence({b}){
 function Builder({b,path,page,set}){
  const {experienceMode}=useOutletContext()||{}
  const simple=experienceMode==='simple'
- const [tab,setTab]=useState('design'),[device,setDevice]=useState('desktop')
+ const [params]=useSearchParams()
+ const tool=params.get('tool')
+ const direct=page.websiteTier==='advanced' && ['products','orders'].includes(tool)
+ const [tab,setTab]=useState(direct?'orders':'design'),[device,setDevice]=useState('desktop')
  const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
  const [list,type]=useState(()=>p.catalogue.join('\n'))
  const [note,say]=useState(''),[busy,lock]=useState(false)
@@ -94,7 +97,7 @@ function Builder({b,path,page,set}){
   </section>
   <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
-  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
+  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:undefined}/><BookingManager path={path}/></>}
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
     <div className="gvrow">

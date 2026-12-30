@@ -255,6 +255,57 @@ with sync_playwright() as p:
     page.close()
     print("PASS: shop owners cannot access platform controls")
 
+    suggestions = []
+    saves = []
+    def guided(route):
+        path = route.request.url.split("?")[0]
+        if path.endswith("/auth/me"):
+            route.fulfill(json={"data":{"user":{"id":"local","emailVerified":True,"name":"Local","workspaceRole":"owner"},
+                "workspace":{"id":"first","simpleSetup":{"first":True,"ai":True,"orders":False}}}})
+        elif path.endswith("/setup-suggestions"):
+            suggestions.append(route.request.post_data_json)
+            if len(suggestions) == 1:
+                route.fulfill(status=429,json={"message":"Quota reached"})
+            else:
+                route.fulfill(json={"data":{"categories":["Bakery","Cafe"],"description":"Fresh Bread in Mathura"}})
+        elif path.endswith("/simple/confirm"):
+            saves.append(route.request.post_data_json)
+            route.fulfill(status=409,json={"code":"EXISTING_BUSINESS"})
+        else:
+            workspace(route)
+
+    page = browser.new_page(viewport={"width":320,"height":740},color_scheme="dark")
+    page.route("**/api/**",guided)
+    page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+    page.goto(BASE+"/onboarding")
+    page.get_by_role("button",name="Take my shop online",exact=False).click()
+    page.get_by_label("Shop or business name").fill("Fresh Bread")
+    page.get_by_label("City or town").fill("Mathura")
+    page.get_by_label("What do you sell or offer?").fill("Bread")
+    page.get_by_role("button",name="Review my details").click()
+    ask=page.get_by_role("button",name="Get AI suggestions")
+    assert not suggestions and not saves
+    ask.click()
+    expect(page.get_by_role("alert")).to_contain_text("No suggestions")
+    expect(page.get_by_label("Business category")).to_have_value("Bread")
+    ask.click()
+    page.get_by_role("button",name="Bakery",exact=True).click()
+    expect(page.get_by_label("Business category")).to_have_value("Bakery")
+    page.get_by_role("button",name="Use this description").click()
+    page.get_by_label("Page description").fill("Fresh Bread sells bread in Mathura.")
+    no_overflow(page)
+    assert len(suggestions)==2 and not saves
+    page.get_by_role("button",name="Confirm and save privately").click()
+    expect(page.get_by_role("alert")).to_contain_text("already has a business")
+    assert len(saves)==1 and saves[0]["approved"] is True and saves[0]["category"]=="Bakery"
+    assert saves[0]["about"]=="Fresh Bread sells bread in Mathura."
+    page.evaluate("localStorage.setItem('rankai_token','different-account')")
+    page.get_by_role("button",name="Confirm and save privately").click()
+    expect(page.get_by_role("alert")).to_contain_text("session changed")
+    assert len(saves)==1
+    page.close()
+    print("PASS: opt-in AI, quota fallback, explicit category approval, existing business and changed session")
+
     def gate(route):
         path = route.request.url.split("?")[0]
         if path.endswith("/businesses"):

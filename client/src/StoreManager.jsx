@@ -37,8 +37,8 @@ function printDispatch(order) {
  slip.print()
 }
 
-export default function StoreManager({path}){
- const [view,setView]=useState('overview')
+export default function StoreManager({path,initialView='overview'}){
+ const [view,setView]=useState(initialView)
  const [more,setMore]=useState({})
  async function older(kind){
   if(loading)return

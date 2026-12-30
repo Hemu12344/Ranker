@@ -1,3 +1,5 @@
+import {labels} from './simple/copy.mjs'
+import ShopActions from './simple/ShopActions'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {Link,Outlet,useLocation,useNavigate} from 'react-router-dom'
 import {LayoutDashboard,Building2,ScanSearch,Target,TrendingUp,Megaphone,Globe2,Users,ChartColumn,Settings,Bell,Search,Menu,X,LogOut,ArrowUpRight,ShieldCheck,ChevronRight,MessageCircle,Store,ArrowRight} from 'lucide-react'
@@ -43,10 +45,11 @@ function visible(id,role){
  if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
  return true
 }
-function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal}){
+function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language,setup}){
  const [businesses,setBusinesses]=useState(null),[error,setError]=useState(false),[attempt,retry]=useState(0)
  useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[attempt])
  const selected=businesses?.find(b=>String(b._id)===String(businessId))||businesses?.[0]
+ const copy=labels(language)
  const link=id=>businessLink(id,selected?._id)
  const actions=[
  ['presence','My website','Create your website, share its link and manage orders.',Globe2],
@@ -59,14 +62,17 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal}){
  const first=({sales:'presence',customers:'leads',marketing:'content',visibility:'scans'})[goal]||'presence'
  const next=actions.find(a=>a[0]===first)||actions[0]
  return <section className="gv-simple-home">
+ {setup?businesses?.length>1&&<label className="gs-business">{copy.your}<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>:
  <div className="gv-simple-hero"><div><span className="gv-simple-kicker"><Store size={17}/> {selected?.name||'My business'}</span><h1>Welcome, {name.split(' ')[0]}.</h1><p>Everything you need to run and grow your business, in one place.</p></div>
- {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>
- {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
+ {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>}
+ {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
+ {setup?<ShopActions language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders}/>:<>
  {next&&<div className="gv-simple-next"><div><small>YOUR NEXT STEP</small><h2>{tr(next[1])}</h2><p>{next[2]}</p></div><Link className="primary-button" to={link(next[0])}>Get started <ArrowRight size={18}/></Link></div>}
  <h2>What would you like to do?</h2><div className="gv-simple-actions">{actions.map(([id,title,description,Icon])=><Link className="surface-card gv-simple-action" key={id} to={link(id)}><span><Icon size={24}/></span><div><strong>{tr(title)}</strong><small>{description}</small></div><ChevronRight size={19}/></Link>)}</div>
- {canSee('growth')&&<details className="gv-simple-progress"><summary>See business performance</summary><BusinessPulse key={selected._id} business={selected} linkWebsite={canSee('presence')}/></details>}
  </>}
- {canSee('businesses')&&selected&&<Link className="secondary-button gv-simple-manage" to="/dashboard/businesses">Manage my businesses <ArrowUpRight size={16}/></Link>}
+ {canSee('growth')&&<details className="gv-simple-progress"><summary>{setup?copy.progress:'See business performance'}</summary><BusinessPulse key={selected._id} business={selected} linkWebsite={canSee('presence')}/></details>}
+ </>}
+ {canSee('businesses')&&selected&&<Link className="secondary-button gv-simple-manage" to="/dashboard/businesses">{setup?copy.manage:'Manage my businesses'} <ArrowUpRight size={16}/></Link>}
  </section>
 }
 function Finder({items,close}){
@@ -99,7 +105,7 @@ function DashboardSession({user,workspace,logout}){
  const [open,show]=useState(false)
  const [search,find]=useState(false)
  const [plan,update]=useState(null)
- const [mode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode==='simple'?'simple':'advanced')
+ const [mode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode || (workspace?.simpleSetup?.first?'simple':'advanced'))
  const [goal,setGoal]=useState(()=>readExperiencePreference(user,workspace).goal||'customers')
  const [lang,setLang]=useState(()=>readExperiencePreference(user,workspace).language||'en')
  const preferenceEdited=useRef(false)
@@ -157,6 +163,8 @@ function DashboardSession({user,workspace,logout}){
  }
  if(admin)items.push({id:'owner',label:tr('Control centre'),group:'Administration',to:'/owner'})
  const name=user?.name||user?.email||'Account'
+ const simpleGuide=mode==='simple'&&workspace?.simpleSetup
+ const help=!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>
  return <div className="app-shell gv">
  {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
  <aside className={'gv-side'+(open?' gv-open':'')} aria-label="Workspace menu">
@@ -181,6 +189,7 @@ function DashboardSession({user,workspace,logout}){
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
    <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>changeLanguage(e.target.value)} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select>
    <select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>
+   {simpleGuide&&help}
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
   </header>
@@ -188,12 +197,12 @@ function DashboardSession({user,workspace,logout}){
   <div className="page-content">
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,lang:lang==='hinglish'?'en':lang}}/>)}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
  {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
- {!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>}
+ {!simpleGuide&&help}
  </div>
 }
 

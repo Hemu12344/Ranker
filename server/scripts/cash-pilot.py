@@ -1,5 +1,6 @@
 """Real checkout in a mobile browser. Owner confirmation uses a separate browser session. Mail delivery is simulated."""
 import json
+import os
 import shutil
 import sys
 import uuid
@@ -35,9 +36,65 @@ with sync_playwright() as p:
     code = signup.request.get(base+"/fixture/inbox").json()["code"]
     signup.get_by_label("Verification code").fill(code)
     signup.get_by_role("button",name="Verify and continue").click()
-    expect(signup.get_by_role("heading",name="Set up your business")).to_be_visible(timeout=15000)
+    expect(signup.get_by_role("heading",name="What would you like to do?")).to_be_visible(timeout=15000)
+    def capture(name):
+        assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), name
+        if os.getenv("SCREEN_DIR"):
+            signup.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+".png"),full_page=not name.startswith("dashboard"))
+    signup.mouse.move(0,0)
+    capture("start-360")
+    signup.set_viewport_size({"width":1280,"height":850})
+    capture("start-desktop")
+    signup.get_by_role("button",name="Preview dashboard").click()
+    expect(signup.get_by_role("heading",name="Example dashboard")).to_be_visible()
+    signup.get_by_role("button",name="Back",exact=True).click()
+    signup.set_viewport_size({"width":360,"height":800})
+    signup.locator(".gs-language select").select_option("hi")
+    expect(signup.get_by_role("heading",name="आप क्या करना चाहते हैं?")).to_be_visible()
+    capture("start-hindi")
+    signup.locator(".gs-language select").select_option("hinglish")
+    signup.get_by_role("button",name="Abhi nahi pata",exact=False).click()
+    signup.get_by_label("Dukaan ya business ka naam").fill("Asha Kirana")
+    signup.get_by_label("Shehar ya kasba").fill("281001")
+    signup.get_by_label("Aap kya bechte hain",exact=False).fill("Doodh, bread aur kirana")
+    signup.get_by_role("button",name="Details check karein").click()
+    expect(signup.get_by_role("alert")).to_be_visible()
+    signup.get_by_label("Shehar ya kasba").fill("Mathura")
+    signup.reload()
+    expect(signup.get_by_label("Shehar ya kasba")).to_have_value("Mathura")
+    expect(signup.get_by_label("Dukaan ya business ka naam")).to_have_value("Asha Kirana")
+    capture("details-hinglish")
+    signup.get_by_role("button",name="Details check karein").click()
+    signup.get_by_label("Business category").fill("Kirana")
+    capture("review-hinglish")
+    submit=signup.get_by_role("button",name="Haan, save karein")
+    signup.route("**/api/experience/simple/confirm",lambda r:r.abort(),times=1)
+    submit.click()
+    expect(signup.get_by_role("alert")).to_be_visible()
+    expect(signup.get_by_label("Business category")).to_have_value("Kirana")
+    with signup.expect_response("**/api/experience/simple/confirm") as receipt:
+        submit.click()
+    assert receipt.value.status == 201
+    expect(signup.get_by_role("heading",name="Aaj kya karna hai?")).to_be_visible(timeout=15000)
+    expect(signup.get_by_role("link",name="Orders dekhein")).to_have_count(0)
+    capture("dashboard-hinglish")
+    help_button=signup.get_by_role("button",name="Open help guide")
+    help_button.click()
+    expect(signup.get_by_role("dialog",name="Growbhaya guide")).to_be_visible()
+    help_button.click()
+    assert help_button.bounding_box()["y"] < signup.locator(".gv-simple-bottom").bounding_box()["y"]
+    with signup.expect_response(lambda r: r.url.endswith("/api/experience") and r.request.method == "PATCH") as changed_mode:
+        signup.get_by_label("Dashboard mode").select_option("advanced")
+    assert changed_mode.value.ok
+    expect(signup.locator(".gs-today")).to_have_count(0)
+    with signup.expect_response(lambda r: r.url.endswith("/api/experience") and r.request.method == "PATCH") as changed_back:
+        signup.get_by_label("Dashboard mode").select_option("simple")
+    assert changed_back.value.ok
+    expect(signup.get_by_role("heading",name="Aaj kya karna hai?")).to_be_visible()
+    signup.get_by_role("link",name="Meri website taiyar karein").click()
+    expect(signup.get_by_label("Business name",exact=True)).to_have_value("Asha Kirana",timeout=15000)
     signup.close()
-    print("PASS: 360px signup without workspace name and OTP via fake mailbox")
+    print("PASS: signup, OTP, device draft, language switching, preview, validation, retry, private approval and shop to builder")
     profile = dict(name="Pilot Grocery",location="Demo",about="A test grocery",hours="",whatsapp="",theme="Forest",catalogue=["Rice"],
                    website=dict(enabled=True,design="Modern",headline="Pilot Grocery",tagline="",cta="",aboutTitle="",gallery=False,services=[],faq=[],
                                 commerce=dict(mode="manual",supportEmail="",delivery="",refund="",terms="",privacy="")))
