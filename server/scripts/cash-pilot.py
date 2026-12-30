@@ -40,8 +40,9 @@ with sync_playwright() as p:
     def capture(name):
         assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), name
         if os.getenv("SCREEN_DIR"):
-            signup.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+".png"),full_page=not name.startswith("dashboard"))
-    signup.mouse.move(0,0)
+            signup.mouse.move(2,2)
+            signup.evaluate("document.fonts.ready")
+            signup.screenshot(animations="disabled",path=os.path.join(os.environ["SCREEN_DIR"],name+".png"),full_page=not name.startswith("dashboard"))
     capture("start-360")
     signup.set_viewport_size({"width":1280,"height":850})
     capture("start-desktop")
@@ -151,6 +152,12 @@ with sync_playwright() as p:
         confirm.click()
     assert changed.value.status==200
     assert api("/orders")[0]["status"]=="confirmed"
+    owner.goto(base+"/dashboard")
+    with owner.expect_response(lambda r: r.url.endswith("/api/experience") and r.request.method == "PATCH") as selected:
+        owner.get_by_label("Dashboard mode").select_option("simple")
+    assert selected.value.ok
+    owner.get_by_role("link",name="View orders",exact=True).click()
+    expect(owner.get_by_role("group",name="Store management sections").get_by_role("button",name="Orders")).to_have_attribute("aria-pressed","true")
     owner.close()
     print("PASS: 390px owner order review, dismissal and explicit confirmation")
     api(path+"/status",dict(status="fulfilled"),"PATCH",409)

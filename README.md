@@ -2,7 +2,7 @@
 
 Growbhaya serves local merchants, established businesses and agencies from a shared platform. The live frontend runs on AWS Amplify. The live API and workers run on Render. Treat any branch preview as a test build. Production approval requires evidence from both services.
 
-[Audit and roadmap](docs/adaptive-roadmap.md) · [Phase 2 verification and rollback](docs/phase-2-verification.md) · [Commerce pilot](docs/commerce-pilot.md) · [Production checks](docs/production-hardening.md)
+[Audit and roadmap](docs/adaptive-roadmap.md) · [Phase 2 verification and rollback](docs/phase-2-verification.md) · [Simple Mode pilot](docs/simple-pilot.md) · [Commerce pilot](docs/commerce-pilot.md) · [Production checks](docs/production-hardening.md)
 
 ## Where to make a change
 

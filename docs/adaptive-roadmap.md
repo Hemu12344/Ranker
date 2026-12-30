@@ -2,7 +2,7 @@
 
 Audit snapshot · 31 December 2026 IST · Approved direction from the 14-page Adaptive Product & Development Blueprint. Estimates below are engineering days including automated tests and review for one engineer familiar with this code. Provider onboarding, merchant recruitment, external reviews and observation windows add calendar time. Pilot thresholds are proposed decisions, never measured results.
 
-See [Phase 2 verification and rollback](phase-2-verification.md) for subsequent fixes and remaining blockers.
+See [Phase 2 verification and rollback](phase-2-verification.md) for subsequent fixes and remaining blockers. The [first Simple Mode increment](simple-pilot.md) is isolated behind a workspace flag.
 
 ## Release evidence before this batch
 
@@ -96,3 +96,14 @@ Keep a single backend and canonical Business ID. Retain old routes, membership a
 | P5 · Advanced | P3 + P4 and paid demand, 15–25 days | One agency adds three authorized businesses with separate locations and roles, schedules quota-bound scans, compares two frozen periods and approved competitors, assigns an approval and exports separate client reports. Negative tests for viewer, revoked access, wrong tenant, concurrency and rate limits all pass. | Client data leakage. Enforce property grants on queries, background jobs, caches, exports and downloads. No SLA or SSO promises without proof. |
 
 Track signup → publication or verified fix, real orders and qualified leads, weekly repeat use, cost per task/customer, support minutes, contribution and renewal. Assess the first 20 merchants against 10 publishing, 7 active weekly, 5 paying, positive account contribution and 4 of the first 5 renewing. Track Growth and Advanced separately. Re-estimate after P0. No example pricing or launch date is a commitment.
+
+## How to compare customer outcomes
+
+Use the same merchant, task, device, language, permissions and time window for each comparison. Record a baseline on a supported version before a usability test. Report denominators and failures. No market leadership or ranking claims until measured.
+
+| Journey | Primary comparison | Guardrail |
+|---|---|---|
+| Local shop vs website builders | Minutes and owner inputs from verified signup to accurate published page, price-confirmed catalogue and first test order | Count assistance, wrong facts, failed uploads and cost per successful shop. An automated fixture does not count as an independent owner. |
+| Existing site vs SEO and GEO tools | Time to first verified fix, crawl evidence before and after, and leads attributed to that page | Recheck the same URL and separate technical findings from measured traffic and conversions. |
+| AI visibility | Citation and mention rates on a frozen prompt set, with provider, date, locale and source URL | Include failures and uncertain responses. No credit for invented citations or generic recommendations. |
+| Agency vs reporting products | Active minutes to deliver approved, reproducible, client-specific reports across three properties | No unauthorized client data, undisclosed estimates or duplicate provider spend. |
