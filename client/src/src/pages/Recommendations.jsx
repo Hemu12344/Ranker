@@ -1,3 +1,4 @@
+import {opportunities} from '../../merchantTasks.mjs'
 import { scheduleEffect } from '../../scheduleEffect.js'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -143,6 +144,9 @@ setUpdatingId('')
 }
 }
 
+const [priority, setPriority] = useState('all')
+const [query, setQuery] = useState('')
+const matches = opportunities(recommendations,priority,query)
 const counts = {
 pending: recommendations.filter((item) => item.status === 'pending').length,
 completed: recommendations.filter((item) => item.status === 'completed').length,
@@ -264,6 +268,12 @@ aria-label="Filter recommendations"
 </select>
 </div>
 
+<div className="recommendation-list-heading" style={{flexWrap:'wrap'}}>
+<label>Search actions <input type="search" value={query} onChange={e=>setQuery(e.target.value)} /></label>
+<label>Priority <select value={priority} onChange={e=>setPriority(e.target.value)}>
+{['all','critical','high','medium','low'].map(level=><option key={level}>{level}</option>)}</select></label>
+<small>{matches.length} of {recommendations.length} loaded · highest priority first</small>
+</div>
 {loading ? (
 <div className="recommendation-loading">
 <LoaderCircle className="spin" size={22} />
@@ -280,7 +290,8 @@ filter === 'pending'
 />
 ) : (
 <div className="recommendation-cards">
-{recommendations.map((item) => (
+{!matches.length && <button onClick={()=>{setQuery('');setPriority('all')}}>No matches · clear search and priority</button>}
+{matches.map((item) => (
 <article
 className="recommendation-card"
 key={item._id}
