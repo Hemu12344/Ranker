@@ -17,6 +17,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import { requestId, safeError } from './middleware/requestSafety.js'
 import { rateLimit } from 'express-rate-limit'
+import { rateLimitFeedback } from './middleware/rateLimitFeedback.js'
 import { webhook } from './controllers/billing.controller.js'
 
 import platformRoutes from './routes/platform.routes.js'
@@ -48,15 +49,15 @@ app.use(helmet())
 app.use(requestId)
 
 app.use(cors({
-exposedHeaders: ['X-Request-ID'],
+exposedHeaders: ['X-Request-ID', 'Retry-After', 'RateLimit', 'RateLimit-Reset', 'RateLimit-Remaining', 'RateLimit-Limit', 'RateLimit-Policy'],
 origin: [...new Set([...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean), 'https://ranker.amplify.app', 'https://growbhaya.amplify.app'])],
 }))
 
 // Health checks are side-effect-free and not subject to business API quota.
 app.use('/api/health', healthRoutes)
 
-const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false })
-const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders: 'draft-7', legacyHeaders: false })
+const apiLimiter = rateLimit({ windowMs: 60000, limit: 180, standardHeaders: 'draft-7', legacyHeaders: false, handler: rateLimitFeedback('api') })
+const authLimiter = rateLimit({ windowMs: 15 * 60000, limit: 35, standardHeaders: 'draft-7', legacyHeaders: false, handler: rateLimitFeedback('auth') })
 app.get('/api/whatsapp/webhook',verifyWebhook)
 app.post('/api/whatsapp/webhook',express.raw({type:'application/json',limit:'256kb'}),receiveWebhook)
 app.post('/api/subscriptions/webhook', express.raw({ type: 'application/json', limit: '100kb' }), webhook)

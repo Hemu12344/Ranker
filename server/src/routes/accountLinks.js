@@ -2,6 +2,7 @@ import {sendCode,checkCode} from './otp.js'
 import {Router} from 'express'
 import {randomBytes,createHash} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
+import {rateLimitFeedback} from '../middleware/rateLimitFeedback.js'
 import mongoose from 'mongoose'
 import User from '../models/user.js'
 import auth from '../middleware/requireAuth.js'
@@ -11,7 +12,7 @@ const Link=mongoose.model('AccountLink',new mongoose.Schema({
 }))
 const hash=t=>createHash('sha256').update(t).digest('hex')
 const links=Router()
-links.use(rateLimit({limit:12,windowMs:900000,standardHeaders:true,legacyHeaders:false}))
+links.use(rateLimit({limit:12,windowMs:900000,standardHeaders:true,legacyHeaders:false,handler:rateLimitFeedback('account')}))
 async function send(user,kind){
  const origin=new URL(process.env.CLIENT_URL||'http://localhost:5173')
  if(process.env.NODE_ENV==='production'&&origin.protocol!=='https:')throw Error('HTTPS required')
