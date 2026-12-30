@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState,cloneElement } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X, House, Package, Grid2X2 } from 'lucide-react'
+import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X, House, UserRound, Package, Grid2X2 } from 'lucide-react'
 import './premiumWebsite.css'
 import api from './src/services/api'
 
@@ -65,9 +65,10 @@ export function PremiumEditor({p,edit,tier,b,lock}){
 
 export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,tracking,booking}){
  const c={services:[],faq:[],...p.website}
+ const [cartCount,setCartCount]=useState(0)
  const [preview,setPreview]=useState('home')
  const [mobile,setMobile]=useState(false)
- const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop'],['cart','Cart']]:[]),...(tracking?[['track','Track order']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),...(c.commerce&&c.commerce.mode!=='enquiry'?[['policies','Store policies']]:[]),['contact','Contact']]
+ const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop'],['cart','Cart'],['account','Account']]:[]),...(tracking?[['track','Track order']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),...(c.commerce&&c.commerce.mode!=='enquiry'?[['policies','Store policies']]:[]),['contact','Contact']]
  const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
  const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
  const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
@@ -83,7 +84,7 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
    <nav className={mobile?'pw-nav pw-nav-open':'pw-nav'} aria-label="Website navigation">{pages.map(([id,label])=><span key={id}>{go(id,label,{'aria-current':page===id?'page':undefined})}</span>)}</nav>
    {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>,{className:'pw-btn pw-header-action'})}
   </header>
-  {page==='home'&&<>
+  {page==='home'&&!shop&&<>
    <div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
     <div className="pw-hero-copy">{p.location&&<span className="pw-location"><MapPin size={15}/>{p.location}</span>}
      <h1>{c.headline||p.name}</h1>{(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}<div className="pw-actions">{go(primary[0],<>{primary[1]}<ArrowRight size={19}/></>,{className:'pw-btn'})}{p.catalogue.length>0&&go('services','Explore our offerings',{className:'pw-outline'})}</div></div>
@@ -102,18 +103,18 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
   {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
   {page==='policies'&&<section className="pw-section pw-page"><h1>Store policies</h1>{[['delivery','Delivery & fulfilment'],['refund','Returns & refunds'],['terms','Terms & conditions'],['privacy','Privacy policy']].map(([key,label])=>c.commerce?.[key]&&<article key={key}><h2>{label}</h2><p style={{whiteSpace:'pre-wrap'}}>{c.commerce[key]}</p></article>)}{c.commerce?.supportEmail&&<p>Customer support: <a href={slug?'mailto:'+c.commerce.supportEmail:undefined}>{c.commerce.supportEmail}</a></p>}</section>}
-  {(page==='shop'||page==='cart')&&<div className="pw-commerce-page">{!slug&&page==='cart'?<section className="pb-preview-shop"><h2>Shopping cart preview</h2><p>Customers can review quantities, choose delivery or pickup, and check out on the published store.</p><button disabled>Checkout</button></section>:shop}</div>}
+  {(page==='shop'||page==='cart'||page==='account'||page==='home'&&shop)&&<div className="pw-commerce-page">{!slug&&page==='cart'?<section className="pb-preview-shop"><h2>Shopping cart preview</h2><p>Customers can review quantities, choose delivery or pickup, and check out on the published store.</p><button disabled>Checkout</button></section>:slug?cloneElement(shop,{onCount:setCartCount}):shop}</div>}
   {page==='track'&&<div className="pw-commerce-page">{tracking}</div>}
   {page==='book'&&<div className="pw-commerce-page">{booking}</div>}
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
-  {page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
+  {!shop&&page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
   <footer className="pw-footer"><div><strong>{p.name}</strong>{p.location&&<p>{p.location}</p>}{p.hours&&<p>{p.hours}</p>}</div><nav>{pages.map(([id,label])=><span key={id}>{go(id,label)}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
   {shop&&<nav className="pw-shop-bottom" aria-label="Quick shop navigation">
    {go('home',<><House size={21} aria-hidden="true"/><span>Home</span></>,{'aria-current':page==='home'?'page':undefined})}
    {go('shop',<><Grid2X2 size={21} aria-hidden="true"/><span>Shop</span></>,{'aria-current':page==='shop'?'page':undefined})}
-   {go('cart',<><ShoppingBag size={21} aria-hidden="true"/><span>Cart</span></>,{'aria-current':page==='cart'?'page':undefined})}
+   {go('cart',<><ShoppingBag size={21} aria-hidden="true"/><span>Cart{!!cartCount&&<b className="shop-badge" aria-hidden="true">{cartCount}</b>}</span></>,{'aria-current':page==='cart'?'page':undefined})}
    {tracking&&go('track',<><Package size={21} aria-hidden="true"/><span>Orders</span></>,{'aria-current':page==='track'?'page':undefined})}
-   {go('contact',<><MessageCircle size={21} aria-hidden="true"/><span>Contact</span></>,{'aria-current':page==='contact'?'page':undefined})}
+   {go('account',<><UserRound size={21} aria-hidden="true"/><span>Account</span></>,{'aria-current':page==='account'?'page':undefined})}
   </nav>}
   {!shop&&slug&&page!=='contact'&&page!=='shop'&&page!=='cart'&&page!=='track'&&page!=='book'&&<div className="pw-mobile-action">{go(primary[0],<>{primary[1]}<ArrowRight size={18}/></>,{className:'pw-btn'})}{shop&&go('cart',<><ShoppingBag size={21}/> Cart</>,{className:'pw-outline','aria-label':'Shopping cart'})}{whatsapp&&<a className="pw-outline" href={whatsapp} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><MessageCircle size={21}/></a>}</div>}
  </article>

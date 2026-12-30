@@ -11,6 +11,7 @@ const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
  businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
  revision:{type:Number,default:1},
+ cash:{delivery:Boolean,pickup:Boolean}, slots:[String],
  delivery:{enabled:Boolean,feeMinor:Number,freeAboveMinor:Number,pins:[String]},
  returns:{enabled:Boolean,days:Number},
  coupons:[couponSchema]
@@ -26,6 +27,8 @@ const couponInput=z.object({
 }).strict().refine(c=>c.type!=='percent'||c.value<=100,{message:'Percentage must be between 1 and 100'})
 export const pricingInput=z.object({
  revision:z.number().int().nonnegative(),
+ cash:z.object({delivery:z.boolean(),pickup:z.boolean()}).strict().optional(),
+ slots:z.array(z.string().trim().min(1).max(60)).max(12).optional(),
  delivery:z.object({enabled:z.boolean(),feeMinor:minor,freeAboveMinor:minor,pins:z.array(pinCode).max(100)}).strict(),
  returns:z.object({enabled:z.boolean(),days:z.number().int().min(1).max(30)}).strict().optional(),
  coupons:z.array(couponInput).max(30)
@@ -33,7 +36,7 @@ export const pricingInput=z.object({
 export const defaultPricing=()=>({revision:0,delivery:{enabled:false,feeMinor:0,freeAboveMinor:0,pins:[]},returns:{enabled:false,days:7},coupons:[]})
 export function pricingView(record){
  if(!record)return defaultPricing()
- return {revision:record.revision,delivery:{...defaultPricing().delivery,...record.delivery},returns:{...defaultPricing().returns,...record.returns},coupons:record.coupons||[]}
+ return {cash:record.cash,slots:record.slots,revision:record.revision,delivery:{...defaultPricing().delivery,...record.delivery},returns:{...defaultPricing().returns,...record.returns},coupons:record.coupons||[]}
 }
 export function calculateStorePrice({completed=0,subtotalMinor,pricing,coupon='',method='arrange',pin='',today=new Date().toISOString().slice(0,10)}){
  const delivery=pricing?.delivery
@@ -51,6 +54,7 @@ export function calculateStorePrice({completed=0,subtotalMinor,pricing,coupon=''
  return {subtotalMinor,shippingMinor,discountMinor,couponCode:coupon,deliveryPin:method==='delivery'?pin:'',totalMinor:subtotalMinor-discountMinor+shippingMinor}
 }
 export function pricingError(error){
+ if(error.message==='STORE_METHOD')return 'This payment option or delivery window is unavailable. Refresh and review checkout.'
  if(error.message==='STORE_DELIVERY')return 'Enter a serviceable six-digit delivery PIN code.'
  if(error.message==='STORE_LOYALTY')return 'Sign in with an eligible account to use this loyalty reward.'
  if(error.message==='STORE_COUPON')return 'This coupon is invalid, expired, fully used or does not meet the minimum order.'
@@ -73,13 +77,16 @@ export function registerPricingRoutes(router,{storeAllowed}){
   const current=await StorePricing.findOne(req.pageScope).lean()
   if((current?.revision||0)!==revision)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
   const returnPolicy=returns||current?.returns||defaultPricing().returns
+  const cash=parsed.data.cash??current?.cash
+  const slots=[...new Set(parsed.data.slots??current?.slots??[])]
+  if(cash?.delivery&&!delivery.enabled)return res.status(400).json({message:'Enable delivery pricing and configure PIN codes for COD. A zero fee is allowed.'})
   const used=new Map(current?.coupons?.map(c=>[c.code,c.used])||[])
   // Retain used codes as inactive records so deleting and recreating cannot reset limits.
   const next=coupons.map(c=>({...c,minOrders:c.minOrders??current?.coupons?.find(old=>old.code===c.code)?.minOrders??0,used:used.get(c.code)||0}))
   for(const c of current?.coupons||[])if(c.used>0&&!next.some(n=>n.code===c.code))next.push({...c,active:false})
   if(next.length>30)return res.status(400).json({message:'At most 30 current and historical coupon codes can be stored.'})
   try{
-   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{delivery,returns:returnPolicy,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,delivery,returns:returnPolicy,coupons:next,revision:1})
+   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{cash,slots,delivery,returns:returnPolicy,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,cash,slots,delivery,returns:returnPolicy,coupons:next,revision:1})
    if(!record)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
    res.json({data:pricingView(record.toObject())})
   }catch(e){if(e.code===11000)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'});throw e}

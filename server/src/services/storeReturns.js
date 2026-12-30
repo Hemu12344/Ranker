@@ -58,7 +58,7 @@ export function registerReturnRoutes(router,{visible,publicStore,storeAllowed,ra
      order.returnRequest.restocked=restock
     }
     if(action==='close'){
-     if(order.paymentMode==='live'){
+     if(order.paymentMode==='live'||order.cash){
       if(order.paymentStatus!=='refunded'||order.refundedMinor!==order.totalMinor)throw new Error('RETURN_REFUND')
      }else if(manualResolved!==true)throw new Error('RETURN_MANUAL')
     }
@@ -68,7 +68,7 @@ export function registerReturnRoutes(router,{visible,publicStore,storeAllowed,ra
    })
    res.json({data:updated})
   }catch(e){
-   const messages={RETURN_MISSING:'Return request not found.',RETURN_STATE:'Return status changed. Refresh your orders.',RETURN_STOCK_CHOICE:'Choose whether to return the items to inventory.',RETURN_STOCK:'Unable to safely restore stock.',RETURN_REFUND:'Reconcile the full gateway refund before closing the return.',RETURN_MANUAL:'Confirm that any manual payment or refund has been resolved.'}
+   const messages={RETURN_MISSING:'Return request not found.',RETURN_STATE:'Return status changed. Refresh your orders.',RETURN_STOCK_CHOICE:'Choose whether to return the items to inventory.',RETURN_STOCK:'Unable to safely restore stock.',RETURN_REFUND:'Record the full refund before closing the return.',RETURN_MANUAL:'Confirm that any manual payment or refund has been resolved.'}
    if(messages[e.message])return res.status(e.message==='RETURN_MISSING'?404:409).json({message:messages[e.message]})
    throw e
   }finally{await session.endSession()}

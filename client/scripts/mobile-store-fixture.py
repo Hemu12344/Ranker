@@ -73,7 +73,7 @@ def no_overflow(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), page.url
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path=shutil.which("google-chrome"))
+    browser = p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
     for width in (360, 390, 768, 1440):
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.route("**/api/**", mock)

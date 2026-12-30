@@ -1,3 +1,4 @@
+import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
 import {currentBuyer,registerBuyerRoutes} from '../services/storeBuyer.js'
 import {Movement, movement, recordStock} from '../services/inventoryLedger.js'
 import {recordVisit,totals,detailedTotals,trafficSources,siteSections} from './siteStats.js'
@@ -186,6 +187,7 @@ const validVariantFields=({variantGroup,variantLabel})=>
  typeof variantGroup==='string'&&typeof variantLabel==='string'&&Boolean(variantGroup)===Boolean(variantLabel)
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 registerPricingRoutes(router,{storeAllowed})
+registerFulfilment(router,storeAllowed,roles)
 router.get('/manage/:id/stock-history',storeAllowed,async(req,res)=>{
  const filter={...req.pageScope}
  if(req.query.before){
@@ -266,8 +268,8 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku category variantGroup variantLabel description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
- const pricing=await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns').lean()
- res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
+ const pricing=await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns slots cash').lean()
+ res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),cash:pricing?.cash,slots:pricing?.slots,deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
 })
 router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
@@ -280,7 +282,7 @@ router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
 const checkoutItems=z.array(z.object({productId:z.string().refine(x=>mongoose.isObjectIdOrHexString(x)),quantity:z.number().int().min(1).max(100)}).strict()).min(1).max(20)
 const pricingFields={couponCode:couponCode.optional(),deliveryPin:pinCode.optional(),expectedTotalMinor:z.number().int().nonnegative().optional()}
 const checkoutInput=z.object({
- ...pricingFields,
+ ...pricingFields,...options,
  name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),onlinePayment:z.boolean().optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional(),deliveryAddress:line(500).optional(),
  items:checkoutItems
 }).strict().refine(v=>(v.fulfillmentMethod==='delivery'?!!v.deliveryAddress?.trim():!v.deliveryAddress?.trim()),{message:'Delivery address is required only for delivery.'})
@@ -292,7 +294,7 @@ async function publicStore(req,res,next){
  next()
 }
 router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,publicStore,async(req,res)=>{
- const parsed=z.object({items:checkoutItems,couponCode:couponCode.optional(),deliveryPin:pinCode.optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional()}).strict().safeParse(req.body)
+ const parsed=z.object({...options,items:checkoutItems,couponCode:couponCode.optional(),deliveryPin:pinCode.optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Check your cart and delivery details.'})
  if(storeMode(req.listing.live.website)==='enquiry')return res.sendStatus(404)
  const {items,couponCode:coupon='',deliveryPin:pin='',fulfillmentMethod:method='arrange'}=parsed.data
@@ -308,7 +310,9 @@ router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,p
  try{
   const pricing=await StorePricing.findOne(scope).lean()
   const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,await currentBuyer(req)):0
-  res.json({data:calculateStorePrice({completed,subtotalMinor,pricing,coupon,method,pin})})
+  const data=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method,pin})
+  validateChoice(parsed.data,pricing,data.totalMinor)
+  res.json({data})
  }catch(e){const message=pricingError(e);if(message)return res.status(400).json({message});throw e}
 })
 router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
@@ -320,7 +324,8 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
  const buyer=await currentBuyer(req)
  if(req.get('X-Store-Session')&&!buyer)return res.status(400).json({message:'Session expired. Sign in again or choose guest checkout.'})
- const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
+ const {cash,slot}=parsed.data
+ const requestHash=orderRequestHash({cash,slot,name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
  const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
  function reply(order,status=200){
   if(String(order.buyerId||'')!==String(buyer?._id||'')||order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
@@ -330,7 +335,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(prior)return reply(prior)
  const mode=storeMode(req.listing.live.website)
  if(mode==='enquiry')return res.status(404).json({message:'Online ordering is not enabled for this website.'})
- if(!testOrder&&((mode==='online')!==onlinePayment))return res.status(400).json({message:'The store payment method changed. Reload before placing an order.'})
+ if(!cash&&!testOrder&&((mode==='online')!==onlinePayment))return res.status(400).json({message:'The store payment method changed. Reload before placing an order.'})
  if(onlinePayment){
   const connection=await StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
   if(!onlineMethodAllowed({website:req.listing.live.website,connection}))return res.status(503).json({message:'Online payments are temporarily unavailable. Contact the business.'})
@@ -354,11 +359,12 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    const pricing=await StorePricing.findOne(scope).session(session).lean()
    const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,buyer,session):0
    const totals=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method:fulfillmentMethod,pin})
-   if((expectedTotalMinor!==undefined||coupon||totals.shippingMinor>0)&&expectedTotalMinor!==totals.totalMinor)throw new Error('STORE_PRICE_CHANGED')
+   validateChoice(parsed.data,pricing,totals.totalMinor)
+   if((cash||expectedTotalMinor!==undefined||coupon||totals.shippingMinor>0)&&expectedTotalMinor!==totals.totalMinor)throw new Error('STORE_PRICE_CHANGED')
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,cash,slot,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
@@ -387,7 +393,7 @@ router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async
  if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
  const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
  if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
- res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0}})
+ res.json({data:{...publicOrder(order),shipment:order.shipment?.awb?order.shipment:undefined,createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0}})
 })
 router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)
@@ -451,7 +457,7 @@ router.get('/manage/:id/store-insights',storeAllowed,async(req,res)=>{
  const scope={workspaceId:new mongoose.Types.ObjectId(req.pageScope.workspaceId),businessId:new mongoose.Types.ObjectId(req.pageScope.businessId)}
  const [inventory,orders]=await Promise.all([
   StoreProduct.aggregate([{$match:scope},{$group:{_id:null,products:{$sum:1},active:{$sum:{$cond:['$active',1,0]}},stock:{$sum:'$stock'},lowStock:{$sum:{$cond:[{$and:['$active',{$lte:['$stock',5]}]},1,0]}}}}]),
-  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},{$subtract:['$totalMinor',{$ifNull:['$refundedMinor',0]}]},0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
+  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},...paymentTotals}}])
  ])
  res.json({data:{days,since,currency:'INR',inventory:inventory[0]||{products:0,active:0,stock:0,lowStock:0},orders:orders[0]||{orders:0,pending:0,fulfilled:0,cancelled:0,paidMinor:0,unpaidMinor:0}}})
 })

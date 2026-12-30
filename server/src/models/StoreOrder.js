@@ -36,6 +36,13 @@ const schema=new mongoose.Schema({
  gatewayPaymentId:{type:String,match:/^pay_[A-Za-z0-9]+$/},
  merchantKeyId:{type:String,select:false},
  paymentMode:{type:String,enum:['test','live']},
+ cash:{type:Boolean,immutable:true},
+ slot:{type:String,immutable:true},
+ shipment:{type:new mongoose.Schema({carrier:String,awb:String,url:String,assignedTo:String},{_id:false}),default:undefined},
+ remittance:{type:String,enum:['pending','discrepancy','settled']},
+ operations:{type:[new mongoose.Schema({
+  key:String,action:String,actor:mongoose.Schema.Types.ObjectId,at:Date,amountMinor:Number,feeMinor:Number,reference:String,reason:String
+ },{_id:false})],default:undefined},
  paidAt:Date,
  refundedAt:Date,
  refundedMinor:{type:Number,default:0,min:0},

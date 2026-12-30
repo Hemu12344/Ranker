@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
-export default function ShopperAccount({path,token,onSession,onAddress,onReorder,onReward}){
+export default function ShopperAccount({expanded,path,token,onSession,onAddress,onReorder,onReward}){
  const [email,setEmail]=useState('')
  const [challenge,setChallenge]=useState('')
  const [profile,setProfile]=useState(null)
@@ -46,7 +46,7 @@ export default function ShopperAccount({path,token,onSession,onAddress,onReorder
   }catch(err){setNote(action==='logout'?'Signed out locally. Server logout could not be confirmed.':err.response?.data?.message||'Please try again.')}
   finally{setBusy(false)}
  }
- return <details className="store-pricing-settings">
+ return <details open={expanded||undefined} className="store-pricing-settings">
   <summary>{token?'My account & orders':'Sign in to save orders (optional)'}</summary>
   <form onSubmit={submit}><fieldset disabled={busy}>
    {token?<>{profile&&<>
