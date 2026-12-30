@@ -1,3 +1,4 @@
+import businesses from '../src/routes/business.routes.js'
 import assert from 'node:assert/strict'
 import {Buyer} from '../src/services/storeBuyer.js'
 import { createHmac, randomBytes } from 'node:crypto'
@@ -23,6 +24,7 @@ const app = express()
 // CI-only loopback proxy simulates distinct guest and signed-in customers.
 app.set('trust proxy','loopback')
 app.use(express.json())
+app.use('/businesses',businesses)
 app.use('/health', health)
 app.use('/presence', presence)
 const server = app.listen(0, '127.0.0.1')

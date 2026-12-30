@@ -1,3 +1,4 @@
+import businesses from '../src/routes/business.routes.js'
 // Run with an isolated Mongo replica set and a client built with VITE_API_URL=/api.
 import {Buyer} from '../src/services/storeBuyer.js'
 import StoreProduct from '../src/models/StoreProduct.js'
@@ -22,6 +23,7 @@ const nonce=randomBytes(8).toString('hex')
 await mongoose.connect('mongodb://127.0.0.1:27017/pilot_'+nonce+'?replicaSet=rs0')
 const app=express()
 app.use(express.json())
+app.use('/api/businesses',businesses)
 app.use('/api/presence',presence)
 app.use('/api/growth',growth)
 const dist=fileURLToPath(new URL('../../client/dist/',import.meta.url))
