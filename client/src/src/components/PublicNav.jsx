@@ -21,7 +21,7 @@ function Panel({name, items, path}) {
   </div>
 }
 
-export default function PublicNav({content,link,trial,signed}) {
+export default function PublicNav({content,link,trial,signed,Theme}) {
   const [mobile,setMobile] = useState(false)
   const [active,setActive] = useState('')
   const header = useRef(null)
@@ -79,6 +79,7 @@ export default function PublicNav({content,link,trial,signed}) {
         </div>)}
         {content.pricing!==false&&<NavLink to="/pricing" onMouseEnter={()=>setActive('')}>Pricing</NavLink>}
         {trial&&<Link className="gb-mobile-login" to="/login">Sign in</Link>}
+        <Theme showLabel/>
       </nav>
       <div className="gb-actions" onMouseEnter={()=>setActive('')}>
         {trial&&<Link to="/login">Sign in</Link>}

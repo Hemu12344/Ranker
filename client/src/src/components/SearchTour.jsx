@@ -152,7 +152,7 @@ export default function SearchTour() {
                   <path
                     key={y}
                     d={'M12 ' + y + 'h432'}
-                    stroke="#e2e9f5"
+                    stroke="var(--edge)"
                     strokeDasharray="4 5"
                   />
                 ))}
@@ -171,7 +171,7 @@ export default function SearchTour() {
                     cx={x}
                     cy={y}
                     r="4"
-                    fill="white"
+                    fill="var(--card)"
                     strokeWidth="3"
                     stroke="var(--blue)"
                   />

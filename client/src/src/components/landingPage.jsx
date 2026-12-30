@@ -170,7 +170,7 @@ export default function LandingPage({ site, auth, Theme }) {
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')}>
-    <PublicNav content={content} {...cta}/>
+    <PublicNav Theme={Theme} content={content} {...cta}/>
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
       {content.maintenance?'Maintenance in progress. ':''}{content.announcement}
     </div>}
@@ -188,7 +188,7 @@ export default function LandingPage({ site, auth, Theme }) {
       <footer className="dv-wrap dv-between dv-legal-footer">
         <span>© {new Date().getFullYear()} Growbhaya</span>
         <LegalLinks />
-        <div className="gb-theme">Workspace theme <Theme/></div>
+        <div className="gb-theme">Appearance <Theme/></div>
       </footer>
     </div>
   </div>
