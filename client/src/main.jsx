@@ -9,6 +9,7 @@ import App from './App.jsx'
 import ReleaseErrorBoundary from './ReleaseErrorBoundary.jsx'
 import { AuthProvider } from './src/context/AuthContext.jsx'
 import './index.css'
+import './mobileWorkspace.css'
 
 document.documentElement.dataset.theme=localStorage.getItem('rank-theme')||'dark'
 ReactDOM.createRoot(document.getElementById('root')).render(
