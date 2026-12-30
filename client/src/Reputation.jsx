@@ -1,3 +1,4 @@
+import {publicOrigin} from './publicOrigin.mjs'
 import PhoneField from './PhoneField'
 import {useEffect,useState} from 'react'
 import {useParams} from 'react-router-dom'
@@ -131,7 +132,7 @@ function Setup({path,b,settings,reload}){
 }
 function Share({b,settings}){
  const [direct,toggle]=useState(false),[language,pick]=useState('English')
- const url=direct?settings.google:location.origin+'/feedback/'+settings.code
+ const url=direct?settings.google:publicOrigin(location.origin)+'/feedback/'+settings.code
  const [custom,edit]=useState(null)
  function reset(fn){if(custom!==null&&!confirm('Replace your edited invitation?'))return;edit(null);fn()}
  const text=custom??invite(b.name,url,language)

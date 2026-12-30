@@ -1,3 +1,4 @@
+import {publicOrigin} from '../../publicOrigin.mjs'
 import { useEffect } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, CirclePlay, Plus } from 'lucide-react'
@@ -170,6 +171,7 @@ export default function LandingPage({ site, auth, Theme }) {
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')}>
+    <link rel="canonical" href={publicOrigin(window.location.origin)+path}/>
     <PublicNav Theme={Theme} content={content} {...cta}/>
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
       {content.maintenance?'Maintenance in progress. ':''}{content.announcement}

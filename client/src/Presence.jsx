@@ -1,3 +1,4 @@
+import {publicOrigin} from './publicOrigin.mjs'
 import Registration from './Registration'
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
@@ -46,7 +47,7 @@ function Builder({b,path,page,set}){
  const [list,type]=useState(()=>p.catalogue.join('\n'))
  const [note,say]=useState(''),[busy,lock]=useState(false)
  const [alias,rename]=useState(page.handle||'')
- const url=location.origin+'/p/'+(page.handle||page.slug||'')
+ const url=publicOrigin(location.origin)+'/p/'+(page.handle||page.slug||'')
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
  const dirty=JSON.stringify(page.draft)!==JSON.stringify(p)
  const [past,setPast]=useState([]),[future,setFuture]=useState([])

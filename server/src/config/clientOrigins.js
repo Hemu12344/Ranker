@@ -10,6 +10,8 @@ export function browserOrigins(env = process.env) {
   const configured = (env.CLIENT_URL || 'http://localhost:5173').split(',').map(v => parseOrigin(v.trim()))
   return [...new Set([
     ...configured.filter(Boolean),
+    'https://www.growbhaya.com',
+    'https://growbhaya.com',
     'https://ranker.amplify.app',
     'https://growbhaya.amplify.app',
     'https://growbhaya-b9nwrd.amplify.app',

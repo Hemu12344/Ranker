@@ -61,6 +61,13 @@ test('unexpected server errors never expose their original message', async () =>
 import { accountOrigin, browserOrigins } from '../src/config/clientOrigins.js'
 
 test('the exact Amplify app can read responses and preflight login, unrelated hosts cannot', async () => {
+  for(const host of ['growbhaya.com','www.growbhaya.com']){
+    const deployed = 'https://' + host
+    await request(app).options('/api/auth/login').set('Origin',deployed)
+      .set('Access-Control-Request-Method','POST').expect('Access-Control-Allow-Origin',deployed).expect(204)
+    await request(app).get('/api/health/live').set('Origin',deployed)
+      .expect('Access-Control-Allow-Origin',deployed).expect(200)
+  }
   const origin = 'https://growbhaya-b9nwrd.amplify.app'
   await request(app).get('/api/health/live').set('Origin', origin)
     .expect('Access-Control-Allow-Origin', origin).expect(200)
