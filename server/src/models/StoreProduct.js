@@ -10,6 +10,7 @@ const schema=new mongoose.Schema({
  description:{type:String,default:'',maxlength:700},
  photo:{type:String,maxlength:215000,default:''},
  hasPhoto:{type:Boolean,default:false},
+ tax:mongoose.Schema.Types.Mixed,
  priceMinor:{type:Number,required:true,min:0,max:100000000,validate:Number.isSafeInteger},
  currency:{type:String,enum:['INR'],default:'INR'},
  stock:{type:Number,required:true,min:0,max:1000000,validate:Number.isSafeInteger},

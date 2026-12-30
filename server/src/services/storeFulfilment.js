@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import mongoose from 'mongoose'
 import {z} from 'zod'
 import StoreOrder from '../models/StoreOrder.js'
@@ -11,7 +12,7 @@ export const paymentTotals = {
  courierDueMinor: {$sum:{$cond:[{$in:['$remittance',['pending','discrepancy']]},'$totalMinor',0]}}
 }
 
-export const options = {cash:z.boolean().optional(),slot:z.string().trim().max(60).optional()}
+export const options = {joinRewards:z.boolean().optional(),pointsUsed:z.number().int().min(0).max(1000000).optional(),cash:z.boolean().optional(),slot:z.string().trim().max(60).optional()}
 export function validateChoice({cash,slot,fulfillmentMethod:method,onlinePayment,testOrder},pricing,total) {
  if(cash && (!['pickup','delivery'].includes(method)||!pricing?.cash?.[method]||
   (method==='delivery'&&!pricing.delivery?.enabled)||onlinePayment||testOrder||!total))throw Error('STORE_METHOD')
@@ -30,6 +31,7 @@ const actionInput=z.discriminatedUnion('action',[
  z.object({key,action:z.literal('rto'),reason:line,restock:z.boolean()}).strict()
 ])
 
+const fingerprint=input=>createHash('sha256').update(JSON.stringify(input)).digest('hex')
 export function applyAction(order, input, actor, now=new Date()){
  const {action,key,amountMinor,feeMinor,reference,reason}=input
  const check=ok=>{if(!ok)throw Error('INVALID_ACTION')}
@@ -55,16 +57,16 @@ export function applyAction(order, input, actor, now=new Date()){
   order.remittance=amountMinor+feeMinor===order.totalMinor?'settled':'discrepancy'
  }else if(action==='refund'){
   check(order.cash&&order.status==='fulfilled'&&order.paymentStatus==='paid'&&order.returnRequest?.status==='received')
-  check(amountMinor===order.totalMinor-(order.refundedMinor||0))
-  order.refundedMinor=order.totalMinor
-  order.paymentStatus='refunded'
+  check(!order.returnRequest.exchange&&!order.refundedMinor&&amountMinor===(order.returnRequest.refundMinor??order.totalMinor))
+  order.refundedMinor=amountMinor
+  order.paymentStatus=amountMinor===order.totalMinor?'refunded':'paid'
   order.refundedAt=now
  }else if(action==='rto'){
   check(order.cash&&confirmed&&delivery&&order.paymentStatus==='unpaid'&&['dispatched','outForDelivery'].includes(order.deliveryProgress))
   order.status='cancelled'
  }
  order.operations??=[]
- order.operations.push({key,action,actor,at:now,amountMinor,feeMinor,reference,reason})
+ order.operations.push({key,action,actor,at:now,amountMinor,feeMinor,reference,reason,restock:input.restock,fingerprint:fingerprint(input)})
 }
 
 export function registerFulfilment(router, storeAllowed,roles){
@@ -82,7 +84,7 @@ export function registerFulfilment(router, storeAllowed,roles){
     if(!order)return null
     const replay=order.operations?.find(x=>x.key===input.key)
     if(replay){
-     if(replay.action!==input.action)throw Error('INVALID_ACTION')
+     if(replay.fingerprint!==fingerprint(input))throw Error('INVALID_ACTION')
      return order
     }
     applyAction(order,input,req.user._id)

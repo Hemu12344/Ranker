@@ -1,5 +1,7 @@
 // Run with an isolated Mongo replica set and a client built with VITE_API_URL=/api.
-import {randomBytes} from 'node:crypto'
+import {Buyer} from '../src/services/storeBuyer.js'
+import StoreProduct from '../src/models/StoreProduct.js'
+import {createHash,randomBytes} from 'node:crypto'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {fileURLToPath} from 'node:url'
@@ -56,6 +58,20 @@ try{
   assert.equal(data.orders.paidMinor,80000)
  }
  console.log('PASS: Net paid = INR 800 in store insights and growth pulse')
+ const scope={businessId:a.businessId,workspaceId:a.workspaceId}
+ const token=randomBytes(32).toString('hex')
+ const buyer=await Buyer.create({...scope,email:'test@example.invalid',sessionHash:createHash('sha256').update(token).digest('hex'),sessionExpires:new Date(Date.now()+60000)})
+ await StoreOrder.collection.insertOne({...scope,buyerId:buyer._id,reference:randomBytes(16).toString('hex'),status:'fulfilled',paymentStatus:'paid',pointsEarned:10})
+ const products=await Promise.all(['a','b','c'].map(sku=>StoreProduct.create({...scope,name:sku,sku,priceMinor:10000,stock:1,active:true})))
+ const place=async(product,pointsUsed)=>{
+  const body={items:[{productId:String(product._id),quantity:1}],reference:randomBytes(16).toString('hex'),name:'Test',phone:'+919000000001',cash:true,fulfillmentMethod:'pickup',consent:true,joinRewards:true,pointsUsed,expectedTotalMinor:10000-pointsUsed*100}
+  const result=await fetch(base+'/api'+a.public+'/orders',{method:'POST',headers:{'Content-Type':'application/json','X-Store-Session':token},body:JSON.stringify(body)})
+  return result.status
+ }
+ assert.deepEqual((await Promise.all([place(products[0],10),place(products[1],10)])).sort(),[201,400])
+ assert.deepEqual((await Promise.all([place(products[2],0),place(products[2],0)])).sort(),[201,409])
+ assert.equal((await StoreProduct.findById(products[2]._id)).stock,0)
+ console.log('PASS: race for last item and simultaneous reward redemptions')
 }finally{
  await new Promise(resolve=>server.close(resolve))
  await mongoose.connection.dropDatabase()

@@ -1,3 +1,4 @@
+import {sellerTax} from './storeTax.js'
 import StoreOrder from '../models/StoreOrder.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
@@ -11,6 +12,9 @@ const schema=new mongoose.Schema({
  workspaceId:{type:mongoose.Schema.Types.ObjectId,required:true},
  businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
  revision:{type:Number,default:1},
+ zones:{type:[mongoose.Schema.Types.Mixed],default:undefined},
+ seller:mongoose.Schema.Types.Mixed,
+ earnPercent:Number,
  cash:{delivery:Boolean,pickup:Boolean}, slots:[String],
  delivery:{enabled:Boolean,feeMinor:Number,freeAboveMinor:Number,pins:[String]},
  returns:{enabled:Boolean,days:Number},
@@ -27,6 +31,9 @@ const couponInput=z.object({
 }).strict().refine(c=>c.type!=='percent'||c.value<=100,{message:'Percentage must be between 1 and 100'})
 export const pricingInput=z.object({
  revision:z.number().int().nonnegative(),
+ zones:z.array(z.object({name:z.string().trim().min(1).max(50),eta:z.string().trim().min(1).max(60),feeMinor:minor,pins:z.array(pinCode).min(1).max(100)}).strict()).max(10).optional(),
+ seller:sellerTax.nullable().optional(),
+ earnPercent:z.number().int().min(0).max(25).optional(),
  cash:z.object({delivery:z.boolean(),pickup:z.boolean()}).strict().optional(),
  slots:z.array(z.string().trim().min(1).max(60)).max(12).optional(),
  delivery:z.object({enabled:z.boolean(),feeMinor:minor,freeAboveMinor:minor,pins:z.array(pinCode).max(100)}).strict(),
@@ -36,14 +43,15 @@ export const pricingInput=z.object({
 export const defaultPricing=()=>({revision:0,delivery:{enabled:false,feeMinor:0,freeAboveMinor:0,pins:[]},returns:{enabled:false,days:7},coupons:[]})
 export function pricingView(record){
  if(!record)return defaultPricing()
- return {cash:record.cash,slots:record.slots,revision:record.revision,delivery:{...defaultPricing().delivery,...record.delivery},returns:{...defaultPricing().returns,...record.returns},coupons:record.coupons||[]}
+ return {zones:record.zones||[],seller:record.seller,earnPercent:record.earnPercent||0,cash:record.cash,slots:record.slots,revision:record.revision,delivery:{...defaultPricing().delivery,...record.delivery},returns:{...defaultPricing().returns,...record.returns},coupons:record.coupons||[]}
 }
 export function calculateStorePrice({completed=0,subtotalMinor,pricing,coupon='',method='arrange',pin='',today=new Date().toISOString().slice(0,10)}){
  const delivery=pricing?.delivery
- let shippingMinor=0,discountMinor=0
+ let shippingMinor=0,discountMinor=0,zone
  if(method==='delivery'&&delivery?.enabled){
-  if(!/^\d{6}$/.test(pin)||(delivery.pins?.length&&!delivery.pins.includes(pin)))throw new Error('STORE_DELIVERY')
-  shippingMinor=delivery.freeAboveMinor>0&&subtotalMinor>=delivery.freeAboveMinor?0:delivery.feeMinor
+  zone=pricing.zones?.find(z=>z.pins.includes(pin))
+  if(!/^\d{6}$/.test(pin)||(!zone&&(pricing.zones?.length||delivery.pins?.length)&&!delivery.pins.includes(pin)))throw new Error('STORE_DELIVERY')
+  shippingMinor=delivery.freeAboveMinor>0&&subtotalMinor>=delivery.freeAboveMinor?0:(zone?.feeMinor??delivery.feeMinor)
  }
  if(coupon){
   const promotion=pricing?.coupons?.find(c=>c.code===coupon)
@@ -51,9 +59,10 @@ export function calculateStorePrice({completed=0,subtotalMinor,pricing,coupon=''
   if(!promotion?.active||promotion.endsAt&&promotion.endsAt<today||promotion.maxUses>0&&promotion.used>=promotion.maxUses||subtotalMinor<promotion.minimumMinor)throw new Error('STORE_COUPON')
   discountMinor=Math.min(subtotalMinor,promotion.type==='percent'?Math.floor(subtotalMinor*promotion.value/100):promotion.value)
  }
- return {subtotalMinor,shippingMinor,discountMinor,couponCode:coupon,deliveryPin:method==='delivery'?pin:'',totalMinor:subtotalMinor-discountMinor+shippingMinor}
+ return {...(zone?{deliveryEstimate:zone.name+' · '+zone.eta}:{}),subtotalMinor,shippingMinor,discountMinor,couponCode:coupon,deliveryPin:method==='delivery'?pin:'',totalMinor:subtotalMinor-discountMinor+shippingMinor}
 }
 export function pricingError(error){
+ if(error.message==='STORE_POINTS')return 'Check your rewards balance, sign in and leave at least ₹1 to pay.'
  if(error.message==='STORE_METHOD')return 'This payment option or delivery window is unavailable. Refresh and review checkout.'
  if(error.message==='STORE_DELIVERY')return 'Enter a serviceable six-digit delivery PIN code.'
  if(error.message==='STORE_LOYALTY')return 'Sign in with an eligible account to use this loyalty reward.'
@@ -72,11 +81,17 @@ export function registerPricingRoutes(router,{storeAllowed}){
  })
  router.put('/manage/:id/pricing',storeAllowed,async(req,res)=>{
   const parsed=pricingInput.safeParse(req.body)
-  if(!parsed.success)return res.status(400).json({message:'Check coupon values, dates, delivery settings and duplicate codes.'})
+  if(!parsed.success)return res.status(400).json({message:'Check GSTIN, address, reward rate, coupons and delivery settings.'})
   const {revision,delivery,coupons,returns}=parsed.data
   const current=await StorePricing.findOne(req.pageScope).lean()
   if((current?.revision||0)!==revision)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
   const returnPolicy=returns||current?.returns||defaultPricing().returns
+  const zones=parsed.data.zones??current?.zones??[]
+  const pins=[...delivery.pins,...zones.flatMap(z=>z.pins)]
+  if(new Set(pins).size!==pins.length)return res.status(400).json({message:'Enter each PIN only once, in a zone or in the default area.'})
+  const seller=parsed.data.seller===undefined?current?.seller:parsed.data.seller
+  if(req.workspaceRole!=='owner'&&JSON.stringify(seller??null)!==JSON.stringify(current?.seller??null))return res.status(403).json({message:'The owner must configure seller GST details.'})
+  const earnPercent=parsed.data.earnPercent??current?.earnPercent??0
   const cash=parsed.data.cash??current?.cash
   const slots=[...new Set(parsed.data.slots??current?.slots??[])]
   if(cash?.delivery&&!delivery.enabled)return res.status(400).json({message:'Enable delivery pricing and configure PIN codes for COD. A zero fee is allowed.'})
@@ -86,7 +101,7 @@ export function registerPricingRoutes(router,{storeAllowed}){
   for(const c of current?.coupons||[])if(c.used>0&&!next.some(n=>n.code===c.code))next.push({...c,active:false})
   if(next.length>30)return res.status(400).json({message:'At most 30 current and historical coupon codes can be stored.'})
   try{
-   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{cash,slots,delivery,returns:returnPolicy,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,cash,slots,delivery,returns:returnPolicy,coupons:next,revision:1})
+   const record=current?await StorePricing.findOneAndUpdate({...req.pageScope,revision},{$set:{zones,seller,earnPercent,cash,slots,delivery,returns:returnPolicy,coupons:next},$inc:{revision:1}},{returnDocument:'after'}):await StorePricing.create({...req.pageScope,zones,seller,earnPercent,cash,slots,delivery,returns:returnPolicy,coupons:next,revision:1})
    if(!record)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'})
    res.json({data:pricingView(record.toObject())})
   }catch(e){if(e.code===11000)return res.status(409).json({message:'Pricing changed. Reload and review your settings.'});throw e}

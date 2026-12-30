@@ -10,7 +10,27 @@ export default function OrderOperations({order:o,path,reload}){
  const preparing=o.status==='confirmed'&&o.deliveryProgress==='preparing'
  const transit=['dispatched','outForDelivery'].includes(o.deliveryProgress)
  const delivery=o.fulfillmentMethod==='delivery'
+ const refund=o.returnRequest?.refundMinor??o.totalMinor
  const cash=o.cash&&o.status==='confirmed'
+ async function draft(event){
+  event.preventDefault()
+  const fields=new FormData(event.currentTarget)
+  const destination=fields.get('destination')
+  const format=event.nativeEvent.submitter.value
+  const credit=fields.has('credit')
+  if(!confirm('Confirm place of supply '+destination+'? The first download saves this draft permanently.'))return
+  setBusy(true)
+  try{
+   const response=await api.post(path+'/orders/'+o._id+'/tax-draft',{destination,credit,format},{responseType:'blob'})
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(response.data)
+   link.download=(credit?'credit-':'invoice-')+'draft-'+o.reference+'.'+format
+   link.click()
+   setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+   setMessage('Downloaded draft for review.')
+  }catch{setMessage('Draft unavailable. Check owner access, tax details, place of supply and return status.')}
+  finally{setBusy(false)}
+ }
  async function submit(event){
   event.preventDefault()
   if(lock.current)return
@@ -23,7 +43,7 @@ export default function OrderOperations({order:o,path,reload}){
    delete data.fee
   }
   if(action==='rto')data.restock=data.restock==='yes'
-  if(action==='collect'||action==='refund')data.amountMinor=o.totalMinor
+  if(action==='collect'||action==='refund')data.amountMinor=action==='refund'?refund:o.totalMinor
   if(!confirm('Record '+action+' for '+o.reference+'? No money will be transferred.'))return
   lock.current=true
   setBusy(true)
@@ -37,7 +57,7 @@ export default function OrderOperations({order:o,path,reload}){
  }
  return <div className="order-ops">
   {o.cash&&<strong>{delivery?'COD':'Pay at pickup'} · {money(o.totalMinor)}</strong>}
-  {o.slot&&<p>Requested window · {o.slot}</p>}
+  {o.deliveryEstimate&&<p>{o.deliveryEstimate}</p>}{o.slot&&<p>Requested window · {o.slot}</p>}
   {o.shipment&&<p>{o.shipment.awb?o.shipment.carrier+' · '+o.shipment.awb:'Assigned to '+o.shipment.assignedTo}</p>}
   {preparing&&delivery&&!o.shipment&&<details><summary>Assign delivery or add courier</summary>
    <form data-action="assign" onSubmit={submit}><label>Delivery person<input required name="assignedTo" maxLength={100}/></label><button disabled={busy}>Assign delivery</button></form>
@@ -60,10 +80,19 @@ export default function OrderOperations({order:o,path,reload}){
     <label>Fees (₹)<input name="fee" type="number" required min="0" step=".01"/></label>
     <label>Statement reference<input name="reference" required maxLength={100}/></label>
     <button disabled={busy}>Record settlement</button></form></details>}
-  {o.cash&&o.returnRequest?.status==='received'&&o.paymentStatus==='paid'&&<form data-action="refund" onSubmit={submit}>
+  {o.returnRequest?.quantities&&<div><b>{o.returnRequest.exchange?'Same-SKU exchange':'Refund '+money(refund)}</b>{o.items.map((i,n)=>o.returnRequest.quantities[n]?<p key={i.sku}>{i.sku} × {o.returnRequest.quantities[n]}</p>:null)}{o.returnRequest.exchange&&<p>Receiving items deducts replacement stock. Close after handing over the replacements.</p>}</div>}
+  {o.cash&&refund>0&&!o.refundedMinor&&o.returnRequest?.status==='received'&&o.paymentStatus==='paid'&&<form data-action="refund" onSubmit={submit}>
    <label>Refund reference<input name="reference" required maxLength={100}/></label>
    <label>Reason<input name="reason" required maxLength={100}/></label>
-   <button disabled={busy}>Record {money(o.totalMinor)} already refunded · owner</button></form>}
+   <button disabled={busy}>Record {money(refund)} already refunded · owner</button></form>}
+  {o.status==='fulfilled'&&o.items.every(i=>i.tax)&&<details><summary>GST draft · owner review</summary>
+   <form onSubmit={draft}>
+    <p>For review only. Confirm GST registration, supply state and tax rates with your accountant before issuing any invoice.</p>
+    <label>Place of supply · two-digit state code<input required name="destination" inputMode="numeric" pattern="[0-9]{2}"/></label>
+    {o.returnRequest?.status==='closed'&&!o.returnRequest.exchange&&<label><input type="checkbox" name="credit"/> Credit note against saved draft</label>}
+    <button value="pdf" disabled={busy}>Download draft PDF</button>
+    <button value="csv" disabled={busy}>Export draft CSV</button>
+   </form></details>}
   {!!o.operations?.length&&<details><summary>Activity</summary>{o.operations.map(op=><p key={op.key}>{new Date(op.at).toLocaleString('en-IN')} · {op.action} {op.amountMinor!=null&&money(op.amountMinor)} {op.feeMinor!=null&&'fees '+money(op.feeMinor)} {op.reference} {op.reason}</p>)}</details>}
   {message&&<p role="status">{message}</p>}
  </div>

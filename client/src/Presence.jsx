@@ -160,7 +160,7 @@ function Visitor({slug,section}){
  useEffect(()=>{
   if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
  },[p,slug,visit,source,section])
- return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit} section={section}/>:null} tracking={p.trackingEnabled||p.storeEnabled?<OrderTracking slug={slug}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit} section={section||'home'}/>:null} tracking={p.trackingEnabled||p.storeEnabled?<OrderTracking slug={slug}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
 function Site({p,slug,visit,section,shop,booking,tracking}){
  const [item,choose]=useState('')

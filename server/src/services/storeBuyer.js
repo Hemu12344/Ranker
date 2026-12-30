@@ -1,3 +1,4 @@
+import {walletFor} from './storeWallet.js'
 import {StorePricing,completedOrders,rewardsFor} from './storePricing.js'
 import mongoose from 'mongoose'
 import {createHash, createHmac, randomBytes, randomInt} from 'node:crypto'
@@ -8,6 +9,7 @@ import StoreOrder from '../models/StoreOrder.js'
 const schema = new mongoose.Schema({
   workspaceId: {type:mongoose.Schema.Types.ObjectId,required:true},
   businessId: {type:mongoose.Schema.Types.ObjectId,required:true},
+  walletRevision:Number,
   email: {type:String,required:true},
   address: {type:String,default:''},
   sessionHash: String, sessionExpires: Date,
@@ -79,7 +81,7 @@ export function registerBuyerRoutes(router,{visible,publicStore,rateLimit}){
     const pricing=await StorePricing.findOne(req.storeScope).select('coupons').lean()
     const coupons=pricing?.coupons||[]
     const completed=coupons.some(c=>c.minOrders&&c.active)?await completedOrders(req.storeScope,req.buyer):0
-    res.json({rewards:rewardsFor(coupons,completed),email:req.buyer.email,address:req.buyer.address||'',orders})
+    res.json({wallet:await walletFor(req.storeScope,req.buyer),rewards:rewardsFor(coupons,completed),email:req.buyer.email,address:req.buyer.address||'',orders})
   })
   router.put(base+'/address',async(req,res)=>{
     const parsed=z.string().trim().max(500).safeParse(req.body?.address)

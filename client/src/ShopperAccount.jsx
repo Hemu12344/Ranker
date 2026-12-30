@@ -63,6 +63,9 @@ export default function ShopperAccount({expanded,path,token,onSession,onAddress,
      <small>Only signed-in orders count. Returns and refunds may change eligibility.</small>
     </>}
     {note&&<p role="status">{note}</p>}
+     {!!profile.wallet?.entries?.length&&<details><summary>{profile.wallet.balance} reward points · ₹1 each</summary>
+     {profile.wallet.entries.map(row=><p key={row.reference}>…{row.reference.slice(-6)} · Earned {row.credit} · Used {row.debit} · Restored {row.restored}{row.hold?' · Return pending':''}</p>)}
+    </details>}
     <h3>Recent orders</h3>
     {!profile.orders.length&&<p>Orders placed while signed in will appear here.</p>}
     {profile.orders.map(order=><div key={order.reference} className="store-order-card">

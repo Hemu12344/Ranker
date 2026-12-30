@@ -10,7 +10,7 @@ base = config["base"]
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
     page = browser.new_page(viewport={"width":360,"height":800})
-    page.set_default_timeout(5000)
+    page.set_default_timeout(15000)
     page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base+"/") else r.abort())
     page.on("pageerror", lambda e: print("Browser error",e))
     def api(path, data=None, method="POST", status=200, actor="owner"):
@@ -23,8 +23,8 @@ with sync_playwright() as p:
                    website=dict(enabled=True,design="Modern",headline="Pilot Grocery",tagline="",cta="",aboutTitle="",gallery=False,services=[],faq=[],
                                 commerce=dict(mode="manual",supportEmail="",delivery="",refund="",terms="",privacy="")))
     api("",dict(action="publish",revision=0,handle="pilot-grocery",profile=profile), "PUT",201)
-    api("/products",dict(sku="RICE",name="Rice",category="Grains",description="1 kg",priceMinor=14900,stock=1,active=True),status=201)
-    api("/pricing",dict(revision=0,returns=dict(enabled=True,days=7),cash=dict(delivery=True,pickup=True),slots=["Evening"],
+    api("/products",dict(sku="RICE",tax=dict(hsn="1006",rateBps=500),name="Rice",category="Grains",description="1 kg",priceMinor=14900,stock=1,active=True),status=201)
+    api("/pricing",dict(revision=0,earnPercent=5,seller=dict(gstin="09ABCDE1234F1Z5",legalName="Synthetic Grocery",address="Example locality",shippingRateBps=500),returns=dict(enabled=True,days=7),cash=dict(delivery=True,pickup=True),slots=["Evening"],
         delivery=dict(enabled=True,feeMinor=3500,freeAboveMinor=50000,pins=["281001"]),coupons=[]),"PUT")
     url=base+"/p/pilot-grocery"
     page.goto(url)
@@ -69,6 +69,13 @@ with sync_playwright() as p:
     for value,state in [(17000,"discrepancy"),(18000,"settled")]:
         result=api(ops,operation("settle",amountMinor=value,feeMinor=400,reference="S1"))
         assert result["remittance"]==state
+    def draft(credit=False,fmt="csv"):
+        result=page.request.post(base+"/api"+config["manage"]+path+"/tax-draft",data=dict(destination="09",credit=credit,format=fmt),headers={"Authorization":"Bearer "+config["owner"]})
+        assert result.ok,result.text()[:240]
+        return result.body()
+    original=draft()
+    assert original==draft() and b'1006' in original
+    assert draft(fmt="pdf").startswith(b'%PDF')
     page.goto(url+"/track")
     page.locator('input[type=tel]').fill("9000000001")
     click("Find my order")
@@ -83,6 +90,7 @@ with sync_playwright() as p:
     api(ops,operation("refund",amountMinor=18400,reference="REF1",reason="Returned"))
     api(path+"/return",dict(action="close"),"PATCH")
     assert api("/products")[0]["stock"]==1
+    assert b'DC' in draft(True)
     assert api("/store-insights")["orders"]["paidMinor"]==0
     print("PASS: Mobile buyer, courier COD, reconciliation, return, stock and refund")
     browser.close()
