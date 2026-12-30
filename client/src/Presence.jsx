@@ -48,7 +48,19 @@ function Builder({b,path,page,set}){
  const url=location.origin+'/p/'+(page.handle||page.slug||'')
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
  const dirty=JSON.stringify(page.draft)!==JSON.stringify(p)
- function edit(values){update({...p,...values});say('')}
+ const [past,setPast]=useState([]),[future,setFuture]=useState([])
+ function edit(values){
+  setPast(history=>[...history.slice(-29),{p,list}])
+  setFuture([])
+  update({...p,...values});say('')
+ }
+ function restore(stack,pop,push){
+  const entry=stack.at(-1)
+  if(!entry||busy)return
+  push(history=>[...history,{p,list}])
+  pop(stack.slice(0,-1))
+  update(entry.p);type(entry.list);say('')
+ }
  async function save(action){
   if(action==='publish'&&alias&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
   if(action==='publish'&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
@@ -57,7 +69,7 @@ function Builder({b,path,page,set}){
   try{
    const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile:p})})
    set(r.data)
-   if(action!=='unpublish'){update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
+   if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
    say(action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
   }catch(e){say(e.response?.data?.message||'Could not save. Check your connection.')}
   finally{lock(false)}
@@ -80,6 +92,11 @@ function Builder({b,path,page,set}){
   {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
+    <div className="gvrow">
+     <button type="button" disabled={!past.length} onClick={()=>restore(past,setPast,setFuture)}>Undo edit</button>
+     <button type="button" disabled={!future.length} onClick={()=>restore(future,setFuture,setPast)}>Redo edit</button>
+     <small>Last 30 page edits until you save or publish.</small>
+    </div>
     <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
     {!simple&&<PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
     {!p.website?.enabled&&<><h2>Choose a page style</h2><Layouts p={p} edit={edit}/></>}
