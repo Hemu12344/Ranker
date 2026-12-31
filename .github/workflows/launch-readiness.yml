@@ -51,6 +51,9 @@ jobs:
           VITE_QUICK_SIGNUP: "true"
           NODE_ENV: production
           npm_config_include: dev
+      - name: Verify built routes, paired revisions and browser origins on loopback
+        run: node scripts/release-fixture.mjs
+        working-directory: server
       - name: Check mobile cash order through return against MongoDB
         run: node scripts/cash-pilot.mjs
         working-directory: server

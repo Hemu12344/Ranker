@@ -49,7 +49,7 @@ import AuthPage from './src/pages/AuthPage'
 import AuthGuard from './src/components/AuthGaurd'
 import { useAuth } from './src/context/authState'
 
-import api from './src/services/api'
+import api,{previewOnly} from './src/services/api'
 
 const Intelligence=lazy(()=>import('./src/pages/Intelligence'))
 const AdvancedTools=lazy(()=>import('./src/pages/AdvancedTools'))
@@ -785,6 +785,14 @@ const legalPage = getLegalPage(pathname)
 if (legalPage) return <LegalPage page={legalPage} Theme={Theme} />
 
 if (pageList.some(page => page.path === (pathname.replace(/\/$/, '') || '/'))) return <Landing/>
+
+if (previewOnly) return <main className="flex min-h-screen items-center justify-center bg-[#080b14] px-6 text-white">
+  <section className="surface-card max-w-md p-6">
+    <h1 className="text-xl font-semibold">This preview is for exploring</h1>
+    <p className="my-4">Sign-in and shop changes are paused until a separate test server is connected. Try the demo with sample data.</p>
+    <Link className="primary-button" to="/demo">Explore demo</Link>
+  </section>
+</main>
 
 if (loading) {
 return (
