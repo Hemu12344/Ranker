@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite'
+import {apiTarget} from './src/apiTarget.mjs'
+import { defineConfig, loadEnv } from 'vite'
 import { env } from 'node:process'
 import { execFileSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
@@ -14,7 +15,10 @@ function revision() {
   } catch { return '' }
 }
 
-export default defineConfig({
+export default defineConfig(({mode})=>{
+const preview=loadEnv(mode,process.cwd(),'VITE_PREVIEW_API_URL').VITE_PREVIEW_API_URL
+const paired=apiTarget('pr-1--growbhaya.amplify.app',null,preview,true)
+return {
 plugins: [
 react(),
 {
@@ -22,10 +26,13 @@ react(),
   transformIndexHtml() {
     const commit = revision()
     if (/^[0-9a-f]{40}$/i.test(commit || '')) {
-      return [{ tag: 'meta', attrs: { name: 'growbhaya-revision', content: commit }, injectTo: 'head' }]
+      const tags=[{tag:'meta',attrs:{name:'growbhaya-revision',content:commit},injectTo:'head'}]
+      if(paired)tags.push({tag:'meta',attrs:{name:'growbhaya-preview-api',content:paired},injectTo:'head'})
+      return tags
     }
   },
 },
 tailwindcss(),
 ],
+}
 })
