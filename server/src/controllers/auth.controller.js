@@ -1,3 +1,4 @@
+import {activeWorkspace,loginMethods,mobileAccount} from '../services/loginIdentity.js'
 import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
@@ -153,23 +154,14 @@ message: "Account registration failed.",
 
 export const login = async (req, res) => {
 try {
-const { email, password, workspaceId } = req.body || {};
-
-if (
-typeof email !== "string" ||
-typeof password !== "string" ||
-!email.trim() ||
-!password
-) {
-return res.status(400).json({
-success: false,
-message: "Email and password are required.",
-});
+const {email,password,workspaceId,phone}=req.body||{}
+const byPhone=typeof phone==='string'&&/^[6-9]\d{9}$/.test(phone)&&email===undefined
+if ((!byPhone&&(typeof email!=='string'||!email.trim()||phone!==undefined))||
+    typeof password!=='string'||!password) {
+  return res.status(400).json({success:false,message:'Email or mobile and password are required.'})
 }
-
-const user = await User.findOne({
-email: email.trim().toLowerCase(),
-}).select("+password");
+const query=byPhone?(loginMethods(req).mobile?await mobileAccount(phone):null):{email:email.trim().toLowerCase()}
+const user=query&&await User.findOne(query).select('+password')
 
 if (
 !user || user.phoneVerifiedAt ||
@@ -182,16 +174,7 @@ message: "Invalid email or password.",
 });
 }
 
-const activeMemberships = user.memberships.filter(membership => membership.status === 'active')
-const available = await Workspace.find({_id:{$in:activeMemberships.map(m=>m.workspace)},status:'active'}).select('_id').lean()
-const availableIds = new Set(available.map(w=>String(w._id)))
-const usableMemberships = activeMemberships.filter(m=>availableIds.has(String(m.workspace)))
-
-const membership = workspaceId
-? usableMemberships.find(
-(item) => item.workspace.toString() === workspaceId.toString()
-)
-: usableMemberships[0];
+const membership=await activeWorkspace(user,workspaceId)
 
 if (!membership) {
 return res.status(403).json({

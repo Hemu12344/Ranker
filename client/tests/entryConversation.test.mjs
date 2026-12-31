@@ -17,7 +17,7 @@ test('All account prompts have Hindi, Hinglish and English copy',()=>{
   assert.equal(localizedFeedback({title:'Code not accepted'},'hi').message,'कोड जाँचें और फिर से कोशिश करें।')
 })
 
-test('Spoken intent is a suggestion only and ignores private numbers',()=>{
+test('Spoken intent matches a single journey and ignores private numbers',()=>{
   assert.equal(spokenIntent('मेरी किराना दुकान है'),'local')
   assert.equal(spokenIntent('mujhe SEO karwana hai'),'web')
   assert.equal(spokenIntent('I look after multiple clients'),'team')

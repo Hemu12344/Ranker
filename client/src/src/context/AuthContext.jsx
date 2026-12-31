@@ -101,11 +101,13 @@ export function AuthProvider({ children }) {
     }
   }), [refreshUser, logout])
 
-  const login = async (credentials) => {
+  const login = async (credentials,{byCode=false,signal}={}) => {
+    const previous=localStorage.getItem('rankai_token')
     const response = await api.post(
-      '/auth/login',
-      credentials
+      byCode?'/auth/login/code/verify':'/auth/login',
+      credentials,{signal}
     )
+    if(signal?.aborted||localStorage.getItem('rankai_token')!==previous)throw Error('Session changed')
 
     const payload = response.data?.data ?? response.data
 

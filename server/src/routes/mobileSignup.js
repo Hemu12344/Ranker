@@ -1,5 +1,6 @@
+import {reserve} from '../services/deliveryBudget.js'
 import auth from '../middleware/requireAuth.js'
-import {enrollment,issueProof,transport,verificationStep} from '../services/registrationChecks.js'
+import {enrollment,issueProof,linkPhone,SignupCheckError,transport,verificationStep} from '../services/registrationChecks.js'
 import {deliverSMS} from '../services/indiaSMS.js'
 import {Router} from 'express'
 import {createHmac,randomInt,randomUUID} from 'node:crypto'
@@ -23,9 +24,6 @@ const Owner=mongoose.model('MobileOwner',new mongoose.Schema({
   _id:String, user:{type:mongoose.Schema.Types.ObjectId,required:true},
   workspace:{type:mongoose.Schema.Types.ObjectId,required:true},
 }))
-const Daily=mongoose.model('MobileDaily',new mongoose.Schema({
-  _id:String, count:Number, discardAt:{type:Date,expires:0},
-}))
 const locale=z.enum(['hi','en','hinglish'])
 const request=z.object({phone:z.string().regex(/^[6-9][0-9]{9}$/),language:locale,consent:z.literal(true)}).strict()
 const answer=z.object({challenge:z.uuid(),code:z.string().regex(/^[0-9]{6}$/)}).strict()
@@ -37,13 +35,6 @@ const tag=(...values)=>createHmac('sha256',process.env.MOBILE_OTP_SECRET)
 const failure=(res,status,code)=>res.status(status).json({code})
 const unavailable=res=>failure(res,503,'MOBILE_UNAVAILABLE')
 const invalid=res=>failure(res,400,'MOBILE_INVALID')
-
-async function reserve(key,max,day,session) {
-  const result=await Daily.findOneAndUpdate({_id:day+':'+key},{
-    $inc:{count:1},$setOnInsert:{discardAt:new Date((day+2)*86400000)},
-  },{upsert:true,returnDocument:'after',session})
-  if(result.count>max)throw new Error('MOBILE_LIMIT')
-}
 
 async function start(req,res,purpose,scope) {
   const parsed=request.safeParse(req.body)
@@ -90,7 +81,7 @@ async function finish(req,res,purpose,complete) {
       {$set:{delivered:false},$unset:{digest:1}},{session})
     if(!consumed.modifiedCount)return null
 
-    if(complete)return complete(req,session)
+    if(complete)return complete(req,session,slot._id)
     const mapping=await Owner.findById(slot._id).session(session)
     let user,workspace
     if(mapping) {
@@ -122,13 +113,14 @@ async function finish(req,res,purpose,complete) {
   return res.json({data:result})
 }
 
-async function completeMember(req,session){
+async function completeMember(req,session,mobileRef){
   const user=await User.findOneAndUpdate({_id:req.user._id,status:'active',
     tokenVersion:req.user.tokenVersion,signupMobileAt:null,signupEmailAt:{$type:'date'},
     memberships:{$elemMatch:{workspace:req.workspaceId,status:'active'}}},
     {$set:{dualVerification:true,signupMobileAt:new Date()},$inc:{tokenVersion:1}},
     {session,returnDocument:'after'})
   if(!user)return null
+  await linkPhone(mobileRef,user,session)
   await Audit.create([{workspace:req.workspaceId,actor:user._id,action:'signup_mobile_verified',
     reason:'Verified after email confirmation'}],{session})
   return {token:createToken(user,req.workspaceId,{mfaVerified:req.mfaVerified,authTime:req.authTime})}
@@ -161,5 +153,6 @@ for(const purpose of ['register','login']){
   mobile.post('/'+purpose+'/send',(req,res)=>start(req,res,purpose))
   mobile.post('/'+purpose+'/verify',(req,res)=>finish(req,res,purpose))
 }
-mobile.use((_error,_req,res,_next)=>unavailable(res))
+mobile.use((error,_req,res,_next)=>error instanceof SignupCheckError?
+  failure(res,error.status,error.code):unavailable(res))
 export default mobile

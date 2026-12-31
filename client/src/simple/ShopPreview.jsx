@@ -1,5 +1,6 @@
 import {ArrowLeft,ArrowRight,Check,Coffee,Dumbbell,GraduationCap,HeartPulse,
   LockKeyhole,MapPin,Plus,Scissors,Shirt,Store,Wrench} from 'lucide-react'
+import {products} from './merchantAnswers.mjs'
 import {conversation,siteChoices} from './entryConversation.mjs'
 import {businessKind,looks} from './styles.mjs'
 import {labels} from './copy.mjs'
@@ -22,8 +23,7 @@ export function ShopDesign({draft,update,busy}){
       <div><span><Icon size={17}/>{t[kind]}</span><span><LockKeyhole size={13}/>{guide.preview}</span></div>
       <strong>{name}</strong>
       <span><MapPin size={14}/>{city}</span>
-      <div className="gb-products">{offer.split(/[,،;\n]+|\s+(?:aur|और|and)\s+/i).filter(Boolean)
-        .map((item,i)=><span key={i}>{item.trim()}</span>)}</div>
+      <div className="gb-products">{products(offer).map((item,i)=><span key={i}>{item.trim()}</span>)}</div>
     </div>
     <fieldset className="gb-looks" disabled={busy}>
       <legend>{guide.styles}</legend>
@@ -59,7 +59,7 @@ export default function ShopPreview({draft,update,onBack,onAccount}){
       <button type="button" className="ga-submit" onClick={onAccount}>{guide.keep}<ArrowRight size={17}/></button>
     </>:<>
       <p>{guide.beforeAccount}</p>
-      <ShopChat key={language} preview draft={draft} t={{...t,next:guide.previewButton}} update={update}/>
+      <ShopChat preview draft={draft} t={{...t,next:guide.previewButton}} update={update}/>
       <button type="button" className="gb-later" onClick={onAccount}>{guide.alternative}</button>
     </>}
   </div>

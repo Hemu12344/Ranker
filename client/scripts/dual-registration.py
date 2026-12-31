@@ -74,11 +74,22 @@ with sync_playwright() as pw:
         p.locator('[data-language='+lang+']').click()
         expect(p.locator('.gb-path')).to_have_count(3)
         snap(p,intent+'-choice')
-        p.locator('.gb-path').nth(idx).click()
+        if intent=='local':
+            p.evaluate('''void (window.SpeechRecognition=class {
+              start(){this.onresult({results:[[{transcript:'मेरा थोक का व्यापार है'}]]});this.onend()}
+              stop(){} abort(){}
+            })''')
+            p.once('dialog',lambda d:d.accept())
+            p.locator('.gb-speak').click()
+        else:
+            p.locator('.gb-path').nth(idx).click()
         if intent=='local':
             mobile(p,'first','९०००००००२०',intent)
         expect(p.locator('.ga-google button').first).to_be_visible()
         snap(p,intent+'-account')
+        if intent=='local':
+            expect(p.locator('input[name=password],input[name=email]')).to_have_count(0)
+            p.locator('.gb-code-option').click()
         with p.expect_response('**/api/account/verify') as sent:
             if intent=='web':
                 p.get_by_text('Google (test)').click()
@@ -99,6 +110,34 @@ with sync_playwright() as pw:
         expect(p.locator('.gs-shell')).to_be_visible()
         snap(p,intent+'-ready')
         print('PASS',lang,intent,'both codes, automatic continuation and onboarding',flush=True)
+        p.evaluate('localStorage.clear()')
+        p.goto(base+'/login?start='+intent+'&lang='+lang)
+        expect(p.locator('.gb-login input:visible')).to_have_count(1)
+        expect(p.locator('input[name=password]')).to_have_count(0)
+        snap(p,intent+'-identifier')
+        address=['+91 ९०००००००२०','web@example.invalid','9000000022'][idx]
+        p.locator('input[name=username]').fill(address)
+        p.locator('.gb-login .ga-submit').click()
+        expect(p.locator('.gb-login .gb-code-option')).to_be_visible()
+        snap(p,intent+'-methods')
+        if intent=='team':
+            p.locator('input[name=password]').fill('Example-only-2026')
+            with p.expect_response('**/api/auth/login') as signed:
+                p.locator('.gb-login .ga-submit').click()
+        else:
+            with p.expect_response('**/api/auth/login/code/send') as sent:
+                p.locator('.gb-login .gb-code-option').click()
+            assert sent.value.ok
+            expect(p.locator('input[autocomplete=one-time-code]')).to_be_visible()
+            snap(p,intent+'-login-code')
+            code=p.request.get(base+'/fixture/'+('sms' if idx==0 else 'email')).json()['code']
+            with p.expect_response('**/api/auth/login/code/verify') as signed:
+                if idx==0:p.evaluate('(value)=>window.deliver(value)',code)
+                else:p.locator('input[autocomplete=one-time-code]').fill(code)
+        assert signed.value.ok,signed.value.status
+        p.wait_for_function("Boolean(localStorage.getItem('rankai_token'))")
+        assert address not in p.url
+        print('PASS unified login',intent,flush=True)
         p.close()
     assert not errors,errors
     browser.close()
