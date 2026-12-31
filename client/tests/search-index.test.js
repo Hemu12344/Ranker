@@ -4,8 +4,9 @@ import { readFileSync } from 'node:fs'
 import { pageList } from '../src/src/components/publicPages.js'
 import { legalPages, getLegalPage } from '../src/legal/content.js'
 import { searchIndexPolicy } from '../src/searchIndex.mjs'
+import { publicOrigin } from '../src/publicOrigin.mjs'
 
-const origin = 'https://www.growbhaya.com'
+const origin = 'https://growbhaya.com'
 test('sitemap lists public platform pages exactly once and no tenant or account pages', () => {
   const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8')
   const urls = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), match => match[1])
@@ -23,4 +24,9 @@ test('private routes and PR previews are noindex; marketing and published stores
     assert.equal(rule('/', host), 'noindex')
     assert.equal(rule('/p/demo', host), 'noindex')
   }
+})
+
+test('the root domain is canonical while preview and independent origins are preserved', () => {
+  for (const host of ['https://growbhaya.com','https://www.growbhaya.com','https://growbhaya-b9nwrd.amplify.app']) assert.equal(publicOrigin(host), origin)
+  for (const host of ['https://shop.example','https://pr-39.example.amplify.app','http://localhost:5173']) assert.equal(publicOrigin(host), host)
 })
