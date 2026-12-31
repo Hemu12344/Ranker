@@ -1,3 +1,4 @@
+import {enrollSignup,SignupCheckError} from '../services/registrationChecks.js'
 import mongoose from 'mongoose'
 import {randomBytes} from 'node:crypto'
 import {OAuth2Client} from 'google-auth-library'
@@ -81,6 +82,7 @@ export const googleSession=register=>async(req,res)=>{
           password:randomBytes(36).toString('hex'),lastLoginAt:new Date(),
           memberships:[ownerMembership(workspace)]})
         workspace.owner=user._id
+        await enrollSignup(req,user,workspace,session)
         await workspace.save({session})
         await user.save({session})
         return {token:createToken(user,workspace._id),
@@ -102,7 +104,7 @@ export const googleSession=register=>async(req,res)=>{
     res.status(action==='create'?201:200).json({data:{...result,created:action==='create'}})
   }catch(e){
     if(e.code===11000)return res.status(409).json({message:'Account already exists. Please sign in.'})
-    if(e instanceof GoogleFailure)
+    if(e instanceof GoogleFailure||e instanceof SignupCheckError)
       return res.status(e.status).json({message:e.message,code:e.code})
     res.status(500).json({message:'Could not complete Google sign-in. Try again.'})
   }

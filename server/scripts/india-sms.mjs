@@ -2,42 +2,11 @@
 import {PinpointSMSVoiceV2Client,SendTextMessageCommand} from '@aws-sdk/client-pinpoint-sms-voice-v2'
 import {pathToFileURL} from 'node:url'
 
-const origins={'growbhaya.com':'APEX','www.growbhaya.com':'WWW'}
-const messages={
-  en:code=>'Your Growbhaya code is '+code+'. Do not share it.',
-  hi:code=>'Growbhaya कोड '+code+'। किसी को न दें।',
-  hinglish:code=>'Growbhaya OTP '+code+'. Kisi ko na batayein.',
-}
-
-export function templates(){
-  return Object.entries(origins).flatMap(([host,key])=>Object.keys(messages).map(language=>({
-    host,language,idKey:'SMS_TEMPLATE_'+key+'_'+language.toUpperCase(),
-    text:messages[language]('{#var#}')+'\n\n@'+host+' #{#var#}',
-  })))
-}
-
-function requireSetting(env,key,rule){
-  const value=env[key]
-  if(typeof value!=='string'||!rule.test(value))throw new Error('Missing or invalid '+key)
-  return value
-}
+import {smsInput,templates} from '../src/services/indiaSMS.js'
+export {templates}
 
 export function dryRunInput({host,language},env){
-  const row=templates().find(t=>t.host===host&&t.language===language)
-  if(!row)throw new Error('Unsupported origin or language')
-  return {
-    DestinationPhoneNumber:requireSetting(env,'SMS_TEST_RECIPIENT',/^\+91[6-9][0-9]{9}$/),
-    OriginationIdentity:requireSetting(env,'SMS_SENDER_ID',/^[A-Z]{6}$/),
-    DestinationCountryParameters:{
-      IN_ENTITY_ID:requireSetting(env,'SMS_ENTITY_ID',/^[0-9]{1,64}$/),
-      IN_TEMPLATE_ID:requireSetting(env,row.idKey,/^[0-9]{1,64}$/),
-    },
-    MessageType:'TRANSACTIONAL',
-    MessageBody:row.text.replaceAll('{#var#}','000000'),
-    TimeToLive:300,
-    MaxPrice:requireSetting(env,'SMS_MAX_USD',/^0\.(?!0+$)[0-9]{1,5}$/),
-    DryRun:true,
-  }
+  return smsInput({host,language,destination:env.SMS_TEST_RECIPIENT,code:'000000'},env)
 }
 
 export async function validateRoutes(client,env){

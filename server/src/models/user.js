@@ -95,6 +95,10 @@ index: true,
 },
 
 otp:{type:new mongoose.Schema({id:String,digest:String,tries:Number,sent:Date,until:Date},{_id:false}),select:false},
+signupEmailRequired:Boolean,
+dualVerification:Boolean,
+signupEmailAt:Date,
+signupMobileAt:Date,
 phoneVerifiedAt:{type:Date,immutable:true},
 emailVerified: {
 type: Boolean,

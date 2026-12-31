@@ -1,3 +1,5 @@
+import {LanguageChoice,MobileEntry} from './simple/EntryConversation'
+import './src/pages/access.css'
 import {accessLanguage} from './simple/accessLanguage.mjs'
 import VerificationDemo from './simple/VerificationDemo'
 import {codeInput} from './simple/otp.mjs'
@@ -18,7 +20,8 @@ export default function Verify() {
   const { user, workspace, logout, refreshUser } = useAuth()
   const navigate = useNavigate()
   const choice=readChoice(window.location.search)
-  const language=workspace?.guidedLanguage||choice?.language||deferredLanguage(window.location.search)||'en'
+  const phone=user.verificationStep==='phone'
+  const [language,change]=useState(workspace?.guidedLanguage||choice?.language||deferredLanguage(window.location.search)||'en')
   const t=accessLanguage(language)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState('')
@@ -35,7 +38,7 @@ export default function Verify() {
     setBusy('send')
     setFeedback(null)
     try {
-      await api.post('/account/verify')
+      await api.post('/account/verify',{language})
       setFeedback({ tone: 'success', title: 'Check your inbox', message: 'We sent a six-digit code. Check your spam folder if it does not appear.' })
       startResend(60)
       setCode('')
@@ -49,9 +52,9 @@ export default function Verify() {
       operation.current = false
       setBusy('')
     }
-  }, [refreshUser])
+  }, [refreshUser,language])
   useEffect(() => scheduleEffect(() => {
-    if (!started.current) {
+    if (!phone&&!started.current) {
       started.current = true
       if (blocked.remaining) {
         setFeedback({ title: 'Too many attempts', message: 'For your security, please wait before trying again.', tone: 'warning', retryAfter: blocked.remaining })
@@ -61,7 +64,7 @@ export default function Verify() {
         void send(resend.start, blocked.start)
       }
     }
-  }), [send, resend.start, blocked.start, resend.remaining, blocked.remaining])
+  }), [phone, send, resend.start, blocked.start, resend.remaining, blocked.remaining])
 
   async function check(value) {
     if (operation.current || blocked.remaining || value.length !== 6) return
@@ -89,6 +92,16 @@ export default function Verify() {
     logout()
     navigate(entryLink('/login?mode=register',choice?.intent,language), { replace: true })
   }
+  if(phone)return <main className="ga ga-access" lang={language==='hi'?'hi':'en'}>
+    <section className="gb-member">
+      <LanguageChoice language={language} change={change} disabled={Boolean(busy)}/>
+      <MobileEntry kind="member" language={language} intent={workspace?.guidedStart||choice?.intent||'web'}
+        onBusy={setBusy} onBack={logout} onVerified={async({token})=>{
+          localStorage.setItem('rankai_token',token)
+          await refreshUser()
+        }}/>
+    </section>
+  </main>
   return <main className="verifyV" lang={language==='hi'?'hi':'en'}>
     <div className="gb-code-wrap">
     <form onSubmit={event=>{event.preventDefault();void check(code)}} className="surfaceV rankForm" aria-busy={Boolean(busy)}>

@@ -1,0 +1,141 @@
+// Isolated replica set only. No external identity, mail, SMS or payments.
+import assert from 'node:assert/strict'
+import {createHash,randomBytes} from 'node:crypto'
+import {mock} from 'node:test'
+import {once} from 'node:events'
+import {spawn} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import {resolve} from 'node:path'
+import express from 'express'
+import mongoose from 'mongoose'
+import nodemailer from 'nodemailer'
+import request from 'supertest'
+import {OAuth2Client} from 'google-auth-library'
+
+assert.equal(process.env.NODE_ENV,'test')
+// Different runs get independent databases and IP rate limit windows. Neither
+// suite changes or bypasses the production rate limit middleware.
+const apiSuite=process.argv.includes('--api')
+if(!apiSuite){
+  const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'--api'],{stdio:'inherit'})
+  assert.equal((await once(child,'exit'))[0],0)
+}
+const random=()=>randomBytes(32).toString('hex')
+Object.assign(process.env,{JWT_SECRET:random(),MOBILE_OTP_SECRET:random(),MOBILE_SIGNUP_PILOT:'false',
+  GUIDED_REGISTRATION:'true',OTP_ENROLLMENT:'new',SMS_LIVE_APPROVED:'false',GOOGLE_CLIENT_ID:'fixture',
+  STORE_LIVE_CHECKOUT:'false',RANKAI_BILLING_MODE:'test',SETUP_AI_PROVIDER:'',
+  MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',SMTP_PORT:'2525',SMTP_USER:'fake',SMTP_PASS:'fake'})
+const {default:api}=await import('../src/app.js')
+const {default:User}=await import('../src/models/user.js')
+const {default:Invitation}=await import('../src/models/Workspaceinvitation.js')
+const db='dual_'+random().slice(0,24)
+await mongoose.connect('mongodb://127.0.0.1:27017/'+db+'?replicaSet=rs0')
+let server,email,sms
+try{
+  mock.method(nodemailer,'createTransport',()=>({sendMail:async message=>{
+    assert.match(message.to.address,/@example\.invalid$/)
+    email=message.text.match(/(\d{6})/)[1]
+  }}))
+  mock.method(OAuth2Client.prototype,'verifyIdToken',async({idToken,audience})=>({getPayload:()=>({
+    iss:'accounts.google.com',aud:audience,exp:Date.now()/1000+60,sub:audience,nonce:idToken,
+    email_verified:true,email:audience==='browser'?'web@example.invalid':'google@example.invalid',hd:'example.invalid',name:'Example Studio',
+  })}))
+  const fakeSMS=({destination,code})=>{
+    assert.match(destination,/^\+9190000000\d{2}$/)
+    sms=code
+  }
+  if(apiSuite){
+    const post=(path,data={},token)=>request(api).post('/api/'+path)
+      .set('Authorization',token?'Bearer '+token:'').send(data)
+    const get=(path,token)=>request(api).get('/api/'+path).set('Authorization','Bearer '+token)
+    const phone={phone:'9000000010',language:'hi',consent:true}
+    const local={name:'Example',password:random(),email:'proof@example.invalid',signup:{intent:'local',language:'hi'}}
+    await post('auth/register',local).expect(503)
+    await post('auth/mobile/first/send',phone).expect(503)
+    api.locals.sendDualCode=fakeSMS
+    await post('auth/mobile/register/send',phone).expect(404)
+    await post('auth/mobile/first/send',{...phone,host:'example.invalid'}).expect(400)
+    await post('auth/register',{...local,signupMobileAt:new Date()}).expect(400)
+    const proofFor=async number=>{
+      const sent=await post('auth/mobile/first/send',{...phone,phone:number}).expect(200)
+      const answer={challenge:sent.body.challenge,code:sms}
+      const verified=await post('auth/mobile/first/verify',answer).expect(200)
+      assert.deepEqual(Object.keys(verified.body.data),['proof'])
+      await post('auth/mobile/first/verify',answer).expect(400)
+      return verified.body.data.proof
+    }
+    const mobileProof=await proofFor(phone.phone)
+    assert.equal(await User.countDocuments(),0)
+    const trials=await Promise.all(['one','two'].map(name=>post('auth/register',{...local,mobileProof,email:name+'@example.invalid'})))
+    assert.deepEqual(trials.map(t=>t.status).sort(),[201,400])
+    const owner=trials.find(t=>t.status===201).body.data
+    const expired=await proofFor('9000000011')
+    await mongoose.model('SignupMobileProof').updateMany({},{$set:{expires:new Date(0)}})
+    await post('auth/register',{...local,mobileProof:expired}).expect(400)
+    assert.equal((await get('auth/workspaces',owner.token).expect(403)).body.code,'EMAIL_REQUIRED')
+    const invitation=random()
+    await Invitation.create({workspace:owner.workspace.id,role:'member',invitedBy:owner.user.id,
+      email:'invite@example.invalid',tokenHash:createHash('sha256').update(invitation).digest('hex'),
+      expiresAt:new Date(Date.now()+600000)})
+    const invited=await post('workspaces/invitations/register',{name:'Example',token:invitation,password:random()}).expect(201)
+    const initial=invited.body.data.token
+    assert.equal((await get('auth/me',initial)).body.data.user.verificationStep,'email')
+    await post('auth/mobile/member/send',phone,initial).expect(403)
+    await post('account/verify',{},initial).expect(200)
+    const afterEmail=(await post('account/otp',{code:email},initial).expect(200)).body.token
+    await get('auth/me',initial).expect(401)
+    assert.equal((await get('auth/workspaces',afterEmail).expect(403)).body.code,'MOBILE_REQUIRED')
+    const member=async(token,number)=>{
+      const sent=await post('auth/mobile/member/send',{...phone,phone:number},token).expect(200)
+      return {challenge:sent.body.challenge,code:sms}
+    }
+    const answer=await member(afterEmail,'9000000012')
+    const another=(await post('auth/register',{...local,signup:undefined}).expect(201)).body.data.token
+    await post('account/verify',{},another).expect(200)
+    const other=(await post('account/otp',{code:email},another).expect(200)).body.token
+    await post('auth/mobile/member/verify',answer,other).expect(400)
+    await post('auth/mobile/first/verify',answer).expect(400)
+    const completed=await post('auth/mobile/member/verify',answer,afterEmail).expect(200)
+    await get('auth/me',afterEmail).expect(401)
+    await get('auth/workspaces',completed.body.data.token).expect(200)
+    console.log('PASS delivery gates, proof race, expiry, invite and deferred checks, workspace binding and session rotation')
+
+    // Production default while India SMS registration is pending.
+    process.env.OTP_ENROLLMENT='off'
+    const nonce=(await post('auth/google/challenge').expect(200)).body.nonce
+    const google=(await post('auth/google/register',{credential:nonce}).expect(201)).body.data
+    assert.equal((await get('auth/me',google.token)).body.data.user.verificationStep,'email')
+    await post('auth/mobile/first/send',phone).expect(404)
+    await post('account/verify',{},google.token).expect(200)
+    const googleEmail=(await post('account/otp',{code:email},google.token).expect(200)).body.token
+    await get('auth/workspaces',googleEmail).expect(200)
+    console.log('PASS email OTP on new Google account with live SMS disabled')
+  }else{
+    api.locals.sendDualCode=fakeSMS
+    process.env.GOOGLE_CLIENT_ID='browser'
+    const site=express()
+    site.get('/fixture/email',(_req,res)=>res.json({code:email}))
+    site.get('/fixture/sms',(_req,res)=>res.json({code:sms}))
+    const dist=resolve(process.env.ENTRY_DIST||fileURLToPath(new URL('../../client/dist/',import.meta.url)))
+    site.use((req,res,next)=>req.path.startsWith('/api/')?api(req,res):next())
+    site.use(express.static(dist))
+    site.get('/*path',(_req,res)=>res.sendFile(dist+'/index.html'))
+    server=site.listen(0,'127.0.0.1')
+    await once(server,'listening')
+    const script=fileURLToPath(new URL('../../client/scripts/dual-registration.py',import.meta.url))
+    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port],{stdio:'inherit'})
+    assert.equal((await once(child,'exit'))[0],0)
+    for(const intent of ['local','web','team']){
+      const account=await User.findOne({email:intent+'@example.invalid'})
+      assert.ok(account.dualVerification&&account.emailVerified&&account.signupEmailAt&&account.signupMobileAt)
+      assert.ok(!account.phoneVerifiedAt)
+      assert.equal(await mongoose.model('PlatformAudit').countDocuments({actor:account._id,action:'signup_mobile_verified'}),1)
+    }
+    console.log('PASS independent possession checks and audit for three journeys')
+  }
+}finally{
+  server?.close()
+  assert.equal(mongoose.connection.name,db)
+  await mongoose.connection.dropDatabase()
+  await mongoose.disconnect()
+}

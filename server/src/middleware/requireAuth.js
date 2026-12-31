@@ -1,3 +1,4 @@
+import {verificationStep} from '../services/registrationChecks.js'
 import {mobilePilot} from '../config/mobileSignup.js'
 import {withSpendWorkspace} from '../services/aiSpend.js'
 import jwt from "jsonwebtoken";
@@ -71,7 +72,10 @@ req.authTime=Number.isSafeInteger(decoded.authTime)?decoded.authTime:null
 const endpoint=req.baseUrl+req.path
 if (user.phoneVerifiedAt && !mobilePilot())
  return res.status(403).json({code:'MOBILE_UNAVAILABLE'})
-if (!user.emailVerified && !user.phoneVerifiedAt && !['/api/auth/me','/api/account/verify','/api/account/otp'].includes(endpoint))
+const pending=verificationStep(user)
+if (pending==='phone'&&!['/api/auth/me','/api/auth/mobile/member/send','/api/auth/mobile/member/verify'].includes(endpoint))
+ return res.status(403).json({code:'MOBILE_REQUIRED',message:'Verify your mobile number to continue.'})
+if (pending==='email' && !['/api/auth/me','/api/account/verify','/api/account/otp'].includes(endpoint))
  return res.status(403).json({message:'Verify your email before accessing this workspace.',code:'EMAIL_REQUIRED'})
 const membership = user.memberships.find(
 (item) =>

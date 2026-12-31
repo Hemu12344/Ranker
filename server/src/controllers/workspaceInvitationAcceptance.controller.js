@@ -1,3 +1,4 @@
+import {enrollSignup} from '../services/registrationChecks.js'
 import crypto from 'node:crypto'
 import {createToken} from './auth.controller.js'
 import mongoose from 'mongoose'
@@ -41,6 +42,7 @@ const consume=async(req,res,mode)=>{
       if(mode==='register'){
         if(user) throw fail(409,'Account already exists. Choose sign in and join.')
         user=new User({name:name.trim(),email:invitation.email,password,emailVerified:true,memberships:[]})
+        await enrollSignup(req,user,workspace,session)
       }else{
         if(!user||user.status!=='active') throw fail(403,'Account is unavailable.')
         if(mode==='authenticated'&&String(req.user._id)!==String(user._id)) throw fail(403,'Sign in with the invited email.')
