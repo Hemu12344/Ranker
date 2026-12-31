@@ -23,12 +23,21 @@ with sync_playwright() as p:
             expect(el).to_be_visible()
             for width in [320,390,1280]:
                 page.set_viewport_size({"width":width,"height":980})
-                page.evaluate("document.fonts.ready")
+                # Consecutive desktop -> phone resizes must apply the mobile
+                # media query and complete layout even without screenshot I/O.
+                page.wait_for_function("w=>window.innerWidth===w", arg=width)
+                page.evaluate("""async()=>{
+                    await document.fonts.ready
+                    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+                }""")
                 if selector==".grohome" and width==320:
                     picker=el.locator(".gh-head select")
                     action=el.locator(".gh-head a")
-                    assert picker.bounding_box()["width"]>255
-                    assert action.bounding_box()["y"]>=picker.bounding_box()["y"]+picker.bounding_box()["height"]
+                    bounds=el.bounding_box()
+                    box=picker.bounding_box()
+                    add=action.bounding_box()
+                    assert box["width"]>255 and abs(box["width"]-bounds["width"])<=1,(name,bounds,box)
+                    assert add["y"]>=box["y"]+box["height"],(name,box,add)
                 sizes=el.evaluate("""e=>{
                     const edge=e.getBoundingClientRect().right
                     return [e.clientWidth,e.scrollWidth,Array.from(e.querySelectorAll('*'))

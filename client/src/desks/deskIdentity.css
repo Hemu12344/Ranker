@@ -21,8 +21,8 @@
 /* Keep a long website, business name and translated actions usable at phone widths. */
 .grohome[data-desk] .gd-desk header>div{min-width:0;max-width:100%}
 .grohome[data-desk] .gd-desk :is(h2,h3,button,footer a),.gd-extras summary{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
-@container(max-width:350px){
-  .grohome[data-desk] .gh-head,.grohome[data-desk] .gh-head>div:last-child{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+@media(max-width:380px){
+  .grohome[data-desk] .gh-head,.grohome[data-desk] .gh-head>div:last-child{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;width:100%;min-width:0;box-sizing:border-box}
   .grohome[data-desk] .gh-head :is(select,a){width:100%;box-sizing:border-box;min-height:44px;justify-content:center}
   .grohome[data-desk] .gh-head select{text-overflow:ellipsis}
   .grohome[data-desk] .gh-head a{white-space:normal;overflow-wrap:anywhere}
