@@ -21,7 +21,7 @@ export function geoBoard(scans,business,approved,deep) {
   const excluded = {invalid:0,branded:0,uncertain:0}
   for (const scan of scans) for (const r of scan.results || []) {
     const prompt = norm(r.prompt)
-    if (!['openai','gemini'].includes(r.provider) || r.status!=='completed' || !r.rawResponse?.trim() || !prompt) {
+    if (!['openai','gemini', 'claude', 'perplexity'].includes(r.provider) || r.status!=='completed' || !r.rawResponse?.trim() || !prompt) {
       excluded.invalid++; continue
     }
     if ([...own].some(name=>(' '+prompt+' ').includes(' '+name+' '))) {

@@ -1,3 +1,5 @@
+import {mock} from 'node:test'
+import {runAIScan} from '../src/services/ai/aiScan.service.js'
 import Business from '../src/models/Business.js'
 import WebsiteAudit from '../src/models/WebsiteAudit.js'
 import {Lead} from '../src/routes/leads.js'
@@ -136,6 +138,41 @@ try{
   await decide('export',3).expect(409)
   assert.equal(await PlatformAudit.countDocuments({action:'client_report_export'}),1)
   console.log('PASS: three properties, paid-plan gate, sign-off race, private single-client output, stale approval and withdrawal')
+  const prompts=['Who makes ceramics in Jaipur?']
+  const providers=['claude','perplexity']
+  const command={businessId:shop.id,prompts,providers}
+  await post('scans',command).expect(400)
+  const callsMade=[]
+  const transport=mock.method(globalThis,'fetch',async(url,options)=>{
+    const body=JSON.parse(options.body)
+    callsMade.push(url)
+    assert.equal(options.redirect,'error')
+    assert.equal(body.model,'sample')
+    const usage={input_tokens:5,output_tokens:8}
+    if(url==='https://api.anthropic.com/v1/messages'){
+      assert.equal(body.messages[0].content,prompts[0])
+      assert.equal(options.headers['x-api-key'],'synthetic')
+      return Response.json({model:'sample',content:[{type:'text',text:'Studio Jaipur'}],usage})
+    }
+    assert.equal(url,'https://api.perplexity.ai/v1/agent')
+    assert.equal(body.input,prompts[0])
+    assert.deepEqual(body.tools,[])
+    assert.equal(options.headers.Authorization,'Bearer synthetic')
+    return Response.json({model:'sample',output:[{type:'message',content:[{type:'output_text',text:'Pottery studio'}]}],usage})
+  })
+  Object.assign(process.env,{AI_SCAN_EXTENSIONS_WORKSPACES:first.id,ANTHROPIC_API_KEY:'synthetic',PERPLEXITY_API_KEY:'synthetic',
+    ANTHROPIC_MODEL:'sample',PERPLEXITY_MODEL:'sample',AI_SPEND_POLICY:JSON.stringify({...policy,plans:{agency:90}})})
+  assert.deepEqual((await get('auth/me').expect(200)).body.data.workspace.extraScanProviders,providers)
+  assert.deepEqual((await get('auth/me',operator).expect(200)).body.data.workspace.extraScanProviders,[])
+  await post('scans',command).expect(201)
+  await assert.rejects(withSpendWorkspace(second.id,()=>runAIScan(prompts,providers)),/Unsupported/)
+  const answers=await withSpendWorkspace(first.id,()=>runAIScan(prompts,providers))
+  transport.mock.restore()
+  assert.equal(callsMade.length,2)
+  assert.deepEqual(answers.map(a=>a.provider),providers)
+  assert.deepEqual(answers.map(a=>a.rawResponse),['Studio Jaipur','Pottery studio'])
+  assert.ok(answers.every(a=>a.evidenceType==='ai_generated'&&!a.sources.length&&a.usage.totalTokens===13))
+  console.log('PASS: explicit Claude and Perplexity scan enrollment, execution-time scope, metered direct responses using fake transports')
 }finally{
   await mongoose.connection.dropDatabase()
   await mongoose.disconnect()

@@ -5,19 +5,21 @@ import GeminiProvider from './providers/gemini.provider.js'
 
 import { normalizeResponse } from './normalizers/response.normalizer.js'
 
+import ExtendedProvider from './providers/extended.provider.js'
+import {extendedScanProviders,spendWorkspace} from '../aiSpend.js'
+
 const providers = {
+claude:()=>new ExtendedProvider('claude'),
+perplexity:()=>new ExtendedProvider('perplexity'),
 mock: () => new MockAIProvider(),
 openai: () => new OpenAIProvider(),
 gemini: () => new GeminiProvider(),
 }
 
-export const getAvailableProviders = () => {
-if ((process.env.NODE_ENV === 'production' || process.env.ALLOW_MOCK_PROVIDER !== 'true')) {
-return ['openai', 'gemini']
-}
-
-return Object.keys(providers)
-}
+export const getAvailableProviders = () => [
+  'openai','gemini',...extendedScanProviders(spendWorkspace()),
+  ...(process.env.NODE_ENV!=='production'&&process.env.ALLOW_MOCK_PROVIDER==='true'?['mock']:[])
+]
 
 const getConcurrency = () => {
 const value = Number(process.env.AI_CONCURRENCY || 2)
@@ -93,7 +95,8 @@ throw new Error('At least one AI provider must be selected')
 }
 
 for (const providerName of selectedProviders) {
-if (!providers[providerName]) {
+if (!Object.hasOwn(providers,providerName) || (['claude','perplexity'].includes(providerName)&&
+    !extendedScanProviders(spendWorkspace()).includes(providerName))) {
 throw new Error(`Unsupported AI provider: ${providerName}`)
 }
 

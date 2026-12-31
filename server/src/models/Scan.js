@@ -116,7 +116,7 @@ const scanResultSchema = new mongoose.Schema(
 {
 provider: {
 type: String,
-enum: ['mock', 'openai', 'gemini'],
+enum: ['mock', 'openai', 'gemini', 'claude', 'perplexity'],
 required: true,
 },
 status: {
@@ -239,7 +239,7 @@ default: [],
 },
 providers: {
 type: [String],
-enum: ['mock', 'openai', 'gemini'],
+enum: ['mock', 'openai', 'gemini', 'claude', 'perplexity'],
 default: ['gemini'],
 },
 results: {

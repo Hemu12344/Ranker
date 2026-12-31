@@ -13,7 +13,7 @@ required: true,
 },
 provider: {
 type: String,
-enum: ['openai', 'gemini', 'mock'],
+enum: ['openai', 'gemini', 'claude', 'perplexity', 'mock'],
 required: true,
 },
 prompt: {

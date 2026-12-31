@@ -27,7 +27,7 @@ required: true,
 
 provider: {
 type: String,
-enum: ['openai', 'gemini'],
+enum: ['openai', 'gemini', 'claude', 'perplexity'],
 required: true,
 },
 

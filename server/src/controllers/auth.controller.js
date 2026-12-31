@@ -1,3 +1,4 @@
+import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
@@ -269,6 +270,7 @@ workspace: {
   ...getWorkspaceResponse(req.workspace),
   ...await setupFeatures(req),
   ...await deskFeatures(req),
+  extraScanProviders:extendedScanProviders(req.workspaceId),
   advancedAccess:req.dashboardAccess,
 },
 },

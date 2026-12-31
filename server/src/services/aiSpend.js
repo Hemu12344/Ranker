@@ -146,3 +146,13 @@ export async function reconcileSpend(req,res){
   })
   return res.sendStatus(ok?200:409)
 }
+
+export const spendWorkspace=()=>context.getStore()
+export function extendedScanProviders(id){
+  if(!enrolled(id,process.env.AI_SCAN_EXTENSIONS_WORKSPACES)||!enrolled(id,process.env.AI_SPEND_WORKSPACES))return []
+  const p=policy()
+  return [['claude','ANTHROPIC'],['perplexity','PERPLEXITY']].filter(([provider,prefix])=>{
+    const model=process.env[prefix+'_MODEL']
+    return process.env[prefix+'_API_KEY']&&model&&p?.providers[provider]&&p.rates[provider+'/'+model]
+  }).map(([provider])=>provider)
+}

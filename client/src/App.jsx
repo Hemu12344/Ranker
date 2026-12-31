@@ -432,6 +432,7 @@ text="Create your first business to start an AI visibility scan."
 // SCAN HISTORY PAGE
 
 function ScanHistory() {
+const {workspace}=useAuth()
 const requestedBusiness = new URLSearchParams(useLocation().search).get('business')
 const [businesses, setBusinesses] = useState([])
 const [scans, setScans] = useState([])
@@ -534,6 +535,8 @@ current.includes(provider)
 
 const startScan = async () => {
 if (!selected || !providers.length) return
+if(providers.some(p=>workspace?.extraScanProviders?.includes(p))&&
+  !window.confirm('Send the business prompts to '+providers.join(', ')+'? Each answer counts toward your plan.'))return
 
 setRunning(true)
 setError('')
@@ -625,6 +628,7 @@ onChange={(event) => setSelected(event.target.value)}
 {(mockOnly?[['mock','Mock AI','Simulated answers only','M']]:[
 ['openai', 'OpenAI', 'OpenAI model', 'O'],
 ['gemini', 'Gemini', 'Google AI model', 'G'],
+...(workspace?.extraScanProviders||[]).map(p=>[p,p==='claude'?'Claude':'Perplexity','Direct answer',p[0].toUpperCase()]),
 ]).map(([id, name, detail, letter]) => (
 <button
 key={id}

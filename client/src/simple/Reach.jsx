@@ -70,7 +70,7 @@ function Results({id,t}) {
       <article className="surfaceV">
         <h2><Sparkles/>{t.aiTitle}</h2>
         {data.ai.total?<><p><strong>{data.ai.hits} / {data.ai.total}</strong> {t.hits}</p>
-          {data.ai.providers.map(row=><small key={row.provider}>{row.provider==='gemini'?'Gemini':'OpenAI'} · {row.hits} / {row.total}</small>)}
+          {data.ai.providers.map(row=><small key={row.provider}>{{gemini:'Gemini',openai:'OpenAI',claude:'Claude',perplexity:'Perplexity'}[row.provider]||row.provider} · {row.hits} / {row.total}</small>)}
           {data.ai.citations!=null&&<p>{t.citations} · {data.ai.citations}</p>}
           {data.ai.latestScan&&<p>{t.last} · {new Date(data.ai.latestScan).toLocaleDateString('en-IN')}</p>}</>:<p>{t.noAnswers}</p>}
         <Link to={businessLink('scans',id)}>{t.scan}</Link>

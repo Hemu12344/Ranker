@@ -1,4 +1,4 @@
-const real = r => ['gemini','openai'].includes(r.provider) && r.status === 'completed' && typeof r.rawResponse === 'string' && r.rawResponse.trim()
+const real = r => ['gemini','openai', 'claude', 'perplexity'].includes(r.provider) && r.status === 'completed' && typeof r.rawResponse === 'string' && r.rawResponse.trim()
 const known = r => real(r) && ['mentioned','not_mentioned'].includes(r.geoAnalysis?.mentionStatus)
 const mentioned = r => r.geoAnalysis?.mentionStatus === 'mentioned'
 const key = r => JSON.stringify([r.provider, r.model, r.prompt, r.evidenceType])

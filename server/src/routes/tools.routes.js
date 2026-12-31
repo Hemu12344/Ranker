@@ -80,7 +80,7 @@ router.get('/portfolio',requireTool('portfolio'),async(req,res)=>{
   const items=await Promise.all(businesses.map(async b=>{
     const filter={workspaceId:req.workspaceId,businessId:b._id}
     const [latest,pending]=await Promise.all([Scan.findOne({...filter,status:'completed'}).sort({completedAt:-1}).select('completedAt results.provider results.status results.geoAnalysis.mentionStatus').lean(),Recommendation.countDocuments({...filter,status:'pending'})])
-    const results=(latest?.results||[]).filter(r=>['gemini','openai'].includes(r.provider)&&r.status==='completed'&&['mentioned','not_mentioned'].includes(r.geoAnalysis?.mentionStatus))
+    const results=(latest?.results||[]).filter(r=>['gemini','openai', 'claude', 'perplexity'].includes(r.provider)&&r.status==='completed'&&['mentioned','not_mentioned'].includes(r.geoAnalysis?.mentionStatus))
     return {...b,latestScanAt:latest?.completedAt||null,observations:results.length,mentions:results.filter(r=>r.geoAnalysis.mentionStatus==='mentioned').length,openActions:pending}
   }))
   result(res,items)

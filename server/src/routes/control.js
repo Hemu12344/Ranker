@@ -99,7 +99,7 @@ control.get('/insights',auth,async(req,res)=>{
  if(req.workspaceRole==='client_viewer')return res.sendStatus(403)
  const providers=await Scan.aggregate([
  {$match:{workspaceId:req.workspaceId,status:'completed',completedAt:{$gte:new Date(Date.now()-30*86400000)}}},
- {$unwind:'$results'},{$match:{'results.status':'completed','results.geoAnalysis.mentionStatus':{$ne:'uncertain'},'results.provider':{$in:['openai','gemini']}}},
+ {$unwind:'$results'},{$match:{'results.status':'completed','results.geoAnalysis.mentionStatus':{$ne:'uncertain'},'results.provider':{$in:['openai','gemini', 'claude', 'perplexity']}}},
  {$group:{_id:'$results.provider',answers:{$sum:1},mentions:{$sum:{$cond:['$results.mentioned',1,0]}},grounded:{$sum:{$cond:[{$eq:['$results.evidenceType','search_grounded']},1,0]}}}}
  ])
  res.json({providers,answers:providers.reduce((a,r)=>a+r.answers,0),mentions:providers.reduce((a,r)=>a+r.mentions,0)})

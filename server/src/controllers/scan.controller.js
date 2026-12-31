@@ -1,3 +1,4 @@
+import {extendedScanProviders} from '../services/aiSpend.js'
 
 import mongoose from 'mongoose'
 
@@ -229,6 +230,26 @@ message: 'Active business not found.',
 })
 }
 
+const selectedProviders =
+providers === undefined ? ['gemini'] : providers
+
+if (
+!Array.isArray(selectedProviders) ||
+selectedProviders.length === 0 ||
+selectedProviders.some(
+(provider) =>
+typeof provider !== 'string' ||
+(!ALLOWED_PROVIDERS.includes(provider)&&!extendedScanProviders(req.workspaceId).includes(provider))
+)
+) {
+return res.status(400).json({
+success: false,
+message: 'Select a configured AI provider.',
+})
+}
+
+const uniqueProviders = [...new Set(selectedProviders)]
+
 let promptDocuments
 
 try {
@@ -248,26 +269,6 @@ message: error.message,
 
 throw error
 }
-
-const selectedProviders =
-providers === undefined ? ['gemini'] : providers
-
-if (
-!Array.isArray(selectedProviders) ||
-selectedProviders.length === 0 ||
-selectedProviders.some(
-(provider) =>
-typeof provider !== 'string' ||
-!ALLOWED_PROVIDERS.includes(provider)
-)
-) {
-return res.status(400).json({
-success: false,
-message: 'Select a configured AI provider.',
-})
-}
-
-const uniqueProviders = [...new Set(selectedProviders)]
 
 const scan = await Scan.create({
 workspaceId: req.workspaceId,
