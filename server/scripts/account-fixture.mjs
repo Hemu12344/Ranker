@@ -201,7 +201,22 @@ try{
   assert.ok(approvals.every(row=>row.status===200&&row.body.quote?.state==='approved'))
   assert.equal(await PlatformAudit.countDocuments({action:'sandbox_launch_approve'}),1)
   await post(quotePath,{...ask,address:choices.addresses[2]},verified).expect(409)
+  const simulate={...approve,action:'rehearse'}
+  await post(quotePath,simulate,verified).expect(404)
+  process.env.MANAGED_LAUNCH_WORKSPACES=registered.workspace.id
+  await post(quotePath,{...simulate,amountMinor:1},verified).expect(400)
+  await post(quotePath,simulate,switched).expect(403)
+  const receipts=await Promise.all(Array.from({length:10},()=>post(quotePath,simulate,verified)))
+  assert.ok(receipts.every(r=>r.status===200&&r.body.quote.rehearsal.receipt===issued.id))
+  assert.equal(await PlatformAudit.countDocuments({action:'test_launch_reserved'}),1)
+  assert.equal(await mongoose.model('TestAddressLease').countDocuments(),1)
+  await get('/api/presence/public/'+shopDraft.slug,verified).expect(404)
   await post(quotePath,{...approve,action:'cancel'},verified).expect(200)
+  await post(quotePath,simulate,verified).expect(409)
+  assert.equal(await mongoose.model('TestAddressLease').countDocuments(),0)
+  assert.equal(await PlatformAudit.countDocuments({action:'test_launch_reversed'}),1)
+  assert.equal((await mongoose.model('TestLaunchReceipt').findById(issued.id)).state,'reversed')
+  console.log('PASS: private launch rehearsal, scoped receipt, replay, reversal and address release')
   await post(quotePath,approve,verified).expect(409)
   const fresh=(await post(quotePath,ask,verified).expect(200)).body.quote
   assert.notEqual(fresh.id,issued.id)

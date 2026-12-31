@@ -1,3 +1,4 @@
+import {reverseTestLaunch} from '../services/managedRehearsal.js'
 import {shopResults} from '../services/shopResults.js'
 import {registerManagedQuotes} from '../services/managedQuote.js'
 import {deliveryUpdatesEnabled,quoteEnabled} from '../config/merchantPilot.js'
@@ -248,6 +249,7 @@ router.put('/manage/:id',async(req,res)=>{
       ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
       :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1},...(req.localShop?{$unset:{launchQuote:1}}:{})},{returnDocument:'after',session})
     if(!saved)return null
+    if(req.localShop&&revision&&process.env.NODE_ENV!=='production')await reverseTestLaunch(req,session,revision)
     await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
       reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,
         revision:saved.revision,public:Boolean(saved.live),...(req.localShop&&action==='publish'?{ownerApproved:true,approvedRevision:revision}:{})}}],{session})

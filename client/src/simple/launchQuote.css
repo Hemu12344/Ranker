@@ -12,3 +12,7 @@
 .gs-quote .gq-status{display:flex;align-items:center;gap:10px;font-weight:650;color:#145342;background:#e0f5ed;border-radius:12px;padding:12px}
 .gs-quote svg{flex-shrink:0}
 .gv .gs-quote .gq-approve{margin:12px 0 8px;background:#5f42d5;color:#fff}
+.gq-receipt{margin:14px 0;padding:16px;color:var(--ink);background:var(--paper);border-radius:16px;border:1px solid var(--edge)}
+.gq-receipt ul{display:grid;gap:6px;list-style:none;padding:0;font-size:14px}
+.gq-receipt li{display:flex;align-items:center;gap:8px}
+.gq-receipt svg{color:#128664}

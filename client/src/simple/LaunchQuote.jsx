@@ -15,6 +15,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState(false)
   const [expired,setExpired]=useState(false)
+  const [simulate,enable]=useState(false)
   const [open,setOpen]=useState(false)
   const path='/presence/manage/'+business+'/launch-quote'
   useEffect(()=>{
@@ -25,6 +26,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
   async function send(action){
     if(busy||disabled)return
     if(action==='approve'&&!confirm([t.qConsent,quote.address,money(quote.year.totalMinor)].join(' · ')))return
+    if(action==='rehearse'&&!confirm([t.qStart,quote.address,money(quote.year.totalMinor),t.qSandbox].join(' · ')))return
     if(action==='cancel'&&!confirm(t.qCancelAsk))return
     setError(false)
     setBusy(true)
@@ -34,6 +36,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
         await api.post(path,action==='quote'?{action,address,revision}:{action,revision,id:quote.id,approved:true},config)
       if(action==='load'){
         if(data.revision!==revision)throw Error('Draft changed')
+        enable(data.rehearsalEnabled)
         setOptions(data.addresses)
         select(data.quote?.address||data.addresses[0])
       }
@@ -64,7 +67,12 @@ export default function LaunchQuote({business,session,revision,language,disabled
         <p>{t.qExpiry} {date(quote.expiresAt)} · v{quote.revision}</p>
         {approved?<p role="status" className="gq-status"><CheckCircle2 size={18}/>{t.qDone}</p>:
           <button type="button" className="gq-approve" disabled={disabled} onClick={()=>send('approve')}>{t.qApprove}</button>}
-        <button type="button" disabled={disabled} onClick={()=>send('cancel')}>{t.qCancel}</button>
+        {approved&&simulate&&(quote.rehearsal?<section className="gq-receipt" role="status">
+          <strong>{t.qReceipt}</strong>
+          <ul>{quote.rehearsal.steps.map(step=><li key={step}><CheckCircle2 size={16}/>{t['test_'+step]}</li>)}</ul>
+          <small>#{quote.rehearsal.receipt.slice(0,8)} · {date(quote.rehearsal.expiresAt)}</small>
+        </section>:<button type="button" className="gq-approve" disabled={disabled} onClick={()=>send('rehearse')}>{t.qStart}</button>)}
+        <button type="button" disabled={disabled} onClick={()=>send('cancel')}>>{t.qCancel}</button>
       </div>:<>
         <label>{t.qPick}
           <select value={address} onChange={e=>select(e.target.value)} disabled={disabled}>

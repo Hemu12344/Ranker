@@ -1,3 +1,4 @@
+import {rehearsalEnabled,rehearse,reverseTestLaunch} from './managedRehearsal.js'
 import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
 import mongoose from 'mongoose'
@@ -59,11 +60,12 @@ export function quoteTerms(page,address,plan){
 
 const revision=z.number().int().positive()
 const command=z.discriminatedUnion('action',[
+  z.object({action:z.literal('rehearse'),revision,id:z.uuid(),approved:z.literal(true)}).strict(),
   z.object({action:z.literal('quote'),revision,address:z.string().max(80)}).strict(),
   z.object({action:z.literal('approve'),revision,id:z.uuid(),approved:z.literal(true)}).strict(),
   z.object({action:z.literal('cancel'),revision,id:z.uuid(),approved:z.literal(true)}).strict()
 ])
-const view=q=>q&&({id:q.id,state:q.state,expiresAt:q.expiresAt,...q.terms.customer})
+const view=q=>q&&({id:q.id,state:q.state,expiresAt:q.expiresAt,...q.terms.customer,...(q.rehearsal?{rehearsal:q.rehearsal}:{})})
 const valid=(q,page,plan)=>q&&+q.expiresAt>Date.now()&&q.revision===page.revision&&
   addresses(page).includes(q.terms.customer.address)&&
   isDeepStrictEqual(q.terms,quoteTerms(page,q.terms.customer.address,plan))
@@ -77,13 +79,14 @@ export function registerManagedQuotes(router,Presence,roles,active){
     const page=await Presence.findOne(req.pageScope).select('+launchQuote').lean()
     if(!page?.draft||premiumError(page.draft.website,websiteTier(req.workspace)))return res.sendStatus(409)
     const current=page.launchQuote
-    res.json({revision:page.revision,addresses:addresses(page),
+    res.json({revision:page.revision,addresses:addresses(page),rehearsalEnabled:rehearsalEnabled(req.workspaceId),
       quote:valid(current,page,req.workspace.plan)?view(current):null})
   })
   router.post(path,...guards,rateLimit({windowMs:60000,limit:45}),async(req,res)=>{
     const parsed=command.safeParse(req.body)
     if(!parsed.success)return res.sendStatus(400)
     const {action,address,revision,id}=parsed.data
+    if(action==='rehearse'&&!rehearsalEnabled(req.workspaceId))return res.sendStatus(404)
     const result=await mongoose.connection.transaction(async session=>{
       const scope={...req.pageScope,revision}
       const page=await Presence.findOne(scope).select('+launchQuote').session(session).lean()
@@ -97,14 +100,22 @@ export function registerManagedQuotes(router,Presence,roles,active){
           if(old.terms.customer.address===address)return view(old)
           return null
         }
+        if(old?.rehearsal)await reverseTestLaunch(req,session,revision)
         next={id:randomUUID(),revision,state:'ready',expiresAt:new Date(Date.now()+15*60000),
           terms:quoteTerms(page,address,req.workspace.plan)}
       }else{
         if(!current||old.id!==id)return null
+        if(action==='rehearse'){
+          next=await rehearse(req,session,old)
+          if(!next)return null
+          if(next!==old)await Presence.updateOne(scope,{$set:{launchQuote:next}},{session,timestamps:false})
+          return view(next)
+        }
         if(action==='approve'&&old.state==='cancelled')return null
         const state=action==='approve'?'approved':'cancelled'
         if(state===old.state)return view(old)
-        next={...old,state,decidedAt:new Date(),decidedBy:req.user._id}
+        if(old.rehearsal)await reverseTestLaunch(req,session,revision)
+        next={...old,state,rehearsal:undefined,decidedAt:new Date(),decidedBy:req.user._id}
       }
       // Write the same document as the private draft. A concurrent edit forces
       // a transaction retry and invalidates the old consent, even across tabs.
@@ -113,7 +124,7 @@ export function registerManagedQuotes(router,Presence,roles,active){
         action:'sandbox_launch_'+action,reason:'Managed quote rehearsal only',
         after:{businessId:scope.businessId,...view(next)}}],{session})
       return view(next)
-    })
+    }).catch(error=>{if(error.code===11000)return null;throw error})
     if(!result)return res.status(409).json({message:'Quote changed or expired. Check the latest draft and request a fresh quote.'})
     res.json({quote:result})
   })
