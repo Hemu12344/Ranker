@@ -155,4 +155,6 @@ with sync_playwright() as p:
     print("PASS: team workspace without a site, separate drafts and shared-phone session changes")
     from local_conversation import verify_conversation
     verify_conversation(browser, BASE, capture)
+    from landing_tools import verify_landing_tools
+    verify_landing_tools(browser, BASE, capture)
     browser.close()

@@ -1,8 +1,10 @@
+import LandingPreferences from '../../landing/LandingPreferences'
+import {preference,rememberLanding} from '../../landing/preferences.mjs'
 import AdaptiveHome from './AdaptiveHome'
 import {previewOnly} from '../services/api'
 import {publicOrigin} from '../../publicOrigin.mjs'
 import { useEffect } from 'react'
-import {initialChoice,publicRollout} from '../../simple/startChoice.mjs'
+import {initialChoice,publicRollout,readChoice} from '../../simple/startChoice.mjs'
 import {entryLink} from '../../simple/entryDraft.mjs'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, CirclePlay, Plus } from 'lucide-react'
@@ -147,8 +149,10 @@ function PageContent({site,page,cta}) {
 export default function LandingPage({ site, auth, Theme }) {
   const {pathname,hash,search} = useLocation()
   const navigate=useNavigate()
-  const choice=initialChoice(search,navigator.language)
+  const enhanced=adaptive&&publicRollout(import.meta.env.VITE_LANDING_TOOLS)
+  const choice=readChoice(search)||(enhanced&&preference()?.choice)||initialChoice(search,navigator.language)
   function choose(next) {
+    if(enhanced&&preference()?.remember)rememberLanding(true,next)
     const params=new URLSearchParams(search)
     params.set('start',next.intent)
     params.set('lang',next.language)
@@ -161,7 +165,7 @@ export default function LandingPage({ site, auth, Theme }) {
   const guided=adaptive&&path==='/'
   const signup=guided?entryLink('/login?mode=register',choice.intent,choice.language):'/login?mode=register'
   const cta={
-    signed,trial,...(guided?{choice,choose}:{}),
+    signed,trial,...(guided?{choice,choose,enhanced}:{}),
     link:previewOnly?'/demo':signed?'/dashboard':trial?signup:'/login',
     label:previewOnly?'Explore demo':signed?'Open dashboard':trial?content.cta||'Start free trial':'Sign in',
   }
@@ -198,6 +202,7 @@ export default function LandingPage({ site, auth, Theme }) {
         <div><Link to="/" aria-label="Growbhaya home"><Wordmark/></Link>
           {content.pricing!==false&&<Link to="/pricing">Pricing</Link>}
           <Link to={cta.link}>{cta.label} ↗</Link>
+          {enhanced&&<LandingPreferences choice={choice} ask={guided}/>}
         </div>
         {footerGroups.map(([title,items])=><div key={title}>
           <b>{title}</b>{items.map(item=><Link key={item.path} to={item.path}>{item.name}</Link>)}

@@ -1,0 +1,190 @@
+<!doctype html><meta charset="utf-8"><title>Growbhaya demo compositor</title>
+<canvas width="960" height="720"></canvas>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const photo=new Image()
+async function loadAssets(font,image){
+  const face=await new FontFace('DM','url(data:font/woff2;base64,'+font+')',{weight:'100 900'}).load()
+  document.fonts.add(face)
+  photo.src='data:image/webp;base64,'+image
+  await photo.decode()
+}
+const white='#ffffff',ink='#102340',sub='#516886',blue='#2057e8',green='#0c7962'
+const clip=n=>Math.max(0,Math.min(1,n))
+const ease=n=>1-(1-clip(n))**3
+function box(x,y,w,h,r,fill){
+  ctx.fillStyle=fill;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()
+}
+function dot(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function type(value,x,y,size=29,weight=620,color=ink,align='left'){
+  ctx.textAlign=align;ctx.font=weight+' '+size+'px DM';ctx.fillStyle=color;ctx.fillText(value,x,y)
+}
+function enter(t,delay,draw){
+  let f=ease((t-delay)/.45)
+  if(f<=0)return
+  ctx.save();ctx.globalAlpha*=f;ctx.translate(0,34*(1-f));draw();ctx.restore()
+}
+function panel(x,y,w,h,r=28,color=white) {
+  ctx.save();ctx.shadowColor='#02093344';ctx.shadowBlur=38;ctx.shadowOffsetY=14
+  box(x,y,w,h,r,color);ctx.restore()
+}
+function sparkle(x,y,sz,color){
+  ctx.save();ctx.translate(x,y);ctx.scale(sz,sz);ctx.fillStyle=color
+  ctx.fill(new Path2D('M0 -1 Q.12 -.12 1 0 Q.12 .12 0 1 Q-.12 .12 -1 0 Q-.12 -.12 0 -1'));ctx.restore()
+}
+function pointer(x,y) {
+  ctx.save();ctx.translate(x,y);ctx.fillStyle='#152143';ctx.strokeStyle=white;ctx.lineWidth=6;ctx.lineJoin='round'
+  const arrow=new Path2D('M0 0 L18 60 L28 38 L53 34 Z')
+  ctx.stroke(arrow);ctx.fill(arrow);ctx.restore()
+}
+function nameplate(text,x,y) {
+  box(x,y,240,54,27,'#d9faee');dot(x+26,y+27,7,green)
+  type(text,x+46,y+36,25,710,green)
+}
+function bubble(t,text,from,accent){
+  enter(t,.05,()=>{
+    panel(90,105,780,224,34)
+    dot(154,165,29,accent);type(from[0],154,175,27,740,white,'center')
+    type(from,202,175,31)
+    let phrase=text.slice(0,Math.floor(clip((t-.3)/1.5)*text.length))
+    type(phrase,128,247,34,600)
+    let len=ctx.measureText(phrase).width
+    if(t<1.95||Math.sin(t*9)>0)box(132+len,218,3,35,1,accent)
+    box(128,280,686,7,4,'#e9eff9');box(128,280,686*clip((t-.22)/1.65),7,4,accent)
+  })
+}
+function shop(t,n) {
+  if(!n){
+    bubble(t,'I sell handmade pottery in Jaipur.','Meera',blue)
+    enter(t,.58,()=>{
+      panel(232,362,496,94,47,'#f1f5ff')
+      dot(286,409,25,blue);box(280,391,12,25,8,white);box(274,414,24,4,2,white);box(284,416,4,8,2,white)
+      for(let i=0;i<43;i++){
+        const a=(.25+.75*Math.abs(Math.cos(i*.54)))*Math.abs(Math.sin(t*6+i*.33))
+        const h=7+46*a;box(339+i*8,409-h/2,4.6,h,3,i/43<clip((t-.65)/2)?blue:'#b9c7ed')
+      }
+    })
+    enter(t,2.06,()=>{
+      panel(94,501,772,105,27,'#112456');sparkle(160,553,30,'#83ffc5')
+      type('Pottery',220,564,31,650,white);type('Jaipur',409,564,31,650,white);type('Online shop',588,564,31,650,white)
+      for(let x of [372,550])dot(x,555,4,'#75aeef')
+    })
+    return
+  }
+  enter(t,.04,()=>{
+    panel(99,74,762,564)
+    for(let i=0;i<3;i++)dot(138+i*20,112,6,'#bdcae0')
+    type('meera.example',480,122,23,600,sub,'center')
+    box(119,146,722,303,18,n===2?'#e5f3e9':'#fff0df')
+    ctx.save();ctx.beginPath();ctx.roundRect(492,146,349,303,[0,18,18,0]);ctx.clip()
+    ctx.drawImage(photo,160,0,822,713,492,146,349,303);ctx.restore()
+    type('JAIPUR  /  INDIA',152,216,22,700,green)
+    type('Meera',149,295,59,700);type('Ceramics',149,359,59,700)
+    type('Handmade for home',152,410,25,520,sub)
+  })
+  if(n===1){
+    for(let i=0;i<3;i++)enter(t,.56+i*.38,()=>{
+      let x=125+i*237
+      box(x,475,217,132,17,['#e7efff','#ffeae1','#d8f4e5'][i])
+      dot(x+36,518,17,[blue,'#aa4b50',green][i])
+      type(['Ocean','Plum','Forest'][i],x+18,580,29)
+      if(i===2&&t>2.69){ctx.strokeStyle=green;ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(x,475,217,132,17);ctx.stroke()}
+    })
+    enter(t,1.6,()=>{
+      const f=ease((t-1.7)/1.08)
+      pointer(262+f*490,558-40*Math.sin(f*Math.PI)+f*7)
+    })
+  }else{
+    enter(t,.53,()=>{type('Shop  /  Catalogue  /  Contact',140,506,28);nameplate('Private draft',592,470)})
+    enter(t,1.15,()=>{
+      panel(157,546,646,117,30,'#0c234a');sparkle(218,605,30,'#fbe1a5')
+      type('Meera reviews the page',272,597,33,670,white)
+      type('Edit first or approve',272,635,26,560,'#afcfff')
+    })
+  }
+}
+function cardHeader(title,byline){
+  panel(98,81,764,545);type(title,142,162,40,700)
+  type(byline,142,206,26,530,sub)
+  box(141,236,673,2,1,'#dae4f5')
+}
+function rows(t,labels,values,marks){
+  labels.forEach((l,i)=>enter(t,.38+i*.4,()=>{
+    let y=278+i*88
+    box(141,y-20,678,80,18,'#f4f7fc')
+    dot(187,y+20,23,marks[i])
+    type(l[0],187,y+29,24,760,white,'center')
+    type(l,228,y+31,30,630)
+    let f=ease((t-.7-i*.4)/.8)
+    box(587,y+9,179*(1-f),24,9,'#dfeaff')
+    if(f>.98)type(values[i],785,y+30,27,680,marks[i],'right')
+  }))
+}
+function search(t,n){
+  if(n===0){
+    bubble(t,'Where can I buy pottery in Jaipur?','Buyer question',green)
+    ;['ChatGPT','Gemini','Claude','Perplexity'].forEach((s,i)=>enter(t,1.18+i*.32,()=>{
+      const x=i%2===0?92:493,y=i<2?373:494
+      panel(x,y,373,99,25,'#f8fbff')
+      sparkle(x+54,y+50,27,['#129975',blue,'#d56543','#138693'][i])
+      type(s,x+104,y+61,32)
+    }))
+  }else if(n===1){
+    enter(t,.03,()=>cardHeader('AI visibility','Meera Ceramics   /   Example answers'))
+    rows(t,['ChatGPT','Gemini','Claude','Perplexity'],['Mentioned','Missing','Mentioned','Missing'],[green,'#9c5725',green,'#9c5725'])
+  }else{
+    enter(t,.03,()=>cardHeader('Search result draft','meera.example   /   SEO + GEO'))
+    enter(t,.55,()=>{
+      type('Home | Meera',146,305,32,600,sub);box(144,291,207,3,2,'#e1766b')
+      type('Jaipur pottery by Meera Ceramics',145,369,35,700,blue)
+      type('Add a specific title and local pickup details.',145,428,28,500)
+    })
+    enter(t,1.57,()=>{
+      box(137,474,684,110,20,'#e6f6ef');dot(190,530,23,green)
+      type('M',190,539,24,710,white,'center')
+      type('Owner checks the facts',240,523,31)
+      type('No live edits',240,560,25,580,green)
+    })
+  }
+}
+function teams(t,n) {
+  if(!n){
+    enter(t,.03,()=>cardHeader('Client workspaces','Three clients   /   Separate access'))
+    rows(t,['Meera Ceramics','Asha Studio','Pune Tutors'],['Jaipur','Agra','Pune'],[blue,'#ae4d79',green])
+    enter(t,1.86,()=>pointer(742-ease((t-1.86)/1.2)*102,489-ease((t-1.86)/1.2)*165))
+  }else if(n===1){
+    enter(t,.02,()=>cardHeader('Competitor mentions','Jaipur   /   20 sample answers'))
+    ;[['Meera Ceramics',12,blue],['Jaipur Clay',8,'#7c59d6'],['Studio Kiln',5,'#148474']].forEach(([name,count,color],i)=>{
+      let y=309+i*103,progress=ease((t-.46-i*.36)/1.2)
+      enter(t,.34+i*.33,()=>{
+        type(name,143,y,29);type(String(Math.round(progress*count)),807,y,29,720,color,'right')
+        box(143,y+20,664,20,12,'#edf2fb');box(143,y+20,664*progress*count/20,20,12,color)
+      })
+    })
+  }else{
+    enter(t,.04,()=>cardHeader('Client report','Meera Ceramics   /   Jaipur   /   April'))
+    enter(t,.57,()=>{
+      type('Prepared by',148,308,27,520,sub);type('Analyst',805,308,29,640,ink,'right')
+      type('Reviewer',148,373,27,520,sub);type('Team lead',805,373,29,640,ink,'right')
+      type('Recipient',148,438,27,520,sub);type('Meera only',805,438,29,640,ink,'right')
+    })
+    enter(t,1.46,()=>{box(141,476,674,108,22,'#f0edff');sparkle(198,529,26,'#6b44dd');type('Waiting for team approval',254,541,32,680,'#5031a9')})
+  }
+}
+function frame(intent,t){
+  const i=['local','web','team'].indexOf(intent),n=Math.floor(t/4),time=t%4
+  ctx.fillStyle=['#0d255f','#0d364b','#25195c'][i];ctx.fillRect(0,0,960,720)
+  for(let j=0;j<2;j++){
+    let x=(j?850:130)+95*Math.cos(j*2),y=(j?700:60)+80*Math.sin(j*2)
+    const g=ctx.createRadialGradient(x,y,5,x,y,700)
+    g.addColorStop(0,[['#448eff','#215aff'],['#0aab97','#217bda'],['#9767fa','#3c66f6']][i][j])
+    g.addColorStop(1,'#06143400');ctx.fillStyle=g;ctx.fillRect(0,0,960,720)
+  }
+  for(let x=14;x<960;x+=31)for(let y=8;y<720;y+=31)dot(x,y,1.3,'#ffffff45')
+  ctx.save();ctx.globalAlpha=n===2?1:1-clip((time-3.76)/.24)
+  ;[shop,search,teams][i](time,n)
+  ctx.restore()
+}
+function paint(intent,t){frame(intent,t);return canvas.toDataURL()}
+function poster(intent){frame(intent,6.98);return canvas.toDataURL('image/webp',.94)}
+</script>
