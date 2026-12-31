@@ -20,7 +20,7 @@ assert.equal(process.env.NODE_ENV,'test')
 const apiSuite=process.argv.includes('--api')
 if(!apiSuite){
   // Exercise the entire registration journey through the existing CI entry point.
-  const journeys=['login-codes','local-market','guided-registration']
+  const journeys=['login-codes','whatsapp-otp','local-market','guided-registration']
   const suites=journeys.map(file=>[fileURLToPath(new URL('./'+file+'.mjs',import.meta.url))])
   for(const args of [[fileURLToPath(import.meta.url),'--api'],...suites]){
     const child=spawn(process.execPath,args,{stdio:'inherit'})

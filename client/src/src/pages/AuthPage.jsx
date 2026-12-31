@@ -22,7 +22,7 @@ import './access.css'
 import { useAuth } from '../context/authState'
 
 export default function AuthPage() {
-const {content,dualSignup,loginMethods}=useSite()
+const {content,dualSignup,loginMethods,phoneOptions}=useSite()
 const unified=publicRollout(import.meta.env.VITE_UNIFIED_LOGIN)
 const {search}=useLocation()
 const assisted=publicRollout(import.meta.env.VITE_ASSISTED_SIGNUP)
@@ -42,9 +42,11 @@ function updateShop(changes){
 const [languageChosen,setLanguageChosen]=useState(false)
 const [detail,setDetail]=useState(0)
 const [manual,showManual]=useState(false)
+const [inboxFirst,chooseInbox]=useState(false)
 const [mobileProof,setMobileProof]=useState('')
 const [expired,setExpired]=useState(false)
 function resetAccount(retry=false){
+  chooseInbox(false)
   setMobileProof('')
   showManual(false)
   setExpired(retry)
@@ -83,7 +85,7 @@ const mobile=mobilePilot&&path==='mobile'&&!challenge&&(mode==='login'||isRegist
 const designing=assisted&&isRegister&&path==='design'
 const signup=assisted&&isRegister&&path==='professional'?choice:undefined
 const welcome=asking&&!languageChosen
-const firstPhone=dualSignup&&signup?.intent==='local'&&!mobileProof
+const firstPhone=dualSignup&&signup?.intent==='local'&&!mobileProof&&!inboxFirst
 const guided=Boolean(signup)
 const localAccount=unified&&signup?.intent==='local'&&!mobilePilot
 function selectPath(intent,nextLanguage=language,go=true){
@@ -184,6 +186,7 @@ const handleSubmit = async (event) => {
         ...(workspaceName ? {workspaceName} : {}),
         ...(signup?{signup}:{}),
         ...(mobileProof?{mobileProof}:{}),
+        ...(inboxFirst?{verifyPhoneAfterEmail:true}:{}),
       },preview)
 
       navigate(destination, {
@@ -251,7 +254,10 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
         <LanguageWelcome language={language} choose={next=>{selectPath(choice.intent,next,false);setLanguageChosen(true)}}/>:
         asking?<FirstQuestion key={language} language={language} onPick={selectPath} mobilePilot={mobilePilot} dualSignup={dualSignup}/>:
         firstPhone?<><MobileEntry kind="first" language={language} expired={expired} register onBusy={setPhoneBusy}
-          onBack={()=>{resetAccount();setPath('ask')}} onVerified={({proof})=>{setMobileProof(proof);setExpired(false)}}/>
+          alternatives={phoneOptions?.whatsapp&&<>
+            <GoogleAccess register verifyPhoneAfterEmail signup={signup} preview={preview} language={language} busy={phoneBusy} divider={language==='hi'?'या':language==='hinglish'?'ya':'or'}/>
+            <button type="button" className="gb-channel gb-channel-email" disabled={phoneBusy} onClick={()=>{chooseInbox(true);showManual(true)}}>{guide.emailInstead}</button>
+          </>} onBack={()=>{resetAccount();setPath('ask')}} onVerified={({proof})=>{setMobileProof(proof);setExpired(false)}}/>
           <button type="button" className="gb-return" disabled={phoneBusy} onClick={()=>setPath('design')}>{guide.guest}</button></>:
         designing?<ShopPreview draft={draft} update={updateShop} onBack={()=>{setShop(emptyDraft(language));setPath('ask')}}
           onAccount={()=>setPath('professional')}/>:
@@ -284,7 +290,7 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
       {isRegister&&detail===0&&dualSignup&&<p role="status">{mobileProof?guide.finish:guide.both}</p>}
       {challenge?<MfaLogin language={choice?.language} challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
       {isRegister&&detail!==1&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
-      {detail===0&&<GoogleAccess mobileProof={mobileProof} onProofExpired={()=>resetAccount(true)} signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>}
+      {detail===0&&<GoogleAccess verifyPhoneAfterEmail={inboxFirst} mobileProof={mobileProof} onProofExpired={()=>resetAccount(true)} signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>}
       {localAccount&&!manual?<button type="button" className="gb-code-option" onClick={()=>showManual(true)}>
         {guide.emailInstead}<ArrowRight size={17}/></button>:
       <form onSubmit={handleSubmit}>
