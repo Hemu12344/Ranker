@@ -1,6 +1,6 @@
 # Growbhaya · Commercial pilot review
 
-31 December 2026 IST · [Draft PR 33](https://github.com/Hemu12344/growbhaya/pull/33) · [Initial audit](adaptive-roadmap.md) · [Release checks](phase-2-verification.md) · [Merchant pricing](managed-store-pilot.md)
+31 December 2026 IST · [Three-week plan and latest checks](three-week-launch.md) · [Draft PR 33](https://github.com/Hemu12344/growbhaya/pull/33) · [Initial audit](adaptive-roadmap.md) · [Release checks](phase-2-verification.md) · [Merchant pricing](managed-store-pilot.md)
 
 **Keep production unchanged.** This review supersedes the delivery status in the earlier plans. Only the isolated engineering checks can close in this batch. The user trials, account approvals and paired staging release remain open. No branch deletion, account change, DNS change, subscription update, real charge, domain purchase or government verification was made.
 
