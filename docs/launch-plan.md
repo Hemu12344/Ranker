@@ -1,5 +1,7 @@
 # Growbhaya launch plan
 
+**Current candidate** · [Commercial pilot, evidence, dependencies and remaining release gates](commercial-pilot.md). Earlier estimates below are historical.
+
 31 December 2026 IST · [Candidate PR #33](https://github.com/Hemu12344/growbhaya/pull/33) · [Initial audit and estimates](adaptive-roadmap.md) · [Phase 2 verification](phase-2-verification.md) · [Pilot operating guide](simple-pilot.md).
 
 ## One shop, one next step
