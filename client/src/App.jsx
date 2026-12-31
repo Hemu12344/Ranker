@@ -4,6 +4,7 @@ import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
 const Market=lazy(()=>import('./simple/Market'))
+const SharedReport=lazy(()=>import('./desks/SharedReport'))
 const PublicPresence=lazy(()=>import('./Presence').then(module=>({default:module.PublicPresence})))
 const Leads=lazy(()=>import('./Leads'))
 const Home=lazy(()=>import('./Home'))
@@ -842,6 +843,7 @@ return (
  {page&&((pathname!=='/login'&&!guided)||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&!guided&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/store/:slug" element={<Market/>}/>
+<Route path="/client-review" element={<SharedReport/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>
 
 <Route path="/accept-invitation" element={<AcceptInvitation/>}/>

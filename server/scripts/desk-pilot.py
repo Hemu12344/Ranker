@@ -28,7 +28,8 @@ with sync_playwright() as p:
                 if os.getenv("SCREEN_DIR"):
                     page.mouse.move(2,2)
                     el.evaluate("e=>window.scrollBy({top:e.getBoundingClientRect().top-135, behavior:'instant'})")
-                    el.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+str(width)+".png"),animations="disabled")
+                    el.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+str(width)+".png"),
+                        animations="disabled",style=".gv-top,.gv-guide{visibility:hidden}")
         page.on("dialog",lambda d:d.accept("Fixture review") if d.type=="prompt" else d.accept())
         if intent=="web":
             expect(page.locator(".gd-work")).to_contain_text("Page title")
@@ -44,14 +45,53 @@ with sync_playwright() as p:
             expect(page.get_by_role("button",name="Approve & track")).to_be_visible()
         elif intent=="team":
             expect(page.locator(".gd-clients a")).to_have_count(3)
+            expect(page.locator(".ga-score")).to_contain_text("17")
+            page.get_by_label("Filter clients").select_option("missing")
+            expect(page.locator(".gd-clients a")).to_have_count(1)
+            expect(page.get_by_role("button",name="Approve report")).to_have_count(0)
+            page.get_by_label("Filter by city").select_option("Agra")
+            expect(page.get_by_role("button",name="Clear filters")).to_be_visible()
+            page.get_by_role("button",name="Clear filters").click()
+            page.get_by_role("button",name="28 days",exact=True).click()
+            expect(page.locator(".ga-score")).to_contain_text("34")
+            page.get_by_role("button",name="7 days",exact=True).click()
+            expect(page.locator(".ga-score")).to_contain_text("17")
             page.get_by_role("button",name="Approve report").click()
             expect(page.get_by_role("button",name="Download report")).to_be_visible()
+            expect(page.locator(".ga-evidence")).to_contain_text("OpenAI")
             picture("portfolio",".gd-team")
             with page.expect_download() as saved:
                 page.get_by_role("button",name="Download report").click()
             html=saved.value.path().read_text()
             assert "Ceramics team" in html and "Other client" not in html and "<script" not in html
+            assert "Pilot team" in html and "Private answer" not in html and "Private contact" not in html
+            page.get_by_label("Client email").fill("web@example.invalid")
+            page.get_by_role("button",name="Create private link").click()
+            url=page.get_by_label("Private link",exact=True).input_value()
+            assert url.startswith(base+"/client-review#")
+            recipient=browser.new_page(viewport={"width":360,"height":850})
+            recipient.on("pageerror",lambda e:errors.append(str(e)))
+            recipient.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+            recipient.add_init_script("localStorage.setItem('rankai_token',"+json.dumps(config["sessions"]["web"])+")")
+            recipient.goto(url)
+            report=recipient.locator(".gar article")
+            expect(report).to_contain_text("Ceramics team")
+            expect(report).not_to_contain_text("Other client")
+            expect(report).to_contain_text("Claude")
+            for width in [320,390,1280]:
+                recipient.set_viewport_size({"width":width,"height":1024})
+                assert recipient.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                if os.getenv("SCREEN_DIR"):
+                    recipient.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"recipient"+str(width)+".png"),full_page=True)
+            recipient.get_by_label("Language",exact=True).select_option("hi")
+            expect(report).to_contain_text("वेबसाइट लीड")
+            recipient.get_by_label("Language",exact=True).select_option("hinglish")
+            expect(report).to_contain_text("Pehle")
             page.get_by_role("button",name="Withdraw approval").click()
+            expect(page.get_by_role("button",name="Approve report")).to_be_visible()
+            recipient.reload()
+            expect(recipient.get_by_role("alert")).to_contain_text("Report unavailable")
+            recipient.close()
             expect(page.get_by_role("button",name="Approve report")).to_be_visible()
         else:
             group=page.locator(".ops-controls").filter(has_text="AI budgets")
@@ -63,4 +103,4 @@ with sync_playwright() as p:
         page.close()
     assert not errors,errors
     browser.close()
-    print("PASS: Growth consent, signed-off client download, withdrawal and provider pause on paired app at 320, 390 and 1280 px")
+    print("PASS: Growth consent, portfolio filters, signed-off download, private client link, withdrawal and provider pause on paired app at 320, 390 and 1280 px")

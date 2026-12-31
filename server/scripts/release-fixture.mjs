@@ -95,6 +95,19 @@ try {
   sessions.owner=createToken(operator,staff.id)
   process.env.OUTCOME_DESK_WORKSPACES=process.env.AI_SPEND_WORKSPACES=Object.values(ids).join(',')
   process.env.AI_SPEND_POLICY=JSON.stringify({version:'sample',planTokens:{agency:10000,growth:5000},providerTokens:{gemini:20000},plans:{agency:200,growth:100},providers:{gemini:500},rates:{}})
+  process.env.AGENCY_REVIEW_WORKSPACES=ids.team
+  const branches=await Business.find({workspaceId:ids.team}).sort({_id:1})
+  const at=n=>new Date(Date.now()-86400000*n)
+  for(const [i,b] of branches.entries()){
+    const scope={workspaceId:b.workspaceId,businessId:b.id}
+    const leads=Array.from({length:[14,9,11][i]},(_,n)=>({...scope,source:'Website',name:'Private contact',
+      stage:n%4?'New':'Won',createdAt:at(n<[10,2,5][i]?1:10)}))
+    await mongoose.model('Lead').create(leads)
+    if(i!==2)await mongoose.model('Scan').create({...scope,status:'completed',completedAt:at(2),
+      results:leads.slice(0,6).map((_,n)=>({provider:['gemini','openai','claude'][n%3],status:'completed',model:'fixture',
+        evidenceType:n%2?'ai_generated':'search_grounded',rawResponse:'Private answer',
+        geoAnalysis:{mentionStatus:n<4-i?'mentioned':'not_mentioned'}}))})
+  }
   const pilot=spawn('python',['scripts/desk-pilot.py'],{stdio:['pipe','inherit','inherit']})
   pilot.stdin.end(JSON.stringify({base:'http://127.0.0.1:'+server.address().port,sessions,businesses}))
   const [result]=await once(pilot,'exit')
