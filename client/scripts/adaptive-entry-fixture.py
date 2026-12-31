@@ -153,4 +153,6 @@ with sync_playwright() as p:
     assert len(saved)==3 and len(previews)==2
     assert not errors, errors
     print("PASS: team workspace without a site, separate drafts and shared-phone session changes")
+    from local_conversation import verify_conversation
+    verify_conversation(browser, BASE, capture)
     browser.close()
