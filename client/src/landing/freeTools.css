@@ -89,8 +89,6 @@ html:has(.gb-workbench[open]) {overflow:hidden}
 .gb-ribbon strong {display:inline-flex;gap:5px;align-items:center;color:var(--blue);font-size:14px}
 .gb-ribbon[data-manual=true] strong {color:#10795e}
 html[data-theme=dark] .gb-ribbon[data-manual=true] strong {color:#9fe3c4}
-.gb-ribbon button {padding:0;min-width:40px;margin-left:auto;color:var(--muted)}
-.gb-ribbon button:hover {background:var(--hover)}
 .gb-scene:not([data-intent=local]) .gb-ribbon {margin-top:-13px}
 .gb-try button:disabled {cursor:wait;opacity:.72}
 .gb-workbench .gb-sheet h2 {line-height:1.22}

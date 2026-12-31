@@ -15,16 +15,18 @@ with sync_playwright() as pw:
     page=browser.new_page()
     page.set_content((folder/"frames.html").read_text())
     page.evaluate("([font, photo])=>loadAssets(font,photo)", [b64encode(file.read_bytes()).decode() for file in (font,image)])
-    for intent in sys.argv[1:] or ["local","web","team"]:
-        assert intent in ("local","web","team")
+    page.add_script_tag(path=str(folder/"stories.js"))
+    durations={"local":12,"web":12,"team":12,**dict.fromkeys(page.evaluate("Object.keys(scenes)"),8)}
+    for intent in sys.argv[1:] or durations:
+        if intent not in durations: raise ValueError(intent)
         fps=24
         cmd=["ffmpeg","-loglevel","error","-y","-f","image2pipe","-vcodec","png","-r",str(fps),"-i","-",
              "-an","-c:v","libx264","-pix_fmt","yuv420p","-crf","22","-preset","medium","-threads","2","-g","48","-movflags","+faststart",str(assets/(intent+".mp4"))]
-        poster=page.evaluate("i=>poster(i)",intent)
+        poster=page.evaluate("i=>scenes[i]?scene(i,5.6,true):poster(i)",intent)
         (assets/(intent+".webp")).write_bytes(b64decode(poster.split(',')[1]))
         with subprocess.Popen(cmd,stdin=subprocess.PIPE) as encoder:
-            for frame in range(fps*12):
-                data=page.evaluate("([i,t])=>paint(i,t)",[intent,frame/fps])
+            for frame in range(fps*durations[intent]):
+                data=page.evaluate("([i,t])=>scenes[i]?scene(i,t):paint(i,t)",[intent,frame/fps])
                 # PNG avoids transferring a large raw canvas over the browser connection.
                 encoder.stdin.write(b64decode(data.split(',')[1]))
             encoder.stdin.close()

@@ -124,8 +124,13 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
           {intent!=='local'&&<span>{translate(['Example','उदाहरण','Example'])} · Meera Ceramics</span>}
           <SampleWorkspace intent={intent} translate={translate} look={look}/>
           <article>
+            {cta.enhanced&&<div className="gb-direct" role="group" aria-label={translate(['Example actions','उदाहरण','Example actions'])}>
+              {example.steps.map(([Symbol,name],i)=><button type="button" key={i} onClick={()=>show(i)} aria-pressed={step===i}>
+                <Symbol size={16}/>{translate(name)}
+              </button>)}
+            </div>}
             <div aria-live="polite" key={intent+step}>
-              <b><Icon size={18}/>{translate(label)}</b>
+              {!cta.enhanced&&<b><Icon size={18}/>{translate(label)}</b>}
               {step===1&&intent==='local'?<div className="gb-design-options" role="group" aria-label={translate(['Sample design','डिज़ाइन','Design'])}>
                 {potteryStyles.map(style=><button key={style.theme} data-palette={style.theme}
                   type="button" aria-pressed={style.theme===look.theme} onClick={()=>setLook(style)}>
@@ -133,18 +138,18 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
                 </button>)}
               </div>:<p>{translate(copy)}</p>}
             </div>
-            <footer>
+            {!cta.enhanced&&<footer>
               <span>{step+1} / 3</span>
               <button aria-label={translate(['Previous example step','पिछला चरण','Pichhla step'])} disabled={!step}
                 onClick={()=>show(step-1)}><ChevronLeft size={18}/></button>
               <button onClick={()=>show((step+1)%3)}>{translate(step===2?['Replay','फिर देखें','Phir dekhein']:step===0&&intent==='local'?['Try designs','डिज़ाइन देखें','Design dekhein']:['Next','आगे','Aage'])}<ChevronRight size={17}/></button>
-            </footer>
+            </footer>}
           </article>
           {cta.enhanced&&<ModelRibbon key={intent} intent={intent} t={translate}/>}
         </div>
       </div>
     </div>
-    {cta.enhanced&&<Walkthrough t={translate} {...{intent,change}}/>}
+    {cta.enhanced&&<Walkthrough t={translate} {...{intent,change,language}}/>}
     <div className="gb-sample">
       <p><Sparkles size={16}/>{translate(['Interactive demo · Sample data','डेमो · उदाहरण के आँकड़े','Demo · Sample data'])}</p>
       <h2>{translate(intent==='web'?['Where do customers find you?','ग्राहक आपको कहाँ खोजते हैं?','Customers aapko kahaan dhoondte hain?']:

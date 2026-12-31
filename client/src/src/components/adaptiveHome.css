@@ -207,3 +207,19 @@ html[data-theme=dark] .gb-start .gb-trial svg {color:#74d6bc}
   .gb-entry-tools>div {padding:3px;gap:1px}
   .gb-entry-tools button {padding-inline:2px;font-size:11.75px}
 }
+
+.gb-scene article:has(.gb-direct) {grid-template-columns:1fr;gap:7px;padding:10px;min-width:0}
+.gb-direct {display:flex;align-items:stretch;gap:3px;border-bottom:1px solid var(--edge)}
+.gb-scene .gb-direct button {flex:1;line-height:1.22;letter-spacing:-.02em;gap:5px;font-size:13px;border-radius:10px 10px 0 0;padding:6px 3px;color:var(--muted);border-bottom:2px solid transparent}
+.gb-direct svg {flex:none}
+.gb-scene .gb-direct button[aria-pressed=true] {background:var(--hover);color:var(--blue);border-bottom-color:currentColor}
+.gb-direct+div {min-height:49px;display:grid;align-items:center;padding:1px 6px}
+.gb-scene .gb-direct+div p {font-size:15px;margin:0}
+@media(max-width:1100px) {
+  .gb-scene .gb-direct button {flex-direction:column;min-height:56px}
+}
+@media(max-width:480px) {
+  .gb-scene .gb-direct button {font-size:12px}
+  .gb-scene article:has(.gb-direct) {padding-inline:2px}
+  .gb-direct+div {padding:0 2px}
+}
