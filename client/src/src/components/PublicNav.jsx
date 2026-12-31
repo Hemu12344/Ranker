@@ -1,10 +1,11 @@
+import MenuPreview from '../../landing/MenuPreview'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, ChevronDown, Menu, X } from 'lucide-react'
 import { Wordmark } from './BusinessPreview'
 import { products, resources, solutions } from './publicPages'
 
-function Panel({name, items, path}) {
+function Panel({name, items, path, demos, audience, language}) {
   return <div className="gb-panel" id={'menu-'+name}>
     <div className="gb-panel-list">
       {items.map(({path,icon:Icon,name,summary})=>
@@ -15,13 +16,13 @@ function Panel({name, items, path}) {
       )}
     </div>
     <Link className="gb-menu-spot" to={path || '/demo'}>
-      <img src={name==='Solutions'?'/growth/merchant.webp':'/growth/meadow.webp'} alt=""/>
+      {demos?<MenuPreview key={audience} {...{name,audience,language}}/>:<img src={name==='Solutions'?'/growth/merchant.webp':'/growth/meadow.webp'} alt=""/>}
       {path?'All '+name.toLowerCase():'Try the demo'}<ArrowUpRight size={17}/>
     </Link>
   </div>
 }
 
-export default function PublicNav({content,link,trial,signed,Theme,previewOnly}) {
+export default function PublicNav({content,link,trial,signed,Theme,previewOnly,demos,audience,language}) {
   const [mobile,setMobile] = useState(false)
   const [active,setActive] = useState('')
   const header = useRef(null)
@@ -75,7 +76,7 @@ export default function PublicNav({content,link,trial,signed,Theme,previewOnly})
             }}>
             {item.name}<ChevronDown size={15}/>
           </button>
-          {active===item.name&&<Panel {...item}/>}
+          {active===item.name&&<Panel {...item} {...{demos,audience,language}}/>}
         </div>)}
         {content.pricing!==false&&<NavLink to="/pricing" onMouseEnter={()=>setActive('')}>Pricing</NavLink>}
         {trial&&<Link className="gb-mobile-login" to="/login">Sign in</Link>}

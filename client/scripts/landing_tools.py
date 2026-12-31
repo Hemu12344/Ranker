@@ -103,21 +103,30 @@ def verify_landing_tools(browser, base, capture):
     p=visit(1280,"no-preference")
     p.locator(".gb-watch-button").click()
     expect(p.locator(".gb-watch")).to_be_in_viewport()
-    # Some Linux Chromium builds do not ship the H.264 codec.
     playable=p.evaluate("""Boolean(document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"'))""")
-    if playable:
-        p.wait_for_function("document.querySelector('.gb-film video').currentTime>.2")
-        p.locator(".gb-transport button").click()
-        p.locator(".gb-watch").scroll_into_view_if_needed()
-        assert p.locator(".gb-film video").evaluate("v=>v.paused && v.muted")
-    expect(p.locator(".gb-notice")).to_be_visible(timeout=8000)
+    expect(p.locator(".gb-notice")).to_be_visible(timeout=8500)
     p.locator(".gb-notice-options button").first.click()
-    for i,kind in enumerate(["local","web","team"]):
-        p.locator(".gb-watch-nav button").nth(i).click()
-        expect(p.locator(".gb-film video")).to_have_attribute("src","/tours/"+kind+".mp4")
-        p.locator(".gb-chapter").nth(1).click()
+    assert not p.locator('.gb-transport,.gb-chapter button,button.gb-chapter,.gb-ribbon button,.gb-play,.gb-scene footer').count()
+
+    def advance(selector):
+        # Exercise native end events quickly without a production test switch.
         if playable:
-            p.wait_for_function("document.querySelector('.gb-film video').currentTime>6 && document.querySelector('.gb-film video').paused")
+            p.wait_for_function("s=>document.querySelector(s)?.currentTime>.18",arg=selector)
+            assert p.locator(selector).evaluate("v=>v.muted && v.playsInline && !v.controls && !v.loop")
+            p.locator(selector).evaluate("v=>v.currentTime=v.duration-.15")
+        else:
+            p.locator(selector).evaluate("v=>v.dispatchEvent(new Event('ended'))")
+
+    groups=[["local","local-shop","local-book","local-route"],["web","web-title","web-sources","web-leads"],
+            ["team","team-branches","team-access","team-report"]]
+    for i,group in enumerate(groups):
+        p.locator(".gb-watch-nav button").nth(i).click()
+        expect(p.locator(".gb-chapter")).to_have_count(4)
+        for index,kind in enumerate(group):
+            expect(p.locator(".gb-film video")).to_have_attribute("src","/tours/"+kind+".mp4")
+            expect(p.locator(".gb-chapter").nth(index)).to_have_attribute("aria-current","step")
+            advance(".gb-film video")
+        expect(p.locator(".gb-film .gb-reel")).to_have_attribute("data-story",group[0])
         p.locator(".gb-choice-row button").first.click()
         expect(p.locator(".gb-choice-row")).to_contain_text("kept for edits")
         p.locator(".gb-choice-row button").click()
@@ -125,6 +134,55 @@ def verify_landing_tools(browser, base, capture):
         expect(p.locator(".gb-choice-row")).to_contain_text("Nothing sent")
     p.locator(".gb-models button").nth(2).click()
     expect(p.locator(".gb-models p")).to_contain_text("Claude")
+    p.locator(".gb-story").scroll_into_view_if_needed()
+    expect(p.locator(".gb-film video")).to_have_count(0)
+    expect(p.locator(".gb-story video")).to_have_attribute("src","/tours/team-branches.mp4")
+    advance(".gb-story video")
+    expect(p.locator(".gb-story .gb-reel")).to_have_attribute("data-audience","local")
+    p.locator(".gb-demo-preference input").check()
+    expect(p.locator(".gb-reel video")).to_have_count(0)
+    p.locator(".gb-demo-preference input").uncheck()
+    assert not hits and not errors,(hits,errors)
+    print("PASS: 12 automatic movies, wraparound, owner review, offscreen and static modes")
+
+    p.evaluate("scrollTo({top:0,behavior:'instant'})")
+    p.mouse.move(5,5)
+    for i in range(3):
+        p.locator(".gb-trigger>button").nth(i).hover()
+        expect(p.locator(".gb-mini")).to_have_attribute("data-audience","team")
+        expect(p.locator(".gb-mini")).to_have_attribute("data-audience","local",timeout=7500)
+        assert not p.locator(".gb-panel img,.gb-panel video").count()
+        p.keyboard.press("Escape")
+        expect(p.locator(".gb-panel")).to_have_count(0)
+    p.set_viewport_size({"width":320,"height":812})
+    p.locator(".dv-menu").click()
+    p.locator(".gb-trigger>button").last.click()
+    expect(p.locator(".gb-mini")).to_be_visible()
+    capture(p,"resources-mini")
+    p.keyboard.press("Escape")
+    p.keyboard.press("Escape")
+    print("PASS: original menu animations, automatic rotation, Escape and mobile navigation")
+
+    # Google challenge initialization is a POST on the login page. Handle
+    # just that exact local URL here. Never forward a request to a provider.
+    p.route(base+"/api/auth/google/challenge",lambda r:r.fulfill(json={"enabled":False}))
+    p.set_viewport_size({"width":1360,"height":920})
+    p.goto(base+"/login?mode=register&start=web&lang=en")
+    p.locator("input[name=name]").fill("Sample owner")
+    for intent in ["web","team","local"]:
+        expect(p.locator(".ga-stories .gb-reel")).to_have_attribute("data-audience",intent)
+        advance(".ga-stories video")
+    expect(p.locator(".ga-stories .gb-reel")).to_have_attribute("data-story","web-title")
+    expect(p.locator("input[name=name]")).to_have_value("Sample owner")
+    assert p.url.endswith("mode=register&start=web&lang=en")
+    p.goto(base+"/login?mode=register")
+    expect(p.locator(".ga-stories .gb-reel")).to_have_attribute("data-audience","local")
+    p.set_viewport_size({"width":320,"height":812})
+    assert p.locator(".ga-grid section").bounding_box()["y"] < p.locator(".ga-stories").bounding_box()["y"]
+    expect(p.locator(".ga-stories video")).to_have_count(0)
+    p.locator(".ga-stories").scroll_into_view_if_needed()
+    expect(p.locator(".ga-stories video")).to_have_count(1)
+    capture(p,"mobile-signup-films")
     assert not hits and not errors,(hits,errors)
     p.close()
-    print("PASS: three film paths, pause and seek when supported, change request and simulated approval")
+    print("PASS: shared signup rotates across audiences without changing form fields, registration path or mobile ordering")

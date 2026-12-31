@@ -56,16 +56,17 @@ with sync_playwright() as p:
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
             page.locator(".gb-entry-tools select").select_option("en")
             if width==390: capture(page,"entry-"+str(tab))
-            page.locator(".gb-scene footer button").last.click()
-            expect(page.locator(".gb-scene footer")).to_contain_text("2 / 3")
+            page.locator(".gb-direct button").nth(1).click()
+            expect(page.locator(".gb-direct button").nth(1)).to_have_attribute("aria-pressed","true")
             if tab==0:
                 switch=page.locator(".gb-design-options button").last
                 switch.click()
                 expect(switch).to_have_attribute("aria-pressed","true")
                 if width==390: capture(page,"entry-studio")
-            page.locator(".gb-scene footer button").last.click()
-            page.locator(".gb-scene footer button").last.click()
-            expect(page.locator(".gb-scene footer")).to_contain_text("1 / 3")
+            for index in [2,0]:
+                page.locator(".gb-direct button").nth(index).click()
+                expect(page.locator(".gb-direct button").nth(index)).to_have_attribute("aria-pressed","true")
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     assert not previews and not saved
     print("PASS: responsive landing, 3 languages, 3 routes and interactive samples at 320 to 1360 px")
 
@@ -74,7 +75,7 @@ with sync_playwright() as p:
     expect(page.locator(".gb-window")).to_be_visible()
     for mode in ("Ocean","Plum","Forest"):
         if mode=="Ocean":
-            page.locator(".gb-scene footer button").last.click()
+            page.locator(".gb-direct button").nth(1).click()
         page.locator(".gb-design-options button").filter(has_text=mode).click()
         expect(page.locator(".gb-window")).to_have_attribute("data-palette",mode)
         assert page.locator(".gb-shelf li").count()==3

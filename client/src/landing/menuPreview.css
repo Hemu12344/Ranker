@@ -1,0 +1,16 @@
+.gb-menu-spot .gb-mini {grid-column:1/-1;display:block;overflow:hidden;width:100%;border-radius:11px;margin-bottom:5px;background:linear-gradient(130deg,#3a2054,#8a4450)}
+.gb-mini[data-audience=web] {background:linear-gradient(120deg,#0e3159,#0b6d72)}
+.gb-mini[data-audience=team] {background:linear-gradient(120deg,#1c275e,#623fc3)}
+.gb-mini>svg {display:block;width:100%;max-height:140px;margin:auto;overflow:hidden}
+.gb-mini text {font-family:'DM Sans Variable',system-ui,sans-serif;font-size:21px;fill:#112947;font-weight:720;letter-spacing:-.4px}
+.gb-mini text.gm-white,.gb-mini text.gm-label {fill:#fff}
+.gb-mini text.gm-label {font-size:16px;font-weight:630;letter-spacing:.2px}
+@media(prefers-reduced-motion:no-preference) {
+  .gb-mini[data-active=true]>svg {animation:gm-in .38s both}
+  .gb-mini[data-active=true] .gm-in {animation:gm-in .55s cubic-bezier(.2,.75,.25,1) both}
+  .gb-mini[data-active=true] .gm-restock {animation:gm-pulse 1.6s ease-in-out infinite}
+  .gb-mini[data-active=true] .gm-ring {animation:gm-fill 2s ease-out both}
+  @keyframes gm-in {from {opacity:0;transform:translateY(7px)}}
+  @keyframes gm-pulse {0%,100% {opacity:.12} 50% {opacity:.48}}
+  @keyframes gm-fill {from {stroke-dasharray:0 240}}
+}

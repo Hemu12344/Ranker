@@ -1,3 +1,4 @@
+import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import LandingPreferences from '../../landing/LandingPreferences'
 import {preference,rememberLanding} from '../../landing/preferences.mjs'
 import AdaptiveHome from './AdaptiveHome'
@@ -69,7 +70,8 @@ function HomePage({content,cta}) {
       <BusinessPreview/>
     </div>}
     {content.features!==false&&<section className="gb-story">
-      <img width="1100" height="733" loading="lazy" src={adaptive?'/growth/meadow.webp':'/growth/merchant.webp'} alt={adaptive?'':'A ceramics shop owner checking her phone while packing an order'}/>
+      {cta.enhanced?<ProductStories key={cta.choice.intent} start={cta.choice.intent} language={cta.choice.language} placement="solutions"/>:
+      <img width="1100" height="733" loading="lazy" src={adaptive?'/growth/meadow.webp':'/growth/merchant.webp'} alt={adaptive?'':'A ceramics shop owner checking her phone while packing an order'}/>}
       <div>
         <span>Growbhaya for your business</span>
         <h2>What do you run?</h2>
@@ -192,7 +194,7 @@ export default function LandingPage({ site, auth, Theme }) {
   if (hidden) return <Navigate replace to="/"/>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')+(guided?' gb-guided':'')}>
     <link rel="canonical" href={publicOrigin(window.location.origin)+path}/>
-    <PublicNav Theme={Theme} content={content} {...cta} previewOnly={previewOnly}/>
+    <PublicNav demos={enhanced} audience={choice.intent} language={choice.language} Theme={Theme} content={content} {...cta} previewOnly={previewOnly}/>
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
       {content.maintenance?'Maintenance in progress. ':''}{content.announcement}
     </div>}
@@ -202,6 +204,7 @@ export default function LandingPage({ site, auth, Theme }) {
         <div><Link to="/" aria-label="Growbhaya home"><Wordmark/></Link>
           {content.pricing!==false&&<Link to="/pricing">Pricing</Link>}
           <Link to={cta.link}>{cta.label} ↗</Link>
+          {enhanced&&<DemoPreference language={choice.language}/>}
           {enhanced&&<LandingPreferences choice={choice} ask={guided}/>}
         </div>
         {footerGroups.map(([title,items])=><div key={title}>

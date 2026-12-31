@@ -1,0 +1,31 @@
+.gb-reel {width:100%;aspect-ratio:4/3;position:relative;isolation:isolate;overflow:hidden;background:#102442;border-radius:inherit;pointer-events:none}
+.gb-reel video,.gb-reel img.gb-poster {position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;object-fit:contain;border-radius:0;margin:0}
+.gb-reel video {opacity:0}
+.gb-reel video[data-playing=true] {opacity:1;transition:opacity .28s ease}
+.gb-showcase {min-width:0;width:100%;margin:0;box-sizing:border-box;position:relative;border:1px solid #98b8ed3b;border-radius:26px;background:linear-gradient(135deg,#162d56,#08142b);box-shadow:0 24px 70px -39px #1a438d7d;color:#fff;padding:clamp(10px,1.15vw,17px)}
+.gb-showcase .gb-reel {border-radius:16px}
+.gb-audiences {display:grid;grid-template-columns:1fr 1.2fr .8fr;align-items:stretch;gap:4px;font-size:13px;font-weight:650;margin-bottom:12px}
+.gb-audiences span {display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;color:#b6c8e9;border-radius:12px;padding:10px 1px;line-height:1.2}
+.gb-audiences span[data-current=true] {background:#26477b;color:#fff}
+.gb-audiences svg {flex:none}
+.gb-showcase figcaption {display:grid;align-content:start;text-align:left;gap:6px;padding:18px 9px 0;font-size:15px;color:#c6d8f6;line-height:1.42;min-height:146px;box-sizing:border-box}
+.gb-showcase figcaption strong {color:#fff;font-size:clamp(21px,2vw,28px);letter-spacing:-.036em;line-height:1.15}
+.gb-showcase figcaption span:first-child {color:#86f1d3;text-transform:uppercase;font-size:11px;letter-spacing:.11em;font-weight:720}
+.gb-demo-preference {display:inline-flex;align-items:center;gap:8px;cursor:pointer;width:fit-content;font-size:13px;min-height:36px}
+.gb-demo-preference input {width:15px;height:15px;accent-color:#2a66f5;cursor:pointer}
+.ga.ga-access .ga-stories {display:block;min-width:0;width:100%;max-width:520px}
+.ga-stories .gb-demo-preference {color:var(--hint);margin-top:5px}
+@media(max-width:1150px) {
+  .gb-audiences span {flex-direction:column;font-size:12px}
+  .gb-showcase figcaption {min-height:151px}
+}
+@media(max-width:870px) {
+  .ga-grid:has(.ga-stories) {display:flex;flex-direction:column-reverse;gap:28px}
+  .ga-grid:has(.ga-stories) section {width:100%;box-sizing:border-box}
+}
+@media(max-width:450px) {
+  .gb-audiences {gap:1px;margin-bottom:9px}
+  .gb-audiences span {font-size:11px;letter-spacing:-.02em}
+  .gb-showcase {border-radius:19px}
+  .gb-showcase figcaption {font-size:14px;min-height:160px}
+}

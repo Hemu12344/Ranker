@@ -1,3 +1,4 @@
+import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import {registrationCopy} from './registrationCopy.mjs'
 import {readChoice,publicRollout} from '../../simple/startChoice.mjs'
 import {Wordmark} from '../components/BusinessPreview'
@@ -155,10 +156,14 @@ const switchMode = () => {
   navigate(withChoice(isRegister?'/login':'/login?mode=register'),{replace:true})
 }
 const journey=isRegister&&t.journey
+const showcase=isRegister&&publicRollout(import.meta.env.VITE_ADAPTIVE_HOME)&&publicRollout(import.meta.env.VITE_LANDING_TOOLS)
 return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
   <header><Link to={withChoice('/')} className="ga-logo"><Wordmark/></Link><Theme/></header>
   <div className="ga-grid">
-    {journey?<aside className="ga-journey">
+    {showcase?<aside className="ga-stories">
+      <ProductStories key={choice?.intent} start={choice?.intent} language={choice?.language} placement="signup"/>
+      <DemoPreference language={choice?.language}/>
+    </aside>:journey?<aside className="ga-journey">
       <img src={choice.intent==='local'?'/growth/merchant.webp':'/growth/meadow.webp'} width="1100" height="733" alt=""/>
       <h1>{journey[1]}</h1>
       <ol>{journey.slice(2).map((line,i)=><li key={i}><span>{i+1}</span>{line}</li>)}</ol>
