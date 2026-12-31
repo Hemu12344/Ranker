@@ -72,7 +72,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
           <ul>{quote.rehearsal.steps.map(step=><li key={step}><CheckCircle2 size={16}/>{t['test_'+step]}</li>)}</ul>
           <small>#{quote.rehearsal.receipt.slice(0,8)} · {date(quote.rehearsal.expiresAt)}</small>
         </section>:<button type="button" className="gq-approve" disabled={disabled} onClick={()=>send('rehearse')}>{t.qStart}</button>)}
-        <button type="button" disabled={disabled} onClick={()=>send('cancel')}>>{t.qCancel}</button>
+        <button type="button" disabled={disabled} onClick={()=>send('cancel')}>{t.qCancel}</button>
       </div>:<>
         <label>{t.qPick}
           <select value={address} onChange={e=>select(e.target.value)} disabled={disabled}>
