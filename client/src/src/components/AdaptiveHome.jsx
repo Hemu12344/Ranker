@@ -8,6 +8,9 @@ import ShopWindow from './ShopWindow'
 import {previewOnly} from '../services/api'
 import './adaptiveHome.css'
 import FreeTools from '../../landing/FreeTools'
+import ReviewHeading,{ReviewLink} from '../../landing/ReviewHeading'
+import HumanReview from '../../landing/HumanReview'
+import {publicRollout} from '../../simple/startChoice.mjs'
 import ModelRibbon from '../../landing/ModelRibbon'
 import Walkthrough from '../../landing/Walkthrough'
 
@@ -49,7 +52,7 @@ const examples={
   },
   web:{
     icon:Globe2,label:['My website','मेरी वेबसाइट','Meri website'],
-    heading:['Get found on','ग्राहक आपको खोजें','Customers aapko dhoondein'],
+    heading:['Get found on','ग्राहक आपको खोजें','Aapki website,'],
     accent:['Google and AI.','Google और AI पर।','Google aur AI par.'],
     intro:['Keep your website. See which searches mention you, compare competitors and follow up on enquiries.',
       'अपनी वेबसाइट रखें। खोज में अपनी जगह देखें, प्रतिस्पर्धियों से तुलना करें और ग्राहकों से संपर्क करें।',
@@ -79,6 +82,7 @@ const examples={
 
 export default function AdaptiveHome({content,cta,customTitle,customDescription}) {
   const {intent,language}=cta.choice
+  const review=cta.enhanced&&publicRollout(import.meta.env.VITE_HUMAN_REVIEW)
   const [look,setLook]=useState(potteryStyles[0])
   const [step,show]=useState(0)
   const translate=lines=>lines[['en','hi','hinglish'].indexOf(language)]
@@ -107,8 +111,9 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
               <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>
             </select></label>
           </div>
+          {review?<ReviewHeading key={'heading-'+intent} intent={intent} t={translate} example={example} custom={customTitle&&content.headline}/>:
           <h1 className={customTitle?'gb-custom':''}>{customTitle?content.headline:
-            <>{translate(example.heading)}<em>{translate(example.accent)}</em></>}</h1>
+            <>{translate(example.heading)}<em>{translate(example.accent)}</em></>}</h1>}
           <p>{customDescription?content.description:translate(example.intro)}</p>
           {cta.enhanced&&<FreeTools key={intent} intent={intent} t={translate} cta={cta}/>}
           <div className="gb-buttons">
@@ -145,11 +150,12 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
               <button onClick={()=>show((step+1)%3)}>{translate(step===2?['Replay','फिर देखें','Phir dekhein']:step===0&&intent==='local'?['Try designs','डिज़ाइन देखें','Design dekhein']:['Next','आगे','Aage'])}<ChevronRight size={17}/></button>
             </footer>}
           </article>
-          {cta.enhanced&&<ModelRibbon key={intent} intent={intent} t={translate}/>}
+          {review?<ReviewLink t={translate}/>:cta.enhanced&&<ModelRibbon key={intent} intent={intent} t={translate}/>}
         </div>
       </div>
     </div>
-    {cta.enhanced&&<Walkthrough t={translate} {...{intent,change,language}}/>}
+    {review&&<HumanReview t={translate} {...{intent,change,language}}/>}
+    {cta.enhanced&&<Walkthrough t={translate} {...{intent,change,language,review}}/>}
     <div className="gb-sample">
       <p><Sparkles size={16}/>{translate(['Interactive demo · Sample data','डेमो · उदाहरण के आँकड़े','Demo · Sample data'])}</p>
       <h2>{translate(intent==='web'?['Where do customers find you?','ग्राहक आपको कहाँ खोजते हैं?','Customers aapko kahaan dhoondte hain?']:

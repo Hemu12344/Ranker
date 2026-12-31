@@ -3,7 +3,7 @@ import {LockKeyhole,MapPin,ShoppingBag} from 'lucide-react'
 
 // Small illustrations for the public example. No inventories, URLs or customer
 // records are fetched or changed while exploring the designs.
-function Pottery({item}) {
+export function Pottery({item}) {
   const id=useId()
   const [shade,light,dark]=[
     ['#226493','#8cc8dd','#123957'],

@@ -184,12 +184,14 @@ export default function LandingPage({ site, auth, Theme }) {
     const description=meta?.content
     document.title=path==='/'?'Growbhaya | Websites, online stores, SEO and CRM':page.name+' | Growbhaya'
     if(meta) meta.content=page.intro||page.summary||page.name+' · Websites, commerce, search visibility and lead management with Growbhaya.'
-    window.scrollTo({top:0,behavior:'instant'})
+    const review=path==='/'&&hash==='#human-review'&&document.getElementById('human-review')
+    if(review)review.scrollIntoView({block:'start',behavior:'instant'})
+    else window.scrollTo({top:0,behavior:'instant'})
     return ()=>{
       document.title=title
       if(meta) meta.content=description
     }
-  },[page,path])
+  },[page,path,hash])
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')+(guided?' gb-guided':'')}>

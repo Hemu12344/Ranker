@@ -1,6 +1,7 @@
 import {useLayoutEffect, useRef, useState} from 'react'
 import {ArrowUp, BadgeCheck, FilePenLine, Layers, Sparkles} from 'lucide-react'
 import {Link} from 'react-router-dom'
+import {ReviewLink} from './ReviewHeading'
 import {ProductStories} from './ProductStories'
 import './walkthrough.css'
 
@@ -47,7 +48,7 @@ function Review({intent,t}){
   </div>
 }
 
-export default function Walkthrough({t,intent,change,language}){
+export default function Walkthrough({t,intent,change,language,review:interactive}){
   // Changing audiences also swaps the hero above this section. Keep the
   // selected tour in view only for changes made from its own navigation.
   const section=useRef(null)
@@ -72,7 +73,10 @@ export default function Walkthrough({t,intent,change,language}){
         </div>
       </div>
       <ProductStories key={intent} start={intent} language={language}>
-        <Review t={t} intent={intent}/>
+        {interactive?<div className="gb-review">
+          <div><BadgeCheck size={20}/>{t(review[intent])}</div>
+          <ReviewLink t={t}/>
+        </div>:<Review t={t} intent={intent}/>}
       </ProductStories>
       <div className="gb-watch-links">
         <a href="#free-preview" onClick={e=>{e.preventDefault();document.querySelector('#free-preview input')?.focus()}}><ArrowUp size={16}/>{t(['Try the free tool','मुफ़्त टूल आज़माएँ','Free tool try karein'])}</a>
