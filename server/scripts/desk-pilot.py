@@ -26,6 +26,8 @@ with sync_playwright() as p:
                 page.evaluate("document.fonts.ready")
                 assert el.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (name,width)
                 if os.getenv("SCREEN_DIR"):
+                    page.mouse.move(2,2)
+                    el.evaluate("e=>window.scrollBy({top:e.getBoundingClientRect().top-135, behavior:'instant'})")
                     el.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+str(width)+".png"),animations="disabled")
         page.on("dialog",lambda d:d.accept("Fixture review") if d.type=="prompt" else d.accept())
         if intent=="web":

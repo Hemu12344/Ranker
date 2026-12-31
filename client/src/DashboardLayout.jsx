@@ -51,6 +51,9 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language
  const [businesses,setBusinesses]=useState(null),[error,setError]=useState(false),[attempt,retry]=useState(0)
  useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[attempt])
  const selected=businesses?.find(b=>String(b._id)===String(businessId))||businesses?.[0]
+ useEffect(()=>{
+  if(setup&&selected?._id&&businessId!==selected._id)selectBusiness(selected._id)
+ },[setup,selected?._id,businessId,selectBusiness])
  const copy=labels(language)
  const link=id=>businessLink(id,selected?._id)
  const actions=[
