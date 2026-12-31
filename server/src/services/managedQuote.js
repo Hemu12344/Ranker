@@ -78,7 +78,7 @@ export function registerManagedQuotes(router,Presence,roles,active){
   const guards=[roles('owner'),active,allowed]
   router.get(path,...guards,async(req,res)=>{
     const page=await Presence.findOne(req.pageScope).select('+launchQuote').lean()
-    if(!page?.draft||premiumError(page.draft.website,websiteTier(req.workspace)))return res.sendStatus(409)
+    if(!page?.draft||premiumError(page.draft.website,websiteTier(req.workspace),req.workspace))return res.sendStatus(409)
     const current=page.launchQuote
     res.json({revision:page.revision,addresses:addresses(page),rehearsalEnabled:rehearsalEnabled(req.workspaceId),
       quote:valid(current,page,req.workspace.plan)?view(current):null})
@@ -95,7 +95,7 @@ export function registerManagedQuotes(router,Presence,roles,active){
     const result=await mongoose.connection.transaction(async session=>{
       const scope={...req.pageScope,revision}
       const page=await Presence.findOne(scope).select('+launchQuote').session(session).lean()
-      if(!page?.draft||premiumError(page.draft.website,websiteTier(req.workspace)))return null
+      if(!page?.draft||premiumError(page.draft.website,websiteTier(req.workspace),req.workspace))return null
       const old=page.launchQuote
       const current=valid(old,page,req.workspace.plan)
       let next

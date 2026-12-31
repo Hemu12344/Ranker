@@ -76,7 +76,7 @@ export function registerShopHistory(router,{Presence,owner,active,draftProfile,v
       if(!row)return null
       const parsed=draftProfile.safeParse(row.profile)
       if(!parsed.success)return null
-      if(premiumError(parsed.data.website,websiteTier(req.workspace)))return {blocked:true}
+      if(premiumError(parsed.data.website,websiteTier(req.workspace),req.workspace))return {blocked:true}
       const saved=await Presence.findOneAndUpdate({...req.pageScope,_id:page._id,revision},
         {$set:{draft:parsed.data},$inc:{revision:1},$unset:{launchQuote:1}},{session,returnDocument:'after'})
       if(!saved)return null

@@ -6,6 +6,8 @@ See [Phase 2 verification and rollback](phase-2-verification.md) for subsequent 
 
 See the [remaining delivery plan and competitor comparison](launch-plan.md) for revised estimates and operating gates.
 
+See the [30-day store, verification tests and release gates](trial-store.md) for the current Simple Mode increment.
+
 ## Release evidence before this batch
 
 - [main at 05076e7](https://github.com/Hemu12344/growbhaya/commit/05076e79c8eec02e3a9d967cbf03705ac2ef2447) includes the public site and appearance fixes (#31–32). GitHub check runs show checks and both runtime audits passed. Branch protection was inaccessible (403). AWS Amplify and Render are the two production services. Vercel status is ancillary.

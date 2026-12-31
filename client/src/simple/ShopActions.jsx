@@ -1,3 +1,4 @@
+import {marketText} from './marketText.mjs'
 import ShopResults from './ShopResults'
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
@@ -9,8 +10,8 @@ import {labels} from './copy.mjs'
 import './shop.css'
 
 const priority={returns:'orders',orderReview:'orders',newLead:'customers',startSite:'website',continueSite:'website',checkReach:'reach'}
-export default function ShopActions({language,business,name,canSee,orders,guided}) {
-  const t=labels(language)
+export default function ShopActions({language,business,name,canSee,orders,guided,market}) {
+  const t={...labels(language),market:marketText(language).title}
   const [result,set]=useState(null)
   const [version,reload]=useState(0)
   useEffect(()=>scheduleEffect(()=>{
@@ -25,6 +26,7 @@ export default function ShopActions({language,business,name,canSee,orders,guided
   const pending=guided&&(result?.business!==business||result?.version!==version)
   const task=guided&&!pending?result.task:null
   const tasks=business?[
+    ...(market&&guided?[['market','presence',ShoppingBag]]:[]),
     ['website','presence',Globe2],
     ...(guided?[['addList','presence',Camera]]:[]),
     ...(orders?[['orders','presence',ShoppingBag],['products','presence',PackagePlus]]:[]),
@@ -34,12 +36,12 @@ export default function ShopActions({language,business,name,canSee,orders,guided
     ['post','content',PackagePlus],
     ['reviews','reputation',MessagesSquare],
   ].filter(([,page])=>canSee(page)):[['resume','onboarding',Globe2]]
-  const first=tasks.find(([id])=>id===priority[task])
+  const first=tasks.find(([id])=>id===(market&&guided&&['startSite','continueSite'].includes(task)?'market':priority[task]))
   const others=tasks.filter(item=>item!==first)
   const main=guided?others.filter(([id])=>!['post','grow','reviews'].includes(id)):others
   const more=others.filter(item=>!main.includes(item))
   function link([id,page,Icon],featured=false) {
-    const tool=id==='addList'?'catalogue':['orders','products'].includes(id)?id:undefined
+    const tool=id==='addList'?'catalogue':['orders','products','market'].includes(id)?id:undefined
     const target=businessLink(id==='reach'?'reach':page,business,tool)
     const to=!business?'/onboarding':featured&&task==='newLead'?target+'&filter=New':target
     const label=id==='website'&&task&&!['startSite','continueSite'].includes(task)?t.viewWebsite:t[id]
@@ -52,7 +54,7 @@ export default function ShopActions({language,business,name,canSee,orders,guided
     {name&&<h1>{name}</h1>}
     {first?<article className="gs-next">
       <small><Sparkles size={15}/>{t.priority}</small>
-      <p>{t[task]}</p>{link(first,true)}
+      <p>{first[0]==='market'?marketText(language).summary:t[task]}</p>{link(first,true)}
     </article>:pending?<p role="status">{t.loading}</p>:guided&&<p role="status">{t.noTask} <button type="button" onClick={()=>reload(v=>v+1)}>{t.refresh}</button></p>}
     {task&&result?.summary&&<ShopResults key={business} language={language} summary={result.summary}/>}
     <h2>{t.today}</h2>

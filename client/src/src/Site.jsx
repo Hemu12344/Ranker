@@ -33,6 +33,8 @@ export function SiteProvider({ children }) {
     async function reload() {
       try {
         const { data } = await api.get('/site')
+        if (!data?.content?.pages || typeof data.content.pages !== 'object' || Array.isArray(data.content.pages))
+          throw new Error('Site settings unavailable')
         if (active) set(data)
       } catch {
         if (active) set((old) => ({ ...old, offline: true }))

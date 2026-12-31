@@ -1,4 +1,5 @@
-import {managedScope,pendingChecks,rejectLaunch} from '../services/managedVerification.js'
+import {registerMarket} from './localMarket.js'
+import {managedScope,pendingChecks,rejectLaunch,rehearsalAvailable,simulateCheck} from '../services/managedVerification.js'
 import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
 import {shopDocuments} from '../services/shopDocument.js'
 import {reverseTestLaunch} from '../services/managedRehearsal.js'
@@ -30,7 +31,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
-import { websiteTier, premiumError } from '../services/premiumWebsite.js'
+import { websiteTier, premiumError, designAccess } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
 import StoreProduct from '../models/StoreProduct.js'
 import StoreOrder from '../models/StoreOrder.js'
@@ -66,6 +67,7 @@ const photo=z.string().max(215000).refine(value=>{
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
 const premium=z.object({
+ finish:z.enum(['signature','showcase']).optional(),
  sectionOrder:sectionList.refine(rows=>rows.length===6).optional(),
  hiddenSections:sectionList.optional(),
  shopLayout:z.enum(['grocery','fashion','menu']).optional(),
@@ -77,6 +79,8 @@ const premium=z.object({
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
 const profile=z.object({
+ studioDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
+ studioLanguage:z.enum(['hi','hinglish','en']).optional(),
  industry:z.enum(['retail','beauty','food','care','learn','fitness','fashion','service','other']).optional(),
  website:premium.optional(),
  layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
@@ -179,6 +183,8 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  req.pageScope={workspaceId,businessId}
  next()
 })
+registerMarket(router)
+router.post('/manage/:id/check-rehearsal',roles('owner'),requireActivePlan,simulateCheck)
 registerManagedQuotes(router,Presence,roles,requireActivePlan)
 router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{
  const scope=req.pageScope
@@ -206,12 +212,14 @@ router.get('/manage/:id/stats',async(req,res)=>{
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
 const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{}),
+ ...(process.env.LOCAL_STUDIO_ENABLED!=='false'&&(workspace.guidedStart==='local'||workspace.mobileLocal)?{studio:designAccess(workspace)}:{}),
  ...(historyEnabled(workspace._id)?{historyPilot:true}:{})})
 registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
  needsRegistration:await needsRegistration(req.pageScope),
- ...(managedScope(req)?{verificationPending:await pendingChecks(req)}:{})
+ ...(managedScope(req)?{verificationPending:await pendingChecks(req)}:{}),
+ ...(rehearsalAvailable(req)?{verificationSandbox:true}:{})
 }))
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
@@ -234,7 +242,7 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
-  const premiumMessage=premiumError(p.website,websiteTier(req.workspace))
+  const premiumMessage=premiumError(p.website,websiteTier(req.workspace),req.workspace)
   if(premiumMessage)return res.status(402).json({message:premiumMessage})
   if(action==='publish'&&(!p.about||!p.catalogue.length))return res.status(400).json({message:'Add a description and at least one product or service.'})
   if(action==='publish'&&storeMode(p.website)==='online'){

@@ -3,6 +3,7 @@ import BusinessLookup from './src/pages/BusinessLookup'
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
+const Market=lazy(()=>import('./simple/Market'))
 const PublicPresence=lazy(()=>import('./Presence').then(module=>({default:module.PublicPresence})))
 const Leads=lazy(()=>import('./Leads'))
 const Home=lazy(()=>import('./Home'))
@@ -835,11 +836,12 @@ return <main className="flex min-h-screen items-center justify-center bg-[#080b1
   </section>
 </main>
 }
-if(user && (user.verificationStep||(!user.emailVerified && !user.mobileVerified)) && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id+user.verificationStep}/>
+if(user && (user.verificationStep||(!user.emailVerified && !user.mobileVerified)) && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/store/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id+user.verificationStep}/>
 return (
 <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Growbhaya…</div>}>
  {page&&((pathname!=='/login'&&!guided)||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&!guided&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
+<Route path="/store/:slug" element={<Market/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>
 
 <Route path="/accept-invitation" element={<AcceptInvitation/>}/>

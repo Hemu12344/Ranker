@@ -1,3 +1,4 @@
+import {sendVerifyCode,twilioReady} from './twilioVerify.js'
 const origins={'growbhaya.com':'APEX','www.growbhaya.com':'WWW'}
 // Vi Business DLT uses typed variables for new registrations. The second
 // literal '#' belongs to WebOTP and must survive OTP substitution.
@@ -54,10 +55,14 @@ export function smsScope(origin,env=process.env){
   if(env.NODE_ENV==='test')return {test:true,limit:50,host:'growbhaya.com'}
   if(env.NODE_ENV!=='production'||env.GROWBHAYA_PILOT_STAGING==='true'||
     env.SMS_DLT_APPROVED!=='true'||env.SMS_LIVE_APPROVED!=='true'||
-    !env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY||
     !/^[1-9][0-9]?$/.test(env.SMS_DAILY_LIMIT)||Number(env.SMS_DAILY_LIMIT)>50)return null
   const host=Object.keys(origins).find(name=>origin==='https://'+name)
   if(!host)return null
+  if(env.SMS_PROVIDER==='twilio-verify'){
+    if(!twilioReady(templates(),env))return null
+    return {host,limit:Number(env.SMS_DAILY_LIMIT),provider:'twilio-verify'}
+  }
+  if((env.SMS_PROVIDER&&env.SMS_PROVIDER!=='aws')||!env.AWS_ACCESS_KEY_ID||!env.AWS_SECRET_ACCESS_KEY)return null
   try{
     for(const row of templates())smsInput({...row,destination:'+919000000000',code:'000000'},env)
     return {host,limit:Number(env.SMS_DAILY_LIMIT)}
@@ -69,6 +74,7 @@ export async function deliverSMS(req,details){
   const scope=smsScope(req.headers.origin)
   if(!scope)throw Error('SMS unavailable')
   if(scope.test)return req.app.locals.sendDualCode(details)
+  if(scope.provider==='twilio-verify')return sendVerifyCode({...details,host:scope.host},templates(),process.env,fetch)
   const {PinpointSMSVoiceV2Client,SendTextMessageCommand}=await import('@aws-sdk/client-pinpoint-sms-voice-v2')
   const input=smsInput({...details,host:scope.host},process.env)
   client??=new PinpointSMSVoiceV2Client({

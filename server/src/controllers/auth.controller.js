@@ -1,3 +1,4 @@
+import {hasMarket} from '../services/localMarket.js'
 import {activeWorkspace,loginMethods,mobileAccount} from '../services/loginIdentity.js'
 import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
 import {extendedScanProviders} from '../services/aiSpend.js'
@@ -230,7 +231,7 @@ async function setupFeatures(req) {
   const {key,model}=setupProvider()
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
-  const entry={first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  const entry={...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
   return {simpleSetup:{
     ...entry,

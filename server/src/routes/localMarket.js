@@ -1,0 +1,107 @@
+import {createHash,randomBytes} from 'node:crypto'
+import mongoose from 'mongoose'
+import {rateLimit} from 'express-rate-limit'
+import Business from '../models/Business.js'
+import Workspace from '../models/workspace.js'
+import Audit from '../models/PlatformAudit.js'
+import {Lead} from './leads.js'
+import {marketPlan,hasMarket,initialListing,change,listing,enquiry,enquiryNotes} from '../services/localMarket.js'
+
+// One record per business. No backfill or change to a hosted page or billing.
+const {ObjectId,Mixed}=mongoose.Schema.Types
+const Market=mongoose.model('LocalMarket',new mongoose.Schema({
+  _id:ObjectId,workspace:ObjectId,owner:ObjectId,slug:{type:String,unique:true},
+  draft:Mixed,live:Mixed,revision:Number,version:Number,
+},{timestamps:true}))
+const missing=res=>res.status(404).json({code:'MARKET_UNAVAILABLE'})
+const stale=res=>res.status(409).json({code:'MARKET_CHANGED'})
+const scope=req=>({_id:req.pageScope.businessId,workspace:req.workspaceId,owner:req.user._id})
+const view=(m,plan)=>({plan,draft:m.draft,revision:m.revision,live:m.live||null,
+  visible:Boolean(m.live&&m.live.items.length<=plan.limit),slug:m.live?m.slug:null})
+function owner(req,res,next){
+  res.set('Cache-Control','no-store')
+  if(!req.localShop||!hasMarket(req.workspace)||req.workspaceRole!=='owner'||
+    String(req.workspace.owner)!==String(req.user._id))return missing(res)
+  next()
+}
+async function visible(req,res,next){
+  res.set('Cache-Control','no-store')
+  if(!/^[a-f0-9]{32}$/.test(req.params.slug))return missing(res)
+  const m=await Market.findOne({slug:req.params.slug}).select('-draft').lean()
+  if(!m?.live)return missing(res)
+  const [workspace,active]=await Promise.all([
+    Workspace.findOne({_id:m.workspace,owner:m.owner}).lean(),
+    Business.exists({_id:m._id,workspaceId:m.workspace,isActive:true,localOffer:{$gt:''}}),
+  ])
+  if(!workspace||!active||!hasMarket(workspace)||m.live.items.length>marketPlan(workspace).limit)return missing(res)
+  req.market=m
+  next()
+}
+export function registerMarket(router){
+  // Mounted after the presence owner/admin and active business checks.
+  const manage='/manage/:id/market'
+  router.get(manage,owner,async(req,res)=>{
+    const market=await Market.findOne(scope(req)).lean()
+    const plan=marketPlan(req.workspace)
+    if(market)return res.json(view(market,plan))
+    const shop=await Business.findOne({_id:req.pageScope.businessId,workspaceId:req.workspaceId,isActive:true})
+      .select('name city localOffer').lean()
+    if(!shop?.localOffer)return missing(res)
+    res.json(view({draft:initialListing(shop,req.workspace.guidedLanguage),revision:0},plan))
+  })
+  router.put(manage,owner,rateLimit({windowMs:60000,limit:30}),async(req,res)=>{
+    const parsed=change.safeParse(req.body)
+    if(!parsed.success)return res.status(400).json({code:'INVALID_LISTING'})
+    const {action,revision,draft}=parsed.data
+    const plan=marketPlan(req.workspace)
+    if(action!=='hide'&&!plan.active)return res.status(402).json({code:'PLAN_EXPIRED'})
+    if(draft&&draft.items.length>plan.limit)return res.status(403).json({code:'ITEM_LIMIT'})
+    try{
+      const result=await mongoose.connection.transaction(async session=>{
+        const filter={...scope(req),revision}
+        const previous=revision?await Market.findOne(filter).session(session).lean():null
+        if(revision&&!previous)return null
+        let values
+        if(action==='save')values={draft}
+        if(action==='share'){
+          if(!previous?.draft||previous.draft.items.length>plan.limit)return null
+          values={live:listing.parse(previous.draft),version:revision+1}
+        }
+        if(action==='hide'){
+          if(!previous?.live)return null
+          values={live:null,slug:randomBytes(16).toString('hex')}
+        }
+        const saved=await Market.findOneAndUpdate(filter,{$set:values,$inc:{revision:1},
+          ...(!revision?{$setOnInsert:{slug:randomBytes(16).toString('hex')}}:{})},
+          {session,upsert:!revision,returnDocument:'after'}).lean()
+        if(!saved)return null
+        await Audit.create([{actor:req.user._id,workspace:req.workspaceId,action:'market_'+action,
+          reason:'Merchant catalogue decision',after:{business:saved._id,revision:saved.revision,
+            ...(action==='share'?{approvedRevision:revision}:{})}}],{session})
+        return saved
+      })
+      return result?res.json(view(result,plan)):stale(res)
+    }catch(error){if(error.code===11000)return stale(res);throw error}
+  })
+  router.get('/market/:slug',visible,(req,res)=>{
+    res.json({listing:listing.parse(req.market.live),version:req.market.version})
+  })
+  router.post('/market/:slug/enquiries',rateLimit({windowMs:900000,limit:6}),visible,async(req,res)=>{
+    const parsed=enquiry.safeParse(req.body)
+    if(!parsed.success)return res.sendStatus(400)
+    const {version,basket,name,phone,id}=parsed.data
+    const m=req.market
+    if(m.version!==version)return stale(res)
+    const notes=enquiryNotes(m.live,basket)
+    if(!notes)return res.sendStatus(400)
+    // Mongo's unique _id makes retries safe without changing existing lead indexes.
+    const _id=createHash('sha256').update(JSON.stringify([m.workspace,m._id,m.slug,id])).digest('hex').slice(0,24)
+    const target={_id,workspaceId:m.workspace,businessId:m._id}
+    try{
+      await Lead.updateOne(target,{$setOnInsert:{name,phone,stage:'New',source:'Website',
+        notes,nextDate:'',campaign:'',label:'Growbhaya store',createdAt:new Date(),updatedAt:new Date()}},
+        {upsert:true,timestamps:false})
+    }catch(error){if(error.code!==11000||!await Lead.exists(target))throw error}
+    res.status(201).json({received:true})
+  })
+}
