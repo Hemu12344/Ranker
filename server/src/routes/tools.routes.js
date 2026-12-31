@@ -1,3 +1,4 @@
+import {growthDesk} from '../services/outcomeDesk.js'
 import {siteForAudit,reachSummary} from '../services/simpleReach.js'
 import {Presence} from './presence.js'
 import { geoBoard } from '../services/geoBoard.js'
@@ -118,4 +119,5 @@ router.get('/simple-reach/:businessId',requireActivePlan,async(req,res)=>{
   res.set('Cache-Control','no-store')
   result(res,reachSummary({business,website,allowed,audit,page,...evidence}))
 })
+growthDesk(router,{businessFor,visibility,active:requireActivePlan,owner:requireWorkspaceRole('owner'),paid:requireTool('website_audit')})
 export default router

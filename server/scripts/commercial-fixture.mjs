@@ -1,3 +1,6 @@
+import Business from '../src/models/Business.js'
+import WebsiteAudit from '../src/models/WebsiteAudit.js'
+import {Lead} from '../src/routes/leads.js'
 // Only synthetic workspaces on a local replica set. No credentials or network providers.
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
@@ -68,6 +71,42 @@ try{
   assert.equal((await spendStatus()).providers[1].held,0)
   assert.equal((await spendStatus()).providers[1].used,4)
   console.log('PASS: 20 concurrent requests, four admitted, shared workspace and provider ceilings, pause audit, unknown costs held')
+  const [shop,other,branch]=await Business.create(['Jaipur','Agra','Lucknow'].map(city=>({
+    workspaceId:first._id,city,category:'Ceramics',name:'Studio '+city,website:'https://shop.example/'
+  })))
+  const endpoint='tools/outcomes/'+shop.id
+  await get(endpoint).expect(404)
+  process.env.OUTCOME_DESK_WORKSPACES='*'
+  await get(endpoint,operator).expect(404)
+  assert.equal((await get(endpoint).expect(200)).body.allowed,false)
+  await Workspace.updateOne({_id:first._id},{$set:{plan:'growth',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)}})
+  const day=86400000
+  const scope={businessId:shop._id,workspaceId:first._id}
+  await Lead.create([{...scope,source:'Website',stage:'Won',name:'Private name',createdAt:new Date(Date.now()-day)},
+    {...scope,source:'Website',stage:'Won',createdAt:new Date(Date.now()-10*day)},
+    {...scope,workspaceId:second._id,source:'Website',stage:'New',createdAt:new Date(Date.now()-day)}])
+  const audit=(status,at,url=shop.website)=>WebsiteAudit.create({...scope,requestedUrl:shop.website,url,
+    auditedAt:new Date(at),elapsedMs:1,auditVersion:2,httpStatus:200,checks:[{key:'title',status,title:'Page title',action:'Add a page title'}]})
+  const base=await audit('needs_attention',Date.now()-day)
+  const track={action:'track',baseline:base.id,key:'title',revision:0,approved:true}
+  const read=async()=> (await get(endpoint).expect(200)).body
+  assert.deepEqual((await read()).leads,{current:1,previous:1,won:1})
+  await post(endpoint,{...track,approved:false}).expect(400)
+  await post('tools/outcomes/'+other.id,track).expect(409)
+  const admin=createToken(await account(first,'admin'),first.id)
+  await post(endpoint,track,admin).expect(403)
+  await post(endpoint,track).expect(200)
+  await post(endpoint,track).expect(409)
+  assert.equal((await read()).review.status,'waiting')
+  await audit('passed',Date.now(),'https://different.example/')
+  assert.equal((await read()).review.status,'changed')
+  await audit('needs_attention',Date.now())
+  assert.equal((await read()).review.status,'open')
+  await audit('passed',Date.now())
+  assert.equal((await read()).review.status,'verified')
+  await post(endpoint,{action:'close',approved:true,revision:1}).expect(200)
+  assert.equal((await read()).review,null)
+  console.log('PASS: scoped website baselines, changed target, verification after consent, CRM outcomes and close')
 }finally{
   await mongoose.connection.dropDatabase()
   await mongoose.disconnect()

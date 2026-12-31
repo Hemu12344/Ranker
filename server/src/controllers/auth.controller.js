@@ -1,3 +1,4 @@
+import {deskFeatures} from '../services/outcomeDesk.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
@@ -267,6 +268,7 @@ user: safeUser(req.user, membership.role),
 workspace: {
   ...getWorkspaceResponse(req.workspace),
   ...await setupFeatures(req),
+  ...await deskFeatures(req),
   advancedAccess:req.dashboardAccess,
 },
 },
