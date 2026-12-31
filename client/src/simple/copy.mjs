@@ -1,5 +1,18 @@
 // UI copy is local. Switching language never sends business details to a provider.
 const words = {
+  historyTitle:['Older versions','पुराने वर्शन','Purane versions'],
+  historyPolicy:['We keep the last 3 versions for up to 30 days after you replace or hide a page.','पेज बदलने या छिपाने के बाद हम पिछले 3 वर्शन 30 दिनों तक रखते हैं।','Page badalne ya chhupane ke baad aakhri 3 versions 30 din tak milenge.'],
+  historyEmpty:['No older versions saved yet.','अभी कोई पुराना वर्शन नहीं है।','Abhi koi purana version nahi hai.'],
+  historyUntil:['Available until','यहाँ तक उपलब्ध','Yeh copy tab tak milegi'],
+  historyAll:['See all versions','सभी वर्शन देखें','Sabhi versions dekhein'],
+  historyScope:['Only your private draft changes. Your public page, stock, orders and payments stay the same. Any test quote will expire.','सिर्फ़ निजी ड्राफ़्ट बदलेगा। लाइव पेज, स्टॉक, ऑर्डर और भुगतान वैसे ही रहेंगे। टेस्ट कीमत दोबारा लेनी होगी।','Sirf private draft badlega. Live page, stock, orders aur payments waise hi rahenge. Test price dobara lena hoga.'],
+  historyRestore:['Use as private draft','निजी ड्राफ़्ट बनाएं','Private draft banayein'],
+  historyAsk:['Replace your draft? You can undo this for 24 hours or until your next change, whichever comes first.','ड्राफ़्ट बदलें? आप इसे 24 घंटे के अंदर और अगले बदलाव से पहले वापस ला सकते हैं।','Draft badlein? 24 ghante ke andar aur agle badlav se pehle aap ise undo kar sakte hain.'],
+  undoDraft:['Undo restore','पिछला ड्राफ़्ट वापस लाएँ','Pichhla draft wapas laayein'],
+  undoAsk:['Go back to your previous draft and remove this undo copy?','पिछले ड्राफ़्ट पर लौटें और यह कॉपी हटाएँ?','Pichhle draft par lautein aur yeh copy hatayein?'],
+  historyStale:['Reload the page to check your latest draft before continuing.','आगे बढ़ने से पहले पेज फिर खोलकर अपना ड्राफ़्ट जाँचें।','Pehle page reload karke apna naya draft check karein.'],
+  historyPlan:['This design needs a higher plan. Your draft is unchanged.','इस डिज़ाइन के लिए बड़ा प्लान चाहिए। ड्राफ़्ट नहीं बदला।','Is design ke liye bada plan chahiye. Draft nahi badla.'],
+  historyError:['Could not open the copy. Close and try again.','कॉपी नहीं खुली। बंद करके फिर कोशिश करें।','Copy nahi khuli. Band karke phir koshish karein.'],
   shopResults:['Shop results','दुकान के नतीजे','Dukaan ka result'],
   shopPeriod:['Time period','अवधि','Samay'],
   shopDay:['Today','आज','Aaj'],

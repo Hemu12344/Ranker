@@ -12,7 +12,7 @@ import './assistant.css'
 
 const icons={retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const [kind,setKind]=useState(()=>profile.industry||businessKind(b.category+' '+b.localOffer))
   const [selected,select]=useState(0)
@@ -137,6 +137,7 @@ export default function SiteAssistant({manage,quotePilot,revision,b,setup,sessio
           {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
       <button type="button" disabled={locked} onClick={()=>edit(candidate)}>{t.changePage}</button>
+      {stored&&!choosing&&!extra.length&&!capturing&&!catalogueStart&&!writing&&history}
       {note&&<p role="status">{note}</p>}
     </div>
   </section>

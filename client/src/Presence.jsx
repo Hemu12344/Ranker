@@ -1,3 +1,4 @@
+import ShopHistory from './simple/ShopHistory'
 import {applyPublicationInfo} from './simple/shopMetadata.mjs'
 import PublishedShop from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
@@ -48,6 +49,7 @@ function BusinessPresence({b}){
 function Builder({b,path,page,set}){
  const {experienceMode,language}=useOutletContext()||{}
  const {user,workspace}=useAuth()
+ const [restoreCount,resetAssistant]=useState(0)
  const [manual,setManual]=useState(false)
  const [reviewing,review]=useState(false)
  const localShop=Boolean(b.localOffer)
@@ -101,12 +103,20 @@ function Builder({b,path,page,set}){
   finally{lock(false)}
  }
  const localBuilder=simple&&workspace?.simpleSetup&&workspace.advancedAccess&&user.workspaceRole==='owner'&&b.localOffer
+ const history=localBuilder&&page.historyPilot&&page.draft&&!dirty?
+  <ShopHistory key={page.revision} Site={Site} t={labels(language)} revision={page.revision} {...{path,session,language,busy}}
+    onRestore={data=>{
+     set({...data,needsRegistration:page.needsRegistration})
+     setPast([]);setFuture([]);update(data.draft);type(data.draft.catalogue.join('\n'))
+     resetAssistant(n=>n+1);say(labels(language).savedPage)
+    }}/>:null
  if(reviewing)return <OwnerReview Site={Site} language={language} page={page} busy={busy} note={note}
    address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
    close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
- if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop business={b._id} Code={Code}
+ if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop history={history}
+   reviewDraft={history&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+ if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    registration={page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>

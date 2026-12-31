@@ -1,3 +1,4 @@
+import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
 import {shopDocuments} from '../services/shopDocument.js'
 import {reverseTestLaunch} from '../services/managedRehearsal.js'
 import {shopResults} from '../services/shopResults.js'
@@ -202,7 +203,9 @@ router.get('/manage/:id/stats',async(req,res)=>{
  if(![7,30].includes(days))return res.sendStatus(400)
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
-const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{})})
+const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{}),
+ ...(historyEnabled(workspace._id)?{historyPilot:true}:{})})
+registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
  needsRegistration:await needsRegistration(req.pageScope)
@@ -246,14 +249,18 @@ router.put('/manage/:id',async(req,res)=>{
    const page=await mongoose.connection.transaction(async session=>{
     // Never publish a new or modified payload in the approval request. A changed
     // draft needs a new review even if the same owner is using a second tab.
-    if(req.localShop&&action==='publish'){
-     const version=revision&&await Presence.findOne({...req.pageScope,revision}).select('draft').session(session).lean()
-     if(!version||!isDeepStrictEqual(version.draft,p))return null
+    const history=req.localShop&&action!=='draft'&&req.dashboardAccess&&historyEnabled(req.workspaceId)
+    let version
+    if(history||(req.localShop&&action==='publish')){
+     version=revision&&await Presence.findOne({...req.pageScope,...handleGuard,revision})
+       .select(history?'revision draft live':'draft').session(session).lean()
+     if(!version||(action==='publish'&&!isDeepStrictEqual(version.draft,p)))return null
     }
     const saved=!revision
       ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
       :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1},...(req.localShop?{$unset:{launchQuote:1}}:{})},{returnDocument:'after',session})
     if(!saved)return null
+    if(history)await archiveOutgoing(req,version,values.live,session)
     if(req.localShop&&revision&&process.env.NODE_ENV!=='production')await reverseTestLaunch(req,session,revision)
     await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
       reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,

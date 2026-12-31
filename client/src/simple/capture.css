@@ -35,3 +35,7 @@ body:has(.gs-capture[open]) {overflow:hidden}
 .gs-publish .gc-data {overflow-wrap:anywhere;word-break:break-word}
 .gs-publish summary {padding:12px 2px;cursor:pointer;color:var(--accent);font-weight:630}
 .gs-publish .gs-full-site button {font:inherit}
+.gs-history .gc-photo {margin:10px 0}
+.gs-history .gc-photo span {min-width:0}
+.gs-history .gc-photo small {font-variant-numeric:tabular-nums}
+.gs-history button:last-child {background:transparent;color:var(--copy);margin-bottom:0}

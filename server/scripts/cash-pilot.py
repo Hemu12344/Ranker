@@ -290,6 +290,32 @@ with sync_playwright() as p:
         signup.get_by_role("button",name="Page unpublish karein",exact=True).click(timeout=15000)
     assert hidden.value.status==200
     assert signup.request.get(base+"/api/presence/public/"+slug).status==404
+    history=signup.get_by_role("button",name="Purane versions",exact=True)
+    history.click()
+    copies=signup.locator("dialog.gs-history")
+    expect(copies.locator(".gc-photo")).to_have_count(1)
+    copies.locator(".gc-photo").click()
+    expect(copies.locator("article").first).to_contain_text("Brown sugar")
+    assert copies.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+    snap("history-hinglish")
+    restore=copies.get_by_role("button",name="Private draft banayein",exact=True)
+    signup.once("dialog",lambda d:d.dismiss())
+    restore.click()
+    expect(restore).to_be_visible()
+    def restore_draft(button):
+        signup.once("dialog",lambda d:d.accept())
+        with signup.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/restore")) as restored:
+            button.click()
+        assert restored.value.status==200
+        assert not restored.value.json().get("live")
+        expect(copies).to_have_count(0)
+        assert signup.request.get(base+"/api/presence/public/"+slug).status==404
+    restore_draft(restore)
+    history.click()
+    expect(copies.locator(".gc-photo")).to_have_count(2)
+    copies.locator(".gc-photo").filter(has_text="Pichhla draft").click()
+    restore_draft(copies.get_by_role("button",name="Pichhla draft wapas laayein",exact=True))
+    print("PASS: shop owner previews, cancels, restores and undoes privately on mobile, public link stays hidden")
     print("PASS: dismissed release stays private, owner publishes, QR renders, enquiry appears in the right workspace, unpublish hides page")
     signup.wait_for_load_state("networkidle")
     signup.close()

@@ -5,7 +5,7 @@ import {businessLink} from '../experienceTools.mjs'
 import {labels} from './copy.mjs'
 import './shop.css'
 
-export default function PublishedShop({business,language,Code,url,local,page,edit,hide,busy,note}){
+export default function PublishedShop({history,reviewDraft,business,language,Code,url,local,page,edit,hide,busy,note}){
   const t=labels(language)
   const [message,setMessage]=useState('')
   const changed=JSON.stringify(page.draft)!==JSON.stringify(page.live)
@@ -26,12 +26,14 @@ export default function PublishedShop({business,language,Code,url,local,page,edi
       </div>
     </article>
     {changed&&<p>{t.draftWaiting}</p>}
+    {changed&&reviewDraft&&<button type="button" className="gs-edit-site" disabled={busy} onClick={reviewDraft}>{t.continuePage}</button>}
     <nav aria-label={t.today}>
       <Link to={businessLink('leads',business)}><MessagesSquare size={22}/><strong>{t.customers}</strong><ArrowUpRight size={16}/></Link>
       <Link to={businessLink('reach',business)}><ChartNoAxesCombined size={22}/><strong>{t.reach}</strong><ArrowUpRight size={16}/></Link>
     </nav>
     <button type="button" disabled={busy} className="gs-edit-site" onClick={edit}><Pencil size={17}/>{t.editSite}</button>
     <button type="button" disabled={busy} onClick={hide}>{t.hideSite}</button>
+    {history}
     {note&&<p role="status">{note}</p>}
   </section>
 }
