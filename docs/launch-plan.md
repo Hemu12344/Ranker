@@ -64,3 +64,7 @@ Both domains already point at AWS. Hostinger is the registrar and Route 53 is au
 ## Follow-up increment
 
 The [managed store pilot](managed-store-pilot.md) records the next gated increment, including customer-selected shop templates, stock setup, delivery updates, an optional sandbox price review, browser metadata and latest local test evidence. It does not close the managed provisioning, real provider or paired staging gates.
+
+## Adaptive entry follow-up
+
+See the [landing comparison, guided website and client setup, evidence and rollback](adaptive-entry-pilot.md). These isolated results advance the first three entry paths. Paired staging, provider checks and field timing remain open. The engineering estimates above have not been re-baselined.
