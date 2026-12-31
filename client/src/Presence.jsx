@@ -203,6 +203,13 @@ function Site({p,slug,visit,section,shop,booking,tracking}){
  if(!slug&&p.website?.enabled){if(['manual','online'].includes(p.website.commerce?.mode))shop=<section className="pb-preview-shop"><h2>Shop preview</h2><p>Live products are managed separately in Products, orders & bookings. This preview shows your draft catalogue only.</p>{p.catalogue.map((name,i)=><article key={i}><strong>{name}</strong><span>{p.prices?.[i]||'Price set in product manager'}</span><button disabled>Add to cart</button></article>)}</section>;if(p.website.booking)booking=<section className="pb-preview-shop"><h2>Appointment request</h2><p>Visitors can request a time once the page is published with bookings enabled.</p><button disabled>Request appointment</button></section>}
  if(!slug&&shop)tracking=<section className="pb-preview-shop"><h2>Order tracking preview</h2><p>Customers enter their reference and mobile number to view fulfilment progress and submit feedback after delivery.</p><button disabled>Find my order</button></section>
  if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} tracking={tracking} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ function askAbout(product) {
+   choose(product)
+   // Transfer keyboard focus and finish moving before the customer starts typing.
+   const form=document.getElementById('enquire')
+   form?.focus({preventScroll:true})
+   form?.scrollIntoView({behavior:'instant',block:'start'})
+ }
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site pb-simple-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
@@ -217,7 +224,7 @@ function Site({p,slug,visit,section,shop,booking,tracking}){
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header>
   <section className="wb-catalogue"><h2>{title}</h2><div className="pb-simple-catalogue">
-   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>{choose(x);document.getElementById('enquire')?.scrollIntoView({behavior:'smooth'})}}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
+   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
    {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
   </section>
   <SocialProof p={p}/>
@@ -241,7 +248,7 @@ function Enquiry({slug,item,choose,p,visit}){
   }catch(err){fail(err.response?.data?.message||'Could not confirm submission. Check your connection.')}
   finally{lock(false)}
  }
- return <section id="enquire"><h2>Request a callback</h2>
+ return <section id="enquire" tabIndex={-1} aria-label="Request a callback"><h2>Request a callback</h2>
   {done?<p role="status">Thank you. Your enquiry was sent to {p.name}.</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
    <label>Interested in<select value={item} onChange={e=>choose(e.target.value)}><option value="">General enquiry</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>
    <label>Your name<input name="name" autoComplete="name" required maxLength={100}/></label>
