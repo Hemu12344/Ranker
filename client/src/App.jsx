@@ -16,6 +16,7 @@ const WebsiteCrawler = lazy(
 import Account,{VerifyEmail} from './Account'
 import Landing, { Theme } from './src/Site'
 import { pageList } from './src/components/publicPages'
+import { searchIndexPolicy } from './searchIndex.mjs'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
 const Reach=lazy(()=>import('./simple/Reach'))
@@ -788,6 +789,16 @@ const guided=pathname==='/onboarding'&&user?.workspaceRole==='owner'&&workspace?
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
 
 const legalPage = getLegalPage(pathname)
+const robotsPolicy = searchIndexPolicy(pathname, window.location.hostname, pageList, legalPage)
+useEffect(() => {
+  if (!robotsPolicy) return
+  const meta = document.createElement('meta')
+  meta.name = 'robots'
+  meta.content = robotsPolicy
+  meta.dataset.platformIndexPolicy = ''
+  document.head.appendChild(meta)
+  return () => meta.remove()
+}, [robotsPolicy])
 if (legalPage) return <LegalPage page={legalPage} Theme={Theme} />
 
 if (pageList.some(page => page.path === (pathname.replace(/\/$/, '') || '/'))) return <Landing/>
