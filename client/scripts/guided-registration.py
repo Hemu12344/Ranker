@@ -39,6 +39,10 @@ with sync_playwright() as pw:
         expect(p.locator('input')).to_have_count(0)
         return p
     def details(p,intent):
+        if intent=='local':
+            expect(p.locator('.gb-sms-state')).to_be_visible()
+            expect(p.locator('input')).to_have_count(0)
+            p.locator('.gb-code-option').click()
         p.locator('input[name=name]').fill('Example Owner')
         p.locator('form .ga-submit').click()
         p.locator('input[name=email]').fill(intent+'@example.invalid')
@@ -73,17 +77,32 @@ with sync_playwright() as pw:
     p.once('dialog',lambda d:d.accept())
     p.locator('.gs-reply button').click()
     assert p.evaluate('window.recognitionLanguage')=='hi-IN'
-    expect(p.locator('textarea')).to_have_value('मीरा कैफ़े')
-    p.locator('.gs-primary').click()
+    expect(p.locator('.gs-chat>button').first).to_contain_text('मीरा कैफ़े')
+    expect(p.locator('textarea')).to_have_value('')
     p.locator('textarea').fill('owner@example.invalid')
     p.locator('.gs-primary').click()
     expect(p.get_by_role('alert')).to_be_visible()
     p.locator('textarea').fill('आगरा')
     p.locator('.gs-primary').click()
     snap(p,'spoken')
-    p.locator('textarea').fill('कॉफ़ी और चाय')
+    def say(words):
+        p.evaluate('''value=>{window.SpeechRecognition=class {
+            start(){this.onresult({results:[[{transcript:value}]]});this.onend()}
+            stop(){} abort(){}
+        }}''',words)
+        p.once('dialog',lambda d:d.accept())
+        p.locator('.gs-reply button').click()
+    say('कॉफ़ी और चाय')
+    say('चाय, लस्सी')
+    expect(p.locator('.gs-items button')).to_have_count(3)
+    p.locator('.gs-items button').last.click()
+    p.locator('textarea').fill('समोसा')
+    p.locator('.gs-item-actions button').click()
+    expect(p.locator('.gs-items button')).to_have_count(3)
+    snap(p,'many-items')
     p.locator('.gs-primary').click()
     expect(p.locator('.gb-shop-sample')).to_have_attribute('data-look','Editorial')
+    expect(p.locator('.gb-products span')).to_have_text(['कॉफ़ी','चाय','समोसा'])
     expect(p.locator('.gb-looks button')).to_have_count(3)
     p.locator('.gb-looks button').nth(1).click()
     p.locator('.gb-wishes button').nth(1).click()

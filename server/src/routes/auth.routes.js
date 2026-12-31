@@ -16,9 +16,11 @@ import requireAuth from '../middleware/requireAuth.js'
 import {googleChallenge, googleSession} from '../controllers/google.js'
 import {mfaStatus,setupMfa,confirmMfa,disableMfa,renewRecovery,verifyMfa} from '../controllers/mfa.js'
 import {updateAvatar,updateBrandPhoto} from '../controllers/profilePhoto.js'
+import loginCode from './loginCode.js'
 import mobile from './mobileSignup.js'
 const router = Router()
 router.use('/mobile',mobile)
+router.use('/login/code',loginCode)
 router.post('/mfa/verify',verifyMfa)
 router.get('/mfa',requireAuth,mfaStatus)
 router.post('/mfa/setup',requireAuth,setupMfa)

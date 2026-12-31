@@ -17,12 +17,14 @@ assert.equal(process.env.NODE_ENV,'test')
 // suite changes or bypasses the production rate limit middleware.
 const apiSuite=process.argv.includes('--api')
 if(!apiSuite){
-  const child=spawn(process.execPath,[fileURLToPath(import.meta.url),'--api'],{stdio:'inherit'})
-  assert.equal((await once(child,'exit'))[0],0)
+  for(const args of [[fileURLToPath(import.meta.url),'--api'],[fileURLToPath(new URL('./login-codes.mjs',import.meta.url))]]){
+    const child=spawn(process.execPath,args,{stdio:'inherit'})
+    assert.equal((await once(child,'exit'))[0],0)
+  }
 }
 const random=()=>randomBytes(32).toString('hex')
 Object.assign(process.env,{JWT_SECRET:random(),MOBILE_OTP_SECRET:random(),MOBILE_SIGNUP_PILOT:'false',
-  GUIDED_REGISTRATION:'true',OTP_ENROLLMENT:'new',SMS_LIVE_APPROVED:'false',GOOGLE_CLIENT_ID:'fixture',
+  LOGIN_MOBILE_ENABLED:'true',GUIDED_REGISTRATION:'true',OTP_ENROLLMENT:'new',SMS_LIVE_APPROVED:'false',GOOGLE_CLIENT_ID:'fixture',
   STORE_LIVE_CHECKOUT:'false',RANKAI_BILLING_MODE:'test',SETUP_AI_PROVIDER:'',
   MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',SMTP_PORT:'2525',SMTP_USER:'fake',SMTP_PASS:'fake'})
 const {default:api}=await import('../src/app.js')

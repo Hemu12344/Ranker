@@ -196,3 +196,12 @@
 .gs-results dd {font-weight:700;color:var(--gs-ink);font-size:22px;margin:3px 0;overflow-wrap:anywhere}
 .gs-results p {margin:12px 0}
 @media(max-width:480px){.gs-results dl{grid-template-columns:repeat(2,minmax(0,1fr))}.gs-results button{font-size:13px}.gs-results dd{font-size:19px}}
+
+.gs-items>div,.gs-item-actions,.gs-items button,.gs-item-actions button {display:flex;gap:7px;align-items:center}
+.gs-items>div {flex-wrap:wrap}
+.gs-chat .gs-items button,.gs-chat .gs-item-actions button {border-radius:12px;padding:9px 12px;min-height:42px;max-width:100%;overflow-wrap:anywhere;background:var(--gs-lilac);color:var(--gs-ink);border:1px solid var(--gs-border);font-size:14px}
+.gs-items button {margin-top:6px}
+.gs-item-actions {justify-content:space-between}
+.gs-chat .gs-item-actions button {background:transparent;color:var(--gs-purple);font-weight:650}
+.gs-chat .gs-item-actions button:disabled {opacity:.5;cursor:default}
+.gs-chat .gs-items button:hover,.gs-chat .gs-item-actions button:enabled:hover {border-color:var(--gs-purple)}

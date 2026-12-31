@@ -1,3 +1,4 @@
+import {finalSpeech} from './merchantAnswers.mjs'
 import VerificationDemo from './VerificationDemo'
 import {codeInput,listenForCode} from './otp.mjs'
 import {useEffect,useRef,useState} from 'react'
@@ -47,10 +48,18 @@ export function FirstQuestion({language,onPick,mobilePilot,dualSignup}){
       const voice=new Voice()
       mic.current=voice
       voice.lang=language==='en'?'en-IN':'hi-IN'
+      voice.interimResults=false
       voice.onresult=e=>{
-        if(mic.current===voice)setSuggest(spokenIntent(e.results[0]?.[0]?.transcript)||'unknown')
+        if(mic.current!==voice)return
+        const result=finalSpeech(e)
+        if(!result)return
+        const intent=spokenIntent(result.text)
+        if(!intent||result.uncertain)return setSuggest(intent||'unknown')
+        mic.current=null
+        hear(false)
+        onPick(intent)
       }
-      voice.onerror=()=>{if(mic.current===voice)setSuggest('unknown')}
+      voice.onerror=()=>{if(mic.current===voice){mic.current=null;hear(false);setSuggest('unknown')}}
       voice.onend=()=>{if(mic.current===voice){mic.current=null;hear(false)}}
       setSuggest(null);hear(true);voice.start()
     }catch{mic.current=null;hear(false);setSuggest('unknown')}

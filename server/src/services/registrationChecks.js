@@ -1,12 +1,13 @@
 import {createHash,randomBytes} from 'node:crypto'
 import mongoose from 'mongoose'
 import Audit from '../models/PlatformAudit.js'
+import {LoginMobile} from './loginIdentity.js'
 import {smsScope} from './indiaSMS.js'
 
 // A first mobile challenge proves possession only. It never issues a session.
 // The receipt is consumed in the same transaction as the new local account.
 const Proof=mongoose.model('SignupMobileProof',new mongoose.Schema({
-  _id:String,host:String,expires:{type:Date,expires:0},checked:Date,
+  _id:String,host:String,mobileRef:String,expires:{type:Date,expires:0},checked:Date,
 }))
 const digest=value=>createHash('sha256').update(value).digest('hex')
 export const enrollment=(env=process.env)=>['new','all'].includes(env.OTP_ENROLLMENT)
@@ -24,9 +25,9 @@ export function transport(req){
   return scope
 }
 
-export async function issueProof(req,session){
+export async function issueProof(req,session,mobileRef){
   const proof=randomBytes(32).toString('hex')
-  await Proof.create([{_id:digest(proof),host:transport(req).host,checked:new Date(),
+  await Proof.create([{_id:digest(proof),mobileRef,host:transport(req).host,checked:new Date(),
     expires:new Date(Date.now()+600000)}],{session})
   return {proof}
 }
@@ -36,6 +37,21 @@ export class SignupCheckError extends Error {
     super('Please restart verification.')
     this.status=status
     this.code=code
+  }
+}
+
+export async function linkPhone(ref,user,session){
+  if(!ref||process.env.LOGIN_MOBILE_ENABLED!=='true')return
+  const owner=await LoginMobile.findById(ref).session(session)
+  if(owner){
+    if(!owner.user.equals(user._id))throw new SignupCheckError(409,'PHONE_IN_USE')
+    return
+  }
+  try{
+    await LoginMobile.create([{_id:ref,user:user._id}],{session})
+  }catch(error){
+    if(error.code===11000)throw new SignupCheckError(409,'PHONE_IN_USE')
+    throw error
   }
 }
 
@@ -52,6 +68,7 @@ export async function enrollSignup(req,user,workspace,session){
   if(typeof proof!=='string'||!/^[a-f0-9]{64}$/.test(proof))throw new SignupCheckError(400,'PHONE_PROOF_REQUIRED')
   const receipt=await Proof.findOneAndDelete({_id:digest(proof),host:scope.host,expires:{$gt:new Date()}},{session})
   if(!receipt)throw new SignupCheckError(400,'PHONE_PROOF_REQUIRED')
+  await linkPhone(receipt.mobileRef,user,session)
   user.signupMobileAt=receipt.checked
   await Audit.create([{actor:user._id,workspace:workspace._id,action:'signup_mobile_verified',
     reason:'Verified before local account creation'}],{session})

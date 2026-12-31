@@ -30,7 +30,7 @@ function loadGoogle(){
   return loading
 }
 
-export default function GoogleAccess({register,busy,language,signup,preview,mobileProof,onProofExpired}){
+export default function GoogleAccess({register,busy,language,divider,signup,preview,mobileProof,onProofExpired}){
   const t=accessLanguage(language)
   const target=useRef(null)
   const navigate=useNavigate()
@@ -110,7 +110,8 @@ export default function GoogleAccess({register,busy,language,signup,preview,mobi
   }),[register,attempt,startCooldown])
   if(challenge)return <MfaLogin language={language} challenge={challenge} onCancel={reset}/>
   return <div className="ga-google" hidden={status==='off'&&!pending&&!error}>
-    <div ref={target} inert={working||busy||cooldownRemaining>0} hidden={Boolean(pending)}/>
+    {divider&&status==='ready'&&<div className="ga-or">{divider}</div>}
+    <div className="ga-google-target" ref={target} inert={working||busy||cooldownRemaining>0} hidden={Boolean(pending)}/>
     {status==='waiting'&&<small role="status">{t.google}</small>}
     {['api','failed'].includes(status)&&<div role="status">
       <p>{status==='api'?t.unavailable:t.load}</p>
@@ -123,7 +124,7 @@ export default function GoogleAccess({register,busy,language,signup,preview,mobi
       <button className="ga-submit" disabled={working||busy||cooldownRemaining>0}>{t.link}</button>
       <button type="button" disabled={working} onClick={reset}>{t.cancel}</button>
     </form>}
-    {(status==='ready'||pending)&&<div className="ga-or">{t.or}</div>}
+    {!divider&&(status==='ready'||pending)&&<div className="ga-or">{t.or}</div>}
   </div>
 }
 

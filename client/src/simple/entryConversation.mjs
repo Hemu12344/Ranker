@@ -16,8 +16,11 @@ const lines={
   language:['Language','भाषा','Bhasha'],
   guide:['Signup assistant','खाता बनाने में मदद','Signup mein madad'],
   welcome:['What would you like to do?','आप क्या करना चाहते हैं?','Aap kya karna chahte hain?'],
-  local:['Start a business or take my shop online','नया काम शुरू करना या दुकान ऑनलाइन लाना','Naya business ya dukaan online laani hai'],
+  local:['New business, local shop or wholesale','नया काम, दुकान या थोक का व्यापार','Naya business, dukaan ya wholesale'],
   localNote:['Get a website with a mobile number','मोबाइल नंबर से वेबसाइट बनवाएँ','Mobile number se website banwayein'],
+  smsPending:['Mobile OTP is temporarily unavailable. You can preview your website for free.','अभी मोबाइल पर ओटीपी नहीं भेज सकते। वेबसाइट का मुफ़्त नमूना देख सकते हैं।','Abhi mobile OTP available nahi hai. Website ka free preview dekh sakte hain.'],
+  emailInstead:['Continue with email','ईमेल से आगे बढ़ें','Email se aage badhein'],
+  mobileTitle:['Mobile OTP','मोबाइल ओटीपी','Mobile OTP'],
   previewNote:['See your website idea without an account','बिना खाता बनाए वेबसाइट का नमूना देखें','Bina account ke website ka preview dekhein'],
   decideLater:['I’ll decide later','अभी तय नहीं है','Abhi tay nahi hai'],
   guest:['Free website preview','वेबसाइट का मुफ़्त नमूना','Free website preview'],
@@ -26,7 +29,7 @@ const lines={
   previewButton:['Choose a design','डिज़ाइन चुनें','Design chunein'],
   beforeAccount:['No account needed. Three quick answers stay in this tab.','खाता ज़रूरी नहीं है। तीन छोटे जवाब इसी टैब में रहेंगे।','Account zaroori nahi hai. Teen chhote jawaab isi tab mein rahenge.'],
   keep:['Continue to registration','खाता बनाने के लिए आगे बढ़ें','Account banane ke liye aage badhein'],
-  keepNote:['Use Google or email for a new account. Keep this preview in this tab for 30 minutes to review before saving.','Google या ईमेल से नया खाता बनाएँ। सेव करने से पहले जाँच के लिए नमूना इस टैब में 30 मिनट तक रहेगा।','Google ya email se naya account banayein. Save se pehle check karne ke liye preview is tab mein 30 minute tak rahega.'],
+  keepNote:['Review this preview in this tab before saving. It stays here for 30 minutes after signup.','सेव करने से पहले इसी टैब में नमूना जाँचें। खाता बनने के बाद यह 30 मिनट तक रहेगा।','Save karne se pehle isi tab mein preview check karein. Signup ke baad ye 30 minute tak rahega.'],
   changeShop:['Edit shop details','दुकान की जानकारी बदलें','Dukaan ki details badlein'],
   revise:['Back to preview','नमूने पर वापस जाएँ','Preview par wapas jaayein'],
   web:['Grow my website','वेबसाइट से और ग्राहक पाना','Apni website grow karni hai'],
@@ -38,7 +41,7 @@ const lines={
   permission:['Your browser may send speech to its speech provider. Say only what you need. Never say your number, OTP or ID. Continue?',
     'आपका ब्राउज़र आवाज़ पहचानने के लिए उसे बाहर भेज सकता है। सिर्फ़ अपना काम बताएँ। नंबर, ओटीपी या पहचान की जानकारी न बोलें। आगे बढ़ें?',
     'Browser aapki awaaz speech service ko bhej sakta hai. Sirf apna kaam batayein. Number, OTP ya ID na bolein. Aage badhein?'],
-  heard:['Tap the highlighted choice to confirm.','सही विकल्प पर टैप करके पुष्टि करें।','Sahi option par tap karke confirm karein.'],
+  heard:['Please confirm the highlighted choice.','कृपया चुने गए विकल्प की पुष्टि करें।','Selected option confirm karein.'],
   noMic:['Please tap a choice or try speaking again.','कोई विकल्प चुनें या फिर से बोलें।','Option chunein ya dobara bolein.'],
   switch:['Change my answer','जवाब बदलें','Jawab badlein'],
   phone:['What’s your mobile number?','आपका मोबाइल नंबर क्या है?','Aapka mobile number kya hai?'],
@@ -80,9 +83,17 @@ export const siteChoices=['items','gallery','booking','orders']
 export const digits=value=>value.replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
 export function spokenIntent(value) {
   if(typeof value!=='string'||value.length>140||/[\p{N}@]/u.test(value))return null
-  if(/agency|clients?|branches|team|क्लाइंट|एजेंसी|शाखा|टीम|ग्राहकों/i.test(value))return 'team'
-  if(/new business|no website|without a website|naya (business|kaam)|website nahi|वेबसाइट नहीं|नया (काम|बिज़नेस|व्यवसाय)/i.test(value))return 'local'
-  if(/grow|existing|already|seo|traffic|बढ़ा|और ग्राहक|पहले से|badh|pehle se/i.test(value))return 'web'
-  if(/shop|store|duka+n|dookan|duk[aā]n|kirana|website bana|दुकान|स्टोर|वेबसाइट बन|किराना/i.test(value))return 'local'
-  return null
+  const order=value.trim().toLowerCase().replace(/[।.,!]+$/u,'')
+  if(/^(?:first|pehla|पहला)(?: option| विकल्प)?$/u.test(order))return 'local'
+  if(/^(?:second|dusra|doosra|दूसरा)(?: option| विकल्प)?$/u.test(order))return 'web'
+  if(/^(?:third|teesra|tisra|तीसरा)(?: option| विकल्प)?$/u.test(order))return 'team'
+  const team=/\b(?:clients?|branches|team|agenc(?:y|ies))\b|क्लाइंट|एजेंसी|शाखा|टीम/iu.test(value)
+  const start=/new business|no website|without a website|naya (business|kaam)|website nahi|वेबसाइट नहीं|नया (काम|बिज़नेस|व्यवसाय)/iu.test(value)
+  const web=!start&&/(?:grow|existing|already|seo|traffic|बढ़ा|और ग्राहक|पहले से|badh|pehle se|my website|website hai|वेबसाइट है)/iu.test(value)
+  const shop=start||/\b(?:shop|store|retail|wholesalers?|wholesale|whole sale|duka+n|dookan|duk[aā]n|kirana|thok|local|supplier|distributor|dukandaar)\b|website bana|दुकान|स्टोर|वेबसाइट बन|किराना|थोक|होलसेल|होल सेल|विक्रेता/iu.test(value)
+  if(team&&(web||shop))return null
+  if(team)return 'team'
+  if(web&&shop&&!/website|seo|वेबसाइट|साइट/iu.test(value))return null
+  if(web)return 'web'
+  return shop?'local':null
 }

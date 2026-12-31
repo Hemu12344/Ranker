@@ -200,7 +200,7 @@ export default function GuidedSetup({FullSetup}) {
             <button type="button" onClick={()=>setPreview(true)}><Eye size={17}/>{t.peek}</button>
           </div>
         </>:step==='details'?<>
-          <ShopChat key={language} {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
+          <ShopChat {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
         </>:<>
           {managed?<ShopDesign {...{draft,update,busy}}/>:
             <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}

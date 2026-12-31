@@ -38,7 +38,9 @@ with sync_playwright() as pw:
     expect(page.locator('.gb-intake h2')).to_have_text('आप क्या करना चाहते हैं?')
     snap('hindi')
     button('बोलकर जवाब दें').click()
-    expect(page.locator('.gb-path').first).to_have_attribute('data-suggest','true')
+    expect(page.locator('input[type=tel]')).to_be_visible()
+    assert 'start=local' in page.url
+    button('जवाब बदलें').click()
     assert page.evaluate('window.lastVoice')=='hi-IN'
     button('Hinglish').click()
     expect(page.locator('.gb-intake h2')).to_have_text('Aap kya karna chahte hain?')
@@ -151,4 +153,4 @@ with sync_playwright() as pw:
     snap('website')
     assert not errors,errors
     browser.close()
-    print('PASS 3 language paths, voice confirmation, professional accounts, phone OTP with retry, private brief and dashboard')
+    print('PASS 3 language paths, voice auto-advance, professional accounts, phone OTP with retry, private brief and dashboard')

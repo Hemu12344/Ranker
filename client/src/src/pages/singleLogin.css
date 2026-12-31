@@ -1,0 +1,15 @@
+.ga .gb-login-id,.ga .gb-code-option,.ga .gb-sms-state{display:flex;align-items:center;gap:10px;padding:13px 15px;border-radius:14px;background:var(--base);border:1px solid var(--edge);margin-block:18px;font-size:14px;min-width:0}
+.ga .gb-sms-state{align-items:flex-start}
+.gb-sms-state small{display:block;margin-top:4px;line-height:1.5;font-size:13px}
+.gb-login-id svg,.gb-sms-state svg,.gb-code-option svg{flex:none;color:var(--purple)}
+.gb-login-id span{overflow-wrap:anywhere}
+.gb-login-id button,.ga .gb-code-option svg:last-child{margin-left:auto}
+.gb-login-id button{color:var(--purple);font-weight:650;min-height:34px}
+.ga .gb-code-option{width:100%;min-height:50px;color:var(--purple);font-weight:700;background:color-mix(in srgb,var(--purple) 8%,var(--paper));text-align:start}
+.ga .gb-code-option:hover{border-color:var(--purple)}
+.ga .gb-login .ga-google-target{margin-top:16px;overflow:hidden}
+.ga .gb-login .ga-submit{min-height:48px}
+.ga .gb-login [autocomplete=one-time-code]{font-size:21px;letter-spacing:.36em;text-align:center}
+.gb-login .gb-retry button{min-height:44px;font-weight:650;color:var(--purple)}
+.ga .gb-login .gb-retry{gap:7px;flex-wrap:wrap}
+.gb-login .ga-pass svg{color:var(--hint)}
