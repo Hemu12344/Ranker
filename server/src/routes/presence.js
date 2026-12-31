@@ -1,3 +1,4 @@
+import {rhythm} from '../services/designStudio.js'
 import {registerMarket} from './localMarket.js'
 import {managedScope,pendingChecks,rejectLaunch,rehearsalAvailable,simulateCheck} from '../services/managedVerification.js'
 import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
@@ -79,9 +80,10 @@ const premium=z.object({
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
 const profile=z.object({
+ studioRhythm:rhythm.optional(),
  studioDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
  studioLanguage:z.enum(['hi','hinglish','en']).optional(),
- industry:z.enum(['retail','beauty','food','care','learn','fitness','fashion','service','other']).optional(),
+ industry:z.enum(['retail','craft','beauty','food','care','learn','fitness','fashion','service','other']).optional(),
  website:premium.optional(),
  layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
  logo:z.union([photo,z.literal('')]).optional(),

@@ -1,3 +1,5 @@
+import {Direction,DesignCredit,CustomerRun} from './DesignStudio'
+import {designWords,withRhythm} from './designStudio.mjs'
 import {prepareImage} from '../siteTools.mjs'
 import {sameSession} from '../sessionPolicy.mjs'
 import DesignVoice from './DesignVoice'
@@ -7,7 +9,7 @@ import StoreStart from './StoreStart'
 import LaunchQuote from './LaunchQuote'
 import CatalogueCapture from './CatalogueCapture'
 import {appendLabels,pageLimit} from './catalogue.mjs'
-import {ListPlus,ChevronRight,Undo2} from 'lucide-react'
+import {Amphora,ListPlus,ChevronRight,Undo2} from 'lucide-react'
 import api from '../src/services/api'
 import {useRef,useState} from 'react'
 import {Check,ChevronDown,Sparkles,Store,Scissors,Coffee,HeartPulse,GraduationCap,Dumbbell,Shirt,Wrench} from 'lucide-react'
@@ -15,10 +17,19 @@ import {labels} from './copy.mjs'
 import {applyLook,businessKind,library,withCopy,manualStore,shoppingLooks} from './styles.mjs'
 import './assistant.css'
 
-const icons={retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
+const icons={craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
 export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
+  const offer=studio&&setup.designs
+  const words=designWords(language)
+  const [advice,review]=useState(null)
+  const [blend,toggle]=useState(null)
+  const needsChoice=Boolean(advice&&blend===null)
+  function pick(i){
+    select(i);setCopy(null)
+    if(advice&&blend===null)toggle(true)
+  }
   const [kind,setKind]=useState(()=>profile.industry||businessKind(b.category+' '+b.localOffer))
   const [selected,select]=useState(()=>stored?0:Math.max(0,library(kind,false).findIndex(look=>look.design===b.preferredDesign)))
   const [choosing,choose]=useState(!stored)
@@ -29,9 +40,9 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
   const seed=choosing?studioProfile(profile,studio,language,finish,b.siteChoices):profile
   const canShop=advanced&&seed.website?.enabled
   const options=canShop?shoppingLooks(kind,shop):library(kind,seed.website?.enabled)
-  const layoutName=look=>look.shopLayout==='fashion'?t.fashionLayout:look.shopLayout==='menu'?t.menuLayout:t.grocery
+  const layoutName=look=>look.shopLayout==='fashion'?t.fashionLayout:look.shopLayout==='menu'?(kind==='food'?t.menuLayout:t.itemList):t.grocery
   function resetPicks(){
-    setPicks(null);setAll(false);setFailed(false);setCopy(null)
+    setPicks(null);setAll(false);setFailed(false);setCopy(null);review(null);toggle(null)
   }
   const [picks,setPicks]=useState(null)
   const [all,setAll]=useState(false)
@@ -62,20 +73,24 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     }catch{photoWarning(true)}
     finally{read(false)}
   }
-  const candidate=extra.length?appendLabels(designed,extra):designed
+  const draft=extra.length?appendLabels(designed,extra):designed
+  const candidate=choosing?withRhythm(draft,advice,blend):draft
   const resetList=()=>setExtra([])
   const locked=busy||writing||reading
   async function chooseWithAI(){
-    if(locked||!confirm(t.shareDesign+' '+setup.designAI+'?'))return
+    if(locked||(!offer&&!confirm(t.shareDesign+' '+setup.designAI+'?')))return
     setWriting(true)
     setFailed(false)
     try{
       const styles=options.map(({layout,theme,design,shopLayout})=>({layout,theme,design,...(shop?{shopLayout}:{})}))
-      const {data}=await api.post('/experience/simple/styles',
-        {businessId:b._id,kind,styles,preference,goal:shop?'shop':'enquiry',provider:setup.designAI,consent:true},{expectedSession:session})
+      const source=offer?{providers:offer.providers}:{provider:setup.designAI}
+      const {data}=await api.post(offer?'/experience/simple/designs':'/experience/simple/styles',
+        {businessId:b._id,kind,styles,preference,goal:shop?'shop':'enquiry',...source,consent:true},{expectedSession:session,timeout:30000})
+      if(!sameSession(session,localStorage.getItem('rankai_token')))return
+      if(offer){review(data.data);toggle(null)}
       setPicks(data.data.picks)
       // The recommendation changes the list. The owner selects a look explicitly.
-      setAll(!data.data.picks.includes(selected))
+      setAll(!offer&&!data.data.picks.includes(selected))
     } catch {setFailed(true)}
     finally {await refreshBalance()}
   }
@@ -98,17 +113,17 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
   }
   async function approve(){
     if(!confirm(t.chooseSave))return
-    if(await save('draft',candidate)){attach('');choose(false);setCopy(null);resetList()}
+    if(await save('draft',candidate)){attach('');choose(false);resetPicks();resetList()}
   }
   return <section className="gs-designer" lang={language==='hi'?'hi':'en'}>
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
     <h2>{choosing?t.chooseLook:t.checkSite}</h2>
     {choosing&&<>
       {studio&&<DesignVoice key={kind+shop+language} {...{studio,language,session,options,visible,selected,finish,setFinish}} disabled={locked}
-        choose={i=>{select(i);setCopy(null);if(!visible.includes(i))setAll(true)}}/>}
+        choose={i=>{pick(i);if(!visible.includes(i))setAll(true)}}/>}
       <div className="gs-industry"><Icon size={18}/><strong>{t[kind]}</strong>
         <label>{t.looks}<ChevronDown size={15}/><select aria-label={t.looks} value={kind} disabled={locked}
-          onChange={e=>{setKind(e.target.value);select(0);setCopy(null);setPicks(null);setAll(false);setFailed(false)}}>
+          onChange={e=>{setKind(e.target.value);select(0);resetPicks()}}>
           {Object.keys(icons).map(k=><option key={k} value={k}>{t[k]}</option>)}
         </select></label>
       </div>
@@ -119,23 +134,24 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
           {store===shop&&<Check size={15}/>}{store?t.storeChoice:t.leadChoice}</button>)}</div>
         {shop&&<p>{t.shopHelp}</p>}
       </div>}
-      {setup.designAI&&<label className="gs-preference">{t.styleChoice}
+      {(offer||setup.designAI)&&<label className="gs-preference">{t.styleChoice}
         <select value={preference} disabled={locked} onChange={e=>{prefer(e.target.value);resetPicks();setAll(selected>2)}}>
           <option value="any">{t.flexible}</option>
           {['Modern','Editorial','Elegant'].map(key=><option key={key} value={key}>{t[key]}</option>)}
         </select>
       </label>}
-      <div className="gs-templates">
-        {visible.map(i=>{const look=options[i];return <button type="button" key={look.theme+look.design} aria-pressed={i===selected} disabled={locked}
-          onClick={()=>{select(i);setCopy(null)}}>
-          {studio?<span className="gs-mini ds-designed" data-style={look.design} data-ink={look.theme}>
-            <ShopArt kind={kind}/><span>{b.name}</span><small>{b.city}</small></span>:
+      {offer&&<Direction {...{offer,advice,blend,toggle,balance,writing}} disabled={locked} t={words} request={chooseWithAI}/>}
+      <div className={'gs-templates'+(offer?' ds-ranked':'')}>
+        {visible.map(i=>{const look=options[i];return <button type="button" key={look.theme+look.design} aria-pressed={!needsChoice&&i===selected} disabled={locked}
+          onClick={()=>pick(i)}>
+          {studio?<span className="gs-mini ds-designed" data-layout={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
+            {offer&&designed.photos?.[0]?<img src={designed.photos[0].src} alt=""/>:<ShopArt kind={kind} style={look.design}/>}<span>{b.name}</span><small>{b.city}</small></span>:
           <span className="gs-mini" data-shop={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
             <span><Icon size={18}/>{b.name}</span><small>{b.city}</small>
             <span aria-hidden="true"><i/><i/><i/></span>
           </span>}
-          <strong>{shop?layoutName(look):t[look.design]}{i===selected&&<Check size={16}/>}</strong>
-          {picks?.includes(i)?<small>AI #{picks.indexOf(i)+1}</small>:!picks&&i===0?<small>{t.recommend}</small>:null}
+          <strong>{shop?layoutName(look):t[look.design]}{!needsChoice&&i===selected&&<Check size={16}/>}</strong>
+          {advice?<DesignCredit advice={advice} index={i} t={words}/>:picks?.includes(i)?<small>AI #{picks.indexOf(i)+1}</small>:!picks&&i===0?<small>{t.recommend}</small>:null}
         </button>})}
       </div>
     </>}
@@ -148,8 +164,8 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     </div>}
     {choosing&&<div className="gs-approval">
       {options.length>3&&<button type="button" disabled={locked} onClick={()=>setAll(!all)}>{all?t.shortlist:t.allStyles}</button>}
-      {balance&&(setup.websiteAI||setup.designAI)&&<small>{t.credits} {balance.remaining} / {balance.limit}</small>}
-      {setup.designAI&&!picks&&<button type="button" disabled={locked||!balance?.remaining} onClick={chooseWithAI}>{writing?t.loading:t.rankStyles}</button>}
+      {balance&&(offer||setup.websiteAI||setup.designAI)&&<small>{t.credits} {balance.remaining} / {balance.limit}</small>}
+      {!offer&&setup.designAI&&!picks&&<button type="button" disabled={locked||!balance?.remaining} onClick={chooseWithAI}>{writing?t.loading:t.rankStyles}</button>}
       {setup.websiteAI&&base.website?.enabled&&(copy?<><p>{t.reviewCopy}</p><button type="button" onClick={()=>setCopy(null)} disabled={locked}>{t.skipCopy}</button></>:
         <button type="button" disabled={locked||!balance?.remaining} onClick={generate}>{writing?t.loading:t.makeCopy}</button>)}
       {failed&&<p role="alert">{t.unavailableCopy}</p>}
@@ -164,9 +180,10 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
       language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}
     <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
+    {offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} t={words} key={kind+selected+shop+candidate.catalogue.length}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
     <div className="gs-approval">
-      {choosing||extra.length?<button type="button" disabled={locked} className="gs-save" onClick={approve}>{busy?t.loading:t.approvePage}</button>:
+      {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={approve}>{busy?t.loading:t.approvePage}</button>:
         <>
           <button type="button" disabled={locked} onClick={()=>choose(true)}>{t.chooseLook}</button>
           {!live&&canShop&&shop&&<StoreStart business={b._id} names={profile.catalogue} {...{manage,session,t}} disabled={locked}/>}
@@ -174,7 +191,7 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
           {!live&&sandbox}
           {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
-      <button type="button" disabled={locked} onClick={()=>edit(candidate)}>{t.changePage}</button>
+      <button type="button" disabled={locked||needsChoice} onClick={()=>edit(candidate)}>{t.changePage}</button>
       {stored&&!choosing&&!extra.length&&!capturing&&!catalogueStart&&!writing&&history}
       {note&&<p role="status">{note}</p>}
     </div>

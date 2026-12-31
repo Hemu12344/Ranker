@@ -1,12 +1,16 @@
+import Ceramics from './Ceramics'
 import {useState} from 'react'
 import {MapPin,ArrowUpRight,ArrowLeft,ArrowRight,GraduationCap,Scissors,HeartPulse,Sun,Wrench,Store} from 'lucide-react'
 import {studioText} from './studio.mjs'
 import './studio.css'
+import './designStudio.css'
+import {rhythmStyle} from './designStudio.mjs'
 
 const marks={learn:GraduationCap,beauty:Scissors,care:HeartPulse,fitness:Sun,service:Wrench}
 // Original illustrations are decorative. A real cover photo or logo supplied
 // by the merchant always takes precedence over the category artwork.
-export function ShopArt({kind}){
+export function ShopArt({kind,style}){
+ if(kind==='craft')return <Ceramics style={style}/>
  const Mark=marks[kind]||Store
  return <svg className="ds-art" viewBox="0 0 320 295" aria-hidden="true" fill="none">
   <circle cx="157" cy="149" r="134" fill="currentColor" opacity=".1"/>
@@ -54,14 +58,14 @@ export default function StudioCover({p,actions}){
  const i=index%Math.max(1,p.catalogue.length)
  const image=p.photos?.[0]
  const style=c.design||p.studioDesign||({Restaurant:'Editorial',Studio:'Modern',Consultancy:'Elegant'}[p.layout]||'Modern')
- return <section className="ds-cover" data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
+ return <section className="ds-cover" data-rhythm={p.studioRhythm?true:undefined} style={rhythmStyle(p.studioRhythm)} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
    <div className="ds-intro">
      {p.location&&<span><MapPin size={14}/>{p.location}</span>}
      <h1>{c.headline||p.name}</h1>
      {(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}
      <div className="ds-cta">{actions||<a href="#enquire">{t.ask}<ArrowUpRight size={17}/></a>}</div>
    </div>
-   <div className="ds-visual">{image?<img src={image.src} alt={image.alt||p.name}/>:p.logo?<img className="ds-logo" src={p.logo} alt={p.name}/>:<ShopArt kind={p.industry}/>}</div>
+   <div className="ds-visual">{image?<img src={image.src} alt={image.alt||p.name}/>:p.logo?<img className="ds-logo" src={p.logo} alt={p.name}/>:<ShopArt kind={p.industry} style={style}/>}</div>
    {Boolean(featured)&&<div className="ds-feature">
      <button type="button" aria-label="Previous" onClick={()=>select((i+p.catalogue.length-1)%p.catalogue.length)}><ArrowLeft/></button>
      <div aria-live="polite"><small>{String(i+1).padStart(2,'0')} / {p.catalogue.length}</small>

@@ -1,0 +1,87 @@
+"""A locked local owner tries the customer path in a private draft."""
+import json
+import os
+import re
+import shutil
+import sys
+from playwright.sync_api import sync_playwright,expect
+
+data=json.load(sys.stdin)
+base=data["base"]
+assert re.fullmatch(r'http://127\.0\.0\.1:\d+',base)
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+    for sample in data['samples']:
+        trial=sample['tier']=='Basic'
+        preview=browser.new_page(viewport={"width":320,"height":900},reduced_motion="reduce")
+        preview.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+        preview.add_init_script("localStorage.setItem('rankai_token',"+json.dumps(sample["token"])+")")
+        preview.goto(base+"/dashboard/presence?business="+sample["business"])
+        banner=preview.locator(".ds-direction")
+        expect(banner).to_contain_text(sample['tier'])
+        expect(banner.locator(".ds-providers span")).to_have_count(1 if trial else 2)
+        expect(banner.locator("a")).to_have_attribute("href","/dashboard/subscription")
+        banner.get_by_role("button",name="Compare designs").click() # Browser dismisses consent.
+        expect(banner).to_contain_text("Compare designs")
+        sample_run=preview.locator(".ds-run")
+        sample_run.locator(".ds-run-items button").first.click()
+        sample_run.get_by_role("button",name="Ask about this").click()
+        expect(sample_run).to_contain_text("follow-up")
+        assert preview.locator(".gs-designer").evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        if os.getenv("SCREEN_DIR"):
+            preview.set_viewport_size({"width":390,"height":950})
+            preview.locator(".gs-designer").screenshot(style=".gv-top,.gv-simple-bottom{visibility:hidden!important}",
+                path=os.path.join(os.environ["SCREEN_DIR"],sample["tier"]+".png"))
+        preview.close()
+    page=browser.new_page(viewport={"width":390,"height":900},reduced_motion="reduce")
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.route("**/*",lambda r:r.continue_() if r.request.url.startswith(base+"/") else r.abort())
+    page.add_init_script("localStorage.setItem('rankai_token',"+json.dumps(data["token"])+")")
+    dialogs=[]
+    def accept(d):
+        dialogs.append(d.message)
+        d.accept()
+    page.on("dialog",accept)
+    page.set_default_timeout(9000)
+    page.goto(base+"/dashboard/presence?business="+data["business"])
+    panel=page.locator(".ds-direction")
+    try:
+        expect(panel).to_contain_text("Luxury")
+        expect(page.locator(".gs-industry strong")).to_contain_text("Ceramics")
+        panel.get_by_role("button",name="Compare designs").click()
+        expect(panel).to_contain_text("Choose your favourite",timeout=16000)
+        assert all(n in dialogs[-1] for n in ["Gemini","OpenAI","Claude","Perplexity"])
+        expect(page.locator(".gs-save")).to_be_disabled()
+        page.locator(".gs-templates button").filter(has_text="OpenAI").click()
+        cover=page.locator(".gs-full-site .ds-cover")
+        expect(cover).to_have_attribute("data-rhythm","true")
+        panel.get_by_role("button",name="Original").click()
+        assert cover.get_attribute("data-rhythm") is None
+        panel.get_by_role("button",name="Refined").click()
+        run=page.locator(".ds-run")
+        for width in [320,390,1280]:
+            page.set_viewport_size({"width":width,"height":960})
+            page.evaluate("document.fonts.ready")
+            for node in [".gs-designer",".gs-templates",".ds-run",".ds-direction"]:
+                assert page.locator(node).evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(width,node)
+            if os.getenv("SCREEN_DIR"):
+                page.locator(".gs-designer").screenshot(style=".gv-top,.gv-simple-bottom{visibility:hidden!important}",path=os.path.join(os.environ["SCREEN_DIR"],"studio"+str(width)+".png"))
+        run.get_by_role("button",name="Clay bowls").click()
+        run.get_by_role("button",name="Add to basket").click()
+        expect(run).to_contain_text("confirm availability")
+        run.get_by_role("button",name="Start again").click()
+        page.locator(".gv-lang").select_option("hi")
+        expect(run).to_contain_text("ग्राहक बनकर देखें")
+        page.locator(".gv-lang").select_option("hinglish")
+        expect(run).to_contain_text("Customer bankar dekhein")
+        with page.expect_response(lambda r:r.request.method=="PUT" and "/presence/manage/" in r.url) as saved:
+            page.locator(".gs-save").click()
+        assert saved.value.status==201,saved.value.status
+        expect(panel).to_have_count(0)
+        assert len(dialogs)==2 and not errors,errors
+    except Exception:
+        print(page.locator("body").inner_text()[:850],errors)
+        raise
+    finally:
+        browser.close()

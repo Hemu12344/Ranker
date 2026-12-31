@@ -1,3 +1,4 @@
+import {studioOffer} from '../services/designStudio.js'
 import {hasMarket} from '../services/localMarket.js'
 import {activeWorkspace,loginMethods,mobileAccount} from '../services/loginIdentity.js'
 import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
@@ -233,11 +234,14 @@ async function setupFeatures(req) {
   if(existing && adaptive && req.workspace.guidedStart)return {}
   const entry={...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
+  const designs=studioOffer(req)
+  const writer=websiteDraftProviders()[0]?.provider
   return {simpleSetup:{
     ...entry,
     credits:await shopBalance(req.workspace),
-    websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
-    designAI:req.dashboardAccess?briefProvider()?.provider:undefined,
+    websiteAI:websiteTier(req.workspace)!=='basic'&&(!designs||designs.providers.includes(writer))?writer:undefined,
+    designs,
+    designAI:!designs&&req.dashboardAccess?briefProvider()?.provider:undefined,
     brief:!existing?briefProvider()?.provider:undefined,
     orders:websiteTier(req.workspace)==='advanced',
     ai:Boolean(key && model),

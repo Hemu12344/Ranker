@@ -165,3 +165,12 @@ export function extendedScanProviders(id){
     return process.env[prefix+'_API_KEY']&&model&&p?.providers[provider]&&p.providerTokens[provider]&&p.rates[provider+'/'+model]
   }).map(([provider])=>provider)
 }
+
+// Publishing a list of providers in the design studio requires a priced model
+// and both spend and token ceilings. Each transport still reserves atomically.
+export function hasDesignBudget(id,plan,provider,model){
+  if(!enrolled(id,process.env.AI_SPEND_WORKSPACES))return false
+  const p=policy()
+  return Boolean(p?.plans[plan]&&p.planTokens[plan]&&p.providers[provider]&&
+    p.providerTokens[provider]&&p.rates[provider+'/'+model])
+}

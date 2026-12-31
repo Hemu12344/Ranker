@@ -93,6 +93,8 @@ try {
   const operator=await User.create({name:'Operator',email:'team-owner@example.invalid',emailVerified:true,
     platformRole:'super_admin',password:randomUUID(),memberships:[{workspace:staff.id,role:'owner',status:'active'}]})
   sessions.owner=createToken(operator,staff.id)
+  const {testDesigns}=await import('./design-pilot.mjs')
+  await testDesigns(api,server)
   process.env.OUTCOME_DESK_WORKSPACES=process.env.AI_SPEND_WORKSPACES=Object.values(ids).join(',')
   process.env.AI_SPEND_POLICY=JSON.stringify({version:'sample',planTokens:{agency:10000,growth:5000},providerTokens:{gemini:20000},plans:{agency:200,growth:100},providers:{gemini:500},rates:{}})
   process.env.AGENCY_REVIEW_WORKSPACES=ids.team

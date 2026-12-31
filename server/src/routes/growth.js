@@ -1,3 +1,4 @@
+import {studioOffer} from '../services/designStudio.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import {meteredDraft} from '../services/shopCredits.js'
 import {paymentTotals} from '../services/storeFulfilment.js'
@@ -322,6 +323,8 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   const config=configs[0]
   if(!config)return res.status(503).json({message:'AI provider unavailable.'})
   const local=Boolean(req.growthBusiness.localOffer&&simpleSetupEnabled(req.workspaceId))
+  const designs=local&&studioOffer(req)
+  if(designs&&!designs.providers.includes(config.provider))return res.sendStatus(409)
   const makeDraft=async()=>{
     const reservation=await reserveAI(req,'website-draft',config)
     if(!reservation)throw Object.assign(Error('Daily limit'),{status:429})

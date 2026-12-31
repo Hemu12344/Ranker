@@ -38,7 +38,7 @@ export async function readBrief({provider,key,model},text,request=fetch) {
   return extractSpans(text,await providerText({provider,key,model},prompt,request))
 }
 
-async function providerText({provider,key,model},prompt,request=fetch) {
+export async function providerText({provider,key,model},prompt,request=fetch,action='shopBrief') {
   const headers={'Content-Type':'application/json'}
   const messages=[{role:'user',content:prompt}]
   let url,payload
@@ -66,7 +66,7 @@ async function providerText({provider,key,model},prompt,request=fetch) {
       break
     default:throw Error('Provider unavailable')
   }
-  const data=await budgeted({provider,model,prompt,maxOutput:800,action:'shopBrief'},async()=>{
+  const data=await budgeted({provider,model,prompt,maxOutput:800,action},async()=>{
     const response=await request(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(18000)})
   if(!response.ok)throw Error('Provider unavailable')
   return response.json()
@@ -92,8 +92,8 @@ export async function shopBrief(req,res){
   } catch {res.sendStatus(503)}
 }
 
-const designInput=z.object({businessId:z.string().regex(/^[a-f0-9]{24}$/),consent:z.literal(true),
-  provider:message.shape.provider,kind:z.enum(['retail','beauty','food','care','learn','fitness','fashion','service','other']),
+export const designInput=z.object({businessId:z.string().regex(/^[a-f0-9]{24}$/),consent:z.literal(true),
+  provider:message.shape.provider,kind:z.enum(['retail','craft','beauty','food','care','learn','fitness','fashion','service','other']),
   preference:z.enum(['Modern','Elegant','Editorial','any']).optional(),goal:z.enum(['shop','enquiry']).optional(),
   styles:z.array(z.object({shopLayout:z.enum(['grocery','menu','fashion']).optional(),layout:z.enum(['Classic','Studio','Restaurant','Consultancy']),
     theme:z.enum(['Ocean','Plum','Forest']),design:z.enum(['Modern','Editorial','Elegant'])}).strict()).min(3).max(9)

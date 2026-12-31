@@ -160,6 +160,8 @@ const words = {
   reply:['Send reply','जवाब भेजें','Jawaab bhejein'],
   credits:['Monthly setup credits left','इस महीने बचे सेटअप क्रेडिट','Is mahine ke setup credits baaki'],
   free:['Answers and previews are free','जवाब और झलक मुफ़्त हैं','Jawaab aur preview free hain'],
+  craft:['Ceramics & crafts','मिट्टी के बर्तन और हस्तशिल्प','Mitti ke bartan aur hastshilp'],
+  itemList:['Item list','सामान की सूची','Items ki list'],
   retail:['Grocery','किराना','Kirana'],
   beauty:['Salon & beauty','सैलून और ब्यूटी','Salon aur beauty'],
   fashion:['Fashion & clothing','कपड़े और फ़ैशन','Kapde aur fashion'],
