@@ -1,4 +1,3 @@
-import {keepPreview} from '../../simple/shopHandoff.mjs'
 import {accessLanguage} from '../../simple/accessLanguage.mjs'
 import {registrationDestination} from '../../simple/entryDraft.mjs'
 import {useEffect,useRef,useState} from 'react'
@@ -30,7 +29,7 @@ function loadGoogle(){
   return loading
 }
 
-export default function GoogleAccess({register,busy,language,signup,preview}){
+export default function GoogleAccess({register,busy,language}){
   const t=accessLanguage(language)
   const target=useRef(null)
   const navigate=useNavigate()
@@ -52,11 +51,10 @@ export default function GoogleAccess({register,busy,language,signup,preview}){
     setError(null)
     try{
       const destination=registrationDestination(window.location.search)
-      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{})})
+      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password})
       if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
       if(!data?.data?.token)throw Error()
       localStorage.setItem('rankai_token',data.data.token)
-      if(data.data.created&&preview)keepPreview(sessionStorage,data.data,preview)
       if(data.data.created)localStorage.setItem('rankai_onboarding_pending','true')
       else localStorage.removeItem('rankai_onboarding_pending')
       if(!await refreshUser())throw Error()

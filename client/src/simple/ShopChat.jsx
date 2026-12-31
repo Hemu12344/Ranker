@@ -1,4 +1,3 @@
-import {privateInput} from '../landing/freeTools.mjs'
 import useDictation from './useDictation'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Mic,Square,Sparkles,Pencil} from 'lucide-react'
@@ -9,22 +8,22 @@ import {businessKind} from './styles.mjs'
 
 const fields=['name','city','offer']
 const limits={name:120,city:100,offer:180}
-export default function ShopChat({draft,t,update,provider,session,credits,refresh,preview=false}) {
+export default function ShopChat({draft,t,update,provider,session,credits,refresh}) {
   const [answer,write]=useState('')
   const [edit,change]=useState('')
   const [error,warn]=useState('')
   const [busy,wait]=useState(false)
-  const {listening,speak}=useDictation({language:draft.language,session,t,write,warn,preview})
+  const {listening,speak}=useDictation({language:draft.language,session,t,write,warn})
   const flight=useRef(null)
   const field=edit||fields.find(k=>!draft[k].trim())
-  const canExtract=Boolean(!preview&&provider&&field==='name'&&!draft.name&&credits?.remaining)
-  const current=()=>preview?!localStorage.getItem('rankai_token'):sameSession(session,localStorage.getItem('rankai_token'))
+  const canExtract=Boolean(provider&&field==='name'&&!draft.name&&credits?.remaining)
+  const current=()=>sameSession(session,localStorage.getItem('rankai_token'))
   useEffect(()=>()=>{flight.current?.abort()},[])
   function accept(values) {
     if (!current())return warn(t.expired)
     const next={...draft,...values}
     const ready=validDetails(next)
-    const kind=businessKind(next.offer+' '+next.name)
+    const kind=businessKind(next.offer)
     update({...values,category:kind==='other'?next.offer:t[kind],step:ready?'review':'details'})
     write('');change('');warn('')
   }
@@ -44,8 +43,8 @@ export default function ShopChat({draft,t,update,provider,session,credits,refres
   }
   function send(){
     if(!field)return accept({})
-    if(unsafe||(preview&&privateInput(clean)))return warn(t.sensitive)
-    if(!clean||(preview&&!/\p{L}/u.test(clean))||clean.length>limits[field]||field==='city'&&!/\p{L}/u.test(clean))return warn(t.invalid)
+    if(unsafe)return warn(t.sensitive)
+    if(!clean||clean.length>limits[field]||field==='city'&&!/\p{L}/u.test(clean))return warn(t.invalid)
     accept({[field]:clean})
   }
   return <div className="gs-chat">
@@ -54,7 +53,7 @@ export default function ShopChat({draft,t,update,provider,session,credits,refres
     {field&&<>
       <p aria-live="polite"><Sparkles size={18}/>{t['ask_'+field]}</p>
       <div className="gs-reply">
-        <textarea autoComplete="off" rows="2" aria-label={t[field]} value={answer} maxLength={480} disabled={busy||listening}
+        <textarea rows="2" aria-label={t[field]} value={answer} maxLength={480} disabled={busy||listening}
           placeholder={canExtract?t.story:field==='offer'?t.example:t[field]}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
           onChange={e=>{write(e.target.value);warn('')}}/>

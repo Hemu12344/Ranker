@@ -26,8 +26,6 @@ with sync_playwright() as p:
     signup = browser.new_page(viewport={"width":360,"height":800})
     signup.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base+"/") else r.abort())
     signup.goto(base+"/login?mode=register")
-    # Retain coverage of the original neutral account and post-verification route choice.
-    signup.get_by_role("button",name="I’ll decide later").click()
     signup.get_by_label("Full name").fill("Demo Owner")
     signup.get_by_label("Email address").fill("signup@example.invalid")
     signup.locator('input[name=password]').fill("Fixture-only-2026")
@@ -39,14 +37,8 @@ with sync_playwright() as p:
     assert "workspaceName" not in created.value.request.post_data_json
     expect(signup.get_by_text("Check your inbox",exact=True)).to_be_visible(timeout=15000)
     code = signup.request.get(base+"/fixture/inbox").json()["code"]
-    expect(signup.locator(".gb-otp-demo")).to_have_attribute("data-motion","true")
-    signup.get_by_label("Verification code").fill(code[:3])
-    expect(signup.get_by_role("button",name="Verify and continue")).to_be_disabled()
-    expect(signup.locator(".gb-otp-demo")).to_have_attribute("data-story","local-shop",timeout=10000)
-    expect(signup.get_by_label("Verification code")).to_have_value(code[:3])
-    with signup.expect_response("**/api/account/otp") as verified:
-        signup.get_by_label("Verification code").fill(code)
-    assert verified.value.ok
+    signup.get_by_label("Verification code").fill(code)
+    signup.get_by_role("button",name="Verify and continue").click()
     expect(signup.get_by_role("heading",name="What would you like to do?")).to_be_visible(timeout=15000)
     def capture(name):
         assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1"), name

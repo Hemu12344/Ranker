@@ -168,7 +168,6 @@ def verify_landing_tools(browser, base, capture):
     p.route(base+"/api/auth/google/challenge",lambda r:r.fulfill(json={"enabled":False}))
     p.set_viewport_size({"width":1360,"height":920})
     p.goto(base+"/login?mode=register&start=web&lang=en")
-    p.locator(".gb-path").nth(1).click()
     p.locator("input[name=name]").fill("Sample owner")
     for intent in ["web","team","local"]:
         expect(p.locator(".ga-stories .gb-reel")).to_have_attribute("data-audience",intent)

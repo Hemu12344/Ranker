@@ -6,7 +6,7 @@ import {z} from 'zod'
 import Business from '../models/Business.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {homepage} from './homepageSetup.js'
-import {setupAllowed} from '../config/guidedRegistration.js'
+import {adaptiveEntryEnabled,simpleSetupEnabled} from '../config/simpleSetup.js'
 
 const text = limit => z.string().trim().min(1).max(limit).regex(/[^\s]/).refine(v=>!privateNumber.test(v))
 export const confirmation = z.object({
@@ -17,12 +17,11 @@ export const confirmation = z.object({
   offer: text(180),
   category: text(180),
   about: text(500).optional(),
-  preferredDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
   siteChoices:z.array(z.enum(['items','gallery','booking','orders'])).max(4)
     .refine(picks=>new Set(picks).size===picks.length).optional(),
 }).strict()
 
-export const businessConfirmation=confirmation.omit({offer:true,siteChoices:true,preferredDesign:true}).extend({
+export const businessConfirmation=confirmation.omit({offer:true,siteChoices:true}).extend({
   intent:z.enum(['web','team']),
   website:z.string().transform(homepage).refine(Boolean).optional(),
   country:text(80),
@@ -42,11 +41,12 @@ const conflict = res => res.status(409).json({code:'EXISTING_BUSINESS'})
 export function confirmFirstShop(Preference, adaptive=false) {
   return async (req,res) => {
     const {workspaceId, user} = req
-    if (!setupAllowed(req,adaptive)) return res.sendStatus(404)
+    const enabled=adaptive?adaptiveEntryEnabled:simpleSetupEnabled
+    if (!enabled(workspaceId)) return res.sendStatus(404)
     if (adaptive && (req.dashboardAccess||req.workspace?.mobileLocal)) return res.sendStatus(403)
     const parsed = (adaptive?businessConfirmation:confirmation).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({code:'INVALID_SETUP'})
-    const {name,city,offer,category,language,about,intent,website,country,siteChoices,preferredDesign} = parsed.data
+    const {name,city,offer,category,language,about,intent,website,country,siteChoices} = parsed.data
     const digest = createHash('sha256').update(JSON.stringify(parsed.data)).digest('hex')
     const scope = {userId:user._id,workspaceId}
     const preferences = adaptive
@@ -62,9 +62,9 @@ export function confirmFirstShop(Preference, adaptive=false) {
         if (await Business.exists({workspaceId}).session(session)) return null
         const businessId = new mongoose.Types.ObjectId()
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
-        if (!adaptive && !((req.workspace?.mobileLocal||req.workspace?.guidedStart==='local') && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
+        if (!adaptive && !(req.workspace?.mobileLocal && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
         const profile=adaptive ? {country,website:website||'',description:about||''} :
-          {country:'India',localOffer:offer,description:about || offer,...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
+          {country:'India',localOffer:offer,description:about || offer,...(siteChoices?{siteChoices}:{})}
         await Business.create([{_id:businessId,workspaceId,name,city,category,...profile}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:adaptive?'confirm_first_'+intent:'confirm_first_shop',

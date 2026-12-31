@@ -784,8 +784,8 @@ export default function App() {
 const { isAuthenticated, loading, user, workspace, sessionUnavailable, refreshUser, logout } = useAuth()
 const {content}=useSite()
 const {pathname,search}=useLocation()
-const pendingLocal=(user?.mobileVerified||workspace?.guidedStart==='local')&&workspace?.simpleSetup?.first
-const pending=user?.workspaceRole==='owner'&&(!workspace?.advancedAccess||pendingLocal)&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'
+const pendingMobile=user?.mobileVerified&&workspace?.simpleSetup?.first
+const pending=user?.workspaceRole==='owner'&&(!workspace?.advancedAccess||pendingMobile)&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'
 const guided=pathname==='/onboarding'&&user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
 
@@ -856,7 +856,7 @@ isAuthenticated ? (
 
 <Route element={<AuthGuard />}>
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
-<Route path="/onboarding" element={!pendingLocal&&workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
+<Route path="/onboarding" element={!pendingMobile&&workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
 <Route path="/dashboard" element={pending?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
 <Route path="reach" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Reach/>:<Navigate to="/dashboard" replace/>}/>

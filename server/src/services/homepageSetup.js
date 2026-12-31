@@ -1,5 +1,5 @@
 import {z} from 'zod'
-import {setupAllowed} from '../config/guidedRegistration.js'
+import {adaptiveEntryEnabled} from '../config/simpleSetup.js'
 import Business from '../models/Business.js'
 import SetupBudget from '../models/SetupBudget.js'
 import {parseAuditURL} from './websiteAudit.js'
@@ -56,7 +56,7 @@ export async function readHomepage(site, robots=analyzeRobots, read=secureCrawlF
 const request=z.object({website:z.string().transform(homepage).refine(Boolean),consent:z.literal(true)}).strict()
 export async function previewHomepage(req,res) {
   res.set('Cache-Control','no-store')
-  if (!setupAllowed(req,true)) return res.sendStatus(404)
+  if (!adaptiveEntryEnabled(req.workspaceId)) return res.sendStatus(404)
   if (req.dashboardAccess) return res.sendStatus(403)
   const input=request.safeParse(req.body)
   if (!input.success) return res.status(400).json({code:'INVALID_HOMEPAGE'})

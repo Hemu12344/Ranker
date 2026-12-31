@@ -1,7 +1,6 @@
 import {accessLanguage} from './simple/accessLanguage.mjs'
-import VerificationDemo from './simple/VerificationDemo'
-import {codeInput} from './simple/otp.mjs'
-import {deferredLanguage,readChoice} from './simple/startChoice.mjs'
+import {digits} from './simple/entryConversation.mjs'
+import {readChoice} from './simple/startChoice.mjs'
 import {entryLink} from './simple/entryDraft.mjs'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { MailCheck } from 'lucide-react'
@@ -15,10 +14,10 @@ import { authFeedback, formatWait } from './authFeedback.mjs'
 import { useCooldown } from './useCooldown'
 
 export default function Verify() {
-  const { user, workspace, logout, refreshUser } = useAuth()
+  const { user, logout, refreshUser } = useAuth()
   const navigate = useNavigate()
   const choice=readChoice(window.location.search)
-  const language=workspace?.guidedLanguage||choice?.language||deferredLanguage(window.location.search)||'en'
+  const language=choice?.language||'en'
   const t=accessLanguage(language)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState('')
@@ -63,14 +62,15 @@ export default function Verify() {
     }
   }), [send, resend.start, blocked.start, resend.remaining, blocked.remaining])
 
-  async function check(value) {
-    if (operation.current || blocked.remaining || value.length !== 6) return
+  async function check(event) {
+    event.preventDefault()
+    if (operation.current || blocked.remaining || code.length !== 6) return
     operation.current = true
     setBusy('check')
     setFeedback(null)
     const token = localStorage.getItem('rankai_token')
     try {
-      const { data } = await api.post('/account/otp', { code:value })
+      const { data } = await api.post('/account/otp', { code })
       if (localStorage.getItem('rankai_token') !== token) return
       localStorage.setItem('rankai_token', data.token)
       await refreshUser()
@@ -90,18 +90,13 @@ export default function Verify() {
     navigate(entryLink('/login?mode=register',choice?.intent,language), { replace: true })
   }
   return <main className="verifyV" lang={language==='hi'?'hi':'en'}>
-    <div className="gb-code-wrap">
-    <form onSubmit={event=>{event.preventDefault();void check(code)}} className="surfaceV rankForm" aria-busy={Boolean(busy)}>
+    <form onSubmit={check} className="surfaceV rankForm" aria-busy={Boolean(busy)}>
       <div className="spread"><MailCheck size={32} aria-hidden="true"/><Theme/></div>
       <div><h1>{t.inbox}</h1><p className="verify-email">{t.sent} <b>{user.email}</b>. {t.expires}</p></div>
       <label>{t.code}
-        <input ref={input} className="verify-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={12} readOnly={Boolean(busy)}
+        <input ref={input} className="verify-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6}
           aria-invalid={feedback?.title === 'Code not accepted'} aria-describedby={feedback ? 'verify-feedback' : undefined}
-          placeholder="000000" value={code} onChange={event=>{
-            const next=codeInput(event.target.value)
-            setCode(next)
-            if(next.length===6&&!event.nativeEvent.isComposing)void check(next)
-          }}/>
+          placeholder="000000" value={code} onChange={event => setCode(digits(event.target.value).replace(/\D/g, '').slice(0, 6))}/>
       </label>
       <AuthFeedback language={language} id="verify-feedback" feedback={feedback} remaining={feedback?.resendOnly ? resend.remaining : blocked.remaining}/>
       <button className="primary-button" disabled={Boolean(busy) || blocked.remaining > 0 || code.length !== 6}>
@@ -115,7 +110,5 @@ export default function Verify() {
       </div>
       <p>{t.wrong} <button type="button" disabled={Boolean(busy)} onClick={useDifferentEmail}>{t.change}</button></p>
     </form>
-    <VerificationDemo intent={workspace?.guidedStart||choice?.intent} language={language}/>
-    </div>
   </main>
 }

@@ -9,7 +9,6 @@ import {buyerUpdate,registerDeliveryUpdates} from '../services/deliveryUpdate.js
 import {isDeepStrictEqual} from 'node:util'
 import {shopTask} from '../services/shopToday.js'
 import {requireActivePlan} from '../middleware/requireEntitlement.js'
-import {setupAllowed} from '../config/guidedRegistration.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {needsRegistration} from '../services/businessCheck.js'
@@ -182,7 +181,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
 registerManagedQuotes(router,Presence,roles,requireActivePlan)
 router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{
  const scope=req.pageScope
- if(!req.dashboardAccess||!setupAllowed(req)||!req.localShop)
+ if(!req.dashboardAccess||!simpleSetupEnabled(scope.workspaceId)||!req.localShop)
    return res.sendStatus(404)
  // Match the most recent window available in each existing tool. Do not copy contact data.
  const [orders,leads,page]=await Promise.all([

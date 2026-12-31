@@ -15,7 +15,7 @@ const icons={retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:Grad
 export default function SiteAssistant({history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const [kind,setKind]=useState(()=>profile.industry||businessKind(b.category+' '+b.localOffer))
-  const [selected,select]=useState(()=>stored?0:Math.max(0,library(kind,false).findIndex(look=>look.design===b.preferredDesign)))
+  const [selected,select]=useState(0)
   const [choosing,choose]=useState(!stored)
   const Icon=icons[kind]
   const [shop,setShop]=useState(()=>['manual','online'].includes(profile.website?.commerce?.mode)||Boolean(!stored&&advanced&&profile.website?.enabled&&b.siteChoices?.includes('orders')))
