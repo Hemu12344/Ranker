@@ -217,6 +217,48 @@ try{
  await confirm(input).expect(404)
  assert.equal(await Business.countDocuments({}),1)
  console.log('PASS: owner-only private creation, one concurrent grant, replay after mode switch and rollback')
+ {
+ const adaptive='/api/experience/entry'
+ const profile={intent:'web',website:'bakery.example.com',name:'Test bakery',category:'Bakery',city:'Agra',country:'India',language:'hi',approved:true}
+ const entry=body=>post(adaptive+'/confirm',body,verified)
+ process.env.SIMPLE_SETUP_WORKSPACES=registered.workspace.id
+ process.env.ADAPTIVE_ENTRY_WORKSPACES=''
+ await entry(profile).expect(404)
+ process.env.ADAPTIVE_ENTRY_WORKSPACES=registered.workspace.id
+ await entry(profile).expect(403)
+ await post(adaptive+'/preview',{website:profile.website,consent:false},verified).expect(403)
+ await post(adaptive+'/preview',{website:'localhost',consent:true},verified).expect(403)
+ await post(adaptive+'/confirm',profile,switched).expect(403)
+ const entryWorkspace=await Workspace.create({name:'First brand'})
+ await User.updateOne({_id:registered.user.id},{$push:{memberships:{workspace:entryWorkspace._id,role:'owner',status:'active'}}})
+ const brand=(await post(auth+'/switch-workspace',{workspaceId:entryWorkspace.id},verified).expect(200)).body.data.token
+ process.env.SIMPLE_SETUP_WORKSPACES=process.env.ADAPTIVE_ENTRY_WORKSPACES=[registered.workspace.id,entryWorkspace.id].join(',')
+ const startProfile=body=>post(adaptive+'/confirm',body,brand)
+ await startProfile({...profile,workspaceId:registered.workspace.id}).expect(400)
+ await startProfile({...profile,approved:false}).expect(400)
+ await post(adaptive+'/preview',{website:profile.website,consent:false},brand).expect(400)
+ await post(adaptive+'/preview',{website:'localhost',consent:true},brand).expect(400)
+ const attempts=await Promise.all(Array.from({length:20},()=>SetupBudget.reserve(entryWorkspace.id,'homepage')))
+ assert.equal(attempts.filter(Boolean).length,5)
+ await post(adaptive+'/preview',{website:profile.website,consent:true},brand).expect(429)
+ const started=await Promise.all([startProfile(profile),startProfile(profile)])
+ assert.deepEqual(started.map(r=>r.status).sort(),[200,201])
+ assert.equal(started[0].body.businessId,started[1].body.businessId)
+ const savedBrand=await Business.findById(started[0].body.businessId)
+ assert.equal(String(savedBrand.workspaceId),entryWorkspace.id)
+ assert.equal(savedBrand.website,'https://bakery.example.com/')
+ assert.equal(savedBrand.localOffer,undefined)
+ assert.equal((await Workspace.findById(entryWorkspace.id)).plan,'trial')
+ assert.equal((await get('/api/experience',brand)).body.data.businessType,'medium')
+ assert.equal(await PlatformAudit.countDocuments({workspace:entryWorkspace._id,action:'confirm_first_web'}),1)
+ await startProfile({...profile,intent:'team'}).expect(409)
+ await post(adaptive+'/preview',{website:profile.website,consent:true},brand).expect(409)
+ await patch(brand,{language:'hinglish'}).expect(200)
+ await startProfile(profile).expect(200)
+ assert.equal((await get('/api/experience',brand)).body.data.language,'hinglish')
+ console.log('PASS: budget, role, private website setup, concurrent retry, plan and workspace isolation')
+ process.env.SIMPLE_SETUP_WORKSPACES=process.env.ADAPTIVE_ENTRY_WORKSPACES=''
+ }
  await User.updateOne({_id:registered.user.id,'memberships.workspace':other._id},{$set:{'memberships.$.status':'suspended'}})
  await get('/api/experience',switched).expect(401)
  console.log('PASS: registration, email verification, token rotation, workspace switch, locale isolation and revocation')

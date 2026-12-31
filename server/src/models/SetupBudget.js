@@ -8,7 +8,7 @@ const schema = new mongoose.Schema({
   accepted: Boolean,
   expires: {type: Date, expires: 0},
 })
-const limits = {suggestions: 8, places: 20}
+const limits = {suggestions: 8, places: 20, homepage: 5}
 schema.statics.reserve = async function(workspaceId, tool) {
   if (!workspaceId || !Object.hasOwn(limits, tool)) return false
   const hour = 3600000

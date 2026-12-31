@@ -1,3 +1,4 @@
+import {registrationDestination} from '../../simple/entryDraft.mjs'
 import { useSite } from '../../siteState'
 import { useRef, useState } from 'react'
 import AuthFeedback from '../../AuthFeedback'
@@ -111,6 +112,7 @@ const handleSubmit = async (event) => {
 
   try {
     if (isRegister) {
+      const destination=registrationDestination(window.location.search)
       await register({
         name,
         email,
@@ -118,7 +120,7 @@ const handleSubmit = async (event) => {
         ...(workspaceName ? {workspaceName} : {}),
       })
 
-      navigate('/onboarding', {
+      navigate(destination, {
         replace: true,
       })
     } else {

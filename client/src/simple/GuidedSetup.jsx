@@ -1,3 +1,5 @@
+import BusinessEntry from './BusinessEntry'
+import {applyEntryHint,sensitive} from './entryDraft.mjs'
 import ShopChat from './ShopChat'
 import {useEffect, useRef, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
@@ -18,12 +20,14 @@ const options = [
   ['local',Store], ['web',Globe2], ['team',Building2],
 ]
 
-function loadDraft(key,language) {
+function loadDraft(key,language,adaptive) {
   const fallback=emptyDraft(language,navigator.language)
   try {
     const raw=key && localStorage.getItem(key)
     const draft=readDraft(raw,fallback)
     if (raw && draft===fallback) localStorage.removeItem(key)
+    if (draft===fallback) return applyEntryHint(fallback,window.location.search,adaptive)
+    if (!adaptive&&['web','team'].includes(draft.step)) return {...draft,step:'intent'}
     return draft
   } catch { return fallback }
 }
@@ -32,7 +36,8 @@ export default function GuidedSetup({FullSetup}) {
   const {user,workspace,refreshUser}=useAuth()
   const navigate=useNavigate()
   const key=draftKey(user.id || user._id,workspace.id)
-  const [draft,setDraft]=useState(()=>loadDraft(key,readExperiencePreference(user,workspace).language))
+  const adaptive=workspace.simpleSetup.adaptive
+  const [draft,setDraft]=useState(()=>loadDraft(key,readExperiencePreference(user,workspace).language,adaptive))
   const [credits,setCredits]=useState(workspace.simpleSetup.credits)
   const [alternate,setAlternate]=useState('')
   const [preview,setPreview]=useState(false)
@@ -40,13 +45,13 @@ export default function GuidedSetup({FullSetup}) {
   const [warning,setWarning]=useState('')
   const [suggestions,setSuggestions]=useState([])
   const [proposed,setProposed]=useState('')
-  const [about,setAbout]=useState('')
   const [storage,setStorage]=useState(draft.step==='intent'?null:true)
   const [session]=useState(()=>localStorage.getItem('rankai_token'))
   const current=()=>sameSession(session,localStorage.getItem('rankai_token'))
   const flight=useRef(null)
   const heading=useRef(null)
-  const {step,name,city,offer,category,language}=draft
+  const {step,name,city,offer,category,language,about}=draft
+  const businessEntry=step==='team'||step==='web'
   const t=labels(language)
   const title=preview?'sample':step==='intent'?'title':step==='details'?'shop':'review'
   const index=['intent','details','review'].indexOf(step)
@@ -55,13 +60,14 @@ export default function GuidedSetup({FullSetup}) {
 
   function update(changes) {
     if (flight.current) return
+    if (!current()) return setWarning('expired')
+    if ([changes.category,changes.about].some(value=>value&&sensitive(value))) return setWarning('sensitive')
     const next={...draft,...changes}
     setDraft(next)
     setWarning('')
     if (changes.step || changes.language) {
       setSuggestions([])
       setProposed('')
-      setAbout('')
     }
     try {
       if (!key) throw Error()
@@ -79,6 +85,7 @@ export default function GuidedSetup({FullSetup}) {
   }
   function choose(choice) {
     if (choice==='local') update({step:'details'})
+    else if(adaptive)update({step:choice})
     else setAlternate(choice==='web'?'medium':'agency')
   }
   async function refresh() {
@@ -92,6 +99,20 @@ export default function GuidedSetup({FullSetup}) {
     if (!current()) return setWarning('expired')
     localStorage.removeItem('rankai_onboarding_pending')
     navigate('/dashboard'+(id?'?business='+encodeURIComponent(id):''),{replace:true})
+  }
+  function finish(data) {
+    if (!current()) return setWarning('expired')
+    if (!data.replayed) {
+      const preference=businessEntry?
+        {mode:'advanced',language,goal:'visibility',businessType:step==='team'?'agency':'medium'}:
+        {mode:'simple',language,goal:'sales',businessType:'small'}
+      rememberPreference(user,workspace,preference)
+    }
+    try {
+      for(const suffix of ['',':web',':team'])localStorage.removeItem(key+suffix)
+    }catch{ /* server receipt is authoritative */ }
+    dashboard(data.businessId)
+    void refreshUser()
   }
   async function submit(action) {
     if (flight.current) return
@@ -115,10 +136,7 @@ export default function GuidedSetup({FullSetup}) {
         const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(about.trim()?{about:about.trim()}:{}),approved:true},config)
         if (!current() || controller.signal.aborted) return setWarning('expired')
         if (!data.businessId) throw Error()
-        if (!data.replayed) rememberPreference(user,workspace,{mode:'simple',language,goal:'sales',businessType:'small'})
-        try {localStorage.removeItem(key)} catch { /* profile saved on server */ }
-        dashboard(data.businessId)
-        void refreshUser()
+        finish(data)
       }
     } catch (err) {
       if (!controller.signal.aborted) setWarning(!current()?'expired':action==='suggest'?'unavailable':
@@ -145,9 +163,11 @@ export default function GuidedSetup({FullSetup}) {
       <aside aria-hidden="true">
         <div className="gs-badge"><Sparkles size={16}/>{t.assistant}</div>
         <img src="/growth/merchant.webp" alt=""/>
-        <div className="gs-stamp"><Store size={20}/><div><strong>{name || t.local}</strong><small>{city||'India'}</small></div></div>
+        <div className="gs-stamp"><Store size={20}/><div><strong>{businessEntry?t[step]:name || t.local}</strong><small>{businessEntry?t.assistant:city||'India'}</small></div></div>
       </aside>
       <section className="gs-content">
+        {businessEntry?<BusinessEntry key={step} {...{t,language,session}} intent={step} storageKey={key} setWorking={setSaving}
+          onExit={()=>update({step:'intent'})} onDone={finish} onLater={()=>dashboard()}/>:<>
         <div className="gs-progress">
           {(preview||index>0)&&<button type="button" disabled={busy} onClick={back}><ArrowLeft size={17}/>{t.back}</button>}
           {!preview&&<div aria-hidden="true">{[0,1,2].map(n=><i key={n} data-done={index>=n}/>)}</div>}
@@ -181,10 +201,10 @@ export default function GuidedSetup({FullSetup}) {
             <small>{t.consent}</small>
             <div>{suggestions.map(value=><button key={value} type="button" aria-pressed={category===value} disabled={busy} onClick={()=>update({category:value})}>{value}</button>)}</div>
             {proposed&&!about&&<section className="gs-proof"><small>{t.check}</small><p>{proposed}</p>
-              <button type="button" disabled={busy} onClick={()=>setAbout(proposed)}>{t.use}</button>
+              <button type="button" disabled={busy} onClick={()=>update({about:proposed})}>{t.use}</button>
             </section>}
-            {about&&<label>{t.about}<textarea disabled={busy} maxLength={500} rows={3} value={about} onChange={e=>setAbout(e.target.value)}/></label>}
           </div>}
+          {about&&<label>{t.about}<textarea disabled={busy} maxLength={500} rows={3} value={about} onChange={e=>update({about:e.target.value})}/></label>}
           <p className="gs-private"><LockKeyhole size={16}/>{t.privacy}</p>
           <button type="button" className="gs-primary" disabled={busy} onClick={()=>submit('save')}>{saving==='save'?t.loading:t.confirm}<ArrowRight size={18}/></button>
         </>}
@@ -194,6 +214,7 @@ export default function GuidedSetup({FullSetup}) {
           <button type="button" disabled={busy} onClick={clear}>{t.clear}</button>
         </div>}
         {storage!==null&&!preview&&index>0&&<small role="status"><CheckCheck size={15}/>{storage?t.saved:t.storage}</small>}
+        </>}
       </section>
     </div>
   </main>

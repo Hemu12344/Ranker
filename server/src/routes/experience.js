@@ -1,3 +1,4 @@
+import {previewHomepage} from '../services/homepageSetup.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import {shopBrief,recommendStyles} from '../services/shopBrief.js'
@@ -32,6 +33,8 @@ router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{
 })
 router.post('/simple/styles',requireWorkspaceRole('owner'),requireActivePlan,recommendStyles)
 router.post('/simple/brief',requireWorkspaceRole('owner'),requireActivePlan,shopBrief)
+router.post('/entry/preview',requireWorkspaceRole('owner'),requireActivePlan,previewHomepage)
+router.post('/entry/confirm',requireWorkspaceRole('owner'),requireActivePlan,confirmFirstShop(ExperiencePreference,true))
 router.post('/simple/confirm',requireWorkspaceRole('owner'),requireActivePlan,confirmFirstShop(ExperiencePreference))
 router.get('/',async(req,res)=>{
  res.set('Cache-Control','no-store')

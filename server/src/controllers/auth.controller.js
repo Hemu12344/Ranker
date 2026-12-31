@@ -2,7 +2,7 @@ import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
 import Business from '../models/Business.js'
-import {simpleSetupEnabled} from '../config/simpleSetup.js'
+import {adaptiveEntryEnabled,simpleSetupEnabled} from '../config/simpleSetup.js'
 import {websiteTier} from '../services/premiumWebsite.js'
 import {setupProvider} from '../services/setupAI.js'
 import mongoose from 'mongoose'
@@ -235,6 +235,7 @@ async function setupFeatures(req) {
   const existing=await Business.exists({workspaceId:req.workspaceId})
   return {simpleSetup:{
     first:!existing,
+    adaptive:!existing && !req.dashboardAccess && adaptiveEntryEnabled(req.workspaceId),
     credits:await shopBalance(req.workspace),
     websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
     designAI:req.dashboardAccess?briefProvider()?.provider:undefined,

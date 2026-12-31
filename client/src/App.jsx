@@ -1,3 +1,4 @@
+import {registrationDestination} from './simple/entryDraft.mjs'
 import BusinessLookup from './src/pages/BusinessLookup'
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
@@ -777,7 +778,8 @@ Back to dashboard
 export default function App() {
 const { isAuthenticated, loading, user, workspace, sessionUnavailable, refreshUser, logout } = useAuth()
 const {content}=useSite()
-const {pathname}=useLocation()
+const {pathname,search}=useLocation()
+const pending=user?.workspaceRole==='owner'&&!workspace?.advancedAccess&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'
 const guided=pathname==='/onboarding'&&user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
 
@@ -829,7 +831,7 @@ return (
 path="/login"
 element={
 isAuthenticated ? (
-<Navigate to="/dashboard" replace />
+<Navigate to={pending?registrationDestination(search):'/dashboard'} replace />
 ) : (
 <AuthPage />
 )
@@ -839,7 +841,7 @@ isAuthenticated ? (
 <Route element={<AuthGuard />}>
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="/onboarding" element={workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
-<Route path="/dashboard" element={user?.workspaceRole==='owner'&&!workspace?.advancedAccess&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
+<Route path="/dashboard" element={pending?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
 <Route path="reach" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Reach/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>

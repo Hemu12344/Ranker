@@ -23,3 +23,12 @@ test('workspace and account scope, bounded resume and no injected approval',()=>
   assert.equal(readDraft(JSON.stringify({...data,until:100,city:''}),empty,1).step,'details')
   assert.equal(validDetails({...data,city:'281001'}),false)
 })
+test('earlier drafts still work and edits survive without retaining private numbers',()=>{
+ const empty=emptyDraft('hi')
+ const draft={...empty,until:100,name:'Test',city:'Pune',offer:'Bread',category:'Bakery',about:'Local bread',step:'review'}
+ const read=about=>readDraft(JSON.stringify({...draft,about}),empty,1)
+ assert.equal(read(undefined).about,'')
+ assert.equal(read('Local bread').about,'Local bread')
+ assert.equal(read('1234 5678 9012'),empty)
+ assert.equal(read('a'.repeat(501)),empty)
+})

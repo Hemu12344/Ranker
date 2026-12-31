@@ -14,13 +14,14 @@ const invalidPage = () => Object.assign(
 )
 const attr = (node, name) => node.attrs?.find(value => value.name === name)?.value ?? ''
 
-export function extractStaticPage(html) {
+export function extractStaticPage(html, {businessFacts=false}={}) {
   if (typeof html !== 'string' || Buffer.byteLength(html, 'utf8') > STATIC_PAGE_LIMITS.bytes) throw invalidPage()
 
   const document = parse(html, { scriptingEnabled: true })
   const stack = [{ node: document, depth: 0, body: false, title: false, heading: null, ignored: false }]
   const headings = [], titleParts = [], bodyParts = [], hrefs = []
   const metadata = new Map()
+  const structured = []
   let hasTitle = false, hasCanonical = false, canonical = '', count = 0
 
   while (stack.length) {
@@ -28,6 +29,15 @@ export function extractStaticPage(html) {
     const { node, depth } = item
     if (++count > STATIC_PAGE_LIMITS.nodes || depth > STATIC_PAGE_LIMITS.depth) throw invalidPage()
     const tag = node.tagName || ''
+    if (businessFacts && !item.ignored && tag === 'script' && structured.length < 5 &&
+        attr(node,'type').toLowerCase() === 'application/ld+json') {
+      const raw = node.childNodes?.[0]?.value
+      if (raw && raw.length <= 32768) {
+        try { structured.push(JSON.parse(raw)) } catch { /* Ignore malformed structured data. */ }
+      }
+    }
+    if (businessFacts && !item.ignored && tag === 'meta' && attr(node,'property') === 'og:site_name')
+      metadata.set('og:site_name', attr(node,'content'))
     const ignored = item.ignored || ignoredTags.has(tag)
     const body = item.body || tag === 'body'
     let title = item.title
@@ -73,6 +83,7 @@ export function extractStaticPage(html) {
   }
 
   return {
+    ...(businessFacts ? {structured,siteName:metadata.get('og:site_name')} : {}),
     title: titleParts.join('').trim(),
     description: metadata.get('description') || '',
     canonical,

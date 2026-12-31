@@ -337,6 +337,8 @@ with sync_playwright() as p:
     expect(page.get_by_label("Business category")).to_have_value("Bakery")
     page.get_by_role("button",name="Use this description").click()
     page.get_by_label("Page description").fill("Fresh Bread sells bread in Mathura.")
+    page.reload()
+    expect(page.get_by_label("Page description")).to_have_value("Fresh Bread sells bread in Mathura.")
     no_overflow(page)
     assert len(suggestions)==2 and not saves
     page.get_by_role("button",name="Confirm and save privately").click()
