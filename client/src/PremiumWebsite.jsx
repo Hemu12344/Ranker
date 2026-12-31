@@ -119,6 +119,14 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
    <nav className={mobile?'pw-nav pw-nav-open':'pw-nav'} aria-label="Website navigation">{pages.map(([id,label])=><span key={id}>{go(id,label,{'aria-current':page===id?'page':undefined})}</span>)}</nav>
    {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>,{className:'pw-btn pw-header-action'})}
   </header>
+  {page==='home'&&shop&&p.industry&&<section className="pw-store-cover">
+    <div>{p.location&&<span><MapPin size={15}/>{p.location}</span>}
+      <h1>{c.headline||p.name}</h1>
+      <p>{c.tagline||p.about}</p>
+      {go('shop',<>{catalogueLabel}<ArrowRight size={16}/></>,{className:'pw-btn'})}
+    </div>
+    {cover?<img src={cover.src} alt={cover.alt||p.name}/>:<IndustryMark kind={p.industry}/>}
+  </section>}
   {page==='home'&&!shop&&<>
    <div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
     <div className="pw-hero-copy">{p.location&&<span className="pw-location"><MapPin size={15}/>{p.location}</span>}
@@ -133,7 +141,7 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
   {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
   {page==='policies'&&<section className="pw-section pw-page"><h1>Store policies</h1>{[['delivery','Delivery & fulfilment'],['refund','Returns & refunds'],['terms','Terms & conditions'],['privacy','Privacy policy']].map(([key,label])=>c.commerce?.[key]&&<article key={key}><h2>{label}</h2><p style={{whiteSpace:'pre-wrap'}}>{c.commerce[key]}</p></article>)}{c.commerce?.supportEmail&&<p>Customer support: <a href={slug?'mailto:'+c.commerce.supportEmail:undefined}>{c.commerce.supportEmail}</a></p>}</section>}
-  {(page==='shop'||page==='cart'||page==='account'||page==='home'&&shop)&&<div className="pw-commerce-page">{!slug&&page==='cart'?<section className="pb-preview-shop"><h2>Shopping cart preview</h2><p>Customers can review quantities, choose delivery or pickup, and check out on the published store.</p><button disabled>Checkout</button></section>:slug?cloneElement(shop,{onCount:setCartCount}):shop}</div>}
+  {(page==='shop'||page==='cart'||page==='account'||page==='home'&&shop)&&<div className="pw-commerce-page">{!slug&&page==='account'?<section className="pb-preview-shop"><h2>Buyer account preview</h2><p>Customers can create an account or sign in with an email code, save a delivery address, track purchases and reorder.</p><button disabled>Sign in or create account</button></section>:!slug&&page==='cart'?<section className="pb-preview-shop"><h2>Shopping cart preview</h2><p>Customers can review quantities, choose delivery or pickup, and check out on the published store.</p><button disabled>Checkout</button></section>:slug?cloneElement(shop,{onCount:setCartCount}):shop}</div>}
   {page==='home'&&(!shop||c.sectionOrder||c.hiddenSections)&&(c.sectionOrder||sections).filter(key=>!c.hiddenSections?.includes(key)&&(!shop||!['Services','Booking'].includes(key))).map(key=><Fragment key={key}>{homeBlocks[key]}</Fragment>)}
   {page==='track'&&<div className="pw-commerce-page">{tracking}</div>}
   {page==='book'&&<div className="pw-commerce-page">{booking}</div>}

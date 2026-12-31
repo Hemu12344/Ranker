@@ -217,6 +217,24 @@ with sync_playwright() as p:
     assert "base64" not in saved.value.request.post_data
     assert saved.value.request.post_data_json["action"]=="draft"
     expect(signup.get_by_text("Private draft save ho gaya.",exact=False)).to_be_visible()
+    signup.get_by_role("button",name="Hosting aur final price").click()
+    signup.get_by_label("Test address chunein").select_option(index=1)
+    signup.get_by_role("button",name="Poori keemat dekhein").click()
+    expect(signup.locator(".gq-total")).to_contain_text("5,435.08")
+    assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    signup.set_viewport_size({"width":360,"height":1110})
+    signup.locator(".gs-quote").evaluate("el=>window.scrollBy({top:el.getBoundingClientRect().top-120,behavior:'instant'})")
+    snap("price-hinglish")
+    signup.set_viewport_size({"width":360,"height":800})
+    consent=signup.get_by_role("button",name="Test price manzoor karein")
+    signup.once("dialog",lambda d:d.dismiss())
+    consent.click()
+    expect(consent).to_be_visible()
+    signup.once("dialog",lambda d:d.accept())
+    consent.click()
+    expect(signup.locator(".gq-status")).to_contain_text("Website publish nahi hui")
+    signup.get_by_role("button",name="Hosting aur final price").click()
+    print("PASS: mock price, explicit acceptance and separate publication step")
     publish=signup.get_by_role("button",name="Publish se pehle check karein")
     publish.click()
     expect(signup.locator("dialog.gs-publish")).to_contain_text("Brown sugar")
@@ -235,6 +253,10 @@ with sync_playwright() as p:
     expect(signup.get_by_alt_text("Business page QR")).to_be_visible(timeout=15000)
     snap("published-hinglish")
     page.goto(base+"/p/"+slug)
+    expect(page.locator("link[rel=canonical]")).to_have_attribute("href",base+"/p/"+slug)
+    data=json.loads(page.locator('script[type="application/ld+json"]').text_content())
+    assert data["name"]=="Asha Kirana" and data["url"]==base+"/p/"+slug and "draft" not in data
+    expect(page.locator('meta[name=robots]')).to_have_attribute("content","noindex, nofollow")
     page.get_by_role("button",name="Brown sugar").click()
     page.locator("#enquire input[name=name]").fill("Fixture Visitor")
     page.locator("#enquire input[type=tel]").fill("9000000001")
@@ -354,10 +376,46 @@ with sync_playwright() as p:
     api(ops,operation("courier",carrier="Demo",awb="TR123",url="https://example.invalid/track"))
     for step in ["dispatched","outForDelivery"]:
         api(path+"/progress",dict(progress=step),"PATCH")
+    update=path+"/delivery-update"
+    sample=dict(action="share",approved=True,version=0,minutes=30,area=dict(lat=27.49238,lng=77.67319))
+    api(update,sample,status=403,actor="viewer")
+    api(update,sample,status=404,actor="other")
+    api(update,dict(sample,approved=False),status=400)
+    def delivery(phone="+919000000001",code=200):
+        response=page.request.post(base+"/api/presence/public/pilot-grocery/orders/track", data=dict(reference=order["reference"],phone=phone))
+        assert response.status==code
+        if code==200:return response.json()["data"].get("deliveryUpdate")
+    assert not delivery()
+    api(update,sample)
+    api(update,sample,status=409)
+    delivery("+919000000002",404)
+    assert delivery()["area"]==dict(lat=27.49,lng=77.67)
+    api(update,dict(action="remove",version=1,approved=True))
+    assert not delivery()
+    api(update,dict(sample,version=2))
+    page.goto(url+"/track")
+    page.locator('input[type=tel]').fill("9000000001")
+    click("Find my order")
+    expect(page.locator(".delivery-notice")).to_contain_text("Expected by")
+    assert page.locator(".delivery-notice iframe").count()==0
+    width()
+    if os.getenv("SCREEN_DIR"):
+        page.locator(".delivery-notice").evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+        page.screenshot(animations="disabled",path=os.path.join(os.environ["SCREEN_DIR"],"delivery-time.png"))
+    # Observe the intended URL without making any external map request.
+    page.route("https://www.openstreetmap.org/**",lambda r:r.fulfill(content_type="text/html",body="<p>Map test</p>"))
+    click("Show last shared area")
+    expect(page.locator(".delivery-notice iframe")).to_have_attribute("title","Approximate order location")
+    src=page.locator(".delivery-notice iframe").get_attribute("src")
+    assert "27.49%2C77.67" in src and order["reference"] not in src and "9000000001" not in src
+    click("Hide map")
+    print("PASS: consent, delivery estimate, rounded area, withdrawal, stale and wrong buyer rejection")
     api(ops,operation("collect",amountMinor=1),status=409)
     api(ops,collect)
     api(ops,collect)
     api(ops,dict(collect,amountMinor=1),status=409)
+    assert not delivery()
+    api(update,dict(sample,version=3),status=409)
     for value,state in [(17000,"discrepancy"),(18000,"settled")]:
         result=api(ops,operation("settle",amountMinor=value,feeMinor=400,reference="S1"))
         assert result["remittance"]==state

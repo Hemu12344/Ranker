@@ -26,7 +26,7 @@ Object.assign(process.env,{
  MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',SMTP_PORT:'2525',SMTP_USER:'fake',SMTP_PASS:'fake',
  STORE_LIVE_CHECKOUT:'false',STORE_TEST_CHECKOUT:'false',RANKAI_BILLING_MODE:'test',GOOGLE_CLIENT_ID:'',
  STORE_CASH_REWARDS_WORKSPACES:'',REGISTRATION_TEST_WORKSPACES:'',
- SIMPLE_SETUP_WORKSPACES:'*',SETUP_AI_PROVIDER:''
+ SIMPLE_SETUP_WORKSPACES:'*',SETUP_AI_PROVIDER:'',STORE_DELIVERY_UPDATES_WORKSPACES:'*',MANAGED_QUOTE_WORKSPACES:'*'
 })
 const nonce=randomBytes(8).toString('hex')
 await mongoose.connect('mongodb://127.0.0.1:27017/pilot_'+nonce+'?replicaSet=rs0')
@@ -85,6 +85,10 @@ try{
  child.stdin.end(JSON.stringify({base,manage:a.manage,owner:a.owner,viewer:a.viewer,other:b.owner}))
  const [exit]=await once(child,'exit')
  assert.equal(exit,0)
+ const decisions=await PlatformAudit.find({workspace:a.workspaceId,action:/^delivery_/}).sort({createdAt:1}).lean()
+ assert.deepEqual(decisions.map(d=>d.action),['delivery_update','delivery_withdraw','delivery_update'])
+ assert.ok(!JSON.stringify(decisions).includes('27.49'))
+ assert.equal(await mongoose.model('DeliveryUpdate').countDocuments({workspaceId:a.workspaceId}),1)
  const events=await PlatformAudit.find({workspace:a.workspaceId,action:'store_cash_rewards'}).lean()
  assert.equal(events.length,1)
  assert.equal(events[0].after.earnPercent,5)

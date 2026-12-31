@@ -20,6 +20,7 @@ const schema=new mongoose.Schema({
  discountMinor:{type:Number,default:0},
  shippingMinor:{type:Number,default:0},
  couponCode:{type:String,default:'',maxlength:24},
+ deliveryVersion:Number,deliverySharedUntil:Date,
  deliveryEstimate:{type:String,immutable:true},
  deliveryPin:{type:String,default:'',maxlength:6},
  totalMinor:{type:Number,required:true,min:0,validate:Number.isSafeInteger},

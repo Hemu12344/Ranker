@@ -170,9 +170,42 @@ try{
  const staff=await User.create({email:'editor@example.invalid',name:'Test editor',password:key(),emailVerified:true,
   memberships:[{workspace:registered.workspace.id,role:'admin',status:'active'}]})
  await shopWrite(release,createToken(staff,registered.workspace.id)).expect(403)
- await get('/api/presence/public/'+shopDraft.slug,verified).expect(404)
- const simultaneous=await Promise.all([shopWrite(release),shopWrite(release)])
- assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409])
+ {
+  const quotePath=manage+'/launch-quote'
+  await get(quotePath,verified).expect(404)
+  process.env.MANAGED_QUOTE_WORKSPACES=registered.workspace.id
+  await get(quotePath,createToken(staff,registered.workspace.id)).expect(403)
+  await get(quotePath,switched).expect(403)
+  const choices=(await get(quotePath,verified).expect(200)).body
+  assert.equal(choices.addresses.length,4)
+  assert.equal(choices.quote,null)
+  const ask={action:'quote',revision:1,address:choices.addresses[1]}
+  await post(quotePath,{...ask,totalMinor:1},verified).expect(400)
+  await post(quotePath,{...ask,address:'real-domain.com'},verified).expect(409)
+  const issued=(await post(quotePath,ask,verified).expect(200)).body.quote
+  assert.equal(issued.year.totalMinor,543508)
+  assert.equal(issued.internal,undefined)
+  assert.equal(issued.autoRenew,false)
+  const approve={action:'approve',revision:1,id:issued.id,approved:true}
+  await post(quotePath,{...approve,approved:false},verified).expect(400)
+  const approvals=await Promise.all(Array.from({length:20},()=>post(quotePath,approve,verified)))
+  assert.ok(approvals.every(row=>row.status===200&&row.body.quote?.state==='approved'))
+  assert.equal(await PlatformAudit.countDocuments({action:'sandbox_launch_approve'}),1)
+  await post(quotePath,{...ask,address:choices.addresses[2]},verified).expect(409)
+  await post(quotePath,{...approve,action:'cancel'},verified).expect(200)
+  await post(quotePath,approve,verified).expect(409)
+  const fresh=(await post(quotePath,ask,verified).expect(200)).body.quote
+  assert.notEqual(fresh.id,issued.id)
+  await mongoose.model('Presence').updateOne({slug:shopDraft.slug},{$set:{'launchQuote.expiresAt':new Date(0)}})
+  await post(quotePath,{...approve,id:fresh.id},verified).expect(409)
+  const nextQuote=(await post(quotePath,ask,verified).expect(200)).body.quote
+  await get('/api/presence/public/'+shopDraft.slug,verified).expect(404)
+  console.log('PASS: mock pricing, scope, 20 approvals, cancellation and expiry without publication')
+  const simultaneous=await Promise.all([shopWrite(release),shopWrite(release)])
+  assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409])
+  await post(quotePath,{...approve,id:nextQuote.id},verified).expect(409)
+  assert.equal((await get(quotePath,verified)).body.quote,null)
+ }
  assert.deepEqual(await task(),{task:'checkReach'})
  assert.equal(await PlatformAudit.countDocuments({action:'local_website_publish','after.approvedRevision':1}),1)
  await shopWrite({action:'unpublish',revision:2}).expect(200)

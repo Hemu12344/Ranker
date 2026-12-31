@@ -1,3 +1,4 @@
+import {applyPublicationInfo} from './simple/shopMetadata.mjs'
 import PublishedShop from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
 import {labels} from './simple/copy.mjs'
@@ -105,7 +106,7 @@ function Builder({b,path,page,set}){
    close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
  if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+ if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    registration={page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
@@ -122,9 +123,10 @@ function Builder({b,path,page,set}){
      <button disabled={busy} onClick={()=>save('unpublish')}>Unpublish</button></div></div>
    </div>}
   </section>
+  {localBuilder&&manual&&tab==='orders'&&!direct&&<button type="button" className="pb-primary" onClick={()=>{setManual(false);setTab('design')}}>{labels(language).viewWebsite}</button>}
   <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
-  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:undefined}/><BookingManager path={path}/></>}
+  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:localBuilder?'products':undefined}/><BookingManager path={path}/></>}
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
     <div className="gvrow">
@@ -187,12 +189,10 @@ function Visitor({slug,section}){
  const [p]=usePage('/presence/public/'+encodeURIComponent(slug)+'?include=store')
  useEffect(()=>{
   const old=document.title
-  if(p){
-   document.title=p.name
-
-  }
+  if(p?.canonicalShop)return applyPublicationInfo(p,section,location.origin)
+  if(p)document.title=p.name
   return ()=>{document.title=old}
- },[p])
+ },[p,section])
  useEffect(()=>{
   if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
  },[p,slug,visit,source,section])

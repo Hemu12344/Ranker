@@ -90,6 +90,14 @@ with sync_playwright() as p:
         page.get_by_text("Verify code").click()
         expect(page.get_by_text("Recent orders")).to_be_visible()
         expect(page.get_by_text("Use LOYAL10")).to_be_visible()
+        if width==360:
+            page.get_by_role("link",name="Track this order").click()
+            expect(page.get_by_label("Order reference",exact=True)).to_have_value("a"*32)
+            assert "a"*32 not in page.url
+            page.goto(BASE+"/p/fixture-shop/account")
+            expect(page.get_by_text("Recent orders")).to_be_visible()
+            page.goto(BASE+"/p/fixture-shop/shop")
+            page.get_by_text("My account & orders",exact=True).click()
         page.get_by_text("Add again at current prices").click()
         expect(page.get_by_text("Added to cart. Review current prices and quantities before ordering.")).to_be_visible()
         page.wait_for_function("JSON.parse(localStorage.getItem('growbhaya-cart:fixture-shop') || '{}')['000000000000000000000001'] === 1")
@@ -394,6 +402,77 @@ with sync_playwright() as p:
     expect(page.get_by_role("heading",name="Products & services",exact=True)).to_be_visible()
     page.close()
     print("PASS: premium local owner explores nine looks, approves a model shortlist and chooses a multi-page preview")
+
+    stock=[]
+    def commerce(route):
+        path=route.request.url.split("?")[0]
+        if path.endswith("/auth/me"):
+            return route.fulfill(json={"data":{"user":{"id":"local","emailVerified":True,"name":"Owner","workspaceRole":"owner"},
+                "workspace":{"id":"first","name":"Asha Kirana","plan":"growth","advancedAccess":{"status":"locked","revision":0},
+                "simpleSetup":{"first":False,"designAI":"gemini","credits":{"remaining":30,"limit":30}}}}})
+        if path.endswith("/businesses"):
+            return route.fulfill(json={"data":[{"_id":"demo","name":"Asha Kirana","category":"Grocery","city":"Mathura","localOffer":"Rice, flour","description":"Rice and flour in Mathura"}]})
+        if path.endswith("/presence/manage/demo/products"):
+            if route.request.method=="POST":
+                stock.append(route.request.post_data_json)
+                return route.fulfill(status=201,json={"data":stock[-1]})
+            return route.fulfill(json={"data":stock,"more":False})
+        if path.endswith("/presence/manage/demo"):
+            if route.request.method=="PUT":
+                draft=route.request.post_data_json
+                assert draft["action"]=="draft" and draft["profile"]["website"]["commerce"]["mode"]=="manual"
+                return route.fulfill(status=201,json={"draft":draft["profile"],"websiteTier":"advanced","revision":1})
+            assert route.request.method=="GET"
+            return route.fulfill(json={"needsRegistration":False,"revision":0,"websiteTier":"advanced"})
+        if path.endswith("/simple/credits"):
+            return route.fulfill(json={"remaining":29,"limit":30})
+        premium(route)
+    page=browser.new_page(viewport={"width":390,"height":900})
+    page.route("**/api/**",commerce)
+    page.add_init_script("localStorage.setItem('rankai_token','fixture')")
+    page.goto(BASE+"/dashboard/presence")
+    page.get_by_role("button",name="Shop orders",exact=True).click()
+    page.get_by_label("Preferred look").select_option("Elegant")
+    choices=page.locator(".gs-templates button")
+    expect(page.locator(".pw")).to_have_attribute("data-layout","grocery")
+    expect(page.locator(".pw")).to_have_attribute("data-site-kind","commerce")
+    page.once("dialog",lambda d:d.accept())
+    page.get_by_role("button",name="Ask AI for the top 3").click()
+    expect(choices.first).to_contain_text("AI #1")
+    assert ranked[-1]["goal"]=="shop" and ranked[-1]["preference"]=="Elegant"
+    assert len({r["shopLayout"] for r in ranked[-1]["styles"]})==3
+    expect(choices.nth(2)).to_have_attribute("aria-pressed","true")
+    choices.first.click()
+    expect(page.locator(".pw")).to_have_attribute("data-layout","fashion")
+    no_overflow(page)
+    if os.getenv("SCREEN_DIR"):
+        page.set_viewport_size({"width":390,"height":1390})
+        page.evaluate("scrollTo({top:0,behavior:'instant'})")
+        page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"commerce-styles.png"),animations="disabled")
+    nav=page.get_by_role("navigation",name="Quick shop navigation")
+    for section,heading in [("Account","Buyer account preview"),("Cart","Shopping cart preview"),("Orders","Order tracking preview")]:
+        nav.get_by_role("button",name=section,exact=True).click()
+        expect(page.get_by_role("heading",name=heading)).to_be_visible()
+        no_overflow(page)
+    page.get_by_role("button",name="Enquiries",exact=True).click()
+    expect(page.locator(".pw")).to_have_attribute("data-site-kind","services")
+    page.get_by_role("button",name="Shop orders",exact=True).click()
+    page.once("dialog",lambda dialog:dialog.accept())
+    page.get_by_role("button",name="Save this private draft").click()
+    inventory=page.locator(".gs-inventory")
+    inventory.get_by_role("button",name="Rice",exact=True).click()
+    inventory.get_by_label("Price with tax").fill("89.50")
+    inventory.get_by_label("Units in stock").fill("12")
+    page.once("dialog",lambda dialog:dialog.dismiss())
+    inventory.get_by_role("button",name="Review product").click()
+    assert not stock
+    page.once("dialog",lambda dialog:dialog.accept())
+    inventory.get_by_role("button",name="Review product").click()
+    expect(inventory.get_by_role("status")).to_contain_text("Products are in stock")
+    assert len(stock)==1 and stock[0]["priceMinor"]==8950 and stock[0]["stock"]==12
+    no_overflow(page)
+    page.close()
+    print("PASS: store choice, style preference, AI shortlist, manual override and account, cart and tracking previews")
 
     def gate(route):
         path = route.request.url.split("?")[0]

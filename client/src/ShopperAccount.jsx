@@ -1,7 +1,8 @@
+import {Link} from 'react-router-dom'
 import {useEffect,useState} from 'react'
 import api from './src/services/api'
 
-export default function ShopperAccount({expanded,path,token,onSession,onAddress,onReorder,onReward}){
+export default function ShopperAccount({trackUrl,expanded,path,token,onSession,onAddress,onReorder,onReward}){
  const [email,setEmail]=useState('')
  const [challenge,setChallenge]=useState('')
  const [profile,setProfile]=useState(null)
@@ -71,6 +72,7 @@ export default function ShopperAccount({expanded,path,token,onSession,onAddress,
     {profile.orders.map(order=><div key={order.reference} className="store-order-card">
      <strong>{new Date(order.createdAt).toLocaleDateString('en-IN')} · ₹{(order.totalMinor/100).toFixed(2)} · {order.status}</strong>
      <span className="store-reference">{order.reference}</span>
+     {trackUrl&&<Link to={trackUrl} state={{trackingReference:order.reference}}>Track this order →</Link>}
      {order.items?.length>0&&<>
       {order.items.map(item=><span key={item.productId}>{item.quantity} × {item.name} {item.variantLabel}</span>)}
       <button type="button" onClick={()=>setNote(onReorder(order.items))}>Add again at current prices</button>
@@ -81,6 +83,7 @@ export default function ShopperAccount({expanded,path,token,onSession,onAddress,
     <button type="submit">Verify code</button>
     <button type="button" onClick={()=>{setChallenge('');setNote('')}}>Change email or resend</button>
    </>:<>
+    <p>New here? Verify your email to create a shop account. Returning buyers use the same code sign-in.</p>
     <label>Email<input type="email" required value={email} onChange={e=>setEmail(e.target.value.trim())}/></label>
     <label><input type="checkbox" name="consent" required/> Save my order history with this shop.</label>
     <button type="submit">Email me a code</button>

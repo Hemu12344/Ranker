@@ -40,3 +40,22 @@
  .gs-templates strong svg {display:inline-block;vertical-align:middle}
  .gs-templates button>small {font-size:11px}
 }
+.gs-goal{padding:14px;border-radius:17px;border:1px solid var(--edge);background:var(--paper);margin:12px 0}
+.gs-goal>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.gv .gs-goal button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:46px;white-space:normal;line-height:1.25;padding:8px;border-radius:11px;border:1px solid var(--edge);color:inherit;background:var(--paper)}
+.gv .gs-goal button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.gs-goal p{margin:10px 0 0;font-size:14px;color:var(--copy)}
+.gs-preference{display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:14px;margin:12px 0}
+.gs-preference select{min-height:44px;max-width:55%;border-radius:10px;background:var(--paper);color:inherit;border:1px solid var(--edge);padding:6px}
+.gs-mini[data-shop=menu] span:last-child{display:grid;gap:4px}
+.gs-mini[data-shop=menu] i{height:5px;border-radius:4px}
+.gs-mini[data-shop=fashion] i{height:32px;border-radius:12px 12px 0 0}
+.gs-mini[data-shop=grocery] i{border-radius:3px;flex:1}
+.gs-inventory{padding:16px;background:var(--paper);border:1px solid var(--edge);border-radius:16px;line-height:1.5}
+.gs-inventory strong,.gs-inventory>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gs-inventory p{color:var(--copy);font-size:14px;margin:10px 0}
+.gs-inventory form{display:grid;gap:10px;margin:14px 0}
+.gs-inventory label{font-size:14px;display:grid;gap:5px}
+.gs-inventory input,.gv .gs-inventory button{background:var(--paper);color:var(--ink);min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--edge);max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.gv .gs-inventory button[aria-pressed=true],.gv .gs-inventory form button{background:#5d40ce;color:white}
+.gv .gs-inventory>button{color:var(--accent);border:0;padding-inline:0;margin-top:6px}

@@ -172,9 +172,9 @@ function StoreSession({onCount,slug,name,visit,section='shop'}){
  }
  function next(){writeReference(storageKey,'');setReference('');setOrder(null);setPending(null);setError('')}
  if(!products&&!reference)return <p role="status">Loading shop…</p>
- if(!products?.length&&!error&&!reference&&section!=='cart')return <p>No products are currently available. Contact the business for details.</p>
+ if(!products?.length&&!error&&!reference&&section!=='cart'&&section!=='account')return <p>No products are currently available. Contact the business for details.</p>
  return <section data-section={section} className="storefront pilot" aria-label="Shop" id="shop"><div className="store-heading"><div><h2>{section==='cart'?t('Your shopping cart','आपकी टोकरी','Aapka cart'):section==='account'?'My account':t('Shop','दुकान','Dukaan')}</h2><p>{section==='cart'?'Review your items and choose how you receive your order.':[cashOptions.delivery&&'Cash on delivery',cashOptions.pickup&&'Pay at pickup',deliveryPricing&&'Check delivery by PIN'].filter(Boolean).join(' · ')||'Shop directly from the store.'}</p></div><div className="store-actions"><select aria-label="Shopping language" value={language} onChange={e=>{setLanguage(e.target.value);try{localStorage.setItem('store-language',e.target.value)}catch{/* optional */}}}><option value="en">English</option><option value="hi">हिन्दी</option><option value="mix">Hinglish</option></select><Link className="store-link" to={shopUrl}>Shop</Link><Link className="store-link" to={cartUrl}><ShoppingBag size={16} aria-hidden="true"/> Cart ({count})</Link><Link className="store-link" to={trackUrl}>Track order</Link></div></div>
- {section!=='home'&&(!reference||section==='account')&&<ShopperAccount expanded={section==='account'} onReorder={reorder} onReward={code=>{
+ {section!=='home'&&(!reference||section==='account')&&<ShopperAccount trackUrl={trackUrl} expanded={section==='account'} onReorder={reorder} onReward={code=>{
   if(section!=='cart')return 'Open Cart, then choose this reward in My account.'
   setCoupon(code);setQuote(null)
   return 'Code added. Check your total in the cart before ordering.'

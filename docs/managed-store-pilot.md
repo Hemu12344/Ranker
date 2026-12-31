@@ -1,0 +1,51 @@
+# Managed online store pilot
+
+31 December 2026 IST · [Draft #33](https://github.com/Hemu12344/growbhaya/pull/33) · [Delivery order](launch-plan.md)
+
+The owner selects the store design and approves its content. Growbhaya runs the shared software, the published page, evidence collection and authorized maintenance. Domain ownership, payment credentials, customer data and approval of consequential actions remain with the merchant. The Growbhaya operator role does not confer permission to impersonate a merchant or edit a store without review.
+
+## Acceptance and current scope
+
+| Task | What is available on the branch | Remaining production gate |
+|---|---|---|
+| Pick the store | In a Simple workspace with the existing advanced website entitlement, choose Shop orders. Retail, fashion and food start with different product displays. Three layouts and three palettes yield nine options. After consent the configured model receives the category, offer, goal, preference and safe options. A valid response ranks three options and leaves the selection to the owner. Manual browsing works without a key. | Four provider contracts are simulated. Verify model version, retention, costs and quality on approved examples. A shortlist uses the existing credit policy. No automatic activation of online payment. |
+| Stock a shop | Save a private store draft. Select a label, supply the tax-inclusive price and whole stock, review and confirm. An explicit decision creates a real inventory row and opening movement through the existing product API. A deterministic SKU and existing per-shop unique index reject a duplicate. The full product manager handles variants, older records, photos and tax fields. | Test on real phones. The shortcut is for new single-SKU items only and hides for a paginated catalogue. Review collisions and ambiguous names manually. The live shop uses actual active products. Website labels and a private preview are never proof of inventory. |
+| Buy and follow up | Reuse guest checkout and passwordless buyer signup/sign-in by email code, saved address, order history, reorder, wishlist, search, variants, cart, coupon, pickup, delivery, PIN coverage, time windows, eligible cash orders, reconciled payments, returns, feedback and rewards. A buyer can open tracking from order history without putting the reference in the URL. | Test supported mail, payment and courier integrations separately in a controlled environment. Cash, returns, discounts and online payment each require the existing seller configuration and eligibility. No new payment provider was activated. |
+| Delivery map and ETA | Only an enrolled shop owner can send an estimate after dispatch. A location is optional. Request device permission only on a tap, when that device accompanies the parcel. Review the approximate area and approve. Only the scoped tracking endpoint returns the current update after the original reference and phone match. The buyer chooses whether to load OpenStreetMap. | This is a timestamped merchant update. Continuous courier GPS, traffic ETA, rider permissions, external map rendering, provider terms and real-device testing remain open. No third-party map call is made by the fixture. |
+| Review hosting price | A mock registrar supplies three reserved .test candidates and a shared link. A private draft receives a server-side annual INR quote. The owner can approve or cancel. Domain selection, revision, plan, cost snapshot, tax, expiry and renewal terms are bound to that decision. A changed draft needs a fresh quote. Approval changes no subscription, hosting, DNS, website, payment or account. | Sandbox rehearsal only. Names are algorithmic examples with no real availability check. A paid launch is not offered. See the release gates below. |
+| Help search engines | The published managed page derives title, description, canonical handle, Open Graph and homepage schema from public facts. Account, cart, tracking and non-production domains get noindex. The existing Reach view distinguishes actual scan results and missing evidence. | Tags currently render in the browser. Add server-rendered or prerendered HTML and per-shop sitemaps, then verify crawlability, Search Console, local results and AI citations separately. Rankings cannot be guaranteed. |
+
+## Controls and rollback
+
+- Existing plan and workspace restrictions apply. SIMPLE_SETUP_WORKSPACES enables the guided path. Trial and Starter do not receive store checkout. Growth, Max and Enterprise retain their existing store entitlements. Platform approval for the detailed dashboard is separate.
+- STORE_DELIVERY_UPDATES_WORKSPACES allows exact workspace IDs. The default is off. A wildcard works only with NODE_ENV=test. The browser rounds coordinates to two decimals before transmission. The API rounds again and stores at most one current update per scoped order. The TTL index expires records after the estimated arrival plus fifteen minutes, capped at three hours. The server checks expiry independently and suppresses updates after fulfilment, cancellation or refund. Withdrawal deletes the current point. The audit record contains the actor, order, version and whether an area was shared, never coordinates. A previously opened map cannot be recalled. Check the index and retention settings before any pilot.
+- MANAGED_QUOTE_WORKSPACES requires exact IDs in development or staging, with wildcard supported in tests only. It cannot be enabled in production. Quotes live in a non-selected optional field on the private page. Repeating an approval has one effect. Editing, publishing or hiding the page invalidates the attached quote. Audit records remain. Fifteen-minute quotes expire server-side. Domain purchase, real billing, renewals and deployment are outside this path.
+- Clear the relevant workspace flags to stop the new capabilities. Keep the existing order, refund, approval and webhook readers active. Allow short-lived map records to expire and preserve inventory, subscriptions and audit history. Do not roll back to code that bypasses merchant approval. Schema additions are optional and require no backfill.
+
+## Test economics
+
+Illustrative INR annual managed service, additional to the existing plan. This is an internal cost scenario. It is not an approved price list. GST is modeled at 18% and requires tax review. First-year budgets assume a standard domain at ₹900 when selected, hosting and backups at ₹600 or ₹960, AI and search at ₹360 or ₹600, support at ₹540 or ₹900, setup at ₹400 or ₹750, and acquisition plus trial recovery at ₹241.03. Store figures are deliberately higher scenario assumptions. They need measured traffic, support and provider bills. Renewal assumes a ₹1,100 domain and no setup or acquisition. Shared links have no domain cost. A 3.36% fee and loss reserve applies to gross collections. Prices round up to a whole rupee before GST to target at least 30% contribution on pre-tax service revenue.
+
+| Annual service | First year before GST | First year including GST | Estimated renewal including GST | Year-one contribution |
+|---|---:|---:|---:|---:|
+| Enquiries, shared link | ₹3,243 | ₹3,826.74 | ₹2,680.96 | ₹973.39 |
+| Enquiries, test domain | ₹4,606 | ₹5,435.08 | ₹4,646.84 | ₹1,382.35 |
+| Store, shared link | ₹5,227 | ₹6,167.86 | ₹4,396.68 | ₹1,568.72 |
+| Store, test domain | ₹6,589 | ₹7,775.02 | ₹6,362.56 | ₹1,976.72 |
+
+Contribution excludes product engineering and fixed overhead. Freight, advertising, merchant payment processing and sales taxes on goods are separate. Confirm that plan and service allowances do not double bill the merchant before pricing approval.
+
+## Release gates
+
+1. Resolve Amplify preview capacity and validate the same revision on an isolated API, DB and frontend. Field test account recovery, permissions, stock, delivery and merchant cancellation. Hold release on failures.
+2. Meter paid tools and support in actual currency. Test provider stop controls and evidence-based margins before new billable automation. Present the approved service scope and full combined cost.
+3. Use sandbox payment, mock registrar and synthetic verification for the managed provisioning workflow. Bind confirmed merchant authority, exact reviewed hostname, revision, payment, refund terms and ownership. Recheck the price and name before provisioning. Test 20 parallel payment and provisioning attempts, replay, transfer, reversal, host isolation, TLS and rollback separately. Quote concurrency alone does not satisfy this gate.
+4. Require separate authorization and provider verification before real purchase, DNS changes, payment, handover, renewal or external publishing. Keep an owner-approved edit history and a reversible deployment process. Verify merchant access to their domain and data on cancellation. No raw Aadhaar is needed for testing.
+
+## Local evidence
+
+Node 24 passed 381 tests with zero skipped (87 client, 287 server and 7 upgrade). ESLint, production and quick signup builds passed. Both runtime dependency audits reported zero known vulnerabilities. Chromium passed 19 mobile and responsive browser scenarios across 320–1440 px with fixture APIs. The store scenario checked the chosen design, merchant preference, cart, buyer account and tracking previews, dismissed stock creation and confirmed quantity and paise.
+
+Isolated MongoDB tests covered 20 concurrent approvals producing one audit decision, cancelled and expired quotes, server pricing, unauthorized roles and workspaces, stale revisions, signed billing replays, refunds, buyer history and logout. A separate restore recovered 34 synthetic documents with zero failures. Chromium with the loopback API checked a real draft, test quote, separate approval, JSON-LD, public enquiry, unpublish, cash delivery, map consent and rounded location, wrong phone, withdrawal, expiry rules in unit tests, denial after collection, reconciliation, return, stock and refund. Mail, AI, payment, map frame and registrar responses were simulated. No live provider spend, identity collection, shipping, domain, DNS or production changes.
+
+Recheck [CI on the branch head](https://github.com/Hemu12344/growbhaya/pull/33/checks) before release. AWS account-level preview capacity and a paired non-production Render environment remain external dependencies.

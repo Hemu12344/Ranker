@@ -1,3 +1,5 @@
+import StoreStart from './StoreStart'
+import LaunchQuote from './LaunchQuote'
 import CatalogueCapture from './CatalogueCapture'
 import {appendLabels,pageLimit} from './catalogue.mjs'
 import {ListPlus,ChevronRight,Undo2} from 'lucide-react'
@@ -5,18 +7,25 @@ import api from '../src/services/api'
 import {useState} from 'react'
 import {Check,ChevronDown,Sparkles,Store,Scissors,Coffee,HeartPulse,GraduationCap,Dumbbell,Shirt,Wrench} from 'lucide-react'
 import {labels} from './copy.mjs'
-import {applyLook,businessKind,library,withCopy} from './styles.mjs'
+import {applyLook,businessKind,library,withCopy,manualStore,shoppingLooks} from './styles.mjs'
 import './assistant.css'
 
 const icons={retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const [kind,setKind]=useState(()=>profile.industry||businessKind(b.category+' '+b.localOffer))
   const [selected,select]=useState(0)
   const [choosing,choose]=useState(!stored)
   const Icon=icons[kind]
-  const options=library(kind,profile.website?.enabled)
+  const [shop,setShop]=useState(()=>['manual','online'].includes(profile.website?.commerce?.mode))
+  const [preference,prefer]=useState('any')
+  const canShop=advanced&&profile.website?.enabled
+  const options=canShop?shoppingLooks(kind,shop):library(kind,profile.website?.enabled)
+  const layoutName=look=>look.shopLayout==='fashion'?t.fashionLayout:look.shopLayout==='menu'?t.menuLayout:t.grocery
+  function resetPicks(){
+    setPicks(null);setAll(false);setFailed(false);setCopy(null)
+  }
   const [picks,setPicks]=useState(null)
   const [all,setAll]=useState(false)
   const visible=all?options.map((_,i)=>i):(picks||[0,1,2])
@@ -24,7 +33,7 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
   const [writing,setWriting]=useState(false)
   const [failed,setFailed]=useState(false)
   const [balance,setBalance]=useState(setup.credits)
-  const base=choosing?applyLook({...profile,industry:kind},options[selected],b.localOffer):profile
+  const base=choosing?applyLook(manualStore({...profile,industry:kind},shop,advanced),options[selected],b.localOffer):profile
   const [capturing,capture]=useState(catalogueStart)
   const [extra,setExtra]=useState([])
   const designed=choosing?withCopy(base,copy,advanced):base
@@ -36,9 +45,9 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
     setWriting(true)
     setFailed(false)
     try{
-      const styles=options.map(({layout,theme,design})=>({layout,theme,design}))
+      const styles=options.map(({layout,theme,design,shopLayout})=>({layout,theme,design,...(shop?{shopLayout}:{})}))
       const {data}=await api.post('/experience/simple/styles',
-        {businessId:b._id,kind,styles,provider:setup.designAI,consent:true},{expectedSession:session})
+        {businessId:b._id,kind,styles,preference,goal:shop?'shop':'enquiry',provider:setup.designAI,consent:true},{expectedSession:session})
       setPicks(data.data.picks)
       // The recommendation changes the list. The owner selects a look explicitly.
       setAll(!data.data.picks.includes(selected))
@@ -76,14 +85,27 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
           {Object.keys(icons).map(k=><option key={k} value={k}>{t[k]}</option>)}
         </select></label>
       </div>
+      {canShop&&profile.website?.commerce?.mode!=='online'&&<div className="gs-goal">
+        <strong>{t.storeGoal}</strong>
+        <div>{[false,true].map(store=><button type="button" key={String(store)} aria-pressed={store===shop}
+          disabled={locked} onClick={()=>{setShop(store);resetPicks();setAll(selected>2)}}>
+          {store===shop&&<Check size={15}/>}{store?t.storeChoice:t.leadChoice}</button>)}</div>
+        {shop&&<p>{t.shopHelp}</p>}
+      </div>}
+      {setup.designAI&&<label className="gs-preference">{t.styleChoice}
+        <select value={preference} disabled={locked} onChange={e=>{prefer(e.target.value);resetPicks();setAll(selected>2)}}>
+          <option value="any">{t.flexible}</option>
+          {['Modern','Editorial','Elegant'].map(key=><option key={key} value={key}>{t[key]}</option>)}
+        </select>
+      </label>}
       <div className="gs-templates">
         {visible.map(i=>{const look=options[i];return <button type="button" key={look.theme+look.design} aria-pressed={i===selected} disabled={locked}
           onClick={()=>{select(i);setCopy(null)}}>
-          <span className="gs-mini" data-style={look.design} data-ink={look.theme}>
+          <span className="gs-mini" data-shop={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
             <span><Icon size={18}/>{b.name}</span><small>{b.city}</small>
             <span aria-hidden="true"><i/><i/><i/></span>
           </span>
-          <strong>{t[look.design]}{i===selected&&<Check size={16}/>}</strong>
+          <strong>{shop?layoutName(look):t[look.design]}{i===selected&&<Check size={16}/>}</strong>
           {picks?.includes(i)?<small>AI #{picks.indexOf(i)+1}</small>:!picks&&i===0?<small>{t.recommend}</small>:null}
         </button>})}
       </div>
@@ -110,6 +132,8 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
       {choosing||extra.length?<button type="button" disabled={locked} className="gs-save" onClick={approve}>{busy?t.loading:t.approvePage}</button>:
         <>
           <button type="button" disabled={locked} onClick={()=>choose(true)}>{t.chooseLook}</button>
+          {!live&&canShop&&shop&&<StoreStart business={b._id} names={profile.catalogue} {...{manage,session,t}} disabled={locked}/>}
+          {!live&&quotePilot&&<LaunchQuote key={revision} business={b._id} {...{session,revision,language}} disabled={locked}/>}
           {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
       <button type="button" disabled={locked} onClick={()=>edit(candidate)}>{t.changePage}</button>

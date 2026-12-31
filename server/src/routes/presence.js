@@ -1,3 +1,6 @@
+import {registerManagedQuotes} from '../services/managedQuote.js'
+import {deliveryUpdatesEnabled,quoteEnabled} from '../config/merchantPilot.js'
+import {buyerUpdate,registerDeliveryUpdates} from '../services/deliveryUpdate.js'
 import {isDeepStrictEqual} from 'node:util'
 import {shopTask} from '../services/shopToday.js'
 import {requireActivePlan} from '../middleware/requireEntitlement.js'
@@ -40,6 +43,7 @@ const schema=new mongoose.Schema({
  businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
  handle:{type:String,unique:true,sparse:true},
  slug:{type:String,unique:true,required:true},
+ launchQuote:{type:mongoose.Schema.Types.Mixed,select:false},
  draft:mongoose.Schema.Types.Mixed,live:mongoose.Schema.Types.Mixed,revision:Number
 },{timestamps:true})
 schema.index({workspaceId:1,businessId:1},{unique:true})
@@ -120,7 +124,23 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:storeMode(req.listing.live.website)!=='enquiry'&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'?{trackingEnabled:true}:{}),...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
+router.get('/public/:slug',visible,(req,res)=>{
+ const {live,workspaceId,handle,slug}=req.listing
+ const data=profile.parse(live)
+ if(req.query.include==='store'){
+  const advanced=websiteTier(req.listingWorkspace)==='advanced'
+  data.storeEnabled=advanced&&storeMode(live.website)!=='enquiry'
+  if(live.industry&&simpleSetupEnabled(workspaceId))data.canonicalShop=handle||slug
+  if(live.website?.enabled&&advanced){
+   data.trackingEnabled=true
+   if(live.website.booking){
+    data.bookingEnabled=true
+    data.bookingTimezone=bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')
+   }
+  }
+ }
+ res.json(data)
+})
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
  const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
@@ -149,6 +169,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  req.pageScope={workspaceId,businessId}
  next()
 })
+registerManagedQuotes(router,Presence,roles,requireActivePlan)
 router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{
  const scope=req.pageScope
  if(!req.dashboardAccess||!simpleSetupEnabled(scope.workspaceId)||!req.localShop)
@@ -167,7 +188,7 @@ router.get('/manage/:id/stats',async(req,res)=>{
  if(![7,30].includes(days))return res.sendStatus(400)
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
-const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace)})
+const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{})})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
  needsRegistration:await needsRegistration(req.pageScope)
@@ -217,7 +238,7 @@ router.put('/manage/:id',async(req,res)=>{
     }
     const saved=!revision
       ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
-      :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after',session})
+      :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1},...(req.localShop?{$unset:{launchQuote:1}}:{})},{returnDocument:'after',session})
     if(!saved)return null
     await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
       reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,
@@ -246,6 +267,7 @@ const validVariantFields=({variantGroup,variantLabel})=>
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 registerPricingRoutes(router,{storeAllowed})
 registerFulfilment(router,storeAllowed,roles)
+registerDeliveryUpdates(router,storeAllowed,roles)
 registerTax(router,storeAllowed,roles)
 registerCarrier(router,storeAllowed)
 router.get('/manage/:id/stock-history',storeAllowed,async(req,res)=>{
@@ -326,7 +348,7 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
 router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
  if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
  const rows=await StoreOrder.find(pageFilter(req.pageScope,req.query.before)).sort({_id:-1}).limit(101).lean()
- res.json({carrierEnabled:connected(req.pageScope),data:rows.slice(0,100),more:rows.length>100})
+ res.json({deliveryUpdates:req.workspaceRole==='owner'&&deliveryUpdatesEnabled(req.workspaceId),carrierEnabled:connected(req.pageScope),data:rows.slice(0,100),more:rows.length>100})
 })
 router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
@@ -469,7 +491,16 @@ router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async
  if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
  const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
  if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
- res.json({data:{...publicOrder(order),shipment:order.shipment?.awb?order.shipment:undefined,createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0}})
+ const shipment=order.shipment
+ res.json({data:{
+  ...publicOrder(order),
+  deliveryUpdate:await buyerUpdate(order,req.storeScope),
+  shipment:shipment?.awb?{awb:shipment.awb,carrier:shipment.carrier,url:shipment.url}:undefined,
+  createdAt:order.createdAt,updatedAt:order.updatedAt,
+  items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),
+  canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),
+  returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0
+ }})
 })
 router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)

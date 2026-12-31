@@ -2,7 +2,7 @@
 // The category never supplies prices, promises or invented merchandise.
 const rules=[
   ['food',/restaurant|dhaba|cafe|café|bakery|pizza|mithai|tiffin|sweet shop|रेस्टोरेंट|बेकरी|ढाबा|मिठाई|खाना/i],
-  ['retail',/kirana|grocery|grocer|general store|sabzi|rashan|ration|किराना|राशन|सब्जी/i],
+  ['retail',/e[ -]?commerce|online (shop|store)|retail|ई-?कॉमर्स|kirana|grocery|grocer|general store|sabzi|rashan|ration|किराना|राशन|सब्जी/i],
   ['beauty',/salon|parlou?r|spa\b|barber|beauty|makeup|सैलून|ब्यूटी|पार्लर/i],
   ['fashion',/boutique|fashion|cloth|tailor|jewel|saree|कपड़|बुटीक|साड़ी|दर्जी/i],
   ['care',/doctor|clinic|dental|health|wellness|hospital|डॉक्टर|क्लिनिक|दवा/i],
@@ -38,6 +38,23 @@ export function applyLook(profile,look,offer) {
     if(items.length<=20&&items.every(i=>i.length<=150))next.catalogue=items
   }
   return next
+}
+
+// Only an explicit merchant choice can add a manual store to a private draft.
+export function shoppingLooks(kind,enabled) {
+  const rows=library(kind,true)
+  if(!enabled)return rows
+  const primary=rows[0].shopLayout
+  const layouts=[primary,...['grocery','menu','fashion'].filter(x=>x!==primary)]
+  return rows.map(look=>({...look,shopLayout:layouts[rows.findIndex(r=>r.design===look.design)]}))
+}
+
+export function manualStore(profile,enabled,advanced){
+  if(!advanced||!profile.website?.enabled||profile.website.commerce?.mode==='online')return profile
+  const current=profile.website.commerce
+  if(!enabled&&!current||enabled===(current?.mode==='manual'))return profile
+  const commerce={supportEmail:'',delivery:'',refund:'',terms:'',privacy:'',...current,mode:enabled?'manual':'enquiry'}
+  return {...profile,website:{...profile.website,commerce}}
 }
 
 // Copy changes cannot alter pricing, bookings, commerce, stock or testimonials.

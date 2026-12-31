@@ -86,3 +86,18 @@
 .gs-art[data-industry=fitness] .gs-shape{background:#f5ffad;border-radius:48% 8%;transform:rotate(45deg)}
 .gs-art[data-industry=service] .gs-shape{background:#fff3ae;border-radius:12%;transform:rotate(-6deg)}
 @container(max-width:700px){.pw .gs-art{aspect-ratio:1.6}.gs-art .gs-shape{width:40%}.gs-art .gs-seal{width:16%;right:21%;bottom:12%}}
+.pw-store-cover{display:grid;grid-template-columns:minmax(0,1fr) 30%;gap:6%;align-items:center;padding:clamp(16px,4cqw,50px);background:var(--pw-bg);text-align:left;overflow-wrap:anywhere}
+.pw-store-cover h1{font-size:clamp(26px,5.4cqw,65px);letter-spacing:-.045em;line-height:1.05;margin:12px 0}
+.pw-store-cover p{font-size:clamp(14px,1.8cqw,19px);color:var(--pw-muted);line-height:1.5;margin:0 0 16px}
+.pw-store-cover span{font-size:13px;color:var(--pw-ink);display:flex;align-items:center;gap:5px}
+.pw-store-cover>img,.pw-store-cover .gs-art{max-width:100%;width:100%;aspect-ratio:1.35;object-fit:cover;border-radius:var(--pw-radius)}
+.pw[data-layout=fashion] .pw-store-cover{grid-template-columns:40% minmax(0,1fr);background:var(--pw-card)}
+.pw[data-layout=fashion] .pw-store-cover>div:first-child{order:2}
+.pw[data-layout=fashion] .pw-store-cover>:last-child{border-radius:50% 50% 0 0;aspect-ratio:1}
+.pw[data-layout=menu] .pw-store-cover>:last-child{border-radius:50%;aspect-ratio:1}
+@container(max-width:480px){
+ .pw-store-cover,.pw[data-layout=fashion] .pw-store-cover{grid-template-columns:minmax(0,1fr) 28%;gap:12px}
+ .pw[data-layout=fashion] .pw-store-cover>div:first-child{order:0}
+ .pw-store-cover .pw-btn{font-size:13px;padding-inline:10px;min-height:44px;white-space:normal}
+ .pw-store-cover .gs-art{aspect-ratio:1}
+}

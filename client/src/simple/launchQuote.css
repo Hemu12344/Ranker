@@ -1,0 +1,14 @@
+.gs-quote{border-radius:18px;border:1px solid var(--edge);background:var(--paper);padding:8px;color:var(--ink);margin:8px 0;line-height:1.45;overflow-wrap:anywhere}
+.gs-quote>div{padding:0 8px 8px}
+.gs-quote p,.gs-quote dl,.gs-quote label{margin:12px 0;font-size:14px;color:var(--copy);line-height:1.55}
+.gv .gs-quote button,.gs-quote select{display:flex;width:100%;min-height:46px;border:1px solid var(--edge);border-radius:12px;padding:9px 12px;background:var(--paper);color:inherit;font-weight:650;align-items:center;gap:9px;justify-content:center;white-space:normal}
+.gs-quote select{margin:8px 0 15px}
+.gv .gs-quote>button{border:0;color:var(--accent)}
+.gs-quote .gq-total{display:grid;gap:4px;background:linear-gradient(130deg,#231752,#5531ae);color:#fff;padding:18px;border-radius:16px;font-weight:600}
+.gs-quote .gq-total strong{font-size:30px;line-height:1.2;letter-spacing:-.04em}
+.gs-quote dl>div{display:flex;justify-content:space-between;gap:8px;padding:5px 0}
+.gs-quote dl>div:last-child{font-weight:700;border-top:1px solid var(--edge);color:var(--ink);margin-top:5px;padding-top:10px}
+.gs-quote dd{margin:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gs-quote .gq-status{display:flex;align-items:center;gap:10px;font-weight:650;color:#145342;background:#e0f5ed;border-radius:12px;padding:12px}
+.gs-quote svg{flex-shrink:0}
+.gv .gs-quote .gq-approve{margin:12px 0 8px;background:#5f42d5;color:#fff}

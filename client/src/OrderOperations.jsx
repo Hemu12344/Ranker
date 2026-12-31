@@ -1,8 +1,9 @@
+import {DeliveryEditor} from './DeliveryUpdate'
 import {useRef,useState} from 'react'
 import api from './src/services/api'
 
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
-export default function OrderOperations({carrier,order:o,path,reload}){
+export default function OrderOperations({updates,carrier,order:o,path,reload}){
  const [message,setMessage]=useState('')
  const [busy,setBusy]=useState(false)
  const lock=useRef(false)
@@ -67,6 +68,8 @@ export default function OrderOperations({carrier,order:o,path,reload}){
   {o.cash&&<strong>{delivery?'COD':'Pay at pickup'} · {money(o.totalMinor)}</strong>}
   {o.deliveryEstimate&&<p>{o.deliveryEstimate}</p>}{o.slot&&<p>Requested window · {o.slot}</p>}
   {o.shipment&&<p>{o.shipment.awb?o.shipment.carrier+' · '+o.shipment.awb:'Assigned to '+o.shipment.assignedTo}</p>}
+  {updates&&delivery&&transit&&o.status==='confirmed'&&!o.refundedMinor&&o.paymentStatus!=='refunded'&&
+    <DeliveryEditor key={o.deliveryVersion||0} order={o} path={path} reload={reload}/>}
   {carrier&&o.shipment?.awb&&<button type="button" disabled={busy} onClick={checkCarrier}>Check Shiprocket status</button>}
   {preparing&&delivery&&!o.shipment&&<details><summary>Assign delivery or add courier</summary>
    <form data-action="assign" onSubmit={submit}><label>Delivery person<input required name="assignedTo" maxLength={100}/></label><button disabled={busy}>Assign delivery</button></form>
