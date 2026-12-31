@@ -1,3 +1,4 @@
+import { pilotStaging } from './pilotStaging.js'
 // Never construct a link containing a secret from the incoming Host or Origin.
 function parseOrigin(value) {
   const url = URL.parse(value)
@@ -7,6 +8,7 @@ function parseOrigin(value) {
 }
 
 export function browserOrigins(env = process.env) {
+  if (pilotStaging(env)) return [env.CLIENT_URL]
   const configured = (env.CLIENT_URL || 'http://localhost:5173').split(',').map(v => parseOrigin(v.trim()))
   return [...new Set([
     ...configured.filter(Boolean),

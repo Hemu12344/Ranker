@@ -22,6 +22,19 @@ export function evaluateRuns(sha,runs){
   })
   return {checks,blockers}
 }
+async function checkStage(origin,staging,sha,request){
+  const health=await request(staging+'/api/health/ready',options())
+  const body=health.status===200&&await health.json()
+  if(body?.pilotStaging!==true||body.revision!==sha)throw Error('Staging safeguards or revision missing')
+  for(const other of ['https://growbhaya.com','https://www.growbhaya.com','https://unlisted.invalid']){
+    const test=await request(staging+'/api/auth/login',{...options(),method:'OPTIONS',headers:{
+      Origin:other,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type',
+    }})
+    if(![200,204,403].includes(test.status)||test.headers.has('access-control-allow-origin'))
+      throw Error('Staging origin isolation not established')
+  }
+  await checkRelease(origin,staging,sha,sha,request)
+}
 export async function pilotStatus(pr,sha,staging,request=fetch){
   if(!/^[1-9]\d{0,8}$/.test(String(pr))||!/^[a-f0-9]{40}$/.test(sha))throw Error('Expected a PR number and full commit SHA')
   async function github(path){
@@ -60,7 +73,7 @@ export async function pilotStatus(pr,sha,staging,request=fetch){
     if(!endpoint||!html.includes('name="growbhaya-preview-api" content="'+endpoint+'"'))
       blockers.push('Isolated Render API missing or not paired in this build')
     else if(correct){
-      try{await checkRelease(origin,staging,sha,sha,request);paired=true}
+      try{await checkStage(origin,staging,sha,request);paired=true}
       catch(error){blockers.push('Paired probe failed · '+error.message.slice(0,150))}
     }
   }

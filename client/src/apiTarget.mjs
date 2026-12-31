@@ -6,6 +6,10 @@ export function apiTarget(hostname, configured, preview, production) {
   const isPreview = /^(?:pr-\d+[-.].*|.*--.*)\.amplify\.app$/i.test(hostname)
     || /\.vercel\.app$/i.test(hostname) && hostname.includes('-git-')
   if (!isPreview) return configured || (production ? live : 'http://localhost:5000/api')
+  return previewTarget(preview)
+}
+
+export function previewTarget(preview) {
   let endpoint
   try { endpoint = new URL(preview) } catch { return null }
   if (!endpoint || endpoint.href !== preview || endpoint.protocol !== 'https:' ||

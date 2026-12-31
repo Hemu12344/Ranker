@@ -1,3 +1,4 @@
+import { pilotStaging } from './config/pilotStaging.js'
 import whatsapp,{verifyWebhook,receiveWebhook} from './routes/whatsapp.js'
 import growth from './routes/growth.js'
 import monitoring from './routes/monitoring.js'
@@ -42,7 +43,7 @@ import crawlerRoutes from './routes/crawler.routes.js'
 import verificationRoutes from './routes/verification.routes.js'
 const app = express()
 
-if (process.env.NODE_ENV === 'production') {
+if (process.env.NODE_ENV === 'production' || (pilotStaging() && process.env.RENDER === 'true')) {
   app.set('trust proxy', 1)
 }
 

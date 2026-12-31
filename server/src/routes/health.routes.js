@@ -1,3 +1,4 @@
+import { pilotStaging } from '../config/pilotStaging.js'
 import { Router } from 'express'
 import mongoose from 'mongoose'
 
@@ -5,6 +6,7 @@ export function createHealthRouter(databaseState = () => mongoose.connection.rea
   const router = Router()
   const revision = process.env.RENDER_GIT_COMMIT || process.env.GITHUB_SHA
   const build = /^[0-9a-f]{40}$/i.test(revision || '') ? { revision } : {}
+  if (pilotStaging()) build.pilotStaging = true
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store')
     next()
