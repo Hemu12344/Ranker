@@ -1,3 +1,4 @@
+import {withSpendWorkspace} from './aiSpend.js'
 
 import mongoose from 'mongoose'
 
@@ -64,7 +65,7 @@ businessId: business._id,
 status: 'approved',
 }).select('name _id').lean()
 
-const results = await runAIScan(scan.prompts, providers)
+const results = await withSpendWorkspace(workspaceId,()=>runAIScan(scan.prompts,providers))
 
 const analyzedResults = results.map((result) => {
 if (

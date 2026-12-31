@@ -1,3 +1,4 @@
+import {setSpendGate,reconcileSpend} from '../services/aiSpend.js'
 import {dashboardQueue,decideDashboard} from '../services/dashboardAccess.js'
 import {Router} from 'express'
 import mongoose from 'mongoose'
@@ -8,6 +9,8 @@ import PlatformAudit from '../models/PlatformAudit.js'
 import { PLANS } from '../config/entitlements.js'
 const router=Router()
 router.use(requireAuth,requirePlatformRole('super_admin'))
+router.patch('/ai-spend',setSpendGate)
+router.post('/ai-spend/review',reconcileSpend)
 router.get('/dashboard-access',dashboardQueue)
 router.patch('/dashboard-access/:userId/:workspaceId',decideDashboard)
 router.get('/workspaces',async(req,res)=>{

@@ -1,3 +1,4 @@
+import {budgeted} from './aiSpend.js'
 import {meteredDraft} from './shopCredits.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import SetupBudget from '../models/SetupBudget.js'
@@ -35,9 +36,11 @@ export async function generate(b,provider,model,key,request=fetch){
  const google=provider==='gemini'
  const url=google?'https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent':'https://api.openai.com/v1/chat/completions'
  const payload=google?{contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:1800}}:{model,messages:[{role:'user',content:prompt}],response_format:{type:'json_object'},max_completion_tokens:1800}
- const response=await request(url,{method:'POST',signal:AbortSignal.timeout(20000),redirect:'error',headers:{'Content-Type':'application/json',...(google?{'x-goog-api-key':key}:{Authorization:'Bearer '+key})},body:JSON.stringify(payload)})
+ const data=await budgeted({provider,model,prompt,maxOutput:1800,action:'setupAI'},async()=>{
+    const response=await request(url,{method:'POST',signal:AbortSignal.timeout(20000),redirect:'error',headers:{'Content-Type':'application/json',...(google?{'x-goog-api-key':key}:{Authorization:'Bearer '+key})},body:JSON.stringify(payload)})
  if(!response.ok)throw Error('Provider unavailable')
- const data=await response.json()
+ return response.json()
+  })
  return parse(google?data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join(''):data.choices?.[0]?.message?.content)
 }
 const cache=new Map()

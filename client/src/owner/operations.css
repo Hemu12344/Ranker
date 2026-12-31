@@ -25,3 +25,4 @@
 .access-requests button {border-radius:11px;padding:10px 15px;min-height:44px;background:var(--tint);color:var(--ink);margin:3px;cursor:pointer;font-weight:600}
 .access-requests article button:first-child {background:#6241ce;color:white}
 .access-requests button:disabled {cursor:wait;opacity:.65}
+.ops .ops-controls + .ops-controls{margin-top:20px;overflow-wrap:anywhere}

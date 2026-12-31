@@ -1,3 +1,4 @@
+import {budgeted,metering} from '../../aiSpend.js'
 import { GoogleGenAI } from '@google/genai'
 import BaseAIProvider from './base.provider.js'
 
@@ -14,6 +15,7 @@ if (!this.model) throw new Error('GEMINI_MODEL must be configured')
 
 this.client = new GoogleGenAI({
 apiKey: process.env.GEMINI_API_KEY,
+...(metering()?{httpOptions:{retryOptions:{attempts:1}}}:{}),
 })
 }
 
@@ -26,11 +28,12 @@ return this.executeWithRetry(async (signal) => {
 const groundingEnabled =
 process.env.AI_WEB_GROUNDING === 'true'
 
-const response = await this.client.models.generateContent({
+const response = await budgeted({provider:this.providerName,model:this.model,prompt,
+  maxOutput:2000,action:'scan',grounded:groundingEnabled},()=>this.client.models.generateContent({
 model: this.model,
 contents: prompt.trim(),
 config: { maxOutputTokens: 2000, abortSignal: signal, ...(groundingEnabled ? {tools:[{googleSearch:{}}]} : {}) },
-})
+}))
 
 const text = response.text
 

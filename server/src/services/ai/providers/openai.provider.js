@@ -1,3 +1,4 @@
+import {budgeted} from '../../aiSpend.js'
 
 import OpenAI from 'openai'
 import BaseAIProvider from './base.provider.js'
@@ -29,7 +30,8 @@ return this.executeWithRetry(async (signal) => {
 const groundingEnabled =
 process.env.AI_WEB_GROUNDING === 'true'
 
-const response = await this.client.responses.create({
+const response = await budgeted({provider:this.providerName,model:this.model,prompt,
+  maxOutput:2000,action:'scan',grounded:groundingEnabled},()=>this.client.responses.create({
 model: this.model,
 input: prompt.trim(),
 max_output_tokens: 2000,
@@ -38,7 +40,7 @@ max_output_tokens: 2000,
 tools: [{ type: 'web_search' }],
 }
 : {}),
-}, {signal})
+}, {signal}))
 
 const text = response.output_text
 

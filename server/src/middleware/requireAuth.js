@@ -1,3 +1,4 @@
+import {withSpendWorkspace} from '../services/aiSpend.js'
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import User from "../models/user.js";
@@ -100,7 +101,7 @@ req.workspaceId = workspace._id;
 req.workspaceRole = membership.role;
 req.dashboardAccess = membership.advancedDashboard;
 
-return next();
+return withSpendWorkspace(req.workspaceId,next);
 } catch (error) {
 if (error.name === "TokenExpiredError") {
 return res.status(401).json({

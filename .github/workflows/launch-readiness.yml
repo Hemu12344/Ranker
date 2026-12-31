@@ -36,6 +36,9 @@ jobs:
       - name: Verify account recovery, MFA, workspace isolation and setup limits
         run: node scripts/account-fixture.mjs
         working-directory: server
+      - name: Verify AI budgets and workspace isolation
+        run: node scripts/commercial-fixture.mjs
+        working-directory: server
       - name: Verify subscription recovery and signed callbacks with a local gateway double
         run: node scripts/billing-fixture.mjs
         working-directory: server

@@ -1,3 +1,4 @@
+import {budgeted} from './aiSpend.js'
 import {meteredDraft} from './shopCredits.js'
 import {z} from 'zod'
 import Business from '../models/Business.js'
@@ -65,9 +66,11 @@ async function providerText({provider,key,model},prompt,request=fetch) {
       break
     default:throw Error('Provider unavailable')
   }
-  const response=await request(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(18000)})
+  const data=await budgeted({provider,model,prompt,maxOutput:800,action:'shopBrief'},async()=>{
+    const response=await request(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(18000)})
   if(!response.ok)throw Error('Provider unavailable')
-  const data=await response.json()
+  return response.json()
+  })
   const reply=provider==='gemini'?data.candidates?.[0]?.content?.parts?.filter(p=>!p.thought).map(p=>p.text).join(''):
     provider==='claude'?data.content?.find(p=>p.type==='text')?.text:data.output?.filter(item=>item.type==='message')
       .flatMap(item=>item.content||[]).filter(item=>item.type==='output_text').map(item=>item.text).join('')
