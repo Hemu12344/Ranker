@@ -4,7 +4,8 @@ import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
 import Business from '../models/Business.js'
-import {adaptiveEntryEnabled,simpleSetupEnabled} from '../config/simpleSetup.js'
+import {ownerMembership,registrationFields,setupAllowed} from '../config/guidedRegistration.js'
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import {websiteTier} from '../services/premiumWebsite.js'
 import {setupProvider} from '../services/setupAI.js'
 import mongoose from 'mongoose'
@@ -52,6 +53,7 @@ workspaceRole,
 const getWorkspaceResponse = (workspace) => ({
 id: workspace._id,
 name: workspace.name,
+...(workspace.guidedStart?{guidedStart:workspace.guidedStart,guidedLanguage:workspace.guidedLanguage}:{}),
 brandPhoto: workspace.brandPhoto||'',
 plan: workspace.plan,
 status: workspace.status,
@@ -106,10 +108,12 @@ message: "An account with this email already exists.",
 });
 }
 
+const signup=registrationFields(req.body?.signup)
+if(!signup)return res.status(400).json({message:'Choose an available registration option.'})
 let user, token
 await mongoose.connection.transaction(async session => {
-  workspace = new Workspace({name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
-  user = new User({name:name.trim(),email:normalizedEmail,password,memberships:[{workspace:workspace._id,role:'owner',status:'active'}]})
+  workspace = new Workspace({...signup,name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
+  user = new User({name:name.trim(),email:normalizedEmail,password,memberships:[ownerMembership(workspace)]})
   workspace.owner=user._id
   token=createToken(user,workspace._id)
   await workspace.save({session})
@@ -233,12 +237,16 @@ message: "Login failed.",
 };
 
 async function setupFeatures(req) {
-  if (req.workspaceRole !== 'owner' || !simpleSetupEnabled(req.workspaceId)) return {}
+  if (req.workspaceRole !== 'owner') return {}
+  const adaptive=setupAllowed(req,true)
+  if (!adaptive&&!setupAllowed(req)) return {}
   const {key,model}=setupProvider()
   const existing=await Business.exists({workspaceId:req.workspaceId})
+  if(existing && adaptive && req.workspace.guidedStart)return {}
+  const entry={first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
   return {simpleSetup:{
-    first:!existing,
-    adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptiveEntryEnabled(req.workspaceId),
+    ...entry,
     credits:await shopBalance(req.workspace),
     websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
     designAI:req.dashboardAccess?briefProvider()?.provider:undefined,

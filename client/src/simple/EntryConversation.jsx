@@ -1,3 +1,5 @@
+import VerificationDemo from './VerificationDemo'
+import {codeInput,listenForCode} from './otp.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowLeft,ArrowRight,Building2,Check,ChevronRight,Globe2,Mic,Smartphone,Sparkles,Square,Store} from 'lucide-react'
 import {Link} from 'react-router-dom'
@@ -15,7 +17,7 @@ export function LanguageChoice({language,change,disabled}){
   </div>
 }
 
-export function FirstQuestion({language,onPick}){
+export function FirstQuestion({language,onPick,mobilePilot}){
   const t=conversation(language)
   const [suggest,setSuggest]=useState(null)
   const [listening,hear]=useState(false)
@@ -43,12 +45,13 @@ export function FirstQuestion({language,onPick}){
     <h2>{t.welcome}</h2>
     {[[Store,'local'],[Globe2,'web'],[Building2,'team']].map(([Icon,id])=>
       <button className="gb-path" key={id} type="button" data-suggest={suggest===id} onClick={()=>onPick(id)}>
-        <span><Icon size={21}/></span><span><strong>{t[id]}</strong><small>{t[id+'Note']}</small></span>
+        <span><Icon size={21}/></span><span><strong>{t[id]}</strong><small>{id==='local'&&!mobilePilot?t.previewNote:t[id+'Note']}</small></span>
         {suggest===id?<Check size={18}/>:<ChevronRight size={18}/>}
       </button>)}
     <button type="button" className="gb-speak" aria-pressed={listening} onClick={speak}>
       {listening?<Square size={17}/>:<Mic size={17}/>}{listening?t.stop:t.say}
     </button>
+    <button type="button" className="gb-later" onClick={()=>onPick(null)}>{t.decideLater}</button>
     {suggest&&<p role="status">{suggest==='unknown'?t.noMic:t.heard}</p>}
   </div>
 }
@@ -64,35 +67,50 @@ export function MobileEntry({language,register,onBack,onEmail,onVerified,onBusy}
   const [busy,setBusy]=useState(false)
   const {verifyMobile}=useAuth()
   const flight=useRef(null)
+  const listener=useRef(null)
+  function stopListening(){
+    listener.current?.stop()
+    listener.current=null
+  }
   const purpose=register?'register':'login'
   useEffect(()=>{
     const controller=new AbortController()
     api.get('/auth/mobile/ready',{signal:controller.signal,timeout:8000})
       .then(({data})=>setReady(data.available===true)).catch(()=>{if(!controller.signal.aborted)setReady(false)})
-    return ()=>{controller.abort();flight.current?.abort()}
+    return ()=>{controller.abort();flight.current?.abort();stopListening()}
   },[])
   useEffect(()=>{
     if(!waiting)return
     const id=setTimeout(()=>setWaiting(n=>Math.max(0,n-1)),1000)
     return ()=>clearTimeout(id)
   },[waiting])
-  async function respond(verify){
+  async function respond(verify,value=code,slot=challenge){
     if(flight.current||!ready||(!verify&&waiting))return
     if(!/^[6-9][0-9]{9}$/.test(phone))return warn('invalid')
-    if(verify&&!/^[0-9]{6}$/.test(code))return warn('incorrect')
+    if(verify&&(!slot||!/^[0-9]{6}$/.test(value)))return warn('incorrect')
+    stopListening()
     const controller=new AbortController()
     flight.current=controller
     setBusy(true);onBusy(true);warn('')
     try{
       if(verify){
-        const result=await verifyMobile(purpose,{challenge,code},controller.signal)
+        const result=await verifyMobile(purpose,{challenge:slot,code:value},controller.signal)
         if(!controller.signal.aborted)onVerified(result)
       }else{
+        const pending=listenForCode(window)
+        listener.current=pending
         const {data}=await api.post('/auth/mobile/'+purpose+'/send',{phone,language,consent:true},{signal:controller.signal})
+        if(controller.signal.aborted)return
         if(!data.challenge)throw Error()
         setChallenge(data.challenge);setCode('');setWaiting(data.wait)
+        if(pending)pending.code.then(received=>{
+          if(listener.current!==pending||!received)return
+          setCode(received)
+          void respond(true,received,data.challenge)
+        })
       }
     }catch(e){
+      stopListening()
       if(controller.signal.aborted)return
       const response=e.response
       if(response?.status===429){
@@ -111,8 +129,13 @@ export function MobileEntry({language,register,onBack,onEmail,onVerified,onBusy}
       <form onSubmit={e=>{e.preventDefault();respond(Boolean(challenge))}} aria-busy={busy}>
         <small className="gb-pilot">{t.sandbox}</small>
         {challenge?<><p>{t.sent} <strong>•••• {phone.slice(-4)}</strong></p>
-          <label>{t.otp}<input autoFocus key="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-            value={code} disabled={busy} onChange={e=>{setCode(digits(e.target.value).replace(/\D/g,''));warn('')}}/></label>
+          <label>{t.otp}<input autoFocus key="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={12}
+            value={code} disabled={busy} onChange={e=>{
+              stopListening()
+              const next=codeInput(e.target.value)
+              setCode(next);warn('')
+              if(next.length===6&&!e.nativeEvent.isComposing)void respond(true,next)
+            }}/></label>
           <small>{t.expire}</small>
         </>:<><p>{t.hint}</p><label>{t.number}
           <span className="gb-number"><span>+91</span><input key="tel" type="tel" inputMode="numeric" autoComplete="tel-national"
@@ -124,12 +147,13 @@ export function MobileEntry({language,register,onBack,onEmail,onVerified,onBusy}
           {register&&<small>{legal.legal}<Link to="/terms" target="_blank" rel="noopener">{legal.terms}</Link>{legal.and}<Link to="/privacy" target="_blank" rel="noopener">{legal.privacy}</Link>{legal.end}</small>}
         </>}
         {error&&<p role="alert">{t[error]}</p>}
-        <button className="ga-submit" disabled={busy||(!challenge&&waiting>0)}>
+        <button className="ga-submit" disabled={busy||(challenge?code.length!==6:waiting>0)}>
           {busy?t.wait:challenge?t.next:waiting?t.send+' ('+waiting+')':t.send}<ArrowRight size={17}/>
         </button>
         {challenge&&<div className="gb-retry"><button type="button" disabled={busy||waiting>0} onClick={()=>respond(false)}>{t.retry} {waiting>0&&'('+waiting+')'}</button>
-          <button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');warn('');setWaiting(0)}}>{t.edit}</button></div>}
+          <button type="button" disabled={busy} onClick={()=>{stopListening();setChallenge('');setCode('');warn('');setWaiting(0)}}>{t.edit}</button></div>}
       </form>}
+    {challenge&&<VerificationDemo intent="local" language={language}/>}
     {register&&<button type="button" className="gb-return" onClick={onEmail} disabled={busy}>{t.alternative}</button>}
   </div>
 }

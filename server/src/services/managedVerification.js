@@ -7,7 +7,7 @@ export const checks=['udyam','aadhaar','gst']
 // Hosting policy for this product cohort. No identifiers, scans, user-supplied
 // declarations, registration flags or raw provider responses are accepted.
 export function managedScope(req) {
-  return Boolean(req.workspace?.mobileLocal || (req.localShop &&
+  return Boolean(req.workspace?.guidedStart==='local' || req.workspace?.mobileLocal || (req.localShop &&
     (mobilePilot() || enrolled(req.workspaceId,process.env.MANAGED_VERIFICATION_WORKSPACES))))
 }
 

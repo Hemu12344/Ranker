@@ -1,0 +1,141 @@
+"""Public registration with synthetic email. Run through server/scripts/guided-registration.mjs."""
+from pathlib import Path
+from urllib.parse import urlparse
+import os, shutil, sys
+from playwright.sync_api import sync_playwright, expect
+
+base = sys.argv[1]
+assert urlparse(base).hostname == '127.0.0.1'
+shots = os.getenv('ENTRY_SHOTS')
+errors, registrations, approvals = [], [], []
+
+def local(route):
+    req = route.request
+    if not req.url.startswith(base+'/') or '/api/auth/mobile/' in req.url:
+        errors.append(urlparse(req.url).path)
+        return route.abort()
+    if req.url.endswith('/api/auth/register'):
+        registrations.append(req.post_data_json)
+    if req.url.endswith('/api/experience/simple/confirm'):
+        approvals.append(req.post_data_json)
+    route.continue_()
+
+def snap(page, name):
+    page.evaluate("document.fonts.ready")
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),name
+    if shots:
+        page.screenshot(path=str(Path(shots)/(name+'.png')),animations="disabled",full_page=True)
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'))
+    def new_page(language,width=390):
+        p=browser.new_page(viewport={"width":width,"height":890},reduced_motion="reduce",service_workers="block")
+        p.route('**/*',local)
+        p.on('pageerror',lambda e: errors.append(str(e)[:100]))
+        p.goto(base+'/login?mode=register&lang='+language)
+        expect(p.locator('.gb-path')).to_have_count(3)
+        expect(p.locator('input')).to_have_count(0)
+        return p
+    def register(p,intent,language):
+        p.locator('input[name=name]').fill('Example Owner')
+        p.locator('input[name=email]').fill(intent+'@example.invalid')
+        p.locator('input[name=password]').fill('Synthetic-only-2026')
+        with p.expect_response('**/api/account/verify') as sent:
+            p.locator('form .ga-submit').click()
+        assert sent.value.ok
+        assert registrations[-1]['signup']=={'intent':intent,'language':language}
+        assert 'मीरा' not in str(registrations[-1])
+        expect(p.locator('.gb-otp-demo')).to_have_attribute('data-story',intent)
+        expect(p.locator('.gb-otp-demo')).to_have_attribute('data-motion','false')
+        snap(p,'verify-'+intent)
+        with p.expect_response('**/api/account/otp') as verified:
+            p.locator('.verify-code').fill(p.request.get(base+'/fixture/email').json()['code'])
+        assert verified.value.ok
+        expect(p.locator('.gs-shell')).to_be_visible(timeout=15000)
+    p=new_page('hi',320)
+    snap(p,'welcome')
+    p.locator('.gb-path').first.click()
+    expect(p.locator('.gs-chat textarea')).to_be_visible()
+    p.evaluate("""void (window.SpeechRecognition=class {
+        start(){window.recognitionLanguage=this.lang;this.onresult({results:[[{transcript:'मीरा कैफ़े'}]]});this.onend()}
+        stop(){} abort(){}
+    })""")
+    p.once('dialog',lambda d:d.dismiss())
+    p.locator('.gs-reply button').click()
+    expect(p.locator('textarea')).to_have_value('')
+    p.once('dialog',lambda d:d.accept())
+    p.locator('.gs-reply button').click()
+    assert p.evaluate('window.recognitionLanguage')=='hi-IN'
+    expect(p.locator('textarea')).to_have_value('मीरा कैफ़े')
+    p.locator('.gs-primary').click()
+    p.locator('textarea').fill('owner@example.invalid')
+    p.locator('.gs-primary').click()
+    expect(p.get_by_role('alert')).to_be_visible()
+    p.locator('textarea').fill('आगरा')
+    p.locator('.gs-primary').click()
+    snap(p,'spoken')
+    p.locator('textarea').fill('कॉफ़ी और चाय')
+    p.locator('.gs-primary').click()
+    expect(p.locator('.gb-shop-sample')).to_have_attribute('data-look','Editorial')
+    expect(p.locator('.gb-looks button')).to_have_count(3)
+    p.locator('.gb-looks button').nth(1).click()
+    p.locator('.gb-wishes button').nth(1).click()
+    p.locator('.gb-wishes button').nth(2).click()
+    snap(p,'design-hi')
+    p.get_by_role('button',name='Hinglish',exact=True).click()
+    expect(p.locator('.gb-shop-sample')).to_have_attribute('data-look','Modern')
+    expect(p.locator('.gb-wishes [aria-pressed=true]')).to_have_count(2)
+    assert not registrations and not approvals
+    assert 'मीरा' not in p.evaluate('JSON.stringify([localStorage,sessionStorage])')
+    p.set_viewport_size({"width":1366,"height":960})
+    snap(p,'design-hinglish')
+    p.locator('.ga-submit').click()
+    p.locator('input[name=password]').fill('temporary')
+    p.get_by_role('button',name='Preview par wapas jaayein').click()
+    expect(p.locator('.gb-wishes [aria-pressed=true]')).to_have_count(2)
+    p.locator('.ga-submit').click()
+    expect(p.locator('input[name=password]')).to_have_value('')
+    p.set_viewport_size({"width":390,"height":920})
+    register(p,'local','hinglish')
+    p.reload()
+    expect(p.locator('.gb-shop-sample')).to_contain_text('मीरा कैफ़े')
+    expect(p.locator('.gb-wishes [aria-pressed=true]')).to_have_count(2)
+    expect(p.locator('.gb-verify-hold')).to_contain_text('GST')
+    assert not approvals
+    snap(p,'review')
+    p.get_by_role('button',name='Haan, save karein').click()
+    p.wait_for_url('**/dashboard?business=*',timeout=15000)
+    assert len(approvals)==1 and approvals[0]['approved'] is True
+    assert 'मीरा' not in p.evaluate('JSON.stringify(sessionStorage)')
+    website=p.get_by_role('link',name='Meri website taiyar karein')
+    expect(website).to_be_visible(timeout=15000)
+    snap(p,'shop')
+    website.click()
+    expect(p.locator('.gs-templates button').nth(1)).to_have_attribute('aria-pressed','true',timeout=15000)
+    p.once('dialog',lambda d:d.accept())
+    p.locator('.gs-save').click()
+    expect(p.locator('.gb-verify-hold')).to_contain_text('GST')
+    snap(p,'builder')
+    result=p.evaluate("""async()=>{
+      const headers={Authorization:'Bearer '+localStorage.getItem('rankai_token'),'Content-Type':'application/json'}
+      const url='/api/presence/manage/'+new URL(location.href).searchParams.get('business')
+      const page=await (await fetch(url,{headers})).json()
+      const body=JSON.stringify({action:'publish',revision:page.revision,profile:page.draft,ownerApproved:true})
+      const res=await fetch(url,{method:'PUT',headers,body})
+      const entry=await fetch('/api/experience/entry/confirm',{method:'POST',headers,body:'{}'})
+      const access=await fetch('/api/experience',{method:'PATCH',headers,body:'{"mode":"advanced"}'})
+      return [res.status,(await res.json()).code,page.verificationPending,entry.status,access.status]
+    }""")
+    assert result==[409,'MANAGED_VERIFICATION_REQUIRED',['udyam','aadhaar','gst'],404,403],result
+    p.close()
+    print('PASS guest voice, no contact data, three designs, account-scoped review, private save, server enforcement')
+    for intent,index,language,heading in [('web',1,'hi','आपकी वेबसाइट कौन सी है?'),('team',2,'en','Start with one business')]:
+        p=new_page(language)
+        p.locator('.gb-path').nth(index).click()
+        register(p,intent,language)
+        expect(p.locator('.gs-content h1')).to_have_text(heading)
+        snap(p,intent)
+        p.close()
+    print('PASS professional registration, Hindi URL and English first client')
+    assert not errors, errors
+    browser.close()

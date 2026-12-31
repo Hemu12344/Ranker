@@ -1,3 +1,5 @@
+import ShopPreview from '../../simple/ShopPreview'
+import {emptyDraft} from '../../simple/draft.mjs'
 import {FirstQuestion,LanguageChoice,MobileEntry} from '../../simple/EntryConversation'
 import {conversation} from '../../simple/entryConversation.mjs'
 import {ProductStories, DemoPreference} from '../../landing/ProductStories'
@@ -21,13 +23,20 @@ import { useAuth } from '../context/authState'
 export default function AuthPage() {
 const {content}=useSite()
 const {search}=useLocation()
-const assisted=import.meta.env.VITE_ASSISTED_SIGNUP==='true'
+const assisted=publicRollout(import.meta.env.VITE_ASSISTED_SIGNUP)
+const mobilePilot=assisted&&import.meta.env.VITE_MOBILE_SIGNUP_PILOT==='true'
 const requestedLanguage=new URLSearchParams(search).get('lang')
 const language=['hi','hinglish','en'].includes(requestedLanguage)?requestedLanguage:
   /^hi/i.test(navigator.language)?'hi':'en'
 const choice=readChoice(search)||(assisted?{intent:'local',language}:null)
 const guide=conversation(language)
 const [path,setPath]=useState('ask')
+const [shop,setShop]=useState(()=>emptyDraft(language))
+const draft={...shop,language}
+const preview=path==='professional'&&choice?.intent==='local'&&shop.step==='review'?draft:null
+function updateShop(changes){
+  setShop(current=>({...current,...changes}))
+}
 const [phoneBusy,setPhoneBusy]=useState(false)
 const t=registrationCopy(choice)
 const withChoice=path=>choice?entryLink(path,choice.intent,choice.language):path
@@ -54,15 +63,19 @@ const quickSignup = publicRollout(import.meta.env.VITE_QUICK_SIGNUP)
 const isRegister = !content.pauseSignup && mode === 'register'
 
 const asking=assisted&&isRegister&&path==='ask'
-const mobile=assisted&&path==='mobile'&&!challenge
+const mobile=mobilePilot&&path==='mobile'&&!challenge&&(mode==='login'||isRegister)
+const designing=assisted&&isRegister&&path==='design'
+const signup=assisted&&isRegister&&path==='professional'?choice:undefined
 function selectPath(intent,nextLanguage=language,go=true){
   if(loading||phoneBusy)return
   if(go){
-    setPath(intent==='local'?'mobile':'professional')
+    setPath(intent==='local'?(mobilePilot?'mobile':'design'):intent?'professional':'later')
+    setShop(emptyDraft(nextLanguage))
     setForm(previous=>({...previous,password:''}))
     setError(null)
   }
-  navigate(entryLink(isRegister?'/login?mode=register':'/login',intent,nextLanguage),{replace:true})
+  const base=isRegister?'/login?mode=register':'/login'
+  navigate(!intent||(!go&&path==='later')?base+(isRegister?'&':'?')+'lang='+nextLanguage:entryLink(base,intent,nextLanguage),{replace:true})
 }
 const updateField = (event) => {
   const { name, value } = event.target
@@ -146,7 +159,8 @@ const handleSubmit = async (event) => {
         email,
         password,
         ...(workspaceName ? {workspaceName} : {}),
-      })
+        ...(signup?{signup}:{}),
+      },preview)
 
       navigate(destination, {
         replace: true,
@@ -170,6 +184,7 @@ const handleSubmit = async (event) => {
 }
 const switchMode = () => {
   setPath('ask')
+  setShop(emptyDraft(language))
   setMode(isRegister?'login':'register')
   setForm({...form,password:''})
   setShowPassword(false)
@@ -208,7 +223,9 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
     <section>
       {assisted&&!challenge&&<LanguageChoice language={language} disabled={loading||phoneBusy}
         change={next=>selectPath(choice.intent,next,false)}/>}
-      {asking||mobile?<>{asking?<FirstQuestion key={language} language={language} onPick={selectPath}/>:
+      {asking||mobile||designing?<>{asking?<FirstQuestion key={language} language={language} onPick={selectPath} mobilePilot={mobilePilot}/>:
+        designing?<ShopPreview draft={draft} update={updateShop} onBack={()=>{setShop(emptyDraft(language));setPath('ask')}}
+          onAccount={()=>setPath('professional')}/>:
         <MobileEntry {...{language}} register={isRegister} onBusy={setPhoneBusy}
           onBack={()=>setPath('ask')} onEmail={()=>setPath('professional')}
           onVerified={result=>{
@@ -218,14 +235,17 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
         {!content.pauseSignup&&<footer>{isRegister?t.existing:t.newUser} <button disabled={phoneBusy} onClick={switchMode}>{isRegister?t.signin:t.create}</button></footer>}
       </>:<>
       {assisted&&!challenge&&(isRegister?
-        <button className="gb-return" type="button" disabled={loading} onClick={()=>setPath('ask')}><ArrowLeft size={16}/>{guide.switch}</button>:
-        <button className="gb-speak" type="button" disabled={loading} onClick={()=>selectPath('local')}>{guide.signIn}</button>)}
-      {journey&&!assisted&&<Link className="ga-choice" to={withChoice('/')}><ArrowLeft size={16}/>{journey[0]}</Link>}
+        <button className="gb-return" type="button" disabled={loading} onClick={()=>{
+          setForm(f=>({...f,password:''}));setError(null);setShowPassword(false)
+          setPath(preview?'design':'ask')
+        }}><ArrowLeft size={16}/>{preview?guide.revise:guide.switch}</button>:
+        mobilePilot&&<button className="gb-speak" type="button" disabled={loading} onClick={()=>selectPath('local')}>{guide.signIn}</button>)}
+      {journey&&(!assisted||signup)&&<Link className="ga-choice" to={withChoice('/')}><ArrowLeft size={16}/>{journey[0]}</Link>}
       <h2>{isRegister?t.register:t.welcome}</h2>
       <p>{isRegister?t.trial:t.login}</p>
       {challenge?<MfaLogin language={choice?.language} challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
       {isRegister&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
-      <GoogleAccess language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
+      <GoogleAccess signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
           <label>{t.name}<input name="name" required autoComplete="name" maxLength={100} placeholder={t.nameHint} value={form.name} onChange={updateField}/></label>

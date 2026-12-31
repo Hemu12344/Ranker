@@ -11,6 +11,8 @@ minlength: 2,
 maxlength: 100,
 },
 
+guidedStart:{type:String,enum:['local','web','team'],immutable:true},
+guidedLanguage:{type:String,enum:['en','hi','hinglish'],immutable:true},
 mobileLocal:{type:Boolean,immutable:true},
 brandPhoto: {type:String,default:''},
 owner: {

@@ -151,6 +151,7 @@ try{
     const site=express()
     site.get('/fixture/email',(_req,res)=>res.json({code:emailCode}))
     const dist=resolve(process.env.ENTRY_DIST||fileURLToPath(new URL('../../client/dist/',import.meta.url)))
+    site.get('/fixture/webotp',(_req,res)=>res.json({code:inbox.get('9000000006')}))
     site.get('/fixture/code',(_req,res)=>res.json({code:inbox.get('9000000004')}))
     site.use((req,res,next)=>req.path.startsWith('/api/')?api(req,res):next())
     site.use(express.static(dist))
