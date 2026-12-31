@@ -1,3 +1,4 @@
+import {shopDocuments} from '../services/shopDocument.js'
 import {reverseTestLaunch} from '../services/managedRehearsal.js'
 import {shopResults} from '../services/shopResults.js'
 import {registerManagedQuotes} from '../services/managedQuote.js'
@@ -126,6 +127,10 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
+shopDocuments(router,visible,req=>({
+ page:profile.parse(req.listing.live),
+ store:websiteTier(req.listingWorkspace)==='advanced'&&storeMode(req.listing.live.website)!=='enquiry'
+}))
 router.get('/public/:slug',visible,(req,res)=>{
  const {live,workspaceId,handle,slug}=req.listing
  const data=profile.parse(live)

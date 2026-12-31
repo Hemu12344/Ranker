@@ -69,6 +69,26 @@ try {
       checks:[{key:'title',status:'needs_attention',title:'Page title',action:'Use a descriptive title on your homepage.'}]})
     else for(const city of ['Agra','Delhi'])await Business.create({workspaceId,name:'Other client '+city,category:'Gallery',city})
   }
+  const {Presence}=await import('../src/routes/presence.js')
+  const page=await Presence.create({workspaceId:ids.web,businessId:businesses.web,slug:'1234567890abcdef12345678',
+    handle:'studio-jaipur',revision:2,draft:{name:'UNPUBLISHED'},live:{
+      name:'Ceramics & Clay',industry:'retail',theme:'Ocean',about:'</script><img src=x onerror=alert(1)> $&',
+      location:'Jaipur',catalogue:['Tea cups'],hours:'Open daily',whatsapp:''}})
+  const publicPage=suffix=>fetch('http://127.0.0.1:'+server.address().port+'/api/presence/public/'+page.slug+'/'+suffix)
+  assert.equal((await publicPage('document')).status,404)
+  process.env.SHOP_HTML_WORKSPACES=ids.web
+  const response=await publicPage('document')
+  assert.equal(response.status,200)
+  assert.equal(response.headers.get('x-robots-tag'),'noindex, nofollow')
+  const html=await response.text()
+  assert.ok(html.includes('<h1>Ceramics &amp; Clay</h1>')&&html.includes('Tea cups')&&html.includes(sha))
+  assert.ok(!html.includes('UNPUBLISHED')&&!html.includes('<img')&&!html.includes(ids.web))
+  assert.equal(JSON.parse(html.split('application/ld+json">')[1].split('</script>')[0]).url,'https://www.growbhaya.com/p/studio-jaipur')
+  const sitemap=await (await publicPage('sitemap.xml')).text()
+  assert.ok(sitemap.includes('<loc>https://www.growbhaya.com/p/studio-jaipur</loc>')&&!sitemap.includes(page.slug))
+  await Presence.updateOne({_id:page._id},{$set:{live:null}})
+  for(const suffix of ['document','sitemap.xml'])assert.equal((await publicPage(suffix)).status,404)
+  console.log('PASS: initial HTML, canonical, JSON-LD, sitemap, escape, revision, private draft and removal')
   const staff=await Workspace.create({name:'Operations'})
   const operator=await User.create({name:'Operator',email:'team-owner@example.invalid',emailVerified:true,
     platformRole:'super_admin',password:randomUUID(),memberships:[{workspace:staff.id,role:'owner',status:'active'}]})
