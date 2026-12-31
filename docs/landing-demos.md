@@ -56,3 +56,27 @@ Hosted results and revisions are recorded on the release pull request.
 - Release verification must cover both ordinary and reduced motion, local/website/team wraparound, nine independent menu examples, shared registration and rollback. Production verification uses no account submissions. For a full visual rollback to the previous release, revert the release PR through normal review and CI. For an emergency opt-out, use the existing landing tools flag described above.
 - Local release evidence at c69b637 passed with 103 frontend, 300 backend and seven upgrade tests, lint and both runtime dependency audits. Chromium passed 19 storefront checks, 11 entry and registration scenarios, and separate playback checks covering the twelve clips, all nine menu examples, data saver and rejected autoplay. The opt-out build worked. Four paired checks, 15 isolated commerce checks and the synthetic backup restore passed using a fresh disposable database.
 - Physical iOS Safari and Android Chrome remain unverified. The release pull request records hosted checks and revisions.
+
+## Human review on the landing page
+
+The first screen pairs an example AI task with the decision a person makes. The heading changes every 3.6 seconds while visible. Typing in the free tool pauses the sequence. Reduced motion, data saver, static examples and a custom site headline preserve a stable heading. The accessible heading stays consistent. The AI and human labels open a keyboard-accessible review even with motion disabled.
+
+| Visitor | Suggested change | Question for the reviewer |
+| --- | --- | --- |
+| [Shop](https://growbhaya.com/?start=local&lang=hinglish#human-review) | A festival price on a tea mug | Does the new price cover costs? |
+| [Website](https://growbhaya.com/?start=web&lang=en#human-review) | A search title mentioning Jaipur | Does the page support the claim? |
+| [Team](https://growbhaya.com/?start=team&lang=en#human-review) | A recipient for a client report | Can this person see the figures? |
+
+Each example waits for a decision. Editing a suggestion brings it back for approval. Rejecting it preserves the original. Changing audience clears the previous decision. These fictional examples run in the browser, without provider calls, submission, persistent approval or authority over any workspace. Real approvals still require the existing authenticated controls.
+
+### Design references
+
+- [GetCito](https://getcito.com/) places human review beside AI agents near the top of the page. Here each audience can try the decision directly before signup.
+- [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/human_in_the_loop/) describes pausing a sensitive call for review. [LangChain](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) describes approving, editing or rejecting a proposal.
+- [W3C guidance on preventing consequential errors](https://www.w3.org/WAI/WCAG22/Understanding/error-prevention-legal-financial-data.html) informed the comparison, correction and explicit confirmation steps.
+
+### Release and rollback
+
+Rebuild with `VITE_HUMAN_REVIEW=false` to restore the previous heading, model ribbon and inline review while retaining the free tools and automatic films. The existing adaptive home and landing tools switches also gate this change. There is no data migration.
+
+Local verification passed the production build, lint, 120 frontend tests, the runtime dependency audit, 19 storefront checks and the guided entry browser suite. Chromium covered all three languages and audiences at eight viewport widths from 320 to 1366 pixels, keyboard decisions, dark mode and a separate rollback build. Physical phones remain unverified. Hosted checks and the final revision belong on the release PR.
