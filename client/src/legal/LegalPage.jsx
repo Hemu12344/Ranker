@@ -4,6 +4,7 @@ import { ArrowLeft, TrendingUp, Mail } from 'lucide-react'
 import config from '../src/config/siteConfig'
 import { legalContact, supportMailto } from './content'
 import LegalLinks from './LegalLinks'
+import { publicOrigin } from '../publicOrigin.mjs'
 
 const contact = legalContact(import.meta.env, config.brand.supportEmail)
 
@@ -17,6 +18,7 @@ export default function LegalPage({ page, Theme }) {
 
   return (
     <div className="gb-legal">
+      <link rel="canonical" href={publicOrigin(window.location.origin) + page.path} />
       <header className="gb-legal-header">
         <div className="gb-legal-wrap gb-legal-header-inner">
           <Link className="gb-legal-brand" to="/"><TrendingUp size={26} aria-hidden="true" /> Growbhaya</Link>
