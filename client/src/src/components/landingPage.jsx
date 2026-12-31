@@ -3,7 +3,7 @@ import LandingPreferences from '../../landing/LandingPreferences'
 import {preference,rememberLanding} from '../../landing/preferences.mjs'
 import AdaptiveHome from './AdaptiveHome'
 import {previewOnly} from '../services/api'
-import {publicOrigin} from '../../publicOrigin.mjs'
+import {marketingOrigin} from '../../publicOrigin.mjs'
 import { useEffect } from 'react'
 import {initialChoice,publicRollout,readChoice} from '../../simple/startChoice.mjs'
 import {entryLink} from '../../simple/entryDraft.mjs'
@@ -193,8 +193,8 @@ export default function LandingPage({ site, auth, Theme }) {
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')+(guided?' gb-guided':'')}>
-    <link rel="canonical" href={publicOrigin(window.location.origin)+path}/>
-    {path==='/' && publicOrigin(window.location.origin)==='https://growbhaya.com' && <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://growbhaya.com/#organization","name":"Growbhaya","url":"https://growbhaya.com/"},{"@type":"WebSite","@id":"https://growbhaya.com/#website","name":"Growbhaya","url":"https://growbhaya.com/","publisher":{"@id":"https://growbhaya.com/#organization"}},{"@type":"SoftwareApplication","@id":"https://growbhaya.com/#software","name":"Growbhaya","url":"https://growbhaya.com/","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Build business websites and online stores, manage enquiries and understand search and AI visibility.","publisher":{"@id":"https://growbhaya.com/#organization"}}]})}</script>}
+    <link rel="canonical" href={marketingOrigin(window.location.origin)+path}/>
+    {path==='/' && marketingOrigin(window.location.origin)==='https://growbhaya.com' && <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://growbhaya.com/#organization","name":"Growbhaya","url":"https://growbhaya.com/"},{"@type":"WebSite","@id":"https://growbhaya.com/#website","name":"Growbhaya","url":"https://growbhaya.com/","publisher":{"@id":"https://growbhaya.com/#organization"}},{"@type":"SoftwareApplication","@id":"https://growbhaya.com/#software","name":"Growbhaya","url":"https://growbhaya.com/","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Build business websites and online stores, manage enquiries and understand search and AI visibility.","publisher":{"@id":"https://growbhaya.com/#organization"}}]})}</script>}
     <PublicNav demos={enhanced} audience={choice.intent} language={choice.language} Theme={Theme} content={content} {...cta} previewOnly={previewOnly}/>
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
       {content.maintenance?'Maintenance in progress. ':''}{content.announcement}
