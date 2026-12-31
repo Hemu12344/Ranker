@@ -1,3 +1,4 @@
+import {buildSEOActionPlan} from './seoScoring.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
 import {enrolled} from '../config/merchantPilot.js'
@@ -24,7 +25,7 @@ export function deskOnly(req,res,next){
 }
 const Review=mongoose.model('WebsiteCheckReview',new mongoose.Schema({
   _id:String,workspaceId:mongoose.Schema.Types.ObjectId,businessId:mongoose.Schema.Types.ObjectId,
-  revision:Number,baseline:mongoose.Schema.Types.ObjectId,key:String,actor:mongoose.Schema.Types.ObjectId,at:Date,active:Boolean,
+  proposal:String,revision:Number,baseline:mongoose.Schema.Types.ObjectId,key:String,actor:mongoose.Schema.Types.ObjectId,at:Date,active:Boolean,
 }))
 const viewFields='url requestedUrl httpStatus checks auditedAt elapsedMs auditVersion'
 const latest=(scope,b,session)=>WebsiteAudit.findOne({...scope,requestedUrl:b.website})
@@ -48,13 +49,16 @@ export async function leadCounts(workspaceId,ids,range,session){
 }
 function snapshot(a){
   return a&&{id:a._id,at:a.auditedAt,ok:a.httpStatus===200,
-    checks:a.checks.filter(c=>c.status==='needs_attention').map(({key,title,action})=>({key,title,action}))}
+    checks:buildSEOActionPlan(a.checks).slice(0,3).map(({key,title,priority,observation,recommendation})=>({
+      key,title,priority,observation:observation?.slice(0,300),action:recommendation
+    }))}
 }
 async function progress(scope,review,audit){
   if(!review?.active)return null
   const base=await WebsiteAudit.findOne({...scope,_id:review.baseline}).select(viewFields).lean()
   const check=base?.checks.find(c=>c.key===review.key)
-  const state={title:check?.title,action:check?.action,at:review.at,status:'waiting'}
+  const state={title:check?.title,action:check?.action,at:review.at,baselineAt:base?.auditedAt,
+    target:base?.requestedUrl,observation:check?.observation?.slice(0,300),proposal:review.proposal,status:'waiting'}
   if(!base||!check||!audit||base.requestedUrl!==audit.requestedUrl)return {...state,status:'changed'}
   if(String(base._id)===String(audit._id))return state
   try{
@@ -67,6 +71,8 @@ async function progress(scope,review,audit){
 }
 const command=z.discriminatedUnion('action',[
   z.object({action:z.literal('track'),revision:z.number().int().nonnegative(),approved:z.literal(true),
+    proposal:z.string().trim().min(1).max(400).regex(/^[^<>\x00-\x1f]*$/)
+      .refine(value=>!/(?:\d[ -]?){12}/.test(value)).optional(),
     baseline:z.string().regex(/^[a-f0-9]{24}$/),key:z.string().min(1).max(120)}).strict(),
   z.object({action:z.literal('close'),revision:z.number().int().positive(),approved:z.literal(true)}).strict()
 ])
@@ -91,7 +97,7 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
   router.post(path,deskOnly,owner,paid,async(req,res)=>{
     const input=command.safeParse(req.body)
     if(!input.success)return res.sendStatus(400)
-    const {action,baseline,key,revision}=input.data
+    const {action,baseline,key,revision,proposal}=input.data
     const b=await businessFor(req)
     const scope={workspaceId:req.workspaceId,businessId:b._id}
     const _id=reviewId(scope)
@@ -103,11 +109,12 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
         const business=await Business.findOne({_id:b._id,workspaceId:req.workspaceId,isActive:true}).session(session).lean()
         if(!business?.website||prior?.active)return false
         const current=await latest(scope,business,session)
+        if(proposal&&!['title','h1','description'].includes(key))return false
         if(!current||current.httpStatus!==200||String(current._id)!==baseline||
           !current.checks.some(c=>c.key===key&&c.status==='needs_attention'))return false
       }else if(!prior?.active)return false
       await Review.updateOne({_id},{$set:{...scope,active,revision:revision+1,actor:req.user._id,at:new Date(),
-        ...(active?{baseline,key}:{})}},{session,upsert:true})
+        ...(active?{baseline,key,proposal:proposal||''}:{})}},{session,upsert:true})
       await PlatformAudit.create([{workspace:req.workspaceId,actor:req.user._id,action:'website_review_'+action,
         reason:'Owner reviewed a website recommendation',after:{businessId:b._id,baseline:baseline||prior.baseline,
           key:key||prior.key,revision:revision+1}}],{session})

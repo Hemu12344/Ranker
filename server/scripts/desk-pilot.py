@@ -32,8 +32,13 @@ with sync_playwright() as p:
         page.on("dialog",lambda d:d.accept("Fixture review") if d.type=="prompt" else d.accept())
         if intent=="web":
             expect(page.locator(".gd-work")).to_contain_text("Page title")
+            page.get_by_label("Proposed text").fill("Jaipur pottery | Ceramics")
             page.get_by_role("button",name="Approve & track").click()
             expect(page.locator(".gd-work")).to_contain_text("Waiting for a new check")
+            expect(page.locator(".gd-work")).to_contain_text("Jaipur pottery | Ceramics")
+            with page.expect_download() as task:
+                page.get_by_role("button",name="Download instructions").click()
+            assert "Jaipur pottery | Ceramics" in task.value.path().read_text()
             picture("growth",".gd-growth")
             page.get_by_role("button",name="Close review").click()
             expect(page.get_by_role("button",name="Approve & track")).to_be_visible()

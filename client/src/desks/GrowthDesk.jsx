@@ -1,3 +1,4 @@
+import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowUpRight,Globe,RefreshCw} from 'lucide-react'
 import {businessLink} from '../experienceTools.mjs'
@@ -12,9 +13,26 @@ export default function GrowthDesk({b,lang,owner}){
   const t=languageCopy(lang)
   const path='/tools/outcomes/'+b._id
   const {data,busy,send,reload,error}=useDesk(path)
+  const [chosen,pick]=useState('')
+  const [changes,edit]=useState({})
   if(!data||error)return <Pending {...{error,reload,t}}/>
   const {leads,profile,answers,hits,audit,review,revision}=data
-  const check=audit?.ok&&audit.checks[0]
+  const check=audit?.ok&&(audit.checks.find(c=>c.key===chosen)||audit.checks[0])
+  const inputKey=audit?.id+'-'+check?.key
+  const canDraft=['title','description','h1'].includes(check?.key)
+  const suggestion=check?.key==='description'?b.description:[b.name,b.category,b.city].filter(Boolean).join(' · ')
+  const proposal=canDraft?(changes[inputKey]??(suggestion||'').slice(0,160)).trim():''
+  const invalid=canDraft&&(!proposal||/[<>]/.test(proposal)||/(?:\d[ -]?){12}/.test(proposal))
+  function saveInstructions(){
+    const instructions=[review.target,review.title,review.observation,review.action,review.proposal,
+      'Review the existing content, back it up, update this field in your site editor, publish and recheck in Growbhaya.'].filter(Boolean).join('\n\n')
+    const url=URL.createObjectURL(new Blob([instructions],{type:'text/plain;charset=utf-8'}))
+    const link=document.createElement('a')
+    link.href=url
+    link.download='growbhaya-website-task.txt'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(url),30000)
+  }
   const link=page=>businessLink(page,b._id)
   const confirmAction=(msg,body,target)=>{
     if(window.confirm(msg))void send(body,target)
@@ -41,18 +59,33 @@ export default function GrowthDesk({b,lang,owner}){
     <p>{t('Leads cover the last 7 complete UTC days. AI uses up to 20 recent scans.','लीड पिछले 7 पूरे UTC दिन की हैं। AI में हाल के 20 स्कैन तक शामिल हैं।','Leads pichhle 7 poore UTC din ki hain. AI mein 20 tak recent scans hain.')}</p>
     <div className="gd-work">
       <small>{review?status[review.status]:t('Next step','अगला कदम','Agla step')}</small>
+      {check&&!review&&audit.checks.length>1&&<div className="gd-choice">
+        {audit.checks.map((item,i)=><button type="button" disabled={busy} key={item.key} onClick={()=>pick(item.key)}
+          aria-pressed={item.key===check.key}>{i+1}. {item.title}</button>)}
+      </div>}
       <h3>{review?.title||check?.title||(!b.website?t('Connect a website','वेबसाइट जोड़ें','Website jodein'):
         !data.allowed?t('Review your business profile','प्रोफ़ाइल देखें','Business profile dekhein'):
         !audit?t('Save your first website check','पहली वेबसाइट जाँच करें','Pehla website check karein'):
         !audit.ok?t('Check website availability','वेबसाइट की उपलब्धता जाँचें','Website check karein'):
         t('Review your visibility','ऑनलाइन मौजूदगी देखें','Visibility dekhein'))}</h3>
+      {!!(review||check)?.observation&&<p>{t('Observed','जाँच में मिला','Check mein mila')} · {(review||check).observation}</p>}
       {(review||check)&&<p>{review?.action||check?.action}</p>}
+      {owner&&check&&!review&&canDraft&&<label className="gd-proposal">
+        {t('Proposed text','सुझाया गया टेक्स्ट','Suggested text')}
+        <input disabled={busy} maxLength={400} autoComplete="off" value={changes[inputKey]??(suggestion||'').slice(0,160)}
+          onChange={e=>edit({...changes,[inputKey]:e.target.value})}/>
+        {invalid?<small role="alert">{t('Use plain text without identity numbers.','बिना पहचान नंबर के साधारण टेक्स्ट लिखें।','Plain text likhein, ID number nahi.')}</small>:
+          <small>{t('You control publication in your site editor.','साइट एडिटर में आप बदलाव प्रकाशित करेंगे।','Apne site editor mein khud publish karein.')}</small>}
+      </label>}
+      {review?.proposal&&<p><strong>{review.proposal}</strong></p>}
+      {review?.target&&<p>{review.target} · {new Date(review.baselineAt).toLocaleDateString('en-IN')}</p>}
       {audit&&<p>{t('Last check','आखिरी जाँच','Last check')} · {new Date(audit.at).toLocaleString('en-IN')}</p>}
       <footer>
         {!data.allowed?<Link to={link(b.website?'seo':'businesses')}>{t('Open','खोलें','Kholein')} <ArrowUpRight size={15}/></Link>:<>
-          {owner&&check&&!review&&<button disabled={busy} onClick={()=>confirmAction(t('Approve tracking this fix? Make the change on your own site, then run another check.','सुधार की निगरानी मंज़ूर करें? अपनी साइट पर बदलाव करके जाँच दोहराएँ।','Is fix ko track karein? Apni website par badlav karke dobara check karein.'),
-            {action:'track',baseline:audit.id,key:check.key,revision,approved:true})}>{t('Approve & track','मंज़ूर करके ट्रैक करें','Approve aur track karein')}</button>}
+          {owner&&check&&!review&&<button disabled={busy||invalid} onClick={()=>confirmAction(t('Approve tracking this fix? Make the change on your own site, then run another check.','सुधार की निगरानी मंज़ूर करें? अपनी साइट पर बदलाव करके जाँच दोहराएँ।','Is fix ko track karein? Apni website par badlav karke dobara check karein.')+(proposal?'\n'+proposal:''),
+            {action:'track',...(proposal?{proposal}:{}),baseline:audit.id,key:check.key,revision,approved:true})}>{t('Approve & track','मंज़ूर करके ट्रैक करें','Approve aur track karein')}</button>}
           <button disabled={busy} onClick={()=>confirmAction(t('Check the public website now?','अभी सार्वजनिक वेबसाइट जाँचें?','Public website abhi check karein?')+' '+b.website,{},'/tools/website/'+b._id)}>{busy?t('Working…','काम जारी है…','Kaam ho raha hai…'):audit?t('Recheck','फिर जाँचें','Dobara check karein'):t('Check website','वेबसाइट जाँचें','Website check karein')}</button>
+          {review&&['open','waiting'].includes(review.status)&&<button type="button" onClick={saveInstructions}>{t('Download instructions','निर्देश डाउनलोड करें','Instructions download karein')}</button>}
           {owner&&review&&<button disabled={busy} onClick={()=>confirmAction(t('Stop tracking this check?','जाँच की निगरानी बंद करें?','Tracking band karein?'),{action:'close',approved:true,revision})}>{t('Close review','समीक्षा बंद करें','Review band karein')}</button>}
           <Link to={businessLink('tools',b._id,'website_audit')}>{t('Audit history','पुरानी जाँच','Purane checks')} <ArrowUpRight size={15}/></Link>
         </>}
