@@ -40,7 +40,8 @@ expiresIn: process.env.JWT_EXPIRES_IN || '7d',
 const safeUser = (user, workspaceRole) => ({
 id: user._id,
 name: user.name,
-email: user.email,
+email: user.phoneVerifiedAt?'':user.email,
+...(user.phoneVerifiedAt?{mobileVerified:true}:{}),
 platformRole: user.platformRole,
 emailVerified:Boolean(user.emailVerified),
 mfaEnabled:Boolean(user.mfaEnabled),
@@ -163,7 +164,7 @@ email: email.trim().toLowerCase(),
 }).select("+password");
 
 if (
-!user ||
+!user || user.phoneVerifiedAt ||
 user.status !== "active" ||
 !(await user.comparePassword(password))
 ) {
@@ -237,7 +238,7 @@ async function setupFeatures(req) {
   const existing=await Business.exists({workspaceId:req.workspaceId})
   return {simpleSetup:{
     first:!existing,
-    adaptive:!existing && !req.dashboardAccess && adaptiveEntryEnabled(req.workspaceId),
+    adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptiveEntryEnabled(req.workspaceId),
     credits:await shopBalance(req.workspace),
     websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
     designAI:req.dashboardAccess?briefProvider()?.provider:undefined,

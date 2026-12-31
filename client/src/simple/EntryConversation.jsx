@@ -1,0 +1,135 @@
+import {useEffect,useRef,useState} from 'react'
+import {ArrowLeft,ArrowRight,Building2,Check,ChevronRight,Globe2,Mic,Smartphone,Sparkles,Square,Store} from 'lucide-react'
+import {Link} from 'react-router-dom'
+import {conversation,digits,spokenIntent} from './entryConversation.mjs'
+import api from '../src/services/api'
+import {useAuth} from '../src/context/authState'
+import {registrationCopy} from '../src/pages/registrationCopy.mjs'
+import './entryConversation.css'
+
+export function LanguageChoice({language,change,disabled}){
+  return <div className="gb-language-choice" role="group" aria-label={conversation(language).language}>
+    {Object.entries({hi:'हिन्दी',hinglish:'Hinglish',en:'English'}).map(([id,label])=>
+      <button key={id} type="button" disabled={disabled} lang={id==='hi'?'hi':'en'}
+        aria-pressed={id===language} onClick={()=>change(id)}>{label}</button>)}
+  </div>
+}
+
+export function FirstQuestion({language,onPick}){
+  const t=conversation(language)
+  const [suggest,setSuggest]=useState(null)
+  const [listening,hear]=useState(false)
+  const mic=useRef(null)
+  useEffect(()=>()=>{const active=mic.current;mic.current=null;active?.abort()},[])
+  function speak(){
+    if(mic.current){mic.current.stop();return}
+    const Voice=window.SpeechRecognition||window.webkitSpeechRecognition
+    if(!Voice)return setSuggest('unknown')
+    if(!window.confirm(t.permission))return
+    try{
+      const voice=new Voice()
+      mic.current=voice
+      voice.lang=language==='en'?'en-IN':'hi-IN'
+      voice.onresult=e=>{
+        if(mic.current===voice)setSuggest(spokenIntent(e.results[0]?.[0]?.transcript)||'unknown')
+      }
+      voice.onerror=()=>{if(mic.current===voice)setSuggest('unknown')}
+      voice.onend=()=>{if(mic.current===voice){mic.current=null;hear(false)}}
+      setSuggest(null);hear(true);voice.start()
+    }catch{mic.current=null;hear(false);setSuggest('unknown')}
+  }
+  return <div className="gb-intake">
+    <div className="gb-guide"><Sparkles size={17}/>{t.guide}</div>
+    <h2>{t.welcome}</h2>
+    {[[Store,'local'],[Globe2,'web'],[Building2,'team']].map(([Icon,id])=>
+      <button className="gb-path" key={id} type="button" data-suggest={suggest===id} onClick={()=>onPick(id)}>
+        <span><Icon size={21}/></span><span><strong>{t[id]}</strong><small>{t[id+'Note']}</small></span>
+        {suggest===id?<Check size={18}/>:<ChevronRight size={18}/>}
+      </button>)}
+    <button type="button" className="gb-speak" aria-pressed={listening} onClick={speak}>
+      {listening?<Square size={17}/>:<Mic size={17}/>}{listening?t.stop:t.say}
+    </button>
+    {suggest&&<p role="status">{suggest==='unknown'?t.noMic:t.heard}</p>}
+  </div>
+}
+
+export function MobileEntry({language,register,onBack,onEmail,onVerified,onBusy}){
+  const t=conversation(language),legal=registrationCopy({language})
+  const [ready,setReady]=useState(null)
+  const [phone,setPhone]=useState('')
+  const [code,setCode]=useState('')
+  const [challenge,setChallenge]=useState('')
+  const [waiting,setWaiting]=useState(0)
+  const [error,warn]=useState('')
+  const [busy,setBusy]=useState(false)
+  const {verifyMobile}=useAuth()
+  const flight=useRef(null)
+  const purpose=register?'register':'login'
+  useEffect(()=>{
+    const controller=new AbortController()
+    api.get('/auth/mobile/ready',{signal:controller.signal,timeout:8000})
+      .then(({data})=>setReady(data.available===true)).catch(()=>{if(!controller.signal.aborted)setReady(false)})
+    return ()=>{controller.abort();flight.current?.abort()}
+  },[])
+  useEffect(()=>{
+    if(!waiting)return
+    const id=setTimeout(()=>setWaiting(n=>Math.max(0,n-1)),1000)
+    return ()=>clearTimeout(id)
+  },[waiting])
+  async function respond(verify){
+    if(flight.current||!ready||(!verify&&waiting))return
+    if(!/^[6-9][0-9]{9}$/.test(phone))return warn('invalid')
+    if(verify&&!/^[0-9]{6}$/.test(code))return warn('incorrect')
+    const controller=new AbortController()
+    flight.current=controller
+    setBusy(true);onBusy(true);warn('')
+    try{
+      if(verify){
+        const result=await verifyMobile(purpose,{challenge,code},controller.signal)
+        if(!controller.signal.aborted)onVerified(result)
+      }else{
+        const {data}=await api.post('/auth/mobile/'+purpose+'/send',{phone,language,consent:true},{signal:controller.signal})
+        if(!data.challenge)throw Error()
+        setChallenge(data.challenge);setCode('');setWaiting(data.wait)
+      }
+    }catch(e){
+      if(controller.signal.aborted)return
+      const response=e.response
+      if(response?.status===429){
+        setWaiting(Math.min(86400,Number(response.headers?.['retry-after'])||60));warn('limit')
+      }else if(response?.data?.code==='MOBILE_SIGNUP_REQUIRED')warn('missing')
+      else warn(response?.status===400?(verify?'incorrect':'invalid'):'unavailable')
+    }finally{
+      flight.current=null;setBusy(false);onBusy(false)
+    }
+  }
+  return <div className="gb-intake">
+    <button type="button" className="gb-return" disabled={busy} onClick={onBack}><ArrowLeft size={16}/>{register?t.switch:t.alternative}</button>
+    <div className="gb-guide"><Smartphone size={17}/>{t.local}</div>
+    <h2 aria-live="polite">{challenge?t.verify:t.phone}</h2>
+    {ready===null?<p role="status">{t.wait}</p>:!ready?<p role="alert">{t.unavailable}</p>:
+      <form onSubmit={e=>{e.preventDefault();respond(Boolean(challenge))}} aria-busy={busy}>
+        <small className="gb-pilot">{t.sandbox}</small>
+        {challenge?<><p>{t.sent} <strong>•••• {phone.slice(-4)}</strong></p>
+          <label>{t.otp}<input autoFocus key="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+            value={code} disabled={busy} onChange={e=>{setCode(digits(e.target.value).replace(/\D/g,''));warn('')}}/></label>
+          <small>{t.expire}</small>
+        </>:<><p>{t.hint}</p><label>{t.number}
+          <span className="gb-number"><span>+91</span><input key="tel" type="tel" inputMode="numeric" autoComplete="tel-national"
+            value={phone} maxLength={15} disabled={busy} onChange={e=>{
+              const value=digits(e.target.value).replace(/[\s()-]/g,'').replace(/^\+91/,'')
+              setPhone(value);warn('')
+            }}/></span>
+          </label>
+          {register&&<small>{legal.legal}<Link to="/terms" target="_blank" rel="noopener">{legal.terms}</Link>{legal.and}<Link to="/privacy" target="_blank" rel="noopener">{legal.privacy}</Link>{legal.end}</small>}
+        </>}
+        {error&&<p role="alert">{t[error]}</p>}
+        <button className="ga-submit" disabled={busy||(!challenge&&waiting>0)}>
+          {busy?t.wait:challenge?t.next:waiting?t.send+' ('+waiting+')':t.send}<ArrowRight size={17}/>
+        </button>
+        {challenge&&<div className="gb-retry"><button type="button" disabled={busy||waiting>0} onClick={()=>respond(false)}>{t.retry} {waiting>0&&'('+waiting+')'}</button>
+          <button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');warn('');setWaiting(0)}}>{t.edit}</button></div>}
+      </form>}
+    {register&&<button type="button" className="gb-return" onClick={onEmail} disabled={busy}>{t.alternative}</button>}
+  </div>
+}

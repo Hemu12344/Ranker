@@ -69,6 +69,7 @@ app.use(
   '/api/verifications',
   verificationRoutes
 )
+app.use('/api/auth/mobile', authLimiter)
 app.use('/api/auth/google', authLimiter)
 app.use('/api/auth/login', authLimiter)
 app.use('/api/auth/mfa/verify', authLimiter)

@@ -14,6 +14,7 @@ export function VerifyEmail() {
   const inFlight = useRef(false)
   const cooldown = useCooldown('verify-resend:' + user.id)
   const blocked = useCooldown('account')
+  if (user.mobileVerified) return null
   if (user.emailVerified) return <p className="announcement">Email verified</p>
   async function send() {
     if (inFlight.current || cooldown.remaining || blocked.remaining) return

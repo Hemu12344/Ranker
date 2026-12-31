@@ -1,3 +1,4 @@
+import {managedScope,pendingChecks,rejectLaunch} from '../services/managedVerification.js'
 import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
 import {shopDocuments} from '../services/shopDocument.js'
 import {reverseTestLaunch} from '../services/managedRehearsal.js'
@@ -208,7 +209,8 @@ const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?
 registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
- needsRegistration:await needsRegistration(req.pageScope)
+ needsRegistration:await needsRegistration(req.pageScope),
+ ...(managedScope(req)?{verificationPending:await pendingChecks(req)}:{})
 }))
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
@@ -225,6 +227,8 @@ router.put('/manage/:id',async(req,res)=>{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
   if(action==='publish'){
+   const pending=await pendingChecks(req)
+   if(pending.length)return rejectLaunch(res,pending)
    if(await needsRegistration(req.pageScope))return res.status(409).json({code:'REGISTRATION_REQUIRED',message:'The owner needs to confirm registration before publishing.'})
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})

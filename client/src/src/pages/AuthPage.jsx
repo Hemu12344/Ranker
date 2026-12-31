@@ -1,3 +1,5 @@
+import {FirstQuestion,LanguageChoice,MobileEntry} from '../../simple/EntryConversation'
+import {conversation} from '../../simple/entryConversation.mjs'
 import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import {registrationCopy} from './registrationCopy.mjs'
 import {readChoice,publicRollout} from '../../simple/startChoice.mjs'
@@ -19,7 +21,14 @@ import { useAuth } from '../context/authState'
 export default function AuthPage() {
 const {content}=useSite()
 const {search}=useLocation()
-const choice=readChoice(search)
+const assisted=import.meta.env.VITE_ASSISTED_SIGNUP==='true'
+const requestedLanguage=new URLSearchParams(search).get('lang')
+const language=['hi','hinglish','en'].includes(requestedLanguage)?requestedLanguage:
+  /^hi/i.test(navigator.language)?'hi':'en'
+const choice=readChoice(search)||(assisted?{intent:'local',language}:null)
+const guide=conversation(language)
+const [path,setPath]=useState('ask')
+const [phoneBusy,setPhoneBusy]=useState(false)
 const t=registrationCopy(choice)
 const withChoice=path=>choice?entryLink(path,choice.intent,choice.language):path
 const navigate = useNavigate()
@@ -44,6 +53,17 @@ workspaceName: '',
 const quickSignup = publicRollout(import.meta.env.VITE_QUICK_SIGNUP)
 const isRegister = !content.pauseSignup && mode === 'register'
 
+const asking=assisted&&isRegister&&path==='ask'
+const mobile=assisted&&path==='mobile'&&!challenge
+function selectPath(intent,nextLanguage=language,go=true){
+  if(loading||phoneBusy)return
+  if(go){
+    setPath(intent==='local'?'mobile':'professional')
+    setForm(previous=>({...previous,password:''}))
+    setError(null)
+  }
+  navigate(entryLink(isRegister?'/login?mode=register':'/login',intent,nextLanguage),{replace:true})
+}
 const updateField = (event) => {
   const { name, value } = event.target
 
@@ -82,7 +102,7 @@ const handleSubmit = async (event) => {
   // Email validation
 
   if (!email) {
-    showValidation('Email address is required.')
+    showValidation(t.validEmail)
     return
   }
 
@@ -96,7 +116,7 @@ const handleSubmit = async (event) => {
   // Password validation
 
   if (!password) {
-    showValidation('Password is required.')
+    showValidation(t.validPassword)
     return
   }
 
@@ -149,6 +169,7 @@ const handleSubmit = async (event) => {
   }
 }
 const switchMode = () => {
+  setPath('ask')
   setMode(isRegister?'login':'register')
   setForm({...form,password:''})
   setShowPassword(false)
@@ -185,12 +206,26 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
       </article>
     </aside>}
     <section>
-      {journey&&<Link className="ga-choice" to={withChoice('/')}><ArrowLeft size={16}/>{journey[0]}</Link>}
+      {assisted&&!challenge&&<LanguageChoice language={language} disabled={loading||phoneBusy}
+        change={next=>selectPath(choice.intent,next,false)}/>}
+      {asking||mobile?<>{asking?<FirstQuestion key={language} language={language} onPick={selectPath}/>:
+        <MobileEntry {...{language}} register={isRegister} onBusy={setPhoneBusy}
+          onBack={()=>setPath('ask')} onEmail={()=>setPath('professional')}
+          onVerified={result=>{
+            if(result.mfaRequired){setChallenge(result.challenge);setPath('professional');return}
+            navigate(result.created?entryLink('/onboarding','local',language):'/dashboard',{replace:true})
+          }}/>}
+        {!content.pauseSignup&&<footer>{isRegister?t.existing:t.newUser} <button disabled={phoneBusy} onClick={switchMode}>{isRegister?t.signin:t.create}</button></footer>}
+      </>:<>
+      {assisted&&!challenge&&(isRegister?
+        <button className="gb-return" type="button" disabled={loading} onClick={()=>setPath('ask')}><ArrowLeft size={16}/>{guide.switch}</button>:
+        <button className="gb-speak" type="button" disabled={loading} onClick={()=>selectPath('local')}>{guide.signIn}</button>)}
+      {journey&&!assisted&&<Link className="ga-choice" to={withChoice('/')}><ArrowLeft size={16}/>{journey[0]}</Link>}
       <h2>{isRegister?t.register:t.welcome}</h2>
       <p>{isRegister?t.trial:t.login}</p>
-      {challenge?<MfaLogin challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
+      {challenge?<MfaLogin language={choice?.language} challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
       {isRegister&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
-      <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
+      <GoogleAccess language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
           <label>{t.name}<input name="name" required autoComplete="name" maxLength={100} placeholder={t.nameHint} value={form.name} onChange={updateField}/></label>
@@ -204,10 +239,11 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
         <div><div className="ga-between"><label htmlFor="ga-pass">{t.password}</label>{!isRegister&&<Link to="/account/forgot">{t.forgot}</Link>}</div>
         <div className="ga-pass"><input id="ga-pass" name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?t.minimum:t.password} value={form.password} onChange={updateField}/>
         <button type="button" aria-label={showPassword?t.hide:t.show} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
-        <AuthFeedback feedback={error || (cooldown.remaining ? {title: 'Too many attempts', message: 'For your security, please wait before trying again.', tone: 'warning', retryAfter: cooldown.remaining} : null)} remaining={cooldown.remaining}/>
+        <AuthFeedback language={error?.title===t.check?undefined:choice?.language} feedback={error || (cooldown.remaining ? {title: 'Too many attempts', message: 'For your security, please wait before trying again.', tone: 'warning', retryAfter: cooldown.remaining} : null)} remaining={cooldown.remaining}/>
         <button className="ga-submit" disabled={loading || cooldown.remaining > 0}>{loading?t.wait:cooldown.remaining?t.again+formatWait(cooldown.remaining):isRegister?t.create:t.signin} <ArrowRight size={17}/></button>
       </form>
       {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?t.existing:t.newUser} <button disabled={loading} onClick={switchMode}>{isRegister?t.signin:t.create}</button></footer>}
+      </>}
       </>}
     </section>
   </div>

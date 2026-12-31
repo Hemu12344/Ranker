@@ -160,6 +160,19 @@ export function AuthProvider({ children }) {
     return payload
   }
 
+  const verifyMobile = async (purpose,details,signal) => {
+    if (usableToken(localStorage.getItem('rankai_token'))) throw Error('Session changed')
+    const response = await api.post('/auth/mobile/'+purpose+'/verify', details,{signal})
+    const payload=response.data?.data
+    if(payload?.mfaRequired)return payload
+    if(!payload?.token || usableToken(localStorage.getItem('rankai_token')))throw Error('Session changed')
+    localStorage.setItem('rankai_token',payload.token)
+    if(payload.created)localStorage.setItem('rankai_onboarding_pending','true')
+    else localStorage.removeItem('rankai_onboarding_pending')
+    if(!await refreshUser())throw Error('Session unavailable')
+    return payload
+  }
+
   const value = {
     user,
     workspace,
@@ -168,6 +181,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user),
     login,
     register,
+    verifyMobile,
     logout,
     refreshUser,
   }

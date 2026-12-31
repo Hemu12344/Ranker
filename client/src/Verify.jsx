@@ -1,3 +1,7 @@
+import {accessLanguage} from './simple/accessLanguage.mjs'
+import {digits} from './simple/entryConversation.mjs'
+import {readChoice} from './simple/startChoice.mjs'
+import {entryLink} from './simple/entryDraft.mjs'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { MailCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -12,6 +16,9 @@ import { useCooldown } from './useCooldown'
 export default function Verify() {
   const { user, logout, refreshUser } = useAuth()
   const navigate = useNavigate()
+  const choice=readChoice(window.location.search)
+  const language=choice?.language||'en'
+  const t=accessLanguage(language)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -80,28 +87,28 @@ export default function Verify() {
 
   function useDifferentEmail() {
     logout()
-    navigate('/login?mode=register', { replace: true })
+    navigate(entryLink('/login?mode=register',choice?.intent,language), { replace: true })
   }
-  return <main className="verifyV">
+  return <main className="verifyV" lang={language==='hi'?'hi':'en'}>
     <form onSubmit={check} className="surfaceV rankForm" aria-busy={Boolean(busy)}>
       <div className="spread"><MailCheck size={32} aria-hidden="true"/><Theme/></div>
-      <div><h1>Verify your email</h1><p className="verify-email">Enter the six-digit code sent to <b>{user.email}</b>. The code expires after 10 minutes.</p></div>
-      <label>Verification code
+      <div><h1>{t.inbox}</h1><p className="verify-email">{t.sent} <b>{user.email}</b>. {t.expires}</p></div>
+      <label>{t.code}
         <input ref={input} className="verify-code" required inputMode="numeric" autoComplete="one-time-code" maxLength={6}
           aria-invalid={feedback?.title === 'Code not accepted'} aria-describedby={feedback ? 'verify-feedback' : undefined}
-          placeholder="000000" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}/>
+          placeholder="000000" value={code} onChange={event => setCode(digits(event.target.value).replace(/\D/g, '').slice(0, 6))}/>
       </label>
-      <AuthFeedback id="verify-feedback" feedback={feedback} remaining={feedback?.resendOnly ? resend.remaining : blocked.remaining}/>
+      <AuthFeedback language={language} id="verify-feedback" feedback={feedback} remaining={feedback?.resendOnly ? resend.remaining : blocked.remaining}/>
       <button className="primary-button" disabled={Boolean(busy) || blocked.remaining > 0 || code.length !== 6}>
-        {busy === 'check' ? 'Verifying…' : blocked.remaining ? 'Try again in ' + formatWait(blocked.remaining) : 'Verify and continue'}
+        {busy === 'check' ? t.check : blocked.remaining ? t.retry + formatWait(blocked.remaining) : t.verify}
       </button>
       <div className="verify-actions">
         <button type="button" disabled={Boolean(busy) || resend.remaining > 0 || blocked.remaining > 0} onClick={() => send(resend.start, blocked.start)}>
-          {busy === 'send' ? 'Sending…' : Math.max(resend.remaining, blocked.remaining) ? 'Resend in ' + formatWait(Math.max(resend.remaining, blocked.remaining)) : 'Resend code'}
+          {busy === 'send' ? t.send : Math.max(resend.remaining, blocked.remaining) ? t.resend+' ' + formatWait(Math.max(resend.remaining, blocked.remaining)) : t.resend}
         </button>
-        <button type="button" disabled={Boolean(busy)} onClick={logout}>Sign out</button>
+        <button type="button" disabled={Boolean(busy)} onClick={logout}>{t.exit}</button>
       </div>
-      <p>Wrong email address? <button type="button" disabled={Boolean(busy)} onClick={useDifferentEmail}>Sign up with a different email</button></p>
+      <p>{t.wrong} <button type="button" disabled={Boolean(busy)} onClick={useDifferentEmail}>{t.change}</button></p>
     </form>
   </main>
 }

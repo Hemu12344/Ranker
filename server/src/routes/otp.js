@@ -10,6 +10,7 @@ export function digest(user,id,code){
 const identity=user=>({_id:user._id,status:'active',email:user.email,emailVerified:{$ne:true},tokenVersion:user.tokenVersion||{$in:[0,null]}})
 export async function sendCode(req,res){
  const user=req.user
+ if(user.phoneVerifiedAt)return res.sendStatus(403)
  if(user.emailVerified)return res.status(409).json({message:'Already verified. Reload your session.'})
  const now=Date.now(),id=randomUUID(),code=String(randomInt(1000000)).padStart(6,'0')
  const changed=await User.updateOne({...identity(user),$or:[{'otp.sent':{$exists:false}},{'otp.sent':{$lte:new Date(now-60000)}}]},

@@ -7,7 +7,7 @@ import './launchQuote.css'
 const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(value/100)
 const date=value=>new Date(value).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'})
 
-export default function LaunchQuote({business,session,revision,language,disabled}){
+export default function LaunchQuote({business,session,revision,language,disabled,blocked}){
   const t=labels(language)
   const [options,setOptions]=useState([])
   const [address,select]=useState('')
@@ -57,6 +57,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
         <button type="button" onClick={()=>send('load')}>{t.refresh}</button></>:quote?<div>
         <div className="gq-total"><small>{t.qYear} · {quote.store?t.storeChoice:t.leadChoice}</small>
           <strong>{money(quote.year.totalMinor)}</strong><span>{quote.address}</span></div>
+        <p>{t.q_hosting} · {money(quote.year.lines.hosting/12)} {t.qMonthEquivalent}</p>
         <dl>{Object.entries(quote.year.lines).map(([key,amount])=>
           <div key={key}><dt>{t['q_'+key]}</dt><dd>{money(amount)}</dd></div>)}
           <div><dt>{t.qTax} · {quote.taxBps/100}%</dt><dd>{money(quote.year.taxMinor)}</dd></div>
@@ -67,7 +68,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
         <p>{t.qExpiry} {date(quote.expiresAt)} · v{quote.revision}</p>
         {approved?<p role="status" className="gq-status"><CheckCircle2 size={18}/>{t.qDone}</p>:
           <button type="button" className="gq-approve" disabled={disabled} onClick={()=>send('approve')}>{t.qApprove}</button>}
-        {approved&&simulate&&(quote.rehearsal?<section className="gq-receipt" role="status">
+        {approved&&!blocked&&simulate&&(quote.rehearsal?<section className="gq-receipt" role="status">
           <strong>{t.qReceipt}</strong>
           <ul>{quote.rehearsal.steps.map(step=><li key={step}><CheckCircle2 size={16}/>{t['test_'+step]}</li>)}</ul>
           <small>#{quote.rehearsal.receipt.slice(0,8)} · {date(quote.rehearsal.expiresAt)}</small>

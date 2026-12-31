@@ -1,3 +1,4 @@
+import {siteChoices} from './entryConversation.mjs'
 import {sensitive} from './entryDraft.mjs'
 const languages=['en','hi','hinglish']
 export function draftKey(user,workspace) {
@@ -22,6 +23,7 @@ export function readDraft(json, fallback, now=Date.now()) {
       clean[key]=d[key]
     }
     if (d.about!==undefined && (typeof d.about!=='string'||d.about.length>500)) return fallback
+    if(Array.isArray(d.siteChoices))clean.siteChoices=siteChoices.filter(k=>d.siteChoices.includes(k))
     clean.about=d.about||''
     if ([clean.name,clean.city,clean.offer,clean.category,clean.about].some(sensitive)) return fallback
     clean.step=['web','team'].includes(d.step)?d.step:d.step==='review' && validDetails(clean)?'review':d.step==='intent'?'intent':'details'
