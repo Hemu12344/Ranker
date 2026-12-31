@@ -1,3 +1,4 @@
+import {setupSuggestion} from '../../simple/startChoice.mjs'
 import GuidedSetup from '../../simple/GuidedSetup'
 import BusinessLookup from './BusinessLookup'
 import { mockOnly, defaultProviders } from '../../siteState'
@@ -41,17 +42,18 @@ const {user,workspace}=useAuth()
 if (user?.workspaceRole==='owner' && workspace?.simpleSetup?.first) {
   return <GuidedSetup key={user.id+':'+workspace.id} FullSetup={FullSetup}/>
 }
-return <FullSetup/>
+const hint=setupSuggestion(window.location.search,user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true')
+return <FullSetup suggestion={hint}/>
 }
 
-function FullSetup({initialType,initialLanguage,onBack}) {
+function FullSetup({initialType,initialLanguage,onBack,suggestion={}}) {
 const navigate = useNavigate()
 const {user,workspace,refreshUser}=useAuth()
 
 const [step, setStep] = useState(initialType ? 1 : 0)
-const [businessType, setBusinessType] = useState(initialType || 'small')
-const [language, setLanguage] = useState(initialLanguage || 'en')
-const [goal, setGoal] = useState('customers')
+const [businessType, setBusinessType] = useState(initialType || suggestion.businessType || 'small')
+const [language, setLanguage] = useState(initialLanguage || suggestion.language || 'en')
+const [goal, setGoal] = useState(suggestion.goal || 'customers')
 const simple = businessType === 'small'
 const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
 const createdBusiness = useRef(null)

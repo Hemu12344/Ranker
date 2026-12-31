@@ -2,7 +2,9 @@ import AdaptiveHome from './AdaptiveHome'
 import {previewOnly} from '../services/api'
 import {publicOrigin} from '../../publicOrigin.mjs'
 import { useEffect } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import {initialChoice,publicRollout} from '../../simple/startChoice.mjs'
+import {entryLink} from '../../simple/entryDraft.mjs'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, CirclePlay, Plus } from 'lucide-react'
 import LegalLinks from '../../legal/LegalLinks'
 import BusinessPreview, { Wordmark } from './BusinessPreview'
@@ -13,6 +15,8 @@ import { pageList, products, resources, solutions, guides } from './publicPages'
 import '@fontsource-variable/dm-sans'
 import '@fontsource/instrument-serif/latin-400-italic.css'
 import './publicSite.css'
+
+const adaptive=publicRollout(import.meta.env.VITE_ADAPTIVE_HOME)
 
 const oldLinks = {
   '#pricing':'/pricing', '#platform':'/products', '#features':'/products',
@@ -51,7 +55,6 @@ function HomePage({content,cta}) {
   // Existing workspaces can still publish their own copy through the site editor.
   const customTitle = content.headline && content.headline!=='Where do customers find you?'
   const customDescription = content.description && content.description!=='Track your website on Google and Bing, see who AI recommends, and find the next page worth improving.'
-  const adaptive=import.meta.env.VITE_ADAPTIVE_HOME==='true'||(!import.meta.env.VITE_ADAPTIVE_HOME&&(import.meta.env.DEV||previewOnly))
   return <>
     {adaptive?<AdaptiveHome {...{content,cta,customTitle,customDescription}}/>:<div className="gb-hero">
       <div className="gb-landscape"/>
@@ -142,14 +145,24 @@ function PageContent({site,page,cta}) {
 }
 
 export default function LandingPage({ site, auth, Theme }) {
-  const {pathname,hash} = useLocation()
+  const {pathname,hash,search} = useLocation()
+  const navigate=useNavigate()
+  const choice=initialChoice(search,navigator.language)
+  function choose(next) {
+    const params=new URLSearchParams(search)
+    params.set('start',next.intent)
+    params.set('lang',next.language)
+    navigate({pathname,hash,search:params.toString()},{replace:true,preventScrollReset:true})
+  }
   const path = pathname.replace(/\/$/,'')||'/'
   const {content} = site
   const signed=auth.isAuthenticated
   const trial=!previewOnly&&!signed&&!content.pauseSignup
+  const guided=adaptive&&path==='/'
+  const signup=guided?entryLink('/login?mode=register',choice.intent,choice.language):'/login?mode=register'
   const cta={
-    signed,trial,
-    link:previewOnly?'/demo':signed?'/dashboard':trial?'/login?mode=register':'/login',
+    signed,trial,...(guided?{choice,choose}:{}),
+    link:previewOnly?'/demo':signed?'/dashboard':trial?signup:'/login',
     label:previewOnly?'Explore demo':signed?'Open dashboard':trial?content.cta||'Start free trial':'Sign in',
   }
   const page=pageList.find(item=>item.path===path)
@@ -173,7 +186,7 @@ export default function LandingPage({ site, auth, Theme }) {
   },[page,path])
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
-  return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')}>
+  return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')+(guided?' gb-guided':'')}>
     <link rel="canonical" href={publicOrigin(window.location.origin)+path}/>
     <PublicNav Theme={Theme} content={content} {...cta} previewOnly={previewOnly}/>
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
