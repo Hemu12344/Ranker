@@ -1,4 +1,5 @@
 // Called only after the local release fixture. No provider traffic or credentials.
+import {checkMerchantHome} from './merchant-home.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -91,6 +92,7 @@ export async function testDesigns(api,server){
     const offer=await me()
     assert.deepEqual(offer.designs,{tier:'Luxury',limit:4,providers})
     assert.equal(offer.credits.remaining,58)
+    await checkMerchantHome(api,auth,workspace,business)
     const samples=[]
     for(const [plan,name,category,localOffer,tier] of [
       ['trial','Chai Ghar','Cafe','Masala chai, Kulhad chai','Basic'],

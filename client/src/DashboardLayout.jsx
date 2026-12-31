@@ -1,3 +1,4 @@
+import {marketText} from './simple/marketText.mjs'
 import {ShoppingBag,Package} from 'lucide-react'
 import AccessRequest from './simple/AccessRequest'
 import {labels} from './simple/copy.mjs'
@@ -70,7 +71,7 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language
  {setup?businesses?.length>1&&<label className="gs-business">{copy.your}<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>:
  <div className="gv-simple-hero"><div><span className="gv-simple-kicker"><Store size={17}/> {selected?.name||'My business'}</span><h1>Welcome, {name.split(' ')[0]}.</h1><p>Everything you need to run and grow your business, in one place.</p></div>
  {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>}
- {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
+ {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions pilot={setup.merchantHome} language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
  {setup?<ShopActions language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders} market={setup.market} guided={!!selected.localOffer&&role==='owner'}/>:<>
  {next&&<div className="gv-simple-next"><div><small>YOUR NEXT STEP</small><h2>{tr(next[1])}</h2><p>{next[2]}</p></div><Link className="primary-button" to={link(next[0])}>Get started <ArrowRight size={18}/></Link></div>}
  <h2>What would you like to do?</h2><div className="gv-simple-actions">{actions.map(([id,title,description,Icon])=><Link className="surface-card gv-simple-action" key={id} to={link(id)}><span><Icon size={24}/></span><div><strong>{tr(title)}</strong><small>{description}</small></div><ChevronRight size={19}/></Link>)}</div>
@@ -174,13 +175,20 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   return ()=>{live=false}
  },[workspace?.id,workspace?.plan,role,billing])
  const unlocked=plan?.subscriptionStatus==='active'?plan.tools||[]:[]
- const groups=(mode==='simple'?simpleSections:sections).map(([name,Icon,links])=>{
+ const home=mode==='simple'?(workspace?.simpleSetup?.merchantHome?'shop':undefined):
+   workspace?.desk?(workspace.desk.team?'team':'web'):undefined
+ const order=home==='team'?['Overview','My Business','Analytics & Reports','Competitors','Leads & CRM']:
+   home==='web'?['Overview','Intelligence','Leads & CRM','Growth Centre','Competitors']:[]
+ const sorted=[...sections].sort(([a],[b])=>(order.includes(a)?order.indexOf(a):99)-(order.includes(b)?order.indexOf(b):99))
+ const groups=(mode==='simple'?simpleSections:sorted).map(([name,Icon,links])=>{
   const pages=links.filter(([key,,feature])=>canSee(key)&&(!feature||unlocked.includes(feature))).map(([key,label,feature])=>({
    id:key,group:name,label:mode==='simple'||feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
    to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature||businessId?'?'+new URLSearchParams({...(feature?{tool:feature}:{}),...(businessId?{business:businessId}:{})}).toString():''),
    active:id===key&&(feature?feature===tool:!(key==='tools'&&tool==='website_audit'&&unlocked.includes(tool)))
   }))
-  return {name:tr(name),Icon,pages:pages.map(p=>({...p,label:tr(p.label),group:tr(p.group)})),active:pages.some(p=>p.active)}
+  const label=name==='Overview'&&home==='team'?(lang==='hi'?'क्लाइंट':'Clients'):
+   name==='Overview'&&home==='web'?(lang==='hi'?'खोज और लीड':lang==='hinglish'?'Search aur leads':'Search & leads'):tr(name)
+  return {name:label,Icon,pages:pages.map(p=>({...p,label:tr(p.label),group:tr(p.group)})),active:pages.some(p=>p.active)}
  }).filter(g=>g.pages.length)
  const current=groups.find(g=>g.active)
  const items=groups.flatMap(g=>g.pages)
@@ -196,13 +204,13 @@ function DashboardSession({user,workspace,logout,refreshUser}){
    ...(workspace.simpleSetup.orders?[
      ['presence','orders',ShoppingBag,shopLabels.navOrders],
      ['presence','products',Package,shopLabels.navItems]
-   ]:[['presence',null,Globe2,shopLabels.navWeb],['reach',null,TrendingUp,shopLabels.navReach]]),
+   ]:[home==='shop'?['presence','market',ShoppingBag,marketText(lang).title]:['presence',null,Globe2,shopLabels.navWeb],['reach',null,TrendingUp,shopLabels.navReach]]),
    ['leads',null,Users,shopLabels.navPeople]
  ].filter(([page])=>canSee(page==='reach'?'scans':page)).map(([page,section,Icon,name])=>({
    name,Icon,pages:[{to:businessLink(page,businessId,section)}],active:id===page&&(!section||section===tool)
  })):groups
  const help=!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>
- return <div className="app-shell gv">
+ return <div className="app-shell gv" data-home={home}>
  {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
  <aside className={'gv-side'+(open?' gv-open':'')} aria-label="Workspace menu">
   <div className="gv-row"><Link className="gv-brand" to="/"><span><TrendingUp size={23}/></span>Growbhaya</Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>

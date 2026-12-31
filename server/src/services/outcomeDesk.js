@@ -19,7 +19,7 @@ export async function deskFeatures(req){
   const pref=await mongoose.model('ExperiencePreference').findOne({userId:req.user._id,workspaceId:req.workspaceId}).lean()
   const portfolio=hasTool(req.workspace,'portfolio')
   const reviewer=portfolio&&studioEnabled(req.workspaceId)&&['admin','agency_manager'].includes(req.workspaceRole)
-  return {desk:{team:reviewer||['agency','large'].includes(pref?.businessType),portfolio,
+  return {desk:{team:reviewer||req.workspace.guidedStart==='team'||['agency','large'].includes(pref?.businessType),portfolio,
     ...(agencyEnabled(req.workspaceId)?{review:true}:{})}}
 }
 export function deskOnly(req,res,next){

@@ -1,5 +1,6 @@
 import {rhythm} from '../services/designStudio.js'
-import {registerMarket} from './localMarket.js'
+import {merchantHomeEnabled,merchantWork} from '../services/merchantHome.js'
+import {registerMarket,ownerCatalogue} from './localMarket.js'
 import {managedScope,pendingChecks,rejectLaunch,rehearsalAvailable,simulateCheck} from '../services/managedVerification.js'
 import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
 import {shopDocuments} from '../services/shopDocument.js'
@@ -182,6 +183,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
  req.localShop=Boolean(shop.localOffer)
+ req.shopOffer=shop.localOffer
  req.pageScope={workspaceId,businessId}
  next()
 })
@@ -192,6 +194,17 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
  const scope=req.pageScope
  if(!req.dashboardAccess||!setupAllowed(req)||!req.localShop)
    return res.sendStatus(404)
+ if(req.query.summary==='1'&&merchantHomeEnabled(req)){
+   const commerce=websiteTier(req.workspace)==='advanced'
+   const now=Date.now()
+   const [market,page,day,week]=await Promise.all([
+     ownerCatalogue(req),Presence.findOne(scope).select('draft.name live.name').lean(),
+     shopResults(scope,commerce,1,now),shopResults(scope,commerce,7,now),
+   ])
+   const home=await merchantWork(req,market,page,commerce)
+   const task=home.returns?'returns':home.orders?'orderReview':home.enquiries?'newLead':shopTask({page})
+   return res.set('Cache-Control','no-store').json({home,task,summary:{day,week}})
+ }
  // Match the most recent window available in each existing tool. Do not copy contact data.
  const [orders,leads,page]=await Promise.all([
    websiteTier(req.workspace)==='advanced'

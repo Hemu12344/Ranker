@@ -79,6 +79,13 @@ with sync_playwright() as p:
             page.locator(".gs-save").click()
         assert saved.value.status==201,saved.value.status
         expect(panel).to_have_count(0)
+        page.set_viewport_size({"width":390,"height":940})
+        page.goto(base+"/dashboard?business="+data["business"])
+        expect(page.locator(".mc-hero a")).to_have_attribute("href",re.compile("tool=orders"))
+        expect(page.locator(".mc-home .mc-actions a[href*='tool=products']")).to_be_visible()
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+        if os.environ.get("SCREEN_DIR"):
+            page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"orders390.png"),animations="disabled")
         assert len(dialogs)==2 and not errors,errors
     except Exception:
         print(page.locator("body").inner_text()[:850],errors)

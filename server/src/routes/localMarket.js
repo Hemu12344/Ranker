@@ -18,6 +18,9 @@ const Market=mongoose.model('LocalMarket',new mongoose.Schema({
 const missing=res=>res.status(404).json({code:'MARKET_UNAVAILABLE'})
 const stale=res=>res.status(409).json({code:'MARKET_CHANGED'})
 const scope=req=>({_id:req.pageScope.businessId,workspace:req.workspaceId,owner:req.user._id})
+export function ownerCatalogue(req){
+  return Market.findOne(scope(req)).select('draft live slug').lean()
+}
 const view=(m,plan)=>({plan,draft:m.draft,revision:m.revision,live:m.live||null,
   visible:Boolean(m.live&&m.live.items.length<=plan.limit),slug:m.live?m.slug:null})
 function owner(req,res,next){

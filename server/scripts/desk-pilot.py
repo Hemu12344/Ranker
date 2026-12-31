@@ -31,6 +31,11 @@ with sync_playwright() as p:
                     el.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+str(width)+".png"),
                         animations="disabled",style=".gv-top,.gv-guide{visibility:hidden}")
         page.on("dialog",lambda d:d.accept("Fixture review") if d.type=="prompt" else d.accept())
+        if intent in ["web","team"]:
+            expect(page.locator(".grohome")).to_have_attribute("data-desk",intent)
+            expect(page.locator(".gd-extras")).to_be_visible()
+            expect(page.locator(".gd-extras .gh-panel")).to_have_count(0)
+            expect(page.locator(".gd-growth" if intent=="team" else ".gd-team")).to_have_count(0)
         if intent=="web":
             expect(page.locator(".gd-work")).to_contain_text("Page title")
             page.get_by_label("Proposed text").fill("Jaipur pottery | Ceramics")
@@ -41,6 +46,10 @@ with sync_playwright() as p:
                 page.get_by_role("button",name="Download instructions").click()
             assert "Jaipur pottery | Ceramics" in task.value.path().read_text()
             picture("growth",".gd-growth")
+            picture("search-home",".grohome")
+            page.locator(".gd-extras summary").click()
+            expect(page.locator(".gd-extras")).to_contain_text("All businesses")
+            page.locator(".gd-extras summary").first.click()
             page.get_by_role("button",name="Close review").click()
             expect(page.get_by_role("button",name="Approve & track")).to_be_visible()
         elif intent=="team":
@@ -70,6 +79,7 @@ with sync_playwright() as p:
             expect(page.get_by_role("button",name="Download report")).to_be_visible()
             expect(page.locator(".ga-evidence")).to_contain_text("OpenAI")
             picture("portfolio",".gd-team")
+            picture("agency-home",".grohome")
             with page.expect_download() as saved:
                 page.get_by_role("button",name="Download report").click()
             html=saved.value.path().read_text()

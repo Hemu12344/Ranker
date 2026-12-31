@@ -1,12 +1,12 @@
 import {useState} from 'react'
 import {labels} from './copy.mjs'
 
-export default function ShopResults({summary,language}) {
+export default function ShopResults({summary,language,tracking=true}) {
   const [weekly,select]=useState(false)
   const t=labels(language)
   const row=weekly?summary.week:summary.day
   const currency=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0})
-  const fields=[[t.shopVisits,row.visits],[row.views?t.onlineEnquiries:t.shopEnquiries,row.enquiries]]
+  const fields=[...(tracking||row.views?[[t.shopVisits,row.visits]]:[[t.siteViews,row.visits]]),[row.views?t.onlineEnquiries:t.shopEnquiries,row.enquiries]]
   if(row.orders!==undefined)fields.push([t.shopOrders,row.orders],[t.shopPaid,currency.format(row.netMinor/100)])
   return <section className="gs-results" aria-label={t.shopResults}>
     <header><strong>{t.shopResults}</strong><div role="group" aria-label={t.shopPeriod}>
