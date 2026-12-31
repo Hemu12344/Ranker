@@ -57,3 +57,34 @@ test('unexpected server errors never expose their original message', async () =>
   assert.equal(r.body.requestId, r.headers['x-request-id'])
   assert.ok(!JSON.stringify(r.body).includes('credential'))
 })
+
+import { accountOrigin, browserOrigins } from '../src/config/clientOrigins.js'
+
+test('the exact Amplify app can read responses and preflight login, unrelated hosts cannot', async () => {
+  for(const host of ['growbhaya.com','www.growbhaya.com']){
+    const deployed = 'https://' + host
+    await request(app).options('/api/auth/login').set('Origin',deployed)
+      .set('Access-Control-Request-Method','POST').expect('Access-Control-Allow-Origin',deployed).expect(204)
+    await request(app).get('/api/health/live').set('Origin',deployed)
+      .expect('Access-Control-Allow-Origin',deployed).expect(200)
+  }
+  const origin = 'https://growbhaya-b9nwrd.amplify.app'
+  await request(app).get('/api/health/live').set('Origin', origin)
+    .expect('Access-Control-Allow-Origin', origin).expect(200)
+  for (const value of [origin, 'https://pr-30-cjpf--growbhaya-b9nwrd.amplify.app',
+    origin + '.example.org', 'http://growbhaya-b9nwrd.amplify.app', 'null']) {
+    const r = await request(app).options('/api/auth/login').set('Origin', value)
+      .set('Access-Control-Request-Method', 'POST').set('Access-Control-Request-Headers', 'content-type').expect(204)
+    assert.equal(r.headers['access-control-allow-origin'], value === origin ? origin : undefined)
+  }
+})
+
+test('reset and invite links use the first trusted origin only and fail closed', () => {
+  const env = { NODE_ENV: 'production', CLIENT_URL: 'https://shop.example/, https://other.example' }
+  assert.equal(accountOrigin(env), 'https://shop.example')
+  assert.ok(browserOrigins(env).includes('https://other.example'))
+  for (const value of ['http://shop.example', 'https://shop.example/a', 'https://name@shop.example', '', '*']) {
+    assert.throws(() => accountOrigin({ ...env, CLIENT_URL: value + ',https://other.example' }))
+  }
+  assert.equal(accountOrigin({ CLIENT_URL: 'http://localhost:5173' }), 'http://localhost:5173')
+})

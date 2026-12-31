@@ -20,7 +20,7 @@ jobs:
         working-directory: server
       - name: Start disposable MongoDB replica set
         run: |
-          docker run -d --name growbhaya-ci-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
+          docker run -d --ulimit nofile=8192:8192 --name growbhaya-ci-mongo -p 127.0.0.1:27017:27017 mongo:7 --replSet rs0 --bind_ip_all
           for i in $(seq 1 45); do
             if docker exec growbhaya-ci-mongo mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' 2>/dev/null | grep -q 1; then break; fi
             sleep 2
@@ -32,6 +32,39 @@ jobs:
           done
           exit 1
       - run: node scripts/launch-fixture.mjs
+        working-directory: server
+      - name: Verify account recovery, MFA, workspace isolation and setup limits
+        run: node scripts/account-fixture.mjs
+        working-directory: server
+      - name: Verify private website recovery and owner approval
+        run: node scripts/history-fixture.mjs
+        working-directory: server
+      - name: Verify AI budgets and workspace isolation
+        run: node scripts/commercial-fixture.mjs
+        working-directory: server
+      - name: Exercise twenty isolated test launches and rollback on provider failure
+        run: node scripts/rehearsal-fixture.mjs
+        working-directory: server
+      - name: Verify subscription recovery and signed callbacks with a local gateway double
+        run: node scripts/billing-fixture.mjs
+        working-directory: server
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: command -v google-chrome || python -m playwright install --with-deps chromium
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
+        working-directory: client
+        env:
+          VITE_API_URL: /api
+          VITE_QUICK_SIGNUP: "true"
+          NODE_ENV: production
+          npm_config_include: dev
+      - name: Verify built routes, paired revisions and browser origins on loopback
+        run: node scripts/release-fixture.mjs
+        working-directory: server
+      - name: Check mobile cash order through return against MongoDB
+        run: node scripts/cash-pilot.mjs
         working-directory: server
       - if: always()
         run: docker rm -f growbhaya-ci-mongo || true
@@ -52,6 +85,7 @@ jobs:
         working-directory: client
         env:
           VITE_API_URL: http://127.0.0.1:4173/api
+          VITE_ADAPTIVE_HOME: "true"
       - run: pip install playwright==1.51.0
       - run: command -v google-chrome || python -m playwright install --with-deps chromium
       - name: Check public storefront at four screen widths with fixture API
@@ -59,3 +93,4 @@ jobs:
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/growbhaya-preview.log 2>&1 &
           python scripts/mobile-store-fixture.py
+          python scripts/adaptive-entry-fixture.py

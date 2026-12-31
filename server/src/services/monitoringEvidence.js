@@ -1,6 +1,6 @@
 import { analyzeCompetitors } from './ai/analyzers/competitor.analyzer.js'
 
-const valid = r => ['gemini', 'openai'].includes(r.provider) && r.status === 'completed' &&
+const valid = r => ['gemini', 'openai', 'claude', 'perplexity'].includes(r.provider) && r.status === 'completed' &&
   typeof r.rawResponse === 'string' && Boolean(r.rawResponse.trim()) &&
   typeof r.model === 'string' && Boolean(r.model) && typeof r.prompt === 'string' && Boolean(r.prompt.trim()) &&
   ['ai_generated', 'search_grounded'].includes(r.evidenceType) &&

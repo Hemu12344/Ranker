@@ -1,3 +1,12 @@
+import {extendedScanProviders} from '../services/aiSpend.js'
+import {deskFeatures} from '../services/outcomeDesk.js'
+import {websiteDraftProviders} from '../services/growthAdvisor.js'
+import {shopBalance} from '../services/shopCredits.js'
+import {briefProvider} from '../services/shopBrief.js'
+import Business from '../models/Business.js'
+import {adaptiveEntryEnabled,simpleSetupEnabled} from '../config/simpleSetup.js'
+import {websiteTier} from '../services/premiumWebsite.js'
+import {setupProvider} from '../services/setupAI.js'
 import mongoose from 'mongoose'
 import {issueMfaChallenge} from '../services/mfaSession.js'
 import jwt from "jsonwebtoken";
@@ -222,6 +231,22 @@ message: "Login failed.",
 }
 };
 
+async function setupFeatures(req) {
+  if (req.workspaceRole !== 'owner' || !simpleSetupEnabled(req.workspaceId)) return {}
+  const {key,model}=setupProvider()
+  const existing=await Business.exists({workspaceId:req.workspaceId})
+  return {simpleSetup:{
+    first:!existing,
+    adaptive:!existing && !req.dashboardAccess && adaptiveEntryEnabled(req.workspaceId),
+    credits:await shopBalance(req.workspace),
+    websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
+    designAI:req.dashboardAccess?briefProvider()?.provider:undefined,
+    brief:!existing?briefProvider()?.provider:undefined,
+    orders:websiteTier(req.workspace)==='advanced',
+    ai:Boolean(key && model),
+  }}
+}
+
 export const getMe = async (req, res) => {
 try {
 const membership = req.user.memberships.find(
@@ -241,7 +266,13 @@ return res.status(200).json({
 success: true,
 data: {
 user: safeUser(req.user, membership.role),
-workspace: getWorkspaceResponse(req.workspace),
+workspace: {
+  ...getWorkspaceResponse(req.workspace),
+  ...await setupFeatures(req),
+  ...await deskFeatures(req),
+  extraScanProviders:extendedScanProviders(req.workspaceId),
+  advancedAccess:req.dashboardAccess,
+},
 },
 });
 } catch (error) {

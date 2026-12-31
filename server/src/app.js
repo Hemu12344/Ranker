@@ -1,3 +1,4 @@
+import { pilotStaging } from './config/pilotStaging.js'
 import whatsapp,{verifyWebhook,receiveWebhook} from './routes/whatsapp.js'
 import growth from './routes/growth.js'
 import monitoring from './routes/monitoring.js'
@@ -14,6 +15,7 @@ import {control,guard} from './routes/control.js'
 
 import express from 'express'
 import cors from 'cors'
+import { browserOrigins } from './config/clientOrigins.js'
 import helmet from 'helmet'
 import { requestId, safeError } from './middleware/requestSafety.js'
 import { rateLimit } from 'express-rate-limit'
@@ -41,7 +43,7 @@ import crawlerRoutes from './routes/crawler.routes.js'
 import verificationRoutes from './routes/verification.routes.js'
 const app = express()
 
-if (process.env.NODE_ENV === 'production') {
+if (process.env.NODE_ENV === 'production' || (pilotStaging() && process.env.RENDER === 'true')) {
   app.set('trust proxy', 1)
 }
 
@@ -50,7 +52,7 @@ app.use(requestId)
 
 app.use(cors({
 exposedHeaders: ['X-Request-ID', 'Retry-After', 'RateLimit', 'RateLimit-Reset', 'RateLimit-Remaining', 'RateLimit-Limit', 'RateLimit-Policy'],
-origin: [...new Set([...(process.env.CLIENT_URL || 'http://localhost:5173').split(',').map(value => value.trim()).filter(Boolean), 'https://ranker.amplify.app', 'https://growbhaya.amplify.app'])],
+origin: browserOrigins(),
 }))
 
 // Health checks are side-effect-free and not subject to business API quota.

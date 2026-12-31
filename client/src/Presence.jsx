@@ -1,3 +1,12 @@
+import ShopHistory from './simple/ShopHistory'
+import {applyPublicationInfo} from './simple/shopMetadata.mjs'
+import PublishedShop from './simple/PublishedShop'
+import OwnerReview from './simple/OwnerReview'
+import {labels} from './simple/copy.mjs'
+import SiteAssistant from './simple/SiteAssistant'
+import {useAuth} from './src/context/authState'
+import {publicOrigin} from './publicOrigin.mjs'
+import Registration from './Registration'
 import PhoneField from './PhoneField'
 import Storefront from './Storefront'
 import OrderTracking from './OrderTracking'
@@ -8,7 +17,7 @@ import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
 import {useEffect,useState} from 'react'
-import {Link,useParams,useOutletContext} from 'react-router-dom'
+import {Link,useParams,useOutletContext,useSearchParams} from 'react-router-dom'
 import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
 import api from './src/services/api'
 import {place} from './growthPlan.mjs'
@@ -38,14 +47,23 @@ function BusinessPresence({b}){
  return <Builder key={b._id} {...{b,path,page,set}}/>
 }
 function Builder({b,path,page,set}){
- const {experienceMode}=useOutletContext()||{}
+ const {experienceMode,language}=useOutletContext()||{}
+ const {user,workspace}=useAuth()
+ const [restoreCount,resetAssistant]=useState(0)
+ const [manual,setManual]=useState(false)
+ const [reviewing,review]=useState(false)
+ const localShop=Boolean(b.localOffer)
+ const [session]=useState(()=>localStorage.getItem('rankai_token'))
  const simple=experienceMode==='simple'
- const [tab,setTab]=useState('design'),[device,setDevice]=useState('desktop')
+ const [params]=useSearchParams()
+ const tool=params.get('tool')
+ const direct=page.websiteTier==='advanced' && ['products','orders'].includes(tool)
+ const [tab,setTab]=useState(direct?'orders':'design'),[device,setDevice]=useState('desktop')
  const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
  const [list,type]=useState(()=>p.catalogue.join('\n'))
  const [note,say]=useState(''),[busy,lock]=useState(false)
  const [alias,rename]=useState(page.handle||'')
- const url=location.origin+'/p/'+(page.handle||page.slug||'')
+ const url=publicOrigin(location.origin)+'/p/'+(page.handle||page.slug||'')
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
  const dirty=JSON.stringify(page.draft)!==JSON.stringify(p)
  const [past,setPast]=useState([]),[future,setFuture]=useState([])
@@ -61,19 +79,47 @@ function Builder({b,path,page,set}){
   pop(stack.slice(0,-1))
   update(entry.p);type(entry.list);say('')
  }
- async function save(action){
+ async function save(action,profile=p,approved=false){
   if(action==='publish'&&alias&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
-  if(action==='publish'&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
-  if(action==='unpublish'&&!confirm('Hide this page and stop new enquiries?'))return
+  if(action==='publish'&&localShop&&!approved){
+   if(!page.draft||dirty)return say(labels(language).saveBeforeReview)
+   say('');review(true);return
+  }
+  if(action==='publish'&&!localShop&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
+  if(action==='unpublish'&&!confirm(localShop?labels(language).hideAsk:'Hide this page and stop new enquiries?'))return
   lock(true);say('')
   try{
-   const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile:p})})
-   set(r.data)
+   const r=await api.put(path,{action,...(action==='publish'&&localShop&&approved?{ownerApproved:true}:{}),...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
+   review(false)
+   if(localShop&&action==='publish')setManual(false)
+   set({...r.data,needsRegistration:page.needsRegistration})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
-   say(action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
-  }catch(e){say(e.response?.data?.message||'Could not save. Check your connection.')}
+   say(localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
+   return true
+  }catch(e){
+   if(e.response?.data?.code==='REGISTRATION_REQUIRED')set({...page,needsRegistration:true})
+   say(e.response?.data?.message||'Could not save. Check your connection.')
+  }
   finally{lock(false)}
  }
+ const localBuilder=simple&&workspace?.simpleSetup&&workspace.advancedAccess&&user.workspaceRole==='owner'&&b.localOffer
+ const history=localBuilder&&page.historyPilot&&page.draft&&!dirty?
+  <ShopHistory key={page.revision} quotePilot={page.quotePilot} Site={Site} t={labels(language)} revision={page.revision} {...{path,session,language,busy}}
+    onRestore={data=>{
+     set({...data,needsRegistration:page.needsRegistration})
+     setPast([]);setFuture([]);update(data.draft);type(data.draft.catalogue.join('\n'))
+     resetAssistant(n=>n+1);say(labels(language).savedPage)
+    }}/>:null
+ if(reviewing)return <OwnerReview Site={Site} language={language} page={page} busy={busy} note={note}
+   address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
+   close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
+ if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop history={history}
+   reviewDraft={history&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
+   {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
+ if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+   setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
+   registration={page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null}
+   edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
  return <div className="pb">
   <section className="gh-panel">
    <div className="gh-between"><h2>{page.live?'Published version':'Private draft'}</h2>
@@ -87,9 +133,10 @@ function Builder({b,path,page,set}){
      <button disabled={busy} onClick={()=>save('unpublish')}>Unpublish</button></div></div>
    </div>}
   </section>
+  {localBuilder&&manual&&tab==='orders'&&!direct&&<button type="button" className="pb-primary" onClick={()=>{setManual(false);setTab('design')}}>{labels(language).viewWebsite}</button>}
   <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
-  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path}/><BookingManager path={path}/></>}
+  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:localBuilder?'products':undefined}/><BookingManager path={path}/></>}
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
     <div className="gvrow">
@@ -98,7 +145,7 @@ function Builder({b,path,page,set}){
      <small>Last 30 page edits until you save or publish.</small>
     </div>
     <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
-    {!simple&&<PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
+    {!simple&&<PremiumEditor studio p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
     {!p.website?.enabled&&<><h2>Choose a page style</h2><Layouts p={p} edit={edit}/></>}
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
     <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>
@@ -114,8 +161,9 @@ function Builder({b,path,page,set}){
     <details className="pb-extra-details"><summary>Photos, logo, reviews & location</summary><SiteExtras {...{p,edit,lock}}/></details>
     {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
     {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
-    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
-    <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
+    {page.needsRegistration&&<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>}
+    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" disabled={page.needsRegistration||localShop&&dirty} onClick={()=>save('publish')}>{localShop?labels(language).continuePage:page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
+    <p role="status">{busy?'Saving…':note||(dirty&&localShop?labels(language).saveBeforeReview:dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
    </fieldset>
    <div className="pb-preview-pane"><div className="pb-preview-bar"><strong>Website preview</strong><div>{[['desktop','Desktop'],['mobile','Mobile']].map(([key,label])=><button type="button" key={key} aria-pressed={device===key} onClick={()=>setDevice(key)}>{label}</button>)}</div></div><p className="pb-preview">Private preview · no real enquiries, orders or bookings</p><div className={'pb-device pb-device-'+device}><Site p={p}/></div></div>
   </div>
@@ -151,22 +199,27 @@ function Visitor({slug,section}){
  const [p]=usePage('/presence/public/'+encodeURIComponent(slug)+'?include=store')
  useEffect(()=>{
   const old=document.title
-  if(p){
-   document.title=p.name
-
-  }
+  if(p?.canonicalShop)return applyPublicationInfo(p,section,location.origin)
+  if(p)document.title=p.name
   return ()=>{document.title=old}
- },[p])
+ },[p,section])
  useEffect(()=>{
   if(p)api.post('/presence/public/'+encodeURIComponent(slug)+'/visit',{visit,source,section:trackedSection(section)}).catch(()=>{})
  },[p,slug,visit,source,section])
- return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit} section={section}/>:null} tracking={p.trackingEnabled||p.storeEnabled?<OrderTracking slug={slug}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
+ return <main className="pb-public">{p?<><Site p={p} slug={slug} visit={visit} section={section} shop={p.storeEnabled?<Storefront slug={slug} name={p.name} visit={visit} section={section||'home'}/>:null} tracking={p.trackingEnabled||p.storeEnabled?<OrderTracking slug={slug}/>:null} booking={p.bookingEnabled?<BookingRequest p={p} slug={slug} visit={visit}/>:null}/></>:<p>{p===false?'Page unavailable. Please check the link or try again later.':'Loading…'}</p>}</main>
 }
 function Site({p,slug,visit,section,shop,booking,tracking}){
  const [item,choose]=useState('')
  if(!slug&&p.website?.enabled){if(['manual','online'].includes(p.website.commerce?.mode))shop=<section className="pb-preview-shop"><h2>Shop preview</h2><p>Live products are managed separately in Products, orders & bookings. This preview shows your draft catalogue only.</p>{p.catalogue.map((name,i)=><article key={i}><strong>{name}</strong><span>{p.prices?.[i]||'Price set in product manager'}</span><button disabled>Add to cart</button></article>)}</section>;if(p.website.booking)booking=<section className="pb-preview-shop"><h2>Appointment request</h2><p>Visitors can request a time once the page is published with bookings enabled.</p><button disabled>Request appointment</button></section>}
  if(!slug&&shop)tracking=<section className="pb-preview-shop"><h2>Order tracking preview</h2><p>Customers enter their reference and mobile number to view fulfilment progress and submit feedback after delivery.</p><button disabled>Find my order</button></section>
  if(p.website?.enabled)return <PremiumWebsite p={p} slug={slug} section={section} choose={choose} shop={shop} tracking={tracking} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ function askAbout(product) {
+   choose(product)
+   // Transfer keyboard focus and finish moving before the customer starts typing.
+   const form=document.getElementById('enquire')
+   form?.focus({preventScroll:true})
+   form?.scrollIntoView({behavior:'instant',block:'start'})
+ }
  const cover=p.photos?.[0]
  const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
  return <article className="pb-site pb-simple-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
@@ -181,7 +234,7 @@ function Site({p,slug,visit,section,shop,booking,tracking}){
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header>
   <section className="wb-catalogue"><h2>{title}</h2><div className="pb-simple-catalogue">
-   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>{choose(x);document.getElementById('enquire')?.scrollIntoView({behavior:'smooth'})}}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
+   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
    {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
   </section>
   <SocialProof p={p}/>
@@ -205,7 +258,7 @@ function Enquiry({slug,item,choose,p,visit}){
   }catch(err){fail(err.response?.data?.message||'Could not confirm submission. Check your connection.')}
   finally{lock(false)}
  }
- return <section id="enquire"><h2>Request a callback</h2>
+ return <section id="enquire" tabIndex={-1} aria-label="Request a callback"><h2>Request a callback</h2>
   {done?<p role="status">Thank you. Your enquiry was sent to {p.name}.</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
    <label>Interested in<select value={item} onChange={e=>choose(e.target.value)}><option value="">General enquiry</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>
    <label>Your name<input name="name" autoComplete="name" required maxLength={100}/></label>

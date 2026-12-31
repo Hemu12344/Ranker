@@ -1,3 +1,4 @@
+import { accountOrigin } from '../config/clientOrigins.js'
 import crypto from 'crypto'
 import mongoose from 'mongoose'
 
@@ -101,6 +102,7 @@ message: 'A pending invitation already exists for this email.',
 })
 }
 
+const clientUrl = accountOrigin()
 const rawToken = crypto.randomBytes(32).toString('hex')
 const tokenHash = createTokenHash(rawToken)
 
@@ -116,13 +118,7 @@ expiresAt,
 status: 'pending',
 })
 
-const clientUrl = process.env.CLIENT_URL
-
-if (!clientUrl) {
-throw new Error('CLIENT_URL is not configured.')
-}
-
-const invitationUrl = `${clientUrl.replace(/\/$/, '')}/accept-invitation?token=${rawToken}`
+const invitationUrl = `${clientUrl}/accept-invitation?token=${rawToken}`
 
 await sendInvitationEmail({
 email,

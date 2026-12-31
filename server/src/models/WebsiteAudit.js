@@ -18,6 +18,7 @@ const schema = new mongoose.Schema({
   },
 
   url: String,
+  requestedUrl: String,
   httpStatus: Number,
   htmlBytes: Number,
   elapsedMs: Number,

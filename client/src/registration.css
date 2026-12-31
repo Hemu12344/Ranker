@@ -1,0 +1,7 @@
+.site-registration{border:1px solid currentColor;border-radius:14px;padding:16px;margin-block:16px;overflow-wrap:anywhere;text-align:left}
+.site-registration p{font-size:15px;line-height:1.5;margin:10px 0}
+.site-registration .gst-declaration{display:flex;align-items:flex-start;gap:10px;min-height:44px;margin:18px 0}
+.site-registration .gst-declaration input{width:20px;height:20px;flex:none;margin:0}
+.site-registration button{min-height:44px;padding:10px 14px;cursor:pointer}
+.site-registration button:disabled{opacity:.6;cursor:default}
+.site-registration [role=alert]{font-weight:650}

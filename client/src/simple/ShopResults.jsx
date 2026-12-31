@@ -1,0 +1,21 @@
+import {useState} from 'react'
+import {labels} from './copy.mjs'
+
+export default function ShopResults({summary,language}) {
+  const [weekly,select]=useState(false)
+  const t=labels(language)
+  const row=weekly?summary.week:summary.day
+  const currency=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0})
+  const fields=[[t.shopVisits,row.visits],[t.shopEnquiries,row.enquiries]]
+  if(row.orders!==undefined)fields.push([t.shopOrders,row.orders],[t.shopPaid,currency.format(row.netMinor/100)])
+  return <section className="gs-results" aria-label={t.shopResults}>
+    <header><strong>{t.shopResults}</strong><div role="group" aria-label={t.shopPeriod}>
+      {[t.shopDay,t.shopWeek].map((label,i)=><button key={i} aria-pressed={weekly===!!i} onClick={()=>select(!!i)}>{label}</button>)}
+    </div></header>
+    <div aria-live="polite">
+      {row.visits||row.enquiries||row.orders?<dl>{fields.map(([label,count])=>
+        <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>:<p>{t.shopEmpty}</p>}
+      <small>{new Date(row.since).toLocaleDateString(language==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',timeZone:'Asia/Kolkata'})} · IST {row.orders!==undefined&&' · '+t.shopRefunds}</small>
+    </div>
+  </section>
+}

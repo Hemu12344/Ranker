@@ -16,7 +16,7 @@ export function localDay(now = new Date(), timezone = 'Asia/Kolkata') {
 const cap = (value, max = 500) => String(value ?? '').slice(0, max)
 const dateOf = (doc, key) => doc?.[key] || doc?.createdAt || null
 function actualAnswer(r) {
-  return ['gemini', 'openai'].includes(r.provider) && r.status === 'completed' &&
+  return ['gemini', 'openai', 'claude', 'perplexity'].includes(r.provider) && r.status === 'completed' &&
     typeof r.rawResponse === 'string' && r.rawResponse.trim() &&
     ['mentioned', 'not_mentioned'].includes(r.geoAnalysis?.mentionStatus)
 }

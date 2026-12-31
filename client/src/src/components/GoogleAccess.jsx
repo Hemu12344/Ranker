@@ -1,3 +1,4 @@
+import {registrationDestination} from '../../simple/entryDraft.mjs'
 import {useEffect,useRef,useState} from 'react'
 import AuthFeedback from '../../AuthFeedback'
 import { authFeedback, formatWait } from '../../authFeedback.mjs'
@@ -47,6 +48,7 @@ export default function GoogleAccess({register,busy}){
     setWorking(true)
     setError(null)
     try{
+      const destination=registrationDestination(window.location.search)
       const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password})
       if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
       if(!data?.data?.token)throw Error()
@@ -54,7 +56,7 @@ export default function GoogleAccess({register,busy}){
       if(data.data.created)localStorage.setItem('rankai_onboarding_pending','true')
       else localStorage.removeItem('rankai_onboarding_pending')
       if(!await refreshUser())throw Error()
-      navigate(data.data.created?'/onboarding':'/dashboard',{replace:true})
+      navigate(data.data.created?destination:'/dashboard',{replace:true})
     }catch(e){
       const result=e.response?.data
       if(result?.code==='CONFIRM_LINK'){

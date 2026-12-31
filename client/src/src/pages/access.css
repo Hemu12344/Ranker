@@ -37,3 +37,19 @@ html[data-theme=light] .ga{--paper:#fff;--text:#181631;--hint:#635f79;--edge:#21
 .ga-or:before,.ga-or:after{content:"";height:1px;background:var(--edge);flex:1}
 .ga-back{font-size:13px;align-self:flex-start}
 @media(max-width:870px){.ga aside{display:none}.ga-grid{display:block;max-width:460px}.ga{padding:18px 4vw}.ga section input{font-size:16px}.ga h2{font-size:26px}}
+
+.ga-terms{font-size:13px;line-height:1.55;margin-top:12px}
+.ga-terms a{text-decoration:underline;text-underline-offset:3px}
+.ga-workspace{color:var(--hint);font-size:14px;min-width:0}
+.ga-workspace summary{cursor:pointer;padding-block:12px}
+.ga-workspace label{color:var(--text)}
+.ga-workspace small{display:block;margin-top:6px}
+.ga section form,.ga section form>*{min-width:0}
+.ga section input{box-sizing:border-box}
+@media(max-width:480px){
+ .ga-grid{padding-block:20px}
+ .ga section{padding:20px 16px}
+ .ga section form{gap:12px}
+ .ga section label{font-size:14px}
+ .ga h2{font-size:clamp(22px,6.6vw,28px)}
+}

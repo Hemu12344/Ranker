@@ -1,3 +1,5 @@
+import {pilotStaging} from './config/pilotStaging.js'
+import SetupBudget from './models/SetupBudget.js'
 import {Buyer} from './services/storeBuyer.js'
 import {Movement} from './services/inventoryLedger.js'
 import mongoose from 'mongoose'
@@ -35,6 +37,7 @@ dotenv.config({
 path: resolve(currentDirectory, '../.env'),
 })
 import WebsiteVerification from './models/WebsiteVerification.js'
+pilotStaging()
 configureDNS()
 const { default: app } = await import('./app.js')
 const { WhatsAppMessage } = await import('./routes/whatsapp.js')
@@ -114,6 +117,8 @@ await GrowthAction.createIndexes()
 await GrowthAdvice.createIndexes()
 await GrowthSchedule.createIndexes()
 await GrowthMonitorUsage.createIndexes()
+await SetupBudget.createIndexes()
+if (process.env.SHOP_HISTORY_WORKSPACES?.trim()) await mongoose.model('ShopPageVersion').createIndexes()
 await GrowthEvent.createIndexes()
 await WebsiteBooking.createIndexes()
 await Buyer.createIndexes()

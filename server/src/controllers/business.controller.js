@@ -1,6 +1,15 @@
 import mongoose from 'mongoose'
 import Business from '../models/Business.js'
 
+function contactProblem(body){
+if(!body||typeof body!=='object')return 'Enter the business details.'
+for(const [field,max] of Object.entries({address:500,postalCode:16,phone:40,hours:1500,googlePlaceId:300})){
+ if(body[field]!==undefined&&(typeof body[field]!=='string'||body[field].trim().length>max))return 'Check '+field+'.'
+}
+if(body.phone&&!/^\+?[0-9 ()-]{7,40}$/.test(body.phone.trim()))return 'Check your business phone number.'
+if(String(body.country).trim().toLowerCase()==='india'&&body.postalCode&&!/^[1-9]\d{5}$/.test(body.postalCode.trim()))return 'Enter a valid six-digit PIN.'
+}
+
 const cleanArray = (values) => {
 if (!Array.isArray(values)) return []
 
@@ -33,11 +42,14 @@ const allowedStringFields = [
 'locality',
 'website',
 'googleBusinessUrl',
+'address','postalCode','phone','hours','googlePlaceId',
 ]
 
 export const createBusiness = async (req, res, next) => {
 try {
 const body = req.body
+const problem=contactProblem(body)
+if(problem)return res.status(400).json({message:problem})
 
 for (const field of ['name', 'category', 'city']) {
 if (
@@ -110,6 +122,9 @@ if (body.socialProfiles !== undefined) {
 businessData.socialProfiles = body.socialProfiles
 }
 
+if(body.gstin !== undefined && body.gstin !== ''){
+ return res.status(400).json({message:'Leave GSTIN blank to create your business. Verification is unavailable.'})
+}
 const business = await Business.create(businessData)
 
 return res.status(201).json({
@@ -167,6 +182,8 @@ export const updateBusiness = async (req, res, next) => {
 try {
 const { businessId } = req.params
 const body = req.body
+const problem=contactProblem(body)
+if(problem)return res.status(400).json({message:problem})
 
 if (!mongoose.isValidObjectId(businessId)) {
 return res.status(400).json({

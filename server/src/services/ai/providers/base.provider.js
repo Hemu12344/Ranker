@@ -1,3 +1,4 @@
+// A denied reservation never made a network request.
 class BaseAIProvider {
 constructor(providerName) {
 if (new.target === BaseAIProvider) {
@@ -33,7 +34,7 @@ clearTimeout(timeout)
 }
 
 isRetryable(error) {
-if (['credit_balance_exhausted','insufficient_quota'].includes(error.code)) return false
+if (['credit_balance_exhausted','insufficient_quota','AI_BUDGET'].includes(error.code)) return false
 const status = Number(error.status || error.statusCode || 0)
 const code = String(error.code || '').toLowerCase()
 
@@ -60,7 +61,7 @@ const status = Number(error.status || error.statusCode || 0)
 
 let category = 'provider_error'
 
-if (['credit_balance_exhausted','insufficient_quota'].includes(error.code)) category='quota_exhausted'
+if (['credit_balance_exhausted','insufficient_quota','AI_BUDGET'].includes(error.code)) category='quota_exhausted'
 else
 if (status === 401 || status === 403) {
 category = 'authentication_error'

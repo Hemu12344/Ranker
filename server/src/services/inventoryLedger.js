@@ -5,7 +5,7 @@ const schema = new mongoose.Schema({
   businessId: { type: mongoose.Schema.Types.ObjectId, required: true },
   productId: { type: mongoose.Schema.Types.ObjectId, required: true },
   sku: { type: String, required: true },
-  event: { type: String, enum: ['Opening', 'Import', 'Adjustment', 'Order', 'Cancellation', 'Return'], required: true },
+  event: { type: String, enum: ['Opening', 'Import', 'Adjustment', 'Order', 'Cancellation', 'Return', 'Exchange'], required: true },
   delta: { type: Number, required: true },
   balance: { type: Number, required: true },
   actor: mongoose.Schema.Types.ObjectId,

@@ -5,6 +5,7 @@ const item=new mongoose.Schema({
  sku:{type:String,required:true,maxlength:80},
  variantLabel:{type:String,default:'',maxlength:80},
  quantity:{type:Number,required:true,min:1,max:100,validate:Number.isSafeInteger},
+ tax:mongoose.Schema.Types.Mixed,
  unitPriceMinor:{type:Number,required:true,min:0,max:100000000,validate:Number.isSafeInteger}
 },{_id:false})
 const schema=new mongoose.Schema({
@@ -19,6 +20,8 @@ const schema=new mongoose.Schema({
  discountMinor:{type:Number,default:0},
  shippingMinor:{type:Number,default:0},
  couponCode:{type:String,default:'',maxlength:24},
+ deliveryVersion:Number,deliverySharedUntil:Date,
+ deliveryEstimate:{type:String,immutable:true},
  deliveryPin:{type:String,default:'',maxlength:6},
  totalMinor:{type:Number,required:true,min:0,validate:Number.isSafeInteger},
  buyerId:{type:mongoose.Schema.Types.ObjectId,immutable:true},
@@ -30,12 +33,24 @@ const schema=new mongoose.Schema({
  feedback:{type:new mongoose.Schema({rating:{type:Number,min:1,max:5,required:true,validate:Number.isInteger},comment:{type:String,maxlength:500,default:''},submittedAt:{type:Date,required:true}},{_id:false}),default:undefined},
  fulfilledAt:Date,
  returnWindowDays:{type:Number,default:0,min:0,max:30},
- returnRequest:{type:new mongoose.Schema({status:{type:String,enum:['requested','approved','rejected','received','closed'],required:true},reason:{type:String,required:true,maxlength:500},requestedAt:{type:Date,required:true},updatedAt:{type:Date,required:true},restocked:Boolean},{_id:false}),default:undefined},
+ returnRequest:{type:new mongoose.Schema({quantities:{type:[Number],default:undefined},exchange:Boolean,refundMinor:Number,status:{type:String,enum:['requested','approved','rejected','received','closed'],required:true},reason:{type:String,required:true,maxlength:500},requestedAt:{type:Date,required:true},updatedAt:{type:Date,required:true},restocked:Boolean},{_id:false}),default:undefined},
  status:{type:String,enum:['pending','confirmed','fulfilled','cancelled'],default:'pending'},
  gatewayOrderId:{type:String,match:/^order_[A-Za-z0-9]+$/},
  gatewayPaymentId:{type:String,match:/^pay_[A-Za-z0-9]+$/},
  merchantKeyId:{type:String,select:false},
  paymentMode:{type:String,enum:['test','live']},
+ seller:{type:mongoose.Schema.Types.Mixed,select:false,immutable:true},
+ invoiceDraft:{type:mongoose.Schema.Types.Mixed,select:false},
+ creditDraft:{type:mongoose.Schema.Types.Mixed,select:false},
+ pointsUsed:{type:Number,immutable:true},
+ pointsEarned:{type:Number,immutable:true},
+ cash:{type:Boolean,immutable:true},
+ slot:{type:String,immutable:true},
+ shipment:{type:new mongoose.Schema({carrier:String,awb:String,url:String,assignedTo:String},{_id:false}),default:undefined},
+ remittance:{type:String,enum:['pending','discrepancy','settled']},
+ operations:{type:[new mongoose.Schema({
+  key:String,fingerprint:String,restock:Boolean,action:String,actor:mongoose.Schema.Types.ObjectId,at:Date,amountMinor:Number,feeMinor:Number,reference:String,reason:String
+ },{_id:false})],default:undefined},
  paidAt:Date,
  refundedAt:Date,
  refundedMinor:{type:Number,default:0,min:0},

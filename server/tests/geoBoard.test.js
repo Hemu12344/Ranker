@@ -29,3 +29,8 @@ test('only grounded sources count and sibling domains never match',()=>{
  assert.deepEqual(rows[1].domains,['shop.nova.test'])
 })
 test('separate provider totals',()=>assert.deepEqual(run([r,{...r,provider:'openai',geoAnalysis:{mentionStatus:'mentioned'}}]).providers.map(p=>p.hits),[0,1]))
+test('Growbhaya citations require the specific published shop path, not just the shared host',()=>{
+ const shop={name:'Nova',website:'https://www.growbhaya.com/p/nova'}
+ const results=['other','nova-west','nova/shop','nova?ref=1'].map(path=>({...r,evidenceType:'search_grounded',sources:[{url:'https://growbhaya.com/p/'+path}]}))
+ assert.deepEqual(geoBoard([{results}],shop,[],true).rows.map(row=>row.cited),[false,false,true,true])
+})

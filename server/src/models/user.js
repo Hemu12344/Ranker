@@ -1,8 +1,15 @@
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
 
+const dashboardSchema = new mongoose.Schema({
+ status:{type:String,enum:['locked','pending','approved','declined','revoked'],required:true},
+ revision:{type:Number,min:0,required:true},
+ changedAt:{type:Date,required:true},
+},{_id:false})
+
 const membershipSchema = new mongoose.Schema(
 {
+advancedDashboard:{type:dashboardSchema,default:undefined},
 workspace: {
 type: mongoose.Schema.Types.ObjectId,
 ref: 'Workspace',
@@ -113,6 +120,7 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 return bcrypt.compare(candidatePassword, this.password)
 }
 
+userSchema.index({'memberships.advancedDashboard.status':1},{sparse:true})
 userSchema.index({ 'memberships.workspace': 1 })
 userSchema.index({ email: 1 }, { unique: true })
 

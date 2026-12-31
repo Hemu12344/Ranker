@@ -1,3 +1,4 @@
+import {accountOrigin} from '../config/clientOrigins.js'
 import {sendCode,checkCode} from './otp.js'
 import {Router} from 'express'
 import {randomBytes,createHash} from 'node:crypto'
@@ -14,12 +15,11 @@ const hash=t=>createHash('sha256').update(t).digest('hex')
 const links=Router()
 links.use(rateLimit({limit:12,windowMs:900000,standardHeaders:true,legacyHeaders:false,handler:rateLimitFeedback('account')}))
 async function send(user,kind){
- const origin=new URL(process.env.CLIENT_URL||'http://localhost:5173')
- if(process.env.NODE_ENV==='production'&&origin.protocol!=='https:')throw Error('HTTPS required')
+ const origin=accountOrigin()
  const token=randomBytes(32).toString('hex')
  const action='Reset your Growbhaya password'
  await Link.findOneAndUpdate({user:user._id,kind},{user:user._id,kind,version:user.tokenVersion||0,digest:hash(token),expires:new Date(Date.now()+1800000)},{upsert:true})
- await getTransporter().sendMail({from:process.env.MAIL_FROM,to:{name:'',address:user.email},subject:action,text:action+'\n'+origin.origin+'/account/'+kind+'#'+token+'\nThis single-use link expires in 30 minutes. Ignore it if you did not request it.'})
+ await getTransporter().sendMail({from:process.env.MAIL_FROM,to:{name:'',address:user.email},subject:action,text:action+'\n'+origin+'/account/'+kind+'#'+token+'\nThis single-use link expires in 30 minutes. Ignore it if you did not request it.'})
 }
 links.post('/forgot',async(req,res)=>{
  const email=req.body?.email

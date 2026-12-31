@@ -1,3 +1,5 @@
+import GuidedSetup from '../../simple/GuidedSetup'
+import BusinessLookup from './BusinessLookup'
 import { mockOnly, defaultProviders } from '../../siteState'
 import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -35,12 +37,20 @@ const steps = [
 ]
 
 function Onboarding() {
-const navigate = useNavigate()
 const {user,workspace}=useAuth()
+if (user?.workspaceRole==='owner' && workspace?.simpleSetup?.first) {
+  return <GuidedSetup key={user.id+':'+workspace.id} FullSetup={FullSetup}/>
+}
+return <FullSetup/>
+}
 
-const [step, setStep] = useState(0)
-const [businessType, setBusinessType] = useState('small')
-const [language, setLanguage] = useState('en')
+function FullSetup({initialType,initialLanguage,onBack}) {
+const navigate = useNavigate()
+const {user,workspace,refreshUser}=useAuth()
+
+const [step, setStep] = useState(initialType ? 1 : 0)
+const [businessType, setBusinessType] = useState(initialType || 'small')
+const [language, setLanguage] = useState(initialLanguage || 'en')
 const [goal, setGoal] = useState('customers')
 const simple = businessType === 'small'
 const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
@@ -49,7 +59,7 @@ const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
 const [business, setBusiness] = useState({
-name: '',
+name: '',address:'',phone:'',hours:'',postalCode:'',googleBusinessUrl:'',googlePlaceId:'',
 category: '',
 website: '',
 country: 'India',
@@ -92,6 +102,8 @@ const nextStep = () => {
 setError('')
 
 if (step === 1) {
+if(business.country.trim().toLowerCase()==='india'&&business.postalCode&&!/^[1-9]\d{5}$/.test(business.postalCode.trim()))return setError('Enter a valid six-digit PIN.')
+if(business.phone&&!/^\+?[0-9 ()-]{7,40}$/.test(business.phone.trim()))return setError('Check your business phone number.')
 if (
 !business.name.trim() ||
 !business.category.trim() ||
@@ -114,6 +126,7 @@ setStep((current) => simple && current === 1 ? 4 : Math.min(current + 1, 4))
 }
 
 const previousStep = () => {
+if (onBack && step === 1) return onBack()
 setError('')
 setStep((current) => simple && current === 4 ? 1 : Math.max(current - 1, 0))
 }
@@ -150,6 +163,8 @@ try {
 if (!createdBusiness.current) {
 const response=await api.post('/businesses', {
 name: business.name.trim(),
+address:business.address.trim(),phone:business.phone.trim(),postalCode:business.postalCode.trim(),
+hours:business.hours.trim(),googlePlaceId:business.googlePlaceId,googleBusinessUrl:business.googleBusinessUrl.trim(),
 category: business.category.trim(),
 website: business.website.trim(),
 city: business.city.trim(),
@@ -169,6 +184,7 @@ if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
 await saveExperience()
 localStorage.removeItem('rankai_onboarding_pending')
 
+if(workspace?.simpleSetup?.first) void refreshUser()
 navigate('/dashboard'+(typeof createdBusiness.current==='string'?'?business='+encodeURIComponent(createdBusiness.current):''), { replace: true })
 } catch (err) {
 console.error(
@@ -183,14 +199,6 @@ err.response?.data?.message ||
 } finally {
 setSaving(false)
 }
-}
-
-const skipSetup = async () => {
-if (saving) return
-setSaving(true)
-await saveExperience().catch(()=>{})
-localStorage.removeItem('rankai_onboarding_pending')
-navigate('/dashboard', { replace: true })
 }
 
 const displayedSteps = simple ? [0,1,4] : [0,1,2,3,4]
@@ -251,7 +259,7 @@ className={index <= step ? 'completed' : ''}
 {step === 0 && (
 <div className="onboarding-welcome ob-v2-welcome">
 <div className="onboarding-hero-icon"><Sparkles size={30}/></div>
-<h1>Let's grow your <span>business.</span></h1>
+<h1>Set up your business</h1>
 <p className="onboarding-description">Choose the experience that fits your business. You can change it anytime.</p>
 <h2>What kind of business do you run?</h2>
 <div className="ob-v2-options" role="group" aria-label="Business type">
@@ -272,7 +280,8 @@ className={index <= step ? 'completed' : ''}
 </div>
 )}
 
-{step === 1 && simple && (<div className="onboarding-form-step ob-v2-simple"><div className="onboarding-step-icon"><Store size={23}/></div><h1>Tell us about your shop.</h1><p className="onboarding-description">Just the essentials. You can add more later.</p><div className="onboarding-form-grid"><label className="onboarding-field full"><span>Business name *</span><input name="name" value={business.name} onChange={updateBusiness} placeholder="e.g. Sharma Kirana Store" autoComplete="organization"/></label><div className="onboarding-field full"><span>What kind of business? *</span><div className="ob-v2-goals">{['Grocery / Kirana','Restaurant / Café','Clothing / Retail','Salon / Beauty','Clinic / Wellness','Services'].map(category=><button type="button" aria-pressed={business.category===category} key={category} onClick={()=>setBusiness(v=>({...v,category}))}>{category}</button>)}</div><input aria-label="Business category" name="category" value={business.category} onChange={updateBusiness} placeholder="Or enter another category"/></div><label className="onboarding-field"><span>City / district *</span><input name="city" value={business.city} onChange={updateBusiness} placeholder="e.g. Mathura" autoComplete="address-level2"/></label><label className="onboarding-field"><span>Country *</span><input name="country" value={business.country} onChange={updateBusiness} autoComplete="country-name"/></label><label className="onboarding-field full"><span>Area / locality (optional)</span><input name="area" value={business.area} onChange={updateBusiness} placeholder="e.g. Krishna Nagar"/></label><label className="onboarding-field full"><span>What do you sell or offer? (optional)</span><textarea name="products" value={business.products} onChange={updateBusiness} placeholder="Milk, groceries, snacks…" rows={3}/></label><label className="onboarding-field full"><span>Existing website (optional)</span><input name="website" value={business.website} onChange={updateBusiness} placeholder="https://…"/></label></div></div>)}
+{step===1&&<BusinessLookup business={business} setBusiness={setBusiness}/>}
+{step === 1 && simple && (<div className="onboarding-form-step ob-v2-simple"><div className="onboarding-step-icon"><Store size={23}/></div><h1>Tell us about your shop.</h1><p className="onboarding-description">Review the details customers use to find you.</p><div className="onboarding-form-grid"><label className="onboarding-field full"><span>Business name *</span><input name="name" value={business.name} onChange={updateBusiness} placeholder="e.g. Sharma Kirana Store" autoComplete="organization"/></label><div className="onboarding-field full"><span>What kind of business? *</span><div className="ob-v2-goals">{['Grocery / Kirana','Restaurant / Café','Clothing / Retail','Salon / Beauty','Clinic / Wellness','Services'].map(category=><button type="button" aria-pressed={business.category===category} key={category} onClick={()=>setBusiness(v=>({...v,category}))}>{category}</button>)}</div><input aria-label="Business category" name="category" value={business.category} onChange={updateBusiness} placeholder="Or enter another category"/></div><label className="onboarding-field"><span>City / district *</span><input name="city" value={business.city} onChange={updateBusiness} placeholder="e.g. Mathura" autoComplete="address-level2"/></label><label className="onboarding-field"><span>Country *</span><input name="country" value={business.country} onChange={updateBusiness} autoComplete="country-name"/></label><label className="onboarding-field full"><span>Area / locality (optional)</span><input name="area" value={business.area} onChange={updateBusiness} placeholder="e.g. Krishna Nagar"/></label><label className="onboarding-field full"><span>What do you sell or offer? (optional)</span><textarea name="products" value={business.products} onChange={updateBusiness} placeholder="Milk, groceries, snacks…" rows={3}/></label><label className="onboarding-field full"><span>Existing website (optional)</span><input name="website" value={business.website} onChange={updateBusiness} placeholder="https://…"/></label></div></div>)}
 {step === 1 && !simple && (
 <div className="onboarding-form-step">
 <div className="onboarding-step-icon">
@@ -327,7 +336,6 @@ placeholder="https://example.com"
 </label>
 
 <SetupSuggestions business={business} setBusiness={setBusiness} />
-{business.name.trim()&&business.city.trim()&&<div className="gv-lookup"><span>Already online? Check your business name and location.</span><a target="_blank" rel="noreferrer" href={'https://www.google.com/search?q='+encodeURIComponent([business.name,business.city,business.state,business.country].filter(Boolean).join(' '))}>Search on Google ↗</a></div>}
 
 
 <div className="gv-field-group">
@@ -347,6 +355,10 @@ rows={3}
 </div>
 )}
 
+{step===1&&<div className="onboarding-form-grid">
+{[...(simple?[['state','State / region',100]]:[]),['postalCode','PIN / postal code',16],['phone','Business phone',40],['address','Full street address',500],['googleBusinessUrl','Google Maps link',1000]].map(([key,label,max])=><label key={key} className={'onboarding-field '+(max>100?'full':'')}><span>{label}</span><input name={key} type={key==='phone'?'tel':'text'} maxLength={max} value={business[key]} onChange={updateBusiness}/></label>)}
+<label className="onboarding-field full"><span>Opening hours</span><textarea name="hours" rows={4} maxLength={1500} value={business.hours} onChange={updateBusiness}/></label>
+</div>}
 {step === 2 && (
 <div className="onboarding-form-step">
 <div className="onboarding-step-icon">
@@ -510,7 +522,7 @@ configuration and valid API credentials.
 SETUP READY
 </div>
 
-<h1>Your business is ready to grow.</h1>
+<h1>Review your business details</h1>
 
 <p className="onboarding-description">
 Review your business information and complete setup.
@@ -528,14 +540,16 @@ Your business profile will be saved to your workspace.
 <MapPin size={17} />
 <span>Location</span>
 <strong>
-{[business.area, business.city, business.state, business.country]
+{[business.address||[business.area,business.city,business.state,business.country].filter(Boolean).join(", "),business.postalCode]
 .filter(Boolean)
 .join(', ') || 'Not entered'}
 </strong>
 </div>
 
 <div>
-<Bot size={17} />
+<Building2 size={17}/><span>Category</span><strong>{business.category}</strong></div>
+{business.phone&&<div><span>Phone</span><strong>{business.phone}</strong></div>}
+<div><Bot size={17} />
 <span>Selected providers</span>
 <strong>
 {simple ? 'Automatic configuration' : providers.length ? providers.join(', ') : 'None selected'}
@@ -560,7 +574,7 @@ style={{
 marginTop: '16px',
 padding: '12px 14px',
 borderRadius: '10px',
-color: '#fca5a5',
+color: '#a32121',
 background: 'rgba(239, 68, 68, 0.10)',
 border: '1px solid rgba(239, 68, 68, 0.25)',
 fontSize: '14px',
@@ -581,16 +595,7 @@ disabled={saving}
 <ArrowLeft size={17} />
 Back
 </button>
-) : (
-<button
-type="button"
-className="onboarding-back-button"
-onClick={skipSetup}
-disabled={saving}
->
-Skip setup
-</button>
-)}
+) : null}
 
 {step < 4 ? (
 <button

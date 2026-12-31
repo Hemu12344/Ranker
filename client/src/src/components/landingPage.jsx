@@ -1,3 +1,6 @@
+import AdaptiveHome from './AdaptiveHome'
+import {previewOnly} from '../services/api'
+import {publicOrigin} from '../../publicOrigin.mjs'
 import { useEffect } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight, Check, CirclePlay, Plus } from 'lucide-react'
@@ -48,8 +51,9 @@ function HomePage({content,cta}) {
   // Existing workspaces can still publish their own copy through the site editor.
   const customTitle = content.headline && content.headline!=='Where do customers find you?'
   const customDescription = content.description && content.description!=='Track your website on Google and Bing, see who AI recommends, and find the next page worth improving.'
+  const adaptive=import.meta.env.VITE_ADAPTIVE_HOME==='true'||(!import.meta.env.VITE_ADAPTIVE_HOME&&(import.meta.env.DEV||previewOnly))
   return <>
-    <div className="gb-hero">
+    {adaptive?<AdaptiveHome {...{content,cta,customTitle,customDescription}}/>:<div className="gb-hero">
       <div className="gb-landscape"/>
       <div className="gb-copy">
         <h1 className={customTitle?'gb-custom':''}>{customTitle?content.headline:
@@ -58,9 +62,9 @@ function HomePage({content,cta}) {
         <CallToAction {...cta}/>
       </div>
       <BusinessPreview/>
-    </div>
+    </div>}
     {content.features!==false&&<section className="gb-story">
-      <img width="1100" height="733" loading="lazy" src="/growth/merchant.webp" alt="A ceramics shop owner checking her phone while packing an order"/>
+      <img width="1100" height="733" loading="lazy" src={adaptive?'/growth/meadow.webp':'/growth/merchant.webp'} alt={adaptive?'':'A ceramics shop owner checking her phone while packing an order'}/>
       <div>
         <span>Growbhaya for your business</span>
         <h2>What do you run?</h2>
@@ -142,11 +146,11 @@ export default function LandingPage({ site, auth, Theme }) {
   const path = pathname.replace(/\/$/,'')||'/'
   const {content} = site
   const signed=auth.isAuthenticated
-  const trial=!signed&&!content.pauseSignup
+  const trial=!previewOnly&&!signed&&!content.pauseSignup
   const cta={
     signed,trial,
-    link:signed?'/dashboard':trial?'/login?mode=register':'/login',
-    label:signed?'Open dashboard':trial?content.cta||'Start free trial':'Sign in',
+    link:previewOnly?'/demo':signed?'/dashboard':trial?'/login?mode=register':'/login',
+    label:previewOnly?'Explore demo':signed?'Open dashboard':trial?content.cta||'Start free trial':'Sign in',
   }
   const page=pageList.find(item=>item.path===path)
   const hidden = (content.features===false&&/^\/(products|solutions)/.test(path)) ||
@@ -170,7 +174,8 @@ export default function LandingPage({ site, auth, Theme }) {
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')}>
-    <PublicNav Theme={Theme} content={content} {...cta}/>
+    <link rel="canonical" href={publicOrigin(window.location.origin)+path}/>
+    <PublicNav Theme={Theme} content={content} {...cta} previewOnly={previewOnly}/>
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
       {content.maintenance?'Maintenance in progress. ':''}{content.announcement}
     </div>}

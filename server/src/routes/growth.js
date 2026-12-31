@@ -1,3 +1,6 @@
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
+import {meteredDraft} from '../services/shopCredits.js'
+import {paymentTotals} from '../services/storeFulfilment.js'
 import { Router } from 'express'
 import mongoose from 'mongoose'
 import { z } from 'zod'
@@ -102,7 +105,7 @@ router.get('/:businessId/pulse',async(req,res)=>{
   safe(Lead.aggregate([{$match:recent},{$group:{_id:null,total:{$sum:1},website:{$sum:{$cond:[{$eq:['$source','Website']},1,0]}},won:{$sum:{$cond:[{$eq:['$stage','Won']},1,0]}}}}])),
   safe(Campaign.countDocuments(recent)),
   safe(getBrief(req)),
-  store?safe(StoreOrder.aggregate([{$match:{...recent,testOrder:{$ne:true},paymentMode:{$ne:'test'}}},{$group:{_id:null,total:{$sum:1},open:{$sum:{$cond:[{$in:['$status',['pending','confirmed']]},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},'$totalMinor',0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])):null,
+  store?safe(StoreOrder.aggregate([{$match:{...recent,testOrder:{$ne:true},paymentMode:{$ne:'test'}}},{$group:{_id:null,total:{$sum:1},open:{$sum:{$cond:[{$in:['$status',['pending','confirmed']]},1,0]}},...paymentTotals}}])):null,
   store?safe(StoreProduct.countDocuments({...f,active:true,stock:{$lte:5}})):null,
   store?safe(WebsiteBooking.countDocuments({...f,status:'requested'})):null
  ])
@@ -318,19 +321,33 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   const configs=websiteDraftProviders()
   const config=configs[0]
   if(!config)return res.status(503).json({message:'AI provider unavailable.'})
-  const reservation=await reserveAI(req,'website-draft',config)
-  if(!reservation)return res.status(429).json({message:'Shared daily AI limit reached.'})
-  try{
-    let draft,used
-    // Try the other configured provider once if the first cannot produce valid copy.
-    for(const candidate of configs){
-     try{draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config:candidate,advanced:['growth','agency','enterprise'].includes(req.workspace.plan)});used=candidate;break}catch{/* No raw provider output or credentials in logs. */}
+  const local=Boolean(req.growthBusiness.localOffer&&simpleSetupEnabled(req.workspaceId))
+  const makeDraft=async()=>{
+    const reservation=await reserveAI(req,'website-draft',config)
+    if(!reservation)throw Object.assign(Error('Daily limit'),{status:429})
+    try{
+      // Local merchants consent to one named provider. Preserve legacy fallback elsewhere.
+      for(const candidate of local?[config]:configs){
+        let draft
+        try {
+          draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config:candidate,
+            advanced:['growth','agency','enterprise'].includes(req.workspace.plan)})
+        } catch {continue}
+        await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed',provider:candidate.provider,model:candidate.model}})
+        return {...draft,provider:candidate.provider,model:candidate.model}
+      }
+      throw Error('No valid website draft')
+    }catch(e){
+      await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'failed'}})
+      throw e
     }
-    if(!draft)throw Error('Website draft unavailable')
-    await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed',provider:used.provider,model:used.model}})
-    res.json({data:{...draft,provider:used.provider,model:used.model}})
-  }catch{
-    await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'failed'}})
+  }
+  try{
+    const data=local?await meteredDraft(req,'website',config.provider,[req.growthBusiness._id,parsed.data],makeDraft):await makeDraft()
+    if(!data)return res.status(429).json({message:'Monthly limit reached or draft already requested.'})
+    res.json({data})
+  }catch(e){
+    if(e.status===429)return res.status(429).json({message:'Shared daily AI limit reached.'})
     res.status(502).json({message:'AI could not generate a valid website draft. Your existing draft is safe. Use a starter design or retry later.'})
   }
 })

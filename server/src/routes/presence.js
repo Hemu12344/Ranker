@@ -1,4 +1,21 @@
-import {currentBuyer,registerBuyerRoutes} from '../services/storeBuyer.js'
+import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
+import {shopDocuments} from '../services/shopDocument.js'
+import {reverseTestLaunch} from '../services/managedRehearsal.js'
+import {shopResults} from '../services/shopResults.js'
+import {registerManagedQuotes} from '../services/managedQuote.js'
+import {deliveryUpdatesEnabled,quoteEnabled} from '../config/merchantPilot.js'
+import {buyerUpdate,registerDeliveryUpdates} from '../services/deliveryUpdate.js'
+import {isDeepStrictEqual} from 'node:util'
+import {shopTask} from '../services/shopToday.js'
+import {requireActivePlan} from '../middleware/requireEntitlement.js'
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
+import PlatformAudit from '../models/PlatformAudit.js'
+import {needsRegistration} from '../services/businessCheck.js'
+import {connected,registerCarrier} from '../services/carrierStatus.js'
+import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
+import {productTax,registerTax} from '../services/storeTax.js'
+import {applyPoints} from '../services/storeWallet.js'
+import {Buyer,currentBuyer,registerBuyerRoutes} from '../services/storeBuyer.js'
 import {Movement, movement, recordStock} from '../services/inventoryLedger.js'
 import {recordVisit,totals,detailedTotals,trafficSources,siteSections} from './siteStats.js'
 import {Router} from 'express'
@@ -19,7 +36,7 @@ import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret} from '../services/storePaymentCrypto.js'
 import {storeMode,missingCommerceDetails,merchantEncryptionReady,liveCheckoutEnabled,merchantMode,isPlatformKey,testEvidence,liveConnectionReady,safeMerchantView,onlineMethodAllowed} from '../services/storeCommerce.js'
 import {orderRequestHash,publicOrder,testCheckoutEnabled,canTransitionOrder,nextDeliveryProgress,canLeaveFeedback} from '../services/storeOrders.js'
-import {completedOrders,StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
+import {checkoutPricing,completedOrders,StorePricing,registerPricingRoutes,calculateStorePrice,pricingError,reservePromotion,couponCode,pinCode} from '../services/storePricing.js'
 import {registerReturnRoutes,canRequestReturn,returnSummary} from '../services/storeReturns.js'
 import {registerStorePaymentRoutes} from './storePayments.js'
 import {registerBookingRoutes} from './websiteBookings.js'
@@ -30,6 +47,7 @@ const schema=new mongoose.Schema({
  businessId:{type:mongoose.Schema.Types.ObjectId,required:true},
  handle:{type:String,unique:true,sparse:true},
  slug:{type:String,unique:true,required:true},
+ launchQuote:{type:mongoose.Schema.Types.Mixed,select:false},
  draft:mongoose.Schema.Types.Mixed,live:mongoose.Schema.Types.Mixed,revision:Number
 },{timestamps:true})
 schema.index({workspaceId:1,businessId:1},{unique:true})
@@ -44,7 +62,11 @@ const photo=z.string().max(215000).refine(value=>{
  const bytes=Buffer.from(content,'base64')
  return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
 })
+const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
 const premium=z.object({
+ sectionOrder:sectionList.refine(rows=>rows.length===6).optional(),
+ hiddenSections:sectionList.optional(),
+ shopLayout:z.enum(['grocery','fashion','menu']).optional(),
  enabled:z.boolean(), design:z.enum(['Editorial','Modern','Elegant']),
  headline:line(120), tagline:line(240), cta:line(40),
  aboutTitle:line(100), gallery:z.boolean(), booking:z.boolean().optional(),
@@ -53,6 +75,7 @@ const premium=z.object({
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
 const profile=z.object({
+ industry:z.enum(['retail','beauty','food','care','learn','fitness','fashion','service','other']).optional(),
  website:premium.optional(),
  layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
  logo:z.union([photo,z.literal('')]).optional(),
@@ -69,7 +92,7 @@ const request=z.object({
  visit:visit.optional(),name:line(100).min(1),phone,message:line(450).min(1),consent:z.literal(true)
 }).strict()
 const edit=z.object({
- handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:draftProfile.optional()
+ ownerApproved:z.literal(true).optional(),handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:draftProfile.optional()
 }).strict()
 function fieldError(issues){
  const fields=[]
@@ -105,7 +128,27 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
-router.get('/public/:slug',visible,(req,res)=>res.json({...profile.parse(req.listing.live),...(req.query.include==='store'?{storeEnabled:storeMode(req.listing.live.website)!=='enquiry'&&websiteTier(req.listingWorkspace)==='advanced',...(req.listing.live.website?.enabled&&websiteTier(req.listingWorkspace)==='advanced'?{trackingEnabled:true}:{}),...(req.listing.live.website?.enabled&&req.listing.live.website?.booking&&websiteTier(req.listingWorkspace)==='advanced'?{bookingEnabled:true,bookingTimezone:bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')}:{})}:{})}))
+shopDocuments(router,visible,req=>({
+ page:profile.parse(req.listing.live),
+ store:websiteTier(req.listingWorkspace)==='advanced'&&storeMode(req.listing.live.website)!=='enquiry'
+}))
+router.get('/public/:slug',visible,(req,res)=>{
+ const {live,workspaceId,handle,slug}=req.listing
+ const data=profile.parse(live)
+ if(req.query.include==='store'){
+  const advanced=websiteTier(req.listingWorkspace)==='advanced'
+  data.storeEnabled=advanced&&storeMode(live.website)!=='enquiry'
+  if(live.industry&&simpleSetupEnabled(workspaceId))data.canonicalShop=handle||slug
+  if(live.website?.enabled&&advanced){
+   data.trackingEnabled=true
+   if(live.website.booking){
+    data.bookingEnabled=true
+    data.bookingTimezone=bookingTimezone(req.listingWorkspace.settings?.timezone||'Asia/Kolkata')
+   }
+  }
+ }
+ res.json(data)
+})
 router.post('/public/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
  const parsed=z.object({visit,source:z.enum(trafficSources).optional(),section:z.enum(siteSections).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
@@ -127,29 +170,62 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 })
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
- if(!mongoose.isObjectIdOrHexString(businessId)||!await Business.exists({_id:businessId,workspaceId,isActive:true}))
+ const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer').lean()
+ if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
+ req.localShop=Boolean(shop.localOffer)
  req.pageScope={workspaceId,businessId}
  next()
+})
+registerManagedQuotes(router,Presence,roles,requireActivePlan)
+router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{
+ const scope=req.pageScope
+ if(!req.dashboardAccess||!simpleSetupEnabled(scope.workspaceId)||!req.localShop)
+   return res.sendStatus(404)
+ // Match the most recent window available in each existing tool. Do not copy contact data.
+ const [orders,leads,page]=await Promise.all([
+   websiteTier(req.workspace)==='advanced'
+     ?StoreOrder.find(scope).sort({_id:-1}).limit(100).select('status testOrder paymentMode paymentStatus returnRequest.status').lean():[],
+   Lead.find(scope).sort({updatedAt:-1}).limit(500).select('stage').lean(),
+   Presence.findOne(scope).select('draft.name live.name').lean(),
+ ])
+ const data={task:shopTask({orders,leads,page})}
+ if(req.query.summary==='1'){
+   const store=websiteTier(req.workspace)==='advanced'
+   const now=Date.now()
+   const [day,week]=await Promise.all([1,7].map(days=>shopResults(scope,store,days,now)))
+   data.summary={day,week}
+ }
+ res.set('Cache-Control','no-store').json(data)
 })
 router.get('/manage/:id/stats',async(req,res)=>{
  const days=Number(req.query.days)
  if(![7,30].includes(days))return res.sendStatus(400)
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
-const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace)})
-router.get('/manage/:id',async(req,res)=>res.json(view(await Presence.findOne(req.pageScope).lean(),req.workspace)))
+const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{}),
+ ...(historyEnabled(workspace._id)?{historyPilot:true}:{})})
+registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
+router.get('/manage/:id',async(req,res)=>res.json({
+ ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
+ needsRegistration:await needsRegistration(req.pageScope)
+}))
 router.put('/manage/:id',async(req,res)=>{
  const parsed=edit.safeParse(req.body)
  const invalid=()=>res.status(400).json({message:'Check the page fields and international WhatsApp number.'})
  if(!parsed.success)return res.status(400).json({message:fieldError(parsed.error.issues)})
  const {action,revision,profile:p}=parsed.data
+ if(req.localShop&&action!=='draft'&&req.workspaceRole!=='owner')return res.sendStatus(403)
+ if(req.localShop&&action==='publish'&&!parsed.data.ownerApproved){
+  return res.status(409).json({code:'OWNER_REVIEW_REQUIRED',message:'Review and approve the saved private version before publishing.'})
+ }
  if(action==='unpublish'){
   if(!revision)return invalid()
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
   if(action==='publish'){
+   if(await needsRegistration(req.pageScope))return res.status(409).json({code:'REGISTRATION_REQUIRED',message:'The owner needs to confirm registration before publishing.'})
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
@@ -168,24 +244,54 @@ router.put('/manage/:id',async(req,res)=>{
  if(alias)values.handle=alias
  const handleGuard=alias?{$or:[{handle:{$exists:false}},{handle:alias}]}:{}
  try{
-  if(!revision){
-   const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
-   return res.status(201).json(view(page,req.workspace))
+  if(req.dashboardAccess||req.localShop){
+   if(req.dashboardAccess&&req.workspaceRole!=='owner')return res.sendStatus(403)
+   const page=await mongoose.connection.transaction(async session=>{
+    // Never publish a new or modified payload in the approval request. A changed
+    // draft needs a new review even if the same owner is using a second tab.
+    const history=req.localShop&&action!=='draft'&&req.dashboardAccess&&historyEnabled(req.workspaceId)
+    let version
+    if(history||(req.localShop&&action==='publish')){
+     version=revision&&await Presence.findOne({...req.pageScope,...handleGuard,revision})
+       .select(history?'revision draft live':'draft').session(session).lean()
+     if(!version||(action==='publish'&&!isDeepStrictEqual(version.draft,p)))return null
+    }
+    const saved=!revision
+      ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
+      :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1},...(req.localShop?{$unset:{launchQuote:1}}:{})},{returnDocument:'after',session})
+    if(!saved)return null
+    if(history)await archiveOutgoing(req,version,values.live,session)
+    if(req.localShop&&revision&&process.env.NODE_ENV!=='production')await reverseTestLaunch(req,session,revision)
+    await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
+      reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,
+        revision:saved.revision,public:Boolean(saved.live),...(req.localShop&&action==='publish'?{ownerApproved:true,approvedRevision:revision}:{})}}],{session})
+    return saved
+   })
+   if(page)return res.status(revision?200:201).json(view(page,req.workspace))
+  }else{
+   if(!revision){
+    const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
+    return res.status(201).json(view(page,req.workspace))
+   }
+   const page=await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after'})
+   if(page)return res.json(view(page,req.workspace))
   }
-  const page=await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after'})
-  if(page)return res.json(view(page,req.workspace))
  }catch(e){
   if(e.code!==11000)throw e
   if(e.keyPattern?.handle)return res.status(409).json({message:'That web address is taken. Try another.'})
  }
  res.status(409).json({message:'Page changed. Copy your edits and reload before saving again.'})
 })
-const productInput=z.object({sku:line(80).min(1),name:line(150).min(1),category:line(80).optional(),variantGroup:line(120).optional(),variantLabel:line(80).optional(),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
+const productInput=z.object({tax:productTax.nullable().optional(),sku:line(80).min(1),name:line(150).min(1),category:line(80).optional(),variantGroup:line(120).optional(),variantLabel:line(80).optional(),description:line(700),priceMinor:z.number().int().min(0).max(100000000),stock:z.number().int().min(0).max(1000000),active:z.boolean(),photo:z.union([photo,z.literal('')]).optional()}).strict()
 const validVariantFields=({variantGroup,variantLabel})=>
  variantGroup===undefined&&variantLabel===undefined ||
  typeof variantGroup==='string'&&typeof variantLabel==='string'&&Boolean(variantGroup)===Boolean(variantLabel)
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
 registerPricingRoutes(router,{storeAllowed})
+registerFulfilment(router,storeAllowed,roles)
+registerDeliveryUpdates(router,storeAllowed,roles)
+registerTax(router,storeAllowed,roles)
+registerCarrier(router,storeAllowed)
 router.get('/manage/:id/stock-history',storeAllowed,async(req,res)=>{
  const filter={...req.pageScope}
  if(req.query.before){
@@ -204,8 +310,13 @@ router.get('/manage/:id/catalogue-export',storeAllowed,async(req,res)=>{
  const rows=await StoreProduct.find(filter).sort({_id:1}).select('sku name category priceMinor stock variantGroup variantLabel active').limit(201).lean()
  res.json({data:rows.slice(0,200),more:rows.length>200})
 })
+function pageFilter(scope,before){
+ return before?{...scope,_id:{$lt:before}}:scope
+}
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
- res.json({data:await StoreProduct.find(req.pageScope).select('-photo').sort({createdAt:-1}).limit(200).lean()})
+ if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
+ const rows=await StoreProduct.find(pageFilter(req.pageScope,req.query.before)).select('-photo').sort({_id:-1}).limit(201).lean()
+ res.json({data:rows.slice(0,200),more:rows.length>200})
 })
 router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
  const parsed=productInput.safeParse(req.body)
@@ -257,17 +368,20 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
  res.json({data:product})
 })
 router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
- res.json({data:await StoreOrder.find(req.pageScope).sort({createdAt:-1}).limit(100).lean()})
+ if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
+ const rows=await StoreOrder.find(pageFilter(req.pageScope,req.query.before)).sort({_id:-1}).limit(101).lean()
+ res.json({deliveryUpdates:req.workspaceRole==='owner'&&deliveryUpdatesEnabled(req.workspaceId),carrierEnabled:connected(req.pageScope),data:rows.slice(0,100),more:rows.length>100})
 })
 router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
  const workspace=req.listingWorkspace
  if(storeMode(live.website)==='enquiry'||websiteTier(workspace)!=='advanced')return res.sendStatus(404)
- const products=await StoreProduct.find({workspaceId,businessId,active:true}).select('name sku category variantGroup variantLabel description hasPhoto priceMinor currency stock').sort({name:1}).limit(200).lean()
+ if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
+ const products=await StoreProduct.find(pageFilter({workspaceId,businessId,active:true},req.query.before)).select('name sku category variantGroup variantLabel description hasPhoto priceMinor currency stock').sort({_id:-1}).limit(201).lean()
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
- const pricing=await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns').lean()
- res.json({data:products.map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
+ const pricing=checkoutPricing(await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns slots cash earnPercent').lean(),workspaceId)
+ res.json({more:products.length>200,data:products.slice(0,200).map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),earnPercent:pricing?.earnPercent,cash:pricing?.cash,slots:pricing?.slots,deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
 })
 router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
@@ -280,7 +394,7 @@ router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
 const checkoutItems=z.array(z.object({productId:z.string().refine(x=>mongoose.isObjectIdOrHexString(x)),quantity:z.number().int().min(1).max(100)}).strict()).min(1).max(20)
 const pricingFields={couponCode:couponCode.optional(),deliveryPin:pinCode.optional(),expectedTotalMinor:z.number().int().nonnegative().optional()}
 const checkoutInput=z.object({
- ...pricingFields,
+ ...pricingFields,...options,
  name:line(100).min(1),phone,consent:z.literal(true),reference:visit,visit:visit.optional(),testOrder:z.boolean().optional(),onlinePayment:z.boolean().optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional(),deliveryAddress:line(500).optional(),
  items:checkoutItems
 }).strict().refine(v=>(v.fulfillmentMethod==='delivery'?!!v.deliveryAddress?.trim():!v.deliveryAddress?.trim()),{message:'Delivery address is required only for delivery.'})
@@ -292,7 +406,7 @@ async function publicStore(req,res,next){
  next()
 }
 router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,publicStore,async(req,res)=>{
- const parsed=z.object({items:checkoutItems,couponCode:couponCode.optional(),deliveryPin:pinCode.optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional()}).strict().safeParse(req.body)
+ const parsed=z.object({...options,items:checkoutItems,couponCode:couponCode.optional(),deliveryPin:pinCode.optional(),fulfillmentMethod:z.enum(['arrange','pickup','delivery']).optional()}).strict().safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Check your cart and delivery details.'})
  if(storeMode(req.listing.live.website)==='enquiry')return res.sendStatus(404)
  const {items,couponCode:coupon='',deliveryPin:pin='',fulfillmentMethod:method='arrange'}=parsed.data
@@ -306,9 +420,12 @@ router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,p
   subtotalMinor+=row.priceMinor*item.quantity
  }
  try{
-  const pricing=await StorePricing.findOne(scope).lean()
+  const pricing=checkoutPricing(await StorePricing.findOne(scope).lean(),scope.workspaceId)
   const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,await currentBuyer(req)):0
-  res.json({data:calculateStorePrice({completed,subtotalMinor,pricing,coupon,method,pin})})
+  const data=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method,pin})
+  await applyPoints(data,{pricing,scope,buyer:parsed.data.joinRewards?await currentBuyer(req):null,input:parsed.data})
+  validateChoice(parsed.data,pricing,data.totalMinor)
+  res.json({data})
  }catch(e){const message=pricingError(e);if(message)return res.status(400).json({message});throw e}
 })
 router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
@@ -320,7 +437,8 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(new Set(items.map(x=>x.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
  const buyer=await currentBuyer(req)
  if(req.get('X-Store-Session')&&!buyer)return res.status(400).json({message:'Session expired. Sign in again or choose guest checkout.'})
- const requestHash=orderRequestHash({name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
+ const {cash,slot,joinRewards,pointsUsed}=parsed.data
+ const requestHash=orderRequestHash({joinRewards,pointsUsed,cash,slot,name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
  const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
  function reply(order,status=200){
   if(String(order.buyerId||'')!==String(buyer?._id||'')||order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
@@ -330,7 +448,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(prior)return reply(prior)
  const mode=storeMode(req.listing.live.website)
  if(mode==='enquiry')return res.status(404).json({message:'Online ordering is not enabled for this website.'})
- if(!testOrder&&((mode==='online')!==onlinePayment))return res.status(400).json({message:'The store payment method changed. Reload before placing an order.'})
+ if(!cash&&!testOrder&&((mode==='online')!==onlinePayment))return res.status(400).json({message:'The store payment method changed. Reload before placing an order.'})
  if(onlinePayment){
   const connection=await StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
   if(!onlineMethodAllowed({website:req.listing.live.website,connection}))return res.status(503).json({message:'Online payments are temporarily unavailable. Contact the business.'})
@@ -348,17 +466,25 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
     const product=testOrder?await StoreProduct.findOne(query).session(session):await StoreProduct.findOneAndUpdate(query,{$inc:{stock:-quantity}},{session,returnDocument:'after'})
     if(!product)throw new Error('STORE_STOCK')
     if(!testOrder)await recordStock(product,'Order',-quantity,session)
-    snapshots.push({productId:product._id,name:product.name,sku:product.sku,variantLabel:product.variantLabel||'',quantity,unitPriceMinor:product.priceMinor})
+    snapshots.push({tax:product.tax,productId:product._id,name:product.name,sku:product.sku,variantLabel:product.variantLabel||'',quantity,unitPriceMinor:product.priceMinor})
    }
    const subtotalMinor=snapshots.reduce((sum,x)=>sum+x.quantity*x.unitPriceMinor,0)
-   const pricing=await StorePricing.findOne(scope).session(session).lean()
+   const pricing=checkoutPricing(await StorePricing.findOne(scope).session(session).lean(),scope.workspaceId)
    const completed=pricing?.coupons?.some(c=>c.code===coupon&&c.minOrders)?await completedOrders(scope,buyer,session):0
    const totals=calculateStorePrice({completed,subtotalMinor,pricing,coupon,method:fulfillmentMethod,pin})
-   if((expectedTotalMinor!==undefined||coupon||totals.shippingMinor>0)&&expectedTotalMinor!==totals.totalMinor)throw new Error('STORE_PRICE_CHANGED')
+   // Serialize simultaneous redemptions across carts containing disjoint SKUs.
+   if(pointsUsed&&buyer){
+    const lock=await Buyer.updateOne({...scope,_id:buyer._id},{$inc:{walletRevision:1}},{session})
+    if(!lock.modifiedCount)throw Error('STORE_POINTS')
+   }
+   if(joinRewards&&!cash&&!onlinePayment)throw Error('STORE_POINTS')
+   await applyPoints(totals,{pricing,scope,buyer,session,input:parsed.data})
+   validateChoice(parsed.data,pricing,totals.totalMinor)
+   if((joinRewards||cash||expectedTotalMinor!==undefined||coupon||totals.shippingMinor>0)&&expectedTotalMinor!==totals.totalMinor)throw new Error('STORE_PRICE_CHANGED')
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,seller:pricing?.seller,cash,slot,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
@@ -387,7 +513,16 @@ router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async
  if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
  const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
  if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
- res.json({data:{...publicOrder(order),createdAt:order.createdAt,updatedAt:order.updatedAt,items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0}})
+ const shipment=order.shipment
+ res.json({data:{
+  ...publicOrder(order),
+  deliveryUpdate:await buyerUpdate(order,req.storeScope),
+  shipment:shipment?.awb?{awb:shipment.awb,carrier:shipment.carrier,url:shipment.url}:undefined,
+  createdAt:order.createdAt,updatedAt:order.updatedAt,
+  items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),
+  canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),
+  returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0
+ }})
 })
 router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)
@@ -449,11 +584,18 @@ router.get('/manage/:id/store-insights',storeAllowed,async(req,res)=>{
  if(![7,30,90].includes(days))return res.sendStatus(400)
  const since=new Date(Date.now()-days*86400000)
  const scope={workspaceId:new mongoose.Types.ObjectId(req.pageScope.workspaceId),businessId:new mongoose.Types.ObjectId(req.pageScope.businessId)}
- const [inventory,orders]=await Promise.all([
+ const midnightIST=new Date(Math.floor((Date.now()+19800000)/86400000)*86400000-19800000)
+ const [inventory,orders,today,segments]=await Promise.all([
   StoreProduct.aggregate([{$match:scope},{$group:{_id:null,products:{$sum:1},active:{$sum:{$cond:['$active',1,0]}},stock:{$sum:'$stock'},lowStock:{$sum:{$cond:[{$and:['$active',{$lte:['$stock',5]}]},1,0]}}}}]),
-  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},paidMinor:{$sum:{$cond:[{$eq:['$paymentStatus','paid']},{$subtract:['$totalMinor',{$ifNull:['$refundedMinor',0]}]},0]}},unpaidMinor:{$sum:{$cond:[{$and:[{$eq:['$paymentStatus','unpaid']},{$ne:['$status','cancelled']}]},'$totalMinor',0]}}}}])
+  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:since}}},{$group:{_id:null,orders:{$sum:1},pending:{$sum:{$cond:[{$eq:['$status','pending']},1,0]}},fulfilled:{$sum:{$cond:[{$eq:['$status','fulfilled']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}},...paymentTotals}}]),
+  StoreOrder.aggregate([{$match:{...scope,testOrder:{$ne:true},paymentMode:{$ne:'test'},createdAt:{$gte:midnightIST}}},{$group:{_id:null,orders:{$sum:1},...paymentTotals}}]),
+  StoreOrder.aggregate([
+   {$match:{...scope,buyerId:{$type:'objectId'},testOrder:{$ne:true},paymentMode:{$ne:'test'},status:'fulfilled',paymentStatus:'paid','returnRequest.status':{$nin:['requested','approved','received']}}},
+   {$group:{_id:'$buyerId',count:{$sum:1},net:{$sum:{$subtract:['$totalMinor',{$ifNull:['$refundedMinor',0]}]}}}},
+   {$group:{_id:{$cond:[{$gt:['$count',1]},'repeat','first']},buyers:{$sum:1},net:{$sum:'$net'}}}
+  ])
  ])
- res.json({data:{days,since,currency:'INR',inventory:inventory[0]||{products:0,active:0,stock:0,lowStock:0},orders:orders[0]||{orders:0,pending:0,fulfilled:0,cancelled:0,paidMinor:0,unpaidMinor:0}}})
+ res.json({data:{segments,today:today[0]||{orders:0,paidMinor:0},days,since,currency:'INR',inventory:inventory[0]||{products:0,active:0,stock:0,lowStock:0},orders:orders[0]||{orders:0,pending:0,fulfilled:0,cancelled:0,paidMinor:0,unpaidMinor:0}}})
 })
 router.get('/manage/:id/payment-connection',roles('owner'),storeAllowed,async(req,res)=>{
  const connections=await StorePaymentConnection.find(req.pageScope).select('mode verifiedAt webhookId webhookVerifiedAt enabledAt').lean()

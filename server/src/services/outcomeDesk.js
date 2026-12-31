@@ -1,0 +1,125 @@
+import {buildSEOActionPlan} from './seoScoring.js'
+import mongoose from 'mongoose'
+import {z} from 'zod'
+import {enrolled} from '../config/merchantPilot.js'
+import {dashboardLocked} from './dashboardAccess.js'
+import {hasTool} from '../config/entitlements.js'
+import {Lead} from '../routes/leads.js'
+import Business from '../models/Business.js'
+import WebsiteAudit from '../models/WebsiteAudit.js'
+import PlatformAudit from '../models/PlatformAudit.js'
+import {compareProgress} from './growthProgress.js'
+import {runSEOProfileAudit} from './seoIntelligence.services.js'
+
+export const deskEnabled=req=>enrolled(req.workspaceId,process.env.OUTCOME_DESK_WORKSPACES)&&
+  !dashboardLocked(req.dashboardAccess)&&['owner','admin','agency_manager'].includes(req.workspaceRole)
+export async function deskFeatures(req){
+  if(!deskEnabled(req))return {}
+  const pref=await mongoose.model('ExperiencePreference').findOne({userId:req.user._id,workspaceId:req.workspaceId}).lean()
+  return {desk:{team:['agency','large'].includes(pref?.businessType),portfolio:hasTool(req.workspace,'portfolio')}}
+}
+export function deskOnly(req,res,next){
+  res.set('Cache-Control','no-store')
+  if(!deskEnabled(req))return res.sendStatus(404)
+  next()
+}
+const Review=mongoose.model('WebsiteCheckReview',new mongoose.Schema({
+  _id:String,workspaceId:mongoose.Schema.Types.ObjectId,businessId:mongoose.Schema.Types.ObjectId,
+  proposal:String,revision:Number,baseline:mongoose.Schema.Types.ObjectId,key:String,actor:mongoose.Schema.Types.ObjectId,at:Date,active:Boolean,
+}))
+const viewFields='url requestedUrl httpStatus checks auditedAt elapsedMs auditVersion'
+const latest=(scope,b,session)=>WebsiteAudit.findOne({...scope,requestedUrl:b.website})
+  .select(viewFields).sort({auditedAt:-1,_id:-1}).session(session||null).lean()
+const day=86400000
+export function periods(now=Date.now()){
+  const end=new Date(Math.floor(now/day)*day)
+  return {previous:new Date(+end-14*day),current:new Date(+end-7*day),end}
+}
+export async function leadCounts(workspaceId,ids,range,session){
+  const rows=await Lead.aggregate([
+    {$match:{workspaceId,businessId:{$in:ids},source:'Website',createdAt:{$gte:range.previous,$lt:range.end}}},
+    {$group:{_id:'$businessId',current:{$sum:{$cond:[{$gte:['$createdAt',range.current]},1,0]}},
+      previous:{$sum:{$cond:[{$lt:['$createdAt',range.current]},1,0]}},
+      won:{$sum:{$cond:[{$and:[{$gte:['$createdAt',range.current]},{$eq:['$stage','Won']}]},1,0]}}}}
+  ]).session(session||null)
+  return id=>{
+    const {current=0,previous=0,won=0}=rows.find(r=>String(r._id)===String(id))||{}
+    return {current,previous,won}
+  }
+}
+function snapshot(a){
+  return a&&{id:a._id,at:a.auditedAt,ok:a.httpStatus===200,
+    checks:buildSEOActionPlan(a.checks).slice(0,3).map(({key,title,priority,observation,recommendation})=>({
+      key,title,priority,observation:observation?.slice(0,300),action:recommendation
+    }))}
+}
+async function progress(scope,review,audit){
+  if(!review?.active)return null
+  const base=await WebsiteAudit.findOne({...scope,_id:review.baseline}).select(viewFields).lean()
+  const check=base?.checks.find(c=>c.key===review.key)
+  const state={title:check?.title,action:check?.action,at:review.at,baselineAt:base?.auditedAt,
+    target:base?.requestedUrl,observation:check?.observation?.slice(0,300),proposal:review.proposal,status:'waiting'}
+  if(!base||!check||!audit||base.requestedUrl!==audit.requestedUrl)return {...state,status:'changed'}
+  if(String(base._id)===String(audit._id))return state
+  try{
+    const impact=compareProgress('website',base,audit,review.at)
+    const after=audit.checks.filter(c=>c.key===review.key)
+    if(impact.eligible&&after.length===1&&['passed','needs_attention'].includes(after[0].status))
+      return {...state,status:after[0].status==='passed'?'verified':'open'}
+  }catch{ /* different page, invalid time or overlapping measurement */ }
+  return {...state,status:'changed'}
+}
+const command=z.discriminatedUnion('action',[
+  z.object({action:z.literal('track'),revision:z.number().int().nonnegative(),approved:z.literal(true),
+    proposal:z.string().trim().min(1).max(400).regex(/^[^<>\x00-\x1f]*$/)
+      .refine(value=>!/(?:\d[ -]?){12}/.test(value)).optional(),
+    baseline:z.string().regex(/^[a-f0-9]{24}$/),key:z.string().min(1).max(120)}).strict(),
+  z.object({action:z.literal('close'),revision:z.number().int().positive(),approved:z.literal(true)}).strict()
+])
+const reviewId=scope=>scope.workspaceId+':'+scope.businessId
+export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
+  const path='/outcomes/:businessId'
+  router.get(path,deskOnly,active,async(req,res)=>{
+    const b=await businessFor(req)
+    const scope={workspaceId:req.workspaceId,businessId:b._id}
+    const allowed=hasTool(req.workspace,'website_audit')&&!!b.website
+    const range=periods()
+    const [counts,{board},audit,review]=await Promise.all([
+      leadCounts(req.workspaceId,[b._id],range),visibility(req,b),
+      allowed?latest(scope,b):null,allowed?Review.findById(reviewId(scope)).lean():null,
+    ])
+    const profile=runSEOProfileAudit(b)
+    const answers=board.providers.reduce((n,p)=>n+p.total,0)
+    const hits=board.providers.reduce((n,p)=>n+p.hits,0)
+    res.json({range,leads:counts(b._id),allowed,revision:review?.revision||0,
+      profile:profile.summary,answers,hits,audit:snapshot(audit),review:await progress(scope,review,audit)})
+  })
+  router.post(path,deskOnly,owner,paid,async(req,res)=>{
+    const input=command.safeParse(req.body)
+    if(!input.success)return res.sendStatus(400)
+    const {action,baseline,key,revision,proposal}=input.data
+    const b=await businessFor(req)
+    const scope={workspaceId:req.workspaceId,businessId:b._id}
+    const _id=reviewId(scope)
+    const ok=await mongoose.connection.transaction(async session=>{
+      const prior=await Review.findById(_id).session(session).lean()
+      if((prior?.revision||0)!==revision)return false
+      const active=action==='track'
+      if(active){
+        const business=await Business.findOne({_id:b._id,workspaceId:req.workspaceId,isActive:true}).session(session).lean()
+        if(!business?.website||prior?.active)return false
+        const current=await latest(scope,business,session)
+        if(proposal&&!['title','h1','description'].includes(key))return false
+        if(!current||current.httpStatus!==200||String(current._id)!==baseline||
+          !current.checks.some(c=>c.key===key&&c.status==='needs_attention'))return false
+      }else if(!prior?.active)return false
+      await Review.updateOne({_id},{$set:{...scope,active,revision:revision+1,actor:req.user._id,at:new Date(),
+        ...(active?{baseline,key,proposal:proposal||''}:{})}},{session,upsert:true})
+      await PlatformAudit.create([{workspace:req.workspaceId,actor:req.user._id,action:'website_review_'+action,
+        reason:'Owner reviewed a website recommendation',after:{businessId:b._id,baseline:baseline||prior.baseline,
+          key:key||prior.key,revision:revision+1}}],{session})
+      return true
+    }).catch(e=>{if(e.code===11000)return false;throw e})
+    res.sendStatus(ok?200:409)
+  })
+}

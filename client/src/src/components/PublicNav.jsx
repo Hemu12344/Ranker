@@ -21,7 +21,7 @@ function Panel({name, items, path}) {
   </div>
 }
 
-export default function PublicNav({content,link,trial,signed,Theme}) {
+export default function PublicNav({content,link,trial,signed,Theme,previewOnly}) {
   const [mobile,setMobile] = useState(false)
   const [active,setActive] = useState('')
   const header = useRef(null)
@@ -83,7 +83,7 @@ export default function PublicNav({content,link,trial,signed,Theme}) {
       </nav>
       <div className="gb-actions" onMouseEnter={()=>setActive('')}>
         {trial&&<Link to="/login">Sign in</Link>}
-        <Link className="gb-primary" to={link}>{signed?'Dashboard':trial?'Get started':'Sign in'}<ArrowRight size={16}/></Link>
+        <Link className="gb-primary" to={link}>{previewOnly?'Demo':signed?'Dashboard':trial?'Get started':'Sign in'}<ArrowRight size={16}/></Link>
         <button className="dv-menu" ref={toggle} aria-label={mobile?'Close menu':'Menu'} aria-controls="dv-nav" aria-expanded={mobile}
           onClick={()=>{setActive(''); setMobile(!mobile)}}>
           {mobile?<X/>:<Menu/>}

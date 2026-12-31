@@ -184,20 +184,40 @@ test('public enquiry lands in listing CRM, returns no private data',async t=>{
  assert.equal(saved.stage,'New');assert.equal(saved.source,'Website')
  assert.match(saved.notes,/Design/)
 })
+function managedShop(t,shop={_id:otherId}){
+ t.mock.method(Business,'findOne',query=>{
+  assert.deepEqual(query,{_id:otherId,workspaceId,isActive:true})
+  return {select:fields=>{
+   assert.equal(fields,'localOffer')
+   return {lean:async()=>shop}
+  }}
+ })
+}
+test('local sites reject a missing approval before any publish operation',async t=>{
+ mockSession(t)
+ managedShop(t,{localOffer:'Rice'})
+ const result=await request(app).put(manage).set(auth()).send({action:'publish',revision:1,profile}).expect(409)
+ assert.equal(result.body.code,'OWNER_REVIEW_REQUIRED')
+})
+test('inactive or foreign shops do not expose today or draft data',async t=>{
+ mockSession(t)
+ managedShop(t,null)
+ for(const path of [manage,manage+'/today'])await request(app).get(path).set(auth()).expect(404)
+})
 test('agency manager cannot publish',async t=>{
  mockSession(t,'agency_manager')
  await request(app).put(manage).set(auth()).send({action:'publish',revision:0,profile}).expect(403)
 })
 test('trial owner can create a private draft',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(Presence,'create',async item=>item)
  const r=await request(app).put(manage).set(auth()).send({action:'draft',revision:0,profile}).expect(201)
  assert.deepEqual(r.body.draft,profile);assert.equal(r.body.live,undefined)
 })
 test('draft edits never replace live data and stale revisions fail',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(Presence,'findOneAndUpdate',async(q,op)=>{
   assert.equal(String(q.workspaceId),workspaceId);assert.equal(q.businessId,otherId)
   assert.equal(op.$set.live,undefined);return null
@@ -206,7 +226,7 @@ test('draft edits never replace live data and stale revisions fail',async t=>{
 })
 test('publish is explicit, unpublish clears live version',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(Presence,'findOneAndUpdate',async(q,op)=>({...page,...op.$set}))
  const r=await request(app).put(manage).set(auth()).send({action:'publish',revision:2,profile}).expect(200)
  assert.deepEqual(r.body.live,profile)
@@ -218,7 +238,7 @@ import {SiteVisit} from '../src/routes/siteStats.js'
 const v2={...profile,layout:'Restaurant',reviews:[{quote:'Test only',author:'Test'}],prices:['₹250'],map:'Noida'}
 test('alias publication requires authenticated scope and preserves legacy slug',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(Presence,'findOneAndUpdate',async(q,op)=>{
   assert.equal(q.revision,2)
   assert.equal(q.$or[1].handle,'test-studio')
@@ -230,7 +250,7 @@ test('alias publication requires authenticated scope and preserves legacy slug',
 })
 test('reject alias collisions, script media and unfinished testimonials',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  const input={action:'publish',revision:2,profile:v2}
  for(const extra of [{handle:slug},{handle:'x/y'},{profile:{...v2,logo:'javascript:foo'}},{profile:{...v2,reviews:[{quote:'x',author:''}]}}])
   await request(app).put(manage).set(auth()).send({...input,...extra}).expect(400)
@@ -260,7 +280,7 @@ test('analytics rejects forged counts and deduplicates through scoped upsert',as
 })
 test('stats are scoped and date window restricted',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(SiteVisit,'aggregate',async pipeline=>{
   assert.equal(String(pipeline[0].$match.workspaceId),workspaceId)
   assert.equal(String(pipeline[0].$match.businessId),otherId)
@@ -271,7 +291,7 @@ test('stats are scoped and date window restricted',async t=>{
 })
 test('authenticated editor accepts compressed media over 20 KB and rejects oversized fields',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(Presence,'create',async item=>item)
  const fixture=n=>'data:image/jpeg;base64,'+Buffer.concat([Buffer.from('ffd8ff','hex'),Buffer.alloc(n),Buffer.from('ffd9','hex')]).toString('base64')
  const body=n=>({action:'draft',revision:0,profile:{...v2,photos:[{src:fixture(n),alt:'Upload boundary test'}]}})
@@ -286,7 +306,7 @@ test('extended metadata is opt-in and only reveals a boolean capability',async t
 })
 test('detailed analytics exposes scoped aggregates without raw visitor identifiers',async t=>{
  mockSession(t)
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(SiteVisit,'aggregate',async pipeline=>{
   assert.equal(String(pipeline[0].$match.workspaceId),workspaceId)
   assert.equal(String(pipeline[0].$match.businessId),otherId)
@@ -311,7 +331,7 @@ test('attribution accepts only broad source and known section, not identifiers o
 const paidProfile={...profile,website:{enabled:true,design:'Elegant',headline:'Demo',tagline:'Sample',cta:'Enquire',aboutTitle:'About',gallery:false,booking:false,services:[],faq:[]}}
 test('paid website validation identifies the actual field, not optional WhatsApp',async t=>{
  mockSession(t,'owner','growth')
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  const publish=p=>request(app).put(manage).set(auth()).send({action:'publish',revision:2,profile:p})
  const overlong=await publish({...paidProfile,website:{...paidProfile.website,tagline:'a'.repeat(241)}}).expect(400)
  assert.match(overlong.body.message,/Short introduction.*240/)
@@ -323,7 +343,7 @@ test('paid website validation identifies the actual field, not optional WhatsApp
 })
 test('paid draft may save incomplete FAQs; publication requires complete data and optional WhatsApp remains blank',async t=>{
  mockSession(t,'owner','growth')
- t.mock.method(Business,'exists',async()=>true)
+ managedShop(t)
  t.mock.method(Presence,'findOneAndUpdate',async(q,op)=>({...page,...op.$set}))
  const incomplete={...paidProfile,website:{...paidProfile.website,faq:[{question:'Draft question',answer:''}]}}
  const d=await request(app).put(manage).set(auth()).send({action:'draft',revision:2,profile:incomplete}).expect(200)
@@ -370,4 +390,49 @@ test('delivery feedback write is scoped, atomic, and only for real fulfilled ord
  await request(app).post(listing+'/orders/feedback').send(data).expect(409)
  await request(app).post(listing+'/orders/feedback').send({...data,rating:6}).expect(400)
  assert.equal(writes,2)
+})
+
+function registrationTest(t){
+ const previous={NODE_ENV:process.env.NODE_ENV,REGISTRATION_TEST_WORKSPACES:process.env.REGISTRATION_TEST_WORKSPACES}
+ t.after(()=>{for(const [key,value] of Object.entries(previous))if(value===undefined)delete process.env[key];else process.env[key]=value})
+ process.env.NODE_ENV='test'
+ process.env.REGISTRATION_TEST_WORKSPACES=workspaceId
+}
+
+test('private drafts remain available while an opted-in test workspace requires a declaration to publish',async t=>{
+ registrationTest(t)
+ t.mock.method(Presence,'create',async item=>item)
+ mockSession(t)
+ managedShop(t)
+ t.mock.method(Business,'exists',async query=>!query['registration.kind'])
+ await request(app).put(manage).set(auth()).send({action:'draft',revision:0,profile}).expect(201)
+ const publish=()=>request(app).put(manage).set(auth()).send({action:'publish',revision:0,profile})
+ await publish().expect(409)
+ process.env.REGISTRATION_TEST_WORKSPACES=otherId
+ await publish().expect(201)
+ process.env.NODE_ENV='production'
+ process.env.REGISTRATION_TEST_WORKSPACES=workspaceId
+ await publish().expect(201)
+ await request(app).post('/api/businesses/'+otherId+'/registration').set(auth()).send({unregistered:true}).expect(404)
+})
+
+test('small merchant declaration is scoped and cannot set a verified status',async t=>{
+ registrationTest(t)
+ mockSession(t)
+ t.mock.method(Business,'findOne',filter=>{
+  assert.equal(filter.workspaceId,workspaceId)
+  assert.equal(filter._id,otherId)
+  return {select:()=>({lean:async()=>({name:'Local store'})})}
+ })
+ t.mock.method(Business,'updateOne',async(filter,update)=>{
+  assert.equal(filter.workspaceId,workspaceId)
+  assert.equal(filter.name,'Local store')
+  assert.equal(update.$set.registration.kind,'declared')
+  assert.equal(update.$set.registration.actor,userId)
+  return {matchedCount:1}
+ })
+ const url='/api/businesses/'+otherId+'/registration'
+ await request(app).post(url).set(auth()).send({kind:'gst'}).expect(400)
+ await request(app).post(url).set(auth()).send({unregistered:true,kind:'gst'}).expect(400)
+ await request(app).post(url).set(auth()).send({unregistered:true}).expect(200,{kind:'declared'})
 })

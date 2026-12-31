@@ -1,3 +1,5 @@
+import {registrationDestination} from './simple/entryDraft.mjs'
+import BusinessLookup from './src/pages/BusinessLookup'
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
@@ -16,6 +18,7 @@ import Landing, { Theme } from './src/Site'
 import { pageList } from './src/components/publicPages'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
+const Reach=lazy(()=>import('./simple/Reach'))
 const DashboardLayout=lazy(()=>import('./DashboardLayout'))
 import { useEffect, useState, lazy, Suspense } from 'react'
 
@@ -47,7 +50,7 @@ import AuthPage from './src/pages/AuthPage'
 import AuthGuard from './src/components/AuthGaurd'
 import { useAuth } from './src/context/authState'
 
-import api from './src/services/api'
+import api,{previewOnly} from './src/services/api'
 
 const Intelligence=lazy(()=>import('./src/pages/Intelligence'))
 const AdvancedTools=lazy(()=>import('./src/pages/AdvancedTools'))
@@ -221,6 +224,7 @@ setMessage('')
 try {
 const payload = {
 name: form.name,
+phone:form.phone,address:form.address,postalCode:form.postalCode,hours:form.hours,googlePlaceId:form.googlePlaceId,
 category: form.category,
 city: form.city,
 area: form.area,
@@ -305,8 +309,7 @@ Add business
 <div>
 <h2>{editing?'Edit business':'Register a business'}</h2>
 <p>
-Enter the details Growbhaya will use to generate
-relevant AI search prompts.
+Review the location and contact details for this branch.
 </p>
 </div>
 
@@ -320,12 +323,16 @@ aria-label="Close form"
 </button>
 </div>
 
+<BusinessLookup key={editing||'new'} business={form} setBusiness={setForm}/>
 <div className="form-grid">
 {[
 ['name', 'Business name', 'Business name', true],
 ['category', 'Category', 'Business category', true],
 ['city', 'City', 'City', true],
 ['state','State','State',false],
+['address','Street address','Building and street',false],
+['postalCode','PIN / postal code','Postal code',false],
+['phone','Business phone','Phone number',false],
 ['country','Country','Country',false],
 ['serviceAreas','Service areas','Comma-separated cities or areas',false],
 ['products','Products','Comma-separated products',false],
@@ -345,7 +352,7 @@ aria-label="Close form"
 
 <input
 name={name}
-value={form[name]}
+value={form[name]??''}
 onChange={update}
 placeholder={placeholder}
 required={required}
@@ -353,6 +360,10 @@ required={required}
 </label>
 ))}
 
+<label className="field full-field">
+<span>Opening hours</span>
+<textarea name="hours" value={form.hours||''} onChange={update} rows="3"/>
+</label>
 <label className="field full-field">
 <span>Business description</span>
 
@@ -404,7 +415,7 @@ Cancel
 <Loading />
 ) : businesses.length ? (
 businesses.map((business) => (
-<div key={business._id} className="business-edit-row"><BusinessRow business={business}/>{canEdit&&<div className="flex gap-2 flex-wrap"><button className="secondary-button" onClick={()=>{setEditing(business._id);setForm(Object.fromEntries(['name','category','city','area','website','description','services','keywords','aliases','products','state','country','targetAudience','serviceAreas','googleBusinessUrl'].map(key=>[key,Array.isArray(business[key])?business[key].join(', '):business[key]||''])));setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}}>Edit</button><button className="secondary-button" disabled={saving} onClick={async()=>{setSaving(true);try{await api.patch('/businesses/'+business._id,{isActive:business.isActive===false});await load();setMessage('Business status updated.')}catch(e){setError(e.response?.data?.message||'Could not update business.')}finally{setSaving(false)}}}>{business.isActive===false?'Restore':'Archive'}</button></div>}</div>
+<div key={business._id} className="business-edit-row"><BusinessRow business={business}/>{canEdit&&<div className="flex gap-2 flex-wrap"><button className="secondary-button" onClick={()=>{setEditing(business._id);setForm(Object.fromEntries(['name','category','city','area','website','description','services','keywords','aliases','products','state','country','targetAudience','serviceAreas','googleBusinessUrl','address','phone','postalCode','hours','googlePlaceId'].map(key=>[key,Array.isArray(business[key])?business[key].join(', '):business[key]||''])));setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}}>Edit</button><button className="secondary-button" disabled={saving} onClick={async()=>{setSaving(true);try{await api.patch('/businesses/'+business._id,{isActive:business.isActive===false});await load();setMessage('Business status updated.')}catch(e){setError(e.response?.data?.message||'Could not update business.')}finally{setSaving(false)}}}>{business.isActive===false?'Restore':'Archive'}</button></div>}</div>
 ))
 ) : (
 <EmptyState
@@ -421,6 +432,8 @@ text="Create your first business to start an AI visibility scan."
 // SCAN HISTORY PAGE
 
 function ScanHistory() {
+const {workspace}=useAuth()
+const requestedBusiness = new URLSearchParams(useLocation().search).get('business')
 const [businesses, setBusinesses] = useState([])
 const [scans, setScans] = useState([])
 const [selected, setSelected] = useState('')
@@ -458,7 +471,7 @@ const list = res.data.data || []
 
 if (!ignore) {
 setBusinesses(list)
-setSelected(list[0]?._id || '')
+setSelected(requestedBusiness ? list.find(b=>b._id===requestedBusiness)?._id || '' : list[0]?._id || '')
 }
 } catch {
 if (!ignore) {
@@ -474,7 +487,7 @@ fetchBusinesses()
 return () => {
 ignore = true
 }
-}, [])
+}, [requestedBusiness])
 
 useEffect(() => scheduleEffect(() => {
 let ignore = false
@@ -522,6 +535,8 @@ current.includes(provider)
 
 const startScan = async () => {
 if (!selected || !providers.length) return
+if(providers.some(p=>workspace?.extraScanProviders?.includes(p))&&
+  !window.confirm('Send the business prompts to '+providers.join(', ')+'? Each answer counts toward your plan.'))return
 
 setRunning(true)
 setError('')
@@ -613,6 +628,7 @@ onChange={(event) => setSelected(event.target.value)}
 {(mockOnly?[['mock','Mock AI','Simulated answers only','M']]:[
 ['openai', 'OpenAI', 'OpenAI model', 'O'],
 ['gemini', 'Gemini', 'Google AI model', 'G'],
+...(workspace?.extraScanProviders||[]).map(p=>[p,p==='claude'?'Claude':'Perplexity','Direct answer',p[0].toUpperCase()]),
 ]).map(([id, name, detail, letter]) => (
 <button
 key={id}
@@ -766,13 +782,23 @@ Back to dashboard
 export default function App() {
 const { isAuthenticated, loading, user, workspace, sessionUnavailable, refreshUser, logout } = useAuth()
 const {content}=useSite()
-const {pathname}=useLocation()
+const {pathname,search}=useLocation()
+const pending=user?.workspaceRole==='owner'&&!workspace?.advancedAccess&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'
+const guided=pathname==='/onboarding'&&user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
 
 const legalPage = getLegalPage(pathname)
 if (legalPage) return <LegalPage page={legalPage} Theme={Theme} />
 
 if (pageList.some(page => page.path === (pathname.replace(/\/$/, '') || '/'))) return <Landing/>
+
+if (previewOnly) return <main className="flex min-h-screen items-center justify-center bg-[#080b14] px-6 text-white">
+  <section className="surface-card max-w-md p-6">
+    <h1 className="text-xl font-semibold">This preview is for exploring</h1>
+    <p className="my-4">Sign-in and shop changes are paused until a separate test server is connected. Try the demo with sample data.</p>
+    <Link className="primary-button" to="/demo">Explore demo</Link>
+  </section>
+</main>
 
 if (loading) {
 return (
@@ -800,7 +826,7 @@ return <main className="flex min-h-screen items-center justify-center bg-[#080b1
 if(user && !user.emailVerified && pathname!=='/' && !pathname.startsWith('/p/') && !pathname.startsWith('/feedback/') && !pathname.startsWith('/account/') && pathname!=='/accept-invitation') return <Verify key={user.id}/>
 return (
 <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#080b14] text-white">Loading Growbhaya…</div>}>
- {page&&(pathname!=='/login'||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
+ {page&&((pathname!=='/login'&&!guided)||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&!guided&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>
 
@@ -809,7 +835,7 @@ return (
 path="/login"
 element={
 isAuthenticated ? (
-<Navigate to="/dashboard" replace />
+<Navigate to={pending?registrationDestination(search):'/dashboard'} replace />
 ) : (
 <AuthPage />
 )
@@ -818,9 +844,10 @@ isAuthenticated ? (
 
 <Route element={<AuthGuard />}>
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
-<Route path="/onboarding" element={<Onboarding/>}/>
-<Route path="/dashboard" element={user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true'?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
+<Route path="/onboarding" element={workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
+<Route path="/dashboard" element={pending?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
+<Route path="reach" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Reach/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>
 <Route path="geo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="geo"/>}/>
 <Route path="growth" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Home mode="growth"/>:<Navigate to="/dashboard" replace/>}/>
