@@ -1,6 +1,6 @@
 import ShopPreview from '../../simple/ShopPreview'
 import {emptyDraft} from '../../simple/draft.mjs'
-import {FirstQuestion,LanguageChoice,MobileEntry} from '../../simple/EntryConversation'
+import {FirstQuestion,LanguageChoice,LanguageWelcome,MobileEntry} from '../../simple/EntryConversation'
 import {conversation} from '../../simple/entryConversation.mjs'
 import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import {registrationCopy} from './registrationCopy.mjs'
@@ -21,10 +21,10 @@ import './access.css'
 import { useAuth } from '../context/authState'
 
 export default function AuthPage() {
-const {content}=useSite()
+const {content,dualSignup}=useSite()
 const {search}=useLocation()
 const assisted=publicRollout(import.meta.env.VITE_ASSISTED_SIGNUP)
-const mobilePilot=assisted&&import.meta.env.VITE_MOBILE_SIGNUP_PILOT==='true'
+const mobilePilot=!dualSignup&&assisted&&import.meta.env.VITE_MOBILE_SIGNUP_PILOT==='true'
 const requestedLanguage=new URLSearchParams(search).get('lang')
 const language=['hi','hinglish','en'].includes(requestedLanguage)?requestedLanguage:
   /^hi/i.test(navigator.language)?'hi':'en'
@@ -36,6 +36,18 @@ const draft={...shop,language}
 const preview=path==='professional'&&choice?.intent==='local'&&shop.step==='review'?draft:null
 function updateShop(changes){
   setShop(current=>({...current,...changes}))
+}
+const [languageChosen,setLanguageChosen]=useState(false)
+const [detail,setDetail]=useState(0)
+const [mobileProof,setMobileProof]=useState('')
+const [expired,setExpired]=useState(false)
+function resetAccount(retry=false){
+  setMobileProof('')
+  setExpired(retry)
+  setDetail(0)
+  setForm(f=>({...f,password:'',workspaceName:''}))
+  setShowPassword(false)
+  setError(null)
 }
 const [phoneBusy,setPhoneBusy]=useState(false)
 const t=registrationCopy(choice)
@@ -66,13 +78,15 @@ const asking=assisted&&isRegister&&path==='ask'
 const mobile=mobilePilot&&path==='mobile'&&!challenge&&(mode==='login'||isRegister)
 const designing=assisted&&isRegister&&path==='design'
 const signup=assisted&&isRegister&&path==='professional'?choice:undefined
+const welcome=asking&&!languageChosen
+const firstPhone=dualSignup&&signup?.intent==='local'&&!mobileProof
+const guided=Boolean(signup)
 function selectPath(intent,nextLanguage=language,go=true){
   if(loading||phoneBusy)return
   if(go){
-    setPath(intent==='local'?(mobilePilot?'mobile':'design'):intent?'professional':'later')
+    setPath(intent==='local'&&!dualSignup?(mobilePilot?'mobile':'design'):intent?'professional':'later')
     setShop(emptyDraft(nextLanguage))
-    setForm(previous=>({...previous,password:''}))
-    setError(null)
+    resetAccount()
   }
   const base=isRegister?'/login?mode=register':'/login'
   navigate(!intent||(!go&&path==='later')?base+(isRegister?'&':'?')+'lang='+nextLanguage:entryLink(base,intent,nextLanguage),{replace:true})
@@ -112,6 +126,8 @@ const handleSubmit = async (event) => {
     return
   }
 
+  if(guided&&detail===0)return setDetail(1)
+
   // Email validation
 
   if (!email) {
@@ -125,6 +141,8 @@ const handleSubmit = async (event) => {
     showValidation(t.validEmail)
     return
   }
+
+  if(guided&&detail===1)return setDetail(2)
 
   // Password validation
 
@@ -160,6 +178,7 @@ const handleSubmit = async (event) => {
         password,
         ...(workspaceName ? {workspaceName} : {}),
         ...(signup?{signup}:{}),
+        ...(mobileProof?{mobileProof}:{}),
       },preview)
 
       navigate(destination, {
@@ -174,6 +193,7 @@ const handleSubmit = async (event) => {
       })
     }
   } catch (err) {
+    if(err.response?.data?.code==='PHONE_PROOF_REQUIRED')return resetAccount(true)
     const feedback = authFeedback(err, isRegister ? 'register' : 'login')
     setError(feedback)
     if (feedback.retryAfter) cooldown.start(feedback.retryAfter)
@@ -186,8 +206,7 @@ const switchMode = () => {
   setPath('ask')
   setShop(emptyDraft(language))
   setMode(isRegister?'login':'register')
-  setForm({...form,password:''})
-  setShowPassword(false)
+  resetAccount()
   if (!cooldown.remaining) setError(null)
   navigate(withChoice(isRegister?'/login':'/login?mode=register'),{replace:true})
 }
@@ -221,9 +240,14 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
       </article>
     </aside>}
     <section>
-      {assisted&&!challenge&&<LanguageChoice language={language} disabled={loading||phoneBusy}
+      {assisted&&!challenge&&!welcome&&<LanguageChoice language={language} disabled={loading||phoneBusy}
         change={next=>selectPath(choice.intent,next,false)}/>}
-      {asking||mobile||designing?<>{asking?<FirstQuestion key={language} language={language} onPick={selectPath} mobilePilot={mobilePilot}/>:
+      {asking||mobile||designing||firstPhone?<>{welcome?
+        <LanguageWelcome language={language} choose={next=>{selectPath(choice.intent,next,false);setLanguageChosen(true)}}/>:
+        asking?<FirstQuestion key={language} language={language} onPick={selectPath} mobilePilot={mobilePilot} dualSignup={dualSignup}/>:
+        firstPhone?<><MobileEntry kind="first" language={language} expired={expired} register onBusy={setPhoneBusy}
+          onBack={()=>{resetAccount();setPath('ask')}} onVerified={({proof})=>{setMobileProof(proof);setExpired(false)}}/>
+          <button type="button" className="gb-return" disabled={phoneBusy} onClick={()=>setPath('design')}>{guide.guest}</button></>:
         designing?<ShopPreview draft={draft} update={updateShop} onBack={()=>{setShop(emptyDraft(language));setPath('ask')}}
           onAccount={()=>setPath('professional')}/>:
         <MobileEntry {...{language}} register={isRegister} onBusy={setPhoneBusy}
@@ -234,33 +258,41 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
           }}/>}
         {!content.pauseSignup&&<footer>{isRegister?t.existing:t.newUser} <button disabled={phoneBusy} onClick={switchMode}>{isRegister?t.signin:t.create}</button></footer>}
       </>:<>
+      <div className="gb-journey-nav">
       {assisted&&!challenge&&(isRegister?
         <button className="gb-return" type="button" disabled={loading} onClick={()=>{
-          setForm(f=>({...f,password:''}));setError(null);setShowPassword(false)
+          resetAccount()
           setPath(preview?'design':'ask')
         }}><ArrowLeft size={16}/>{preview?guide.revise:guide.switch}</button>:
         mobilePilot&&<button className="gb-speak" type="button" disabled={loading} onClick={()=>selectPath('local')}>{guide.signIn}</button>)}
-      {journey&&(!assisted||signup)&&<Link className="ga-choice" to={withChoice('/')}><ArrowLeft size={16}/>{journey[0]}</Link>}
-      <h2>{isRegister?t.register:t.welcome}</h2>
-      <p>{isRegister?t.trial:t.login}</p>
+      {journey&&(!assisted||signup)&&<Link className="ga-choice" to={withChoice('/')}>{journey[0]}<ArrowRight size={15}/></Link>}
+      </div>
+      <h2 aria-live="polite">{isRegister?[t.register,guide.askEmail,guide.askPassword][detail]:t.welcome}</h2>
+      <p>{isRegister?(detail===0?t.trial:detail===1?guide.nextCode:form.email):t.login}</p>
+      {isRegister&&detail===0&&dualSignup&&<p role="status">{mobileProof?guide.finish:guide.both}</p>}
       {challenge?<MfaLogin language={choice?.language} challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
-      {isRegister&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
-      <GoogleAccess signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
+      {isRegister&&detail!==1&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
+      {detail===0&&<GoogleAccess mobileProof={mobileProof} onProofExpired={()=>resetAccount(true)} signup={signup} preview={preview} language={choice?.language} key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>}
       <form onSubmit={handleSubmit}>
-        {isRegister&&<>
+        {guided&&<div>
+          <div className="gb-detail-track" aria-hidden="true">{[0,1,2].map(n=><i key={n} data-filled={n<=detail}/>)}</div>
+          {detail>0&&<button type="button" className="gb-detail-back gb-return" disabled={loading}
+            onClick={()=>{setDetail(detail-1);setError(null);setShowPassword(false)}}><ArrowLeft size={15}/>{guide.back}</button>}
+        </div>}
+        {isRegister&&detail===0&&<>
           <label>{t.name}<input name="name" required autoComplete="name" maxLength={100} placeholder={t.nameHint} value={form.name} onChange={updateField}/></label>
-          <details className="ga-workspace" open={!quickSignup}>
+          {signup?.intent!=='local'&&<details className="ga-workspace" open={!quickSignup}>
             <summary>{t.workspace}</summary>
             <label>{t.workspaceName}<input name="workspaceName" minLength={2} maxLength={100} placeholder={t.workspaceHint} value={form.workspaceName} onChange={updateField}/></label>
             <small>{t.leaveBlank}</small>
-          </details>
+          </details>}
         </>}
-        <label>{t.email}<input type="email" required autoComplete="email" name="email" maxLength={254} placeholder="you@company.com" value={form.email} onChange={updateField}/></label>
-        <div><div className="ga-between"><label htmlFor="ga-pass">{t.password}</label>{!isRegister&&<Link to="/account/forgot">{t.forgot}</Link>}</div>
-        <div className="ga-pass"><input id="ga-pass" name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?t.minimum:t.password} value={form.password} onChange={updateField}/>
-        <button type="button" aria-label={showPassword?t.hide:t.show} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
+        {(!guided||detail===1)&&<label>{t.email}<input type="email" required autoComplete="email" name="email" maxLength={254} placeholder="you@company.com" value={form.email} autoFocus={guided} onChange={updateField}/></label>}
+        {(!guided||detail===2)&&<div><div className="ga-between"><label htmlFor="ga-pass">{t.password}</label>{!isRegister&&<Link to="/account/forgot">{t.forgot}</Link>}</div>
+        <div className="ga-pass"><input id="ga-pass" autoFocus={guided} name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?t.minimum:t.password} value={form.password} onChange={updateField}/>
+        <button type="button" aria-label={showPassword?t.hide:t.show} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>}
         <AuthFeedback language={error?.title===t.check?undefined:choice?.language} feedback={error || (cooldown.remaining ? {title: 'Too many attempts', message: 'For your security, please wait before trying again.', tone: 'warning', retryAfter: cooldown.remaining} : null)} remaining={cooldown.remaining}/>
-        <button className="ga-submit" disabled={loading || cooldown.remaining > 0}>{loading?t.wait:cooldown.remaining?t.again+formatWait(cooldown.remaining):isRegister?t.create:t.signin} <ArrowRight size={17}/></button>
+        <button className="ga-submit" disabled={loading || cooldown.remaining > 0}>{loading?t.wait:cooldown.remaining?t.again+formatWait(cooldown.remaining):guided&&detail<2?guide.forward:isRegister?t.create:t.signin} <ArrowRight size={17}/></button>
       </form>
       {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?t.existing:t.newUser} <button disabled={loading} onClick={switchMode}>{isRegister?t.signin:t.create}</button></footer>}
       </>}

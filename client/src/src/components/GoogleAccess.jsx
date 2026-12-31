@@ -30,7 +30,7 @@ function loadGoogle(){
   return loading
 }
 
-export default function GoogleAccess({register,busy,language,signup,preview}){
+export default function GoogleAccess({register,busy,language,signup,preview,mobileProof,onProofExpired}){
   const t=accessLanguage(language)
   const target=useRef(null)
   const navigate=useNavigate()
@@ -52,7 +52,7 @@ export default function GoogleAccess({register,busy,language,signup,preview}){
     setError(null)
     try{
       const destination=registrationDestination(window.location.search)
-      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{})})
+      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{}),...(register&&mobileProof?{mobileProof}:{})})
       if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
       if(!data?.data?.token)throw Error()
       localStorage.setItem('rankai_token',data.data.token)
@@ -63,6 +63,7 @@ export default function GoogleAccess({register,busy,language,signup,preview}){
       navigate(data.data.created?destination:'/dashboard',{replace:true})
     }catch(e){
       const result=e.response?.data
+      if(result?.code==='PHONE_PROOF_REQUIRED'&&onProofExpired)return onProofExpired()
       if(result?.code==='CONFIRM_LINK'){
         setPending(credential)
         setError({title:'Confirm your account',message:'Enter your existing password to link Google securely.',tone:'warning'})

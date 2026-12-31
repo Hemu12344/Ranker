@@ -83,6 +83,7 @@ def verify_landing_tools(browser, base, capture):
     assert b"ceramics workshop" in download()
     p.locator(".gb-close-tool").click()
     p.locator(".gb-entry-tools button").last.click()
+    expect(p.locator(".gb-try button")).to_have_text("Compare free")
     enter("Meera Ceramics")
     expect(p.locator(".gb-compare")).to_be_visible()
     assert b"Meera Ceramics" in download()
@@ -168,6 +169,7 @@ def verify_landing_tools(browser, base, capture):
     p.route(base+"/api/auth/google/challenge",lambda r:r.fulfill(json={"enabled":False}))
     p.set_viewport_size({"width":1360,"height":920})
     p.goto(base+"/login?mode=register&start=web&lang=en")
+    p.locator("[data-language=en]").click()
     p.locator(".gb-path").nth(1).click()
     p.locator("input[name=name]").fill("Sample owner")
     for intent in ["web","team","local"]:
@@ -178,11 +180,14 @@ def verify_landing_tools(browser, base, capture):
     assert p.url.endswith("mode=register&start=web&lang=en")
     p.goto(base+"/login?mode=register")
     expect(p.locator(".ga-stories .gb-reel")).to_have_attribute("data-audience","local")
-    p.set_viewport_size({"width":320,"height":812})
+    # The new language picker is shorter. Start with the reel fully below the fold.
+    p.set_viewport_size({"width":320,"height":510})
+    expect(p.locator(".ga-stories .gb-reel")).not_to_be_in_viewport()
     assert p.locator(".ga-grid section").bounding_box()["y"] < p.locator(".ga-stories").bounding_box()["y"]
     expect(p.locator(".ga-stories video")).to_have_count(0)
     p.locator(".ga-stories").scroll_into_view_if_needed()
     expect(p.locator(".ga-stories video")).to_have_count(1)
+    p.set_viewport_size({"width":320,"height":812})
     capture(p,"mobile-signup-films")
     assert not hits and not errors,(hits,errors)
     p.close()

@@ -26,7 +26,7 @@ let server,code
 try{
   mock.method(nodemailer,'createTransport',()=>({sendMail:async message=>{
     assert.match(message.to.address,/^(local|team|web)@example\.invalid$/)
-    code=message.text.match(/code is (\d{6})/)[1]
+    code=message.text.match(/(?:code is|code hai|कोड है) (\d{6})/)[1]
   }}))
   const site=express()
   site.get('/fixture/email',(_req,res)=>res.json({code}))

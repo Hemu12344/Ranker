@@ -1,3 +1,4 @@
+import {enrollment} from '../services/registrationChecks.js'
 import {spendStatus} from '../services/aiSpend.js'
 import {operatorOverview} from '../services/operatorOverview.js'
 import mongoose from 'mongoose'
@@ -32,7 +33,7 @@ async function read(){
 export const control=Router()
 control.get('/site',async(req,res)=>{
  const {content,revision}=await read()
- res.set('Cache-Control','no-store').json({content,revision,plans:PLANS,mock:process.env.NODE_ENV!=='production'&&process.env.ALLOW_MOCK_PROVIDER==='true'})
+ res.set('Cache-Control','no-store').json({content,revision,dualSignup:enrollment(),plans:PLANS,mock:process.env.NODE_ENV!=='production'&&process.env.ALLOW_MOCK_PROVIDER==='true'})
 })
 control.use(['/platform/metrics','/platform/site','/platform/customers','/platform/payments'],auth,role('super_admin'),(req,res,next)=>{res.set('Cache-Control','no-store');next()})
 control.put('/platform/site',async(req,res)=>{
@@ -78,7 +79,7 @@ export async function guard(req,res,next){
  const path=req.path.toLowerCase().replace(/\/+$/,'')
  if(['/account/otp','/account/verify','/auth/login','/auth/switch-workspace','/subscriptions/verify'].includes(path)||path.startsWith('/platform/')||path.endsWith('/reconcile'))return next()
  const {content:c}=await read()
- if(c.maintenance||(c.pauseSignup&&['/auth/register','/auth/mobile/register/send','/auth/mobile/register/verify','/auth/google/register','/workspaces/invitations/register'].includes(path))||(c.pauseCheckout&&path==='/subscriptions/orders'))return res.status(503).json({message:'This action is temporarily paused. Please try later.'})
+ if(c.maintenance||(c.pauseSignup&&['/auth/register','/auth/mobile/first/send','/auth/mobile/first/verify','/auth/mobile/register/send','/auth/mobile/register/verify','/auth/google/register','/workspaces/invitations/register'].includes(path))||(c.pauseCheckout&&path==='/subscriptions/orders'))return res.status(503).json({message:'This action is temporarily paused. Please try later.'})
  next()
 }
 control.patch('/platform/customers/:id',async(req,res)=>{

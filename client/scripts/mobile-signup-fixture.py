@@ -34,6 +34,7 @@ with sync_playwright() as pw:
         return page.get_by_role('button',name=name,exact=True)
 
     page.goto(base+'/login?mode=register&lang=hi')
+    page.locator('[data-language=hi]').click()
     expect(page.locator('.gb-intake h2')).to_have_text('आप क्या करना चाहते हैं?')
     snap('hindi')
     button('बोलकर जवाब दें').click()
@@ -42,7 +43,7 @@ with sync_playwright() as pw:
     button('Hinglish').click()
     expect(page.locator('.gb-intake h2')).to_have_text('Aap kya karna chahte hain?')
     page.locator('.gb-path').nth(1).click()
-    expect(page.locator('input[name=email]')).to_be_visible()
+    expect(page.locator('input[name=name]')).to_be_visible()
     assert 'start=web&lang=hinglish' in page.url
     page.locator('input[name=name]').fill('Example')
     button('English').click()
@@ -50,6 +51,9 @@ with sync_playwright() as pw:
     button('Change my answer').click()
     page.locator('.gb-path').last.click()
     assert 'start=team&lang=en' in page.url
+    page.locator('form .ga-submit').click()
+    page.locator('input[name=email]').fill('sample@example.invalid')
+    page.locator('form .ga-submit').click()
     expect(page.locator('input[name=password]')).to_be_visible()
     page.set_viewport_size({"width":1366,"height":910})
     snap('agency')
@@ -112,6 +116,7 @@ with sync_playwright() as pw:
           }
         }})""")
     page.goto(base+'/login?mode=register&lang=en')
+    page.locator('[data-language=en]').click()
     page.locator('.gb-path').first.click()
     page.locator('input[type=tel]').fill('9000000006')
     button('Send me a code').click()
@@ -127,9 +132,12 @@ with sync_playwright() as pw:
     page.route('**/*', local)
     page.on('pageerror', lambda error: errors.append(str(error)[:90]))
     page.goto(base+'/login?mode=register&start=web&lang=hi')
+    page.locator('[data-language=hi]').click()
     page.locator('.gb-path').nth(1).click()
     page.locator('input[name=name]').fill('Demo Shop')
+    page.locator('form .ga-submit').click()
     page.locator('input[name=email]').fill('website@example.invalid')
+    page.locator('form .ga-submit').click()
     page.locator('input[name=password]').fill('Private-fixture-only')
     page.locator('form .ga-submit').click()
     expect(page.locator('.verifyV h1')).to_have_text('ईमेल की पुष्टि करें')

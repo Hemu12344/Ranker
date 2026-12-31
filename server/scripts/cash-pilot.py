@@ -27,6 +27,7 @@ with sync_playwright() as p:
     signup.route("**/*", lambda r: r.continue_() if r.request.url.startswith(base+"/") else r.abort())
     signup.goto(base+"/login?mode=register")
     # Retain coverage of the original neutral account and post-verification route choice.
+    signup.locator("[data-language=en]").click()
     signup.get_by_role("button",name="I’ll decide later").click()
     signup.get_by_label("Full name").fill("Demo Owner")
     signup.get_by_label("Email address").fill("signup@example.invalid")

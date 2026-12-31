@@ -15,6 +15,7 @@
   "type": "module",
   "dependencies": {
     "@agendajs/mongo-backend": "^4.0.6",
+    "@aws-sdk/client-pinpoint-sms-voice-v2": "3.1200.0",
     "@google/genai": "^3.12.0",
     "@perplexity-ai/perplexity_ai": "^0.46.1",
     "agenda": "^6.2.9",
@@ -41,7 +42,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@aws-sdk/client-pinpoint-sms-voice-v2": "3.1200.0",
     "nodemon": "^3.1.14",
     "supertest": "^7.3.2",
     "vitest": "^5.1.2"

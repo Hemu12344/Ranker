@@ -1,3 +1,6 @@
+import auth from '../middleware/requireAuth.js'
+import {enrollment,issueProof,transport,verificationStep} from '../services/registrationChecks.js'
+import {deliverSMS} from '../services/indiaSMS.js'
 import {Router} from 'express'
 import {createHmac,randomInt,randomUUID} from 'node:crypto'
 import mongoose from 'mongoose'
@@ -27,7 +30,7 @@ const locale=z.enum(['hi','en','hinglish'])
 const request=z.object({phone:z.string().regex(/^[6-9][0-9]{9}$/),language:locale,consent:z.literal(true)}).strict()
 const answer=z.object({challenge:z.uuid(),code:z.string().regex(/^[0-9]{6}$/)}).strict()
 
-// Only a server-injected test transport. A public request cannot select a
+// A public request cannot select a
 // gateway, destination country, delivery bypass, price or verification result.
 const tag=(...values)=>createHmac('sha256',process.env.MOBILE_OTP_SECRET)
   .update(JSON.stringify(values)).digest('hex')
@@ -42,7 +45,7 @@ async function reserve(key,max,day,session) {
   if(result.count>max)throw new Error('MOBILE_LIMIT')
 }
 
-async function start(req,res,purpose) {
+async function start(req,res,purpose,scope) {
   const parsed=request.safeParse(req.body)
   if(!parsed.success)return invalid(res)
   const {phone,language}=parsed.data
@@ -57,7 +60,7 @@ async function start(req,res,purpose) {
         sent:new Date(now),expires:new Date(now+300000),discardAt:new Date(now+600000),
       }},{upsert:true,session})
       await reserve(ref,5,day,session)
-      await reserve('total',50,day,session)
+      await reserve('total',scope?.limit||50,day,session)
     })
   } catch(e) {
     if(e.code!==11000&&e.message!=='MOBILE_LIMIT')throw e
@@ -66,14 +69,15 @@ async function start(req,res,purpose) {
     return failure(res,429,'MOBILE_LIMIT')
   }
   try {
-    await req.app.locals.sendPilotCode({destination,language,code})
+    if(scope)await deliverSMS(req,{destination,language,code})
+    else await req.app.locals.sendPilotCode({destination,language,code})
   } catch { return unavailable(res) }
   const sent=await MobileChallenge.updateOne({_id:ref,challenge},{$set:{delivered:true}})
   if(!sent.modifiedCount)return unavailable(res)
   res.json({challenge,wait:60})
 }
 
-async function finish(req,res,purpose) {
+async function finish(req,res,purpose,complete) {
   const parsed=answer.safeParse(req.body)
   if(!parsed.success)return invalid(res)
   const {challenge,code}=parsed.data
@@ -86,6 +90,7 @@ async function finish(req,res,purpose) {
       {$set:{delivered:false},$unset:{digest:1}},{session})
     if(!consumed.modifiedCount)return null
 
+    if(complete)return complete(req,session)
     const mapping=await Owner.findById(slot._id).session(session)
     let user,workspace
     if(mapping) {
@@ -117,9 +122,37 @@ async function finish(req,res,purpose) {
   return res.json({data:result})
 }
 
+async function completeMember(req,session){
+  const user=await User.findOneAndUpdate({_id:req.user._id,status:'active',
+    tokenVersion:req.user.tokenVersion,signupMobileAt:null,signupEmailAt:{$type:'date'},
+    memberships:{$elemMatch:{workspace:req.workspaceId,status:'active'}}},
+    {$set:{dualVerification:true,signupMobileAt:new Date()},$inc:{tokenVersion:1}},
+    {session,returnDocument:'after'})
+  if(!user)return null
+  await Audit.create([{workspace:req.workspaceId,actor:user._id,action:'signup_mobile_verified',
+    reason:'Verified after email confirmation'}],{session})
+  return {token:createToken(user,req.workspaceId,{mfaVerified:req.mfaVerified,authTime:req.authTime})}
+}
+
 const mobile=Router()
+mobile.use((_req,res,next)=>{res.set('Cache-Control','no-store');next()})
+for(const kind of ['first','member']){
+  const member=kind==='member'
+  for(const action of ['send','verify']){
+    mobile.post('/'+kind+'/'+action,...(member?[auth]:[]),async(req,res)=>{
+      if(member?verificationStep(req.user)!=='phone':!enrollment())return res.sendStatus(404)
+      const scope=transport(req)
+      if(!scope)return unavailable(res)
+      const purpose=member?tag('member',scope.host,String(req.user._id),String(req.workspaceId),req.user.tokenVersion)
+        :tag('first',scope.host)
+      if(action==='send')return start(req,res,purpose,scope)
+      return finish(req,res,purpose,member?completeMember:issueProof)
+    })
+  }
+}
+
 mobile.use((req,res,next)=>{
-  res.set('Cache-Control','no-store')
+  if(enrollment())return res.sendStatus(404)
   if(!mobilePilot()||typeof req.app.locals.sendPilotCode!=='function')return res.sendStatus(404)
   next()
 })

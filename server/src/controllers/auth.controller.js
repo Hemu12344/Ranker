@@ -1,3 +1,4 @@
+import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
@@ -45,6 +46,7 @@ email: user.phoneVerifiedAt?'':user.email,
 ...(user.phoneVerifiedAt?{mobileVerified:true}:{}),
 platformRole: user.platformRole,
 emailVerified:Boolean(user.emailVerified),
+verificationStep:verificationStep(user),
 mfaEnabled:Boolean(user.mfaEnabled),
 avatar:user.avatar||'',
 workspaceRole,
@@ -115,6 +117,7 @@ await mongoose.connection.transaction(async session => {
   workspace = new Workspace({...signup,name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
   user = new User({name:name.trim(),email:normalizedEmail,password,memberships:[ownerMembership(workspace)]})
   workspace.owner=user._id
+  await enrollSignup(req,user,workspace,session)
   token=createToken(user,workspace._id)
   await workspace.save({session})
   await user.save({session})
@@ -131,6 +134,7 @@ workspace: getWorkspaceResponse(workspace),
 } catch (error) {
 
 
+if(error instanceof SignupCheckError)return res.status(error.status).json({code:error.code,message:error.message})
 if (error.code === 11000) {
 return res.status(409).json({
 success: false,

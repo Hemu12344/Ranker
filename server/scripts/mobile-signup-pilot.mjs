@@ -146,7 +146,7 @@ try{
     Object.assign(process.env,{MAIL_PROVIDER:'smtp',SMTP_HOST:'fixture.invalid',SMTP_PORT:'2525',SMTP_USER:'fake',SMTP_PASS:'fake'})
     mock.method(nodemailer,'createTransport',()=>({sendMail:async message=>{
       assert.equal(message.to.address,'website@example.invalid')
-      emailCode=message.text.match(/code is (\d{6})/)[1]
+      emailCode=message.text.match(/(?:code is|code hai|कोड है) (\d{6})/)[1]
     }}))
     const site=express()
     site.get('/fixture/email',(_req,res)=>res.json({code:emailCode}))

@@ -1,8 +1,22 @@
 const lines={
+  choose:['Which language do you prefer?','आप किस भाषा में बात करना चाहेंगे?','Aap kis language mein baat karna chahenge?'],
+  hello:['Let’s get started','चलिए शुरू करें','Chaliye shuru karein'],
+  first:['First, confirm your mobile by SMS. Then we’ll verify your email.','पहले एसएमएस से मोबाइल की पुष्टि करें। फिर ईमेल जाँचेंगे।','Pehle SMS se mobile confirm karein. Phir email verify karenge.'],
+  member:['Email verified. Confirm your mobile by SMS to finish.','ईमेल की पुष्टि हो गई। अब एसएमएस से मोबाइल की पुष्टि करें।','Email verify ho gaya. Ab SMS se mobile confirm karein.'],
+  finish:['Mobile verified. Choose Google or enter your details to verify your email.','मोबाइल की पुष्टि हो गई। अब ईमेल जाँचने के लिए Google चुनें या अपनी जानकारी भरें।','Mobile verify ho gaya. Ab email ke liye Google chunein ya apni details bharein.'],
+  askEmail:['Which email should we verify?','कोड किस ईमेल पर भेजें?','OTP kis email par bhejein?'],
+  askPassword:['Choose a password','एक पासवर्ड रखें','Ek password chunein'],
+  nextCode:['We’ll email you a code when you create your account.','खाता बनाते ही हम आपको ईमेल पर कोड भेजेंगे।','Account banate hi hum aapko email par OTP bhejenge.'],
+  both:['We’ll check your email and mobile with separate codes.','ईमेल और मोबाइल पर अलग-अलग कोड आएँगे।','Email aur mobile par alag OTP aayenge.'],
+  expired:['Your mobile check expired. Please verify again.','मोबाइल जाँच का समय खत्म हो गया। दोबारा जाँच करें।','Mobile verification expire ho gaya. Dobara verify karein.'],
+  delivery:['SMS unavailable. Please try again later.','अभी एसएमएस नहीं भेज पाए। थोड़ी देर बाद फिर कोशिश करें।','Abhi SMS nahi bhej paaye. Thodi der baad try karein.'],
+  back:['Back','पीछे जाएँ','Peechhe jaayein'],
+  forward:['Continue','आगे बढ़ें','Aage badhein'],
+  exit:['Sign out','लॉग आउट करें','Sign out karein'],
   language:['Language','भाषा','Bhasha'],
   guide:['Signup assistant','खाता बनाने में मदद','Signup mein madad'],
   welcome:['What would you like to do?','आप क्या करना चाहते हैं?','Aap kya karna chahte hain?'],
-  local:['Take my shop online','अपनी दुकान ऑनलाइन लाना','Apni dukaan online laani hai'],
+  local:['Start a business or take my shop online','नया काम शुरू करना या दुकान ऑनलाइन लाना','Naya business ya dukaan online laani hai'],
   localNote:['Get a website with a mobile number','मोबाइल नंबर से वेबसाइट बनवाएँ','Mobile number se website banwayein'],
   previewNote:['See your website idea without an account','बिना खाता बनाए वेबसाइट का नमूना देखें','Bina account ke website ka preview dekhein'],
   decideLater:['I’ll decide later','अभी तय नहीं है','Abhi tay nahi hai'],
@@ -67,6 +81,7 @@ export const digits=value=>value.replace(/[०-९]/g,d=>String(d.charCodeAt(0)-
 export function spokenIntent(value) {
   if(typeof value!=='string'||value.length>140||/[\p{N}@]/u.test(value))return null
   if(/agency|clients?|branches|team|क्लाइंट|एजेंसी|शाखा|टीम|ग्राहकों/i.test(value))return 'team'
+  if(/new business|no website|without a website|naya (business|kaam)|website nahi|वेबसाइट नहीं|नया (काम|बिज़नेस|व्यवसाय)/i.test(value))return 'local'
   if(/grow|existing|already|seo|traffic|बढ़ा|और ग्राहक|पहले से|badh|pehle se/i.test(value))return 'web'
   if(/shop|store|duka+n|dookan|duk[aā]n|kirana|website bana|दुकान|स्टोर|वेबसाइट बन|किराना/i.test(value))return 'local'
   return null

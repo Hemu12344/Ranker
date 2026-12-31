@@ -33,12 +33,19 @@ with sync_playwright() as pw:
         p.route('**/*',local)
         p.on('pageerror',lambda e: errors.append(str(e)[:100]))
         p.goto(base+'/login?mode=register&lang='+language)
+        expect(p.locator('.gb-language-start button')).to_have_count(3)
+        p.locator('[data-language='+language+']').click()
         expect(p.locator('.gb-path')).to_have_count(3)
         expect(p.locator('input')).to_have_count(0)
         return p
-    def register(p,intent,language):
+    def details(p,intent):
         p.locator('input[name=name]').fill('Example Owner')
+        p.locator('form .ga-submit').click()
         p.locator('input[name=email]').fill(intent+'@example.invalid')
+        p.locator('form .ga-submit').click()
+    def register(p,intent,language):
+        details(p,intent)
+        expect(p.locator('input[name=password]')).to_have_value('')
         p.locator('input[name=password]').fill('Synthetic-only-2026')
         with p.expect_response('**/api/account/verify') as sent:
             p.locator('form .ga-submit').click()
@@ -90,11 +97,12 @@ with sync_playwright() as pw:
     p.set_viewport_size({"width":1366,"height":960})
     snap(p,'design-hinglish')
     p.locator('.ga-submit').click()
+    details(p,'local')
     p.locator('input[name=password]').fill('temporary')
     p.get_by_role('button',name='Preview par wapas jaayein').click()
     expect(p.locator('.gb-wishes [aria-pressed=true]')).to_have_count(2)
     p.locator('.ga-submit').click()
-    expect(p.locator('input[name=password]')).to_have_value('')
+    expect(p.locator('input[name=password]')).to_have_count(0)
     p.set_viewport_size({"width":390,"height":920})
     register(p,'local','hinglish')
     p.reload()
