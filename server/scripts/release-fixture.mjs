@@ -94,7 +94,7 @@ try {
     platformRole:'super_admin',password:randomUUID(),memberships:[{workspace:staff.id,role:'owner',status:'active'}]})
   sessions.owner=createToken(operator,staff.id)
   process.env.OUTCOME_DESK_WORKSPACES=process.env.AI_SPEND_WORKSPACES=Object.values(ids).join(',')
-  process.env.AI_SPEND_POLICY=JSON.stringify({version:'sample',plans:{agency:200,growth:100},providers:{gemini:500},rates:{}})
+  process.env.AI_SPEND_POLICY=JSON.stringify({version:'sample',planTokens:{agency:10000,growth:5000},providerTokens:{gemini:20000},plans:{agency:200,growth:100},providers:{gemini:500},rates:{}})
   const pilot=spawn('python',['scripts/desk-pilot.py'],{stdio:['pipe','inherit','inherit']})
   pilot.stdin.end(JSON.stringify({base:'http://127.0.0.1:'+server.address().port,sessions,businesses}))
   const [result]=await once(pilot,'exit')

@@ -30,7 +30,7 @@ try{
   const get=(path,token=owner)=>request(api).get('/api/'+path).set('Authorization','Bearer '+token)
   const post=(path,body,token=owner)=>request(api).post('/api/'+path).set('Authorization','Bearer '+token).send(body)
   const gate=(body,token=operator)=>request(api).patch('/api/platform/ai-spend').set('Authorization','Bearer '+token).send(body)
-  const policy={version:'fixture-v1',plans:{trial:40},providers:{gemini:50,openai:50,claude:50,perplexity:50},
+  const policy={version:'fixture-v1',planTokens:{trial:10000,agency:10000},providerTokens:{gemini:20000,openai:20000,claude:20000,perplexity:20000},plans:{trial:40},providers:{gemini:50,openai:50,claude:50,perplexity:50},
     rates:Object.fromEntries(['gemini','openai','claude','perplexity'].map(x=>[x+'/sample',{fixed:9,input:10,output:10}]))}
   process.env.AI_SPEND_WORKSPACES='*'
   process.env.AI_SPEND_POLICY=JSON.stringify(policy)
@@ -172,6 +172,18 @@ try{
   assert.deepEqual(answers.map(a=>a.provider),providers)
   assert.deepEqual(answers.map(a=>a.rawResponse),['Studio Jaipur','Pottery studio'])
   assert.ok(answers.every(a=>a.evidenceType==='ai_generated'&&!a.sources.length&&a.usage.totalTokens===13))
+  assert.equal((await spendStatus()).providers[0].tokens,175)
+  const workspaces=await Workspace.create(Array.from({length:20},(_,i)=>({name:'Load '+i})))
+  const tokenPolicy={...policy,plans:{trial:500},planTokens:{trial:700},
+    providers:{openai:1000},providerTokens:{openai:14000}}
+  process.env.AI_SPEND_POLICY=JSON.stringify(tokenPolicy)
+  const replies=await Promise.all(workspaces.map((w,i)=>invoke(w,'openai',async()=>({
+    answer:i,usage:{input_tokens:550,output_tokens:50}
+  }))))
+  assert.deepEqual(replies.map(r=>r.answer),workspaces.map((_,i)=>i))
+  await assert.rejects(invoke(workspaces[0],'openai'),{code:'AI_BUDGET'})
+  assert.equal((await spendStatus()).providers[1].tokens,20*600+Buffer.byteLength('NEVER RETAIN')+512+100)
+  console.log('PASS: 20 independent workspaces and token ceiling below monetary ceiling')
   console.log('PASS: explicit Claude and Perplexity scan enrollment, execution-time scope, metered direct responses using fake transports')
 }finally{
   await mongoose.connection.dropDatabase()

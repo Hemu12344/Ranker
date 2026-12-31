@@ -33,6 +33,7 @@ export default function SpendControls({data,refresh}) {
     {data.providers.map(row=><div className="ops-control" key={row.provider}>
       <div><strong>{row.provider} · {row.calls} calls</strong>
         <small>{money(row.used)} used · {money(row.held)} held · {money(row.limit)} limit</small>
+        <small>{row.tokens.toLocaleString()} / {row.tokenLimit.toLocaleString()} tokens including reservations</small>
       </div>
       <span>{row.paused?'Paused':row.limit?'Metered':'No funding'}</span>
       <button type="button" disabled={busy} onClick={()=>save(row)}>{row.paused?'Resume':'Pause'}</button>
