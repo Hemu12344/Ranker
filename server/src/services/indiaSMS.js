@@ -1,4 +1,7 @@
 const origins={'growbhaya.com':'APEX','www.growbhaya.com':'WWW'}
+// Vi Business DLT uses typed variables for new registrations. The second
+// literal '#' belongs to WebOTP and must survive OTP substitution.
+const numeric='{#num#}'
 const messages={
   en:code=>'Your Growbhaya code is '+code+'. Do not share it.',
   hi:code=>'Growbhaya कोड '+code+'। किसी को न दें।',
@@ -8,7 +11,7 @@ const messages={
 export function templates(){
   return Object.entries(origins).flatMap(([host,key])=>Object.keys(messages).map(language=>({
     host,language,idKey:'SMS_TEMPLATE_'+key+'_'+language.toUpperCase(),
-    text:messages[language]('{#var#}')+'\n\n@'+host+' #{#var#}',
+    text:messages[language](numeric)+'\n\n@'+host+' #'+numeric,
   })))
 }
 
@@ -20,19 +23,26 @@ function requireSetting(env,key,rule){
 
 export function smsInput({host,language,destination,code},env){
   if(!/^\+91[6-9][0-9]{9}$/.test(destination)||!/^\d{6}$/.test(code))throw Error('Missing or invalid SMS input')
-  const row=templates().find(t=>t.host===host&&t.language===language)
+  const routes=templates()
+  const row=routes.find(t=>t.host===host&&t.language===language)
   if(!row)throw new Error('Unsupported origin or language')
+  const price=requireSetting(env,'SMS_MAX_USD',/^0\.(?!0+$)[0-9]{1,5}$/)
+  // A misconfigured pilot ceiling must not silently allow the costlier ILDO route.
+  if(Number(price)>0.01)throw new Error('Missing or invalid SMS_MAX_USD')
+  const templateId=requireSetting(env,row.idKey,/^[0-9]{1,64}$/)
+  if(routes.some(t=>t.idKey!==row.idKey&&env[t.idKey]===templateId))
+    throw new Error('Missing or invalid distinct SMS template IDs')
   return {
     DestinationPhoneNumber:destination,
     OriginationIdentity:requireSetting(env,'SMS_SENDER_ID',/^[A-Z]{6}$/),
     DestinationCountryParameters:{
       IN_ENTITY_ID:requireSetting(env,'SMS_ENTITY_ID',/^[0-9]{1,64}$/),
-      IN_TEMPLATE_ID:requireSetting(env,row.idKey,/^[0-9]{1,64}$/),
+      IN_TEMPLATE_ID:templateId,
     },
     MessageType:'TRANSACTIONAL',
-    MessageBody:row.text.replaceAll('{#var#}',code),
+    MessageBody:row.text.replaceAll(numeric,code),
     TimeToLive:300,
-    MaxPrice:requireSetting(env,'SMS_MAX_USD',/^0\.(?!0+$)[0-9]{1,5}$/),
+    MaxPrice:price,
     DryRun:true,
   }
 }
