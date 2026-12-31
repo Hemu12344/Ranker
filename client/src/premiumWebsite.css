@@ -66,3 +66,23 @@
 .block-order>div label{display:flex;align-items:center;gap:8px;flex:1}
 .block-order input[type=checkbox]{width:auto}
 .block-order button{width:42px;min-height:42px}
+
+/* The merchant's own photos always take precedence over the category artwork. */
+.gs-art{position:relative;aspect-ratio:1.1;display:grid;place-items:center;overflow:hidden;background:var(--pw-ink);border-radius:var(--pw-radius);color:var(--pw-ink);isolation:isolate}
+.gs-art::before,.gs-art::after{content:"";position:absolute;border:1px solid #ffffff59;border-radius:50%;width:85%;aspect-ratio:1;left:-20%;bottom:-49%;box-shadow:0 0 0 18px #ffffff18,0 0 0 36px #ffffff13,0 0 0 54px #ffffff10;z-index:-1}
+.gs-art::after{left:54%;bottom:48%}
+.gs-art .gs-shape,.gs-art .gs-seal{display:grid;place-items:center;aspect-ratio:1}
+.gs-art .gs-shape{width:53%;background:#fff4df;transform:rotate(-9deg);border-radius:28%}
+.gs-art .gs-seal{position:absolute;right:14%;bottom:14%;width:22%;border-radius:50%;background:#d6f780;transform:rotate(15deg)}
+.gs-art svg{width:54%;height:auto}
+.gs-art[data-industry=beauty],.gs-art[data-industry=fashion]{border-radius:48% 48% 8px 8px;aspect-ratio:1;background:linear-gradient(150deg,var(--pw-ink),var(--pw-text))}
+.gs-art:is([data-industry=beauty],[data-industry=fashion]) .gs-shape{background:#ffe7e4;border-radius:70% 70% 8% 8%;transform:rotate(9deg)}
+.gs-art:is([data-industry=beauty],[data-industry=fashion]) .gs-seal{background:#fcc09c;bottom:12%;right:12%}
+.gs-art[data-industry=food]{border-radius:8px 70px;background-color:var(--pw-ink);background-image:repeating-conic-gradient(#ffffff13 0% 25%,transparent 0% 50%);background-size:44px 44px}
+.gs-art[data-industry=food] .gs-shape{border-radius:50%;outline:2px solid #fff4df;outline-offset:7px}
+.gs-art[data-industry=food] .gs-seal{background:#ffc690}
+.gs-art[data-industry=learn] .gs-shape{border-radius:4% 18% 18% 4%;transform:rotate(-12deg)}
+.gs-art[data-industry=care] .gs-shape{background:#dcfff6;border-radius:50%;transform:none}
+.gs-art[data-industry=fitness] .gs-shape{background:#f5ffad;border-radius:48% 8%;transform:rotate(45deg)}
+.gs-art[data-industry=service] .gs-shape{background:#fff3ae;border-radius:12%;transform:rotate(-6deg)}
+@container(max-width:700px){.pw .gs-art{aspect-ratio:1.6}.gs-art .gs-shape{width:40%}.gs-art .gs-seal{width:16%;right:21%;bottom:12%}}

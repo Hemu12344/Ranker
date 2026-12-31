@@ -1,3 +1,6 @@
+import PublishedShop from './simple/PublishedShop'
+import OwnerReview from './simple/OwnerReview'
+import {labels} from './simple/copy.mjs'
 import SiteAssistant from './simple/SiteAssistant'
 import {useAuth} from './src/context/authState'
 import {publicOrigin} from './publicOrigin.mjs'
@@ -45,6 +48,8 @@ function Builder({b,path,page,set}){
  const {experienceMode,language}=useOutletContext()||{}
  const {user,workspace}=useAuth()
  const [manual,setManual]=useState(false)
+ const [reviewing,review]=useState(false)
+ const localShop=Boolean(b.localOffer)
  const [session]=useState(()=>localStorage.getItem('rankai_token'))
  const simple=experienceMode==='simple'
  const [params]=useSearchParams()
@@ -71,16 +76,22 @@ function Builder({b,path,page,set}){
   pop(stack.slice(0,-1))
   update(entry.p);type(entry.list);say('')
  }
- async function save(action,profile=p){
+ async function save(action,profile=p,approved=false){
   if(action==='publish'&&alias&&!validHandle(alias))return say('Use 3–48 lowercase letters, numbers or single hyphens for your address.')
-  if(action==='publish'&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
-  if(action==='unpublish'&&!confirm('Hide this page and stop new enquiries?'))return
+  if(action==='publish'&&localShop&&!approved){
+   if(!page.draft||dirty)return say(labels(language).saveBeforeReview)
+   say('');review(true);return
+  }
+  if(action==='publish'&&!localShop&&!confirm('Publish the preview, including photos, quotes and contact details?'+(alias&&!page.handle?' Your address /p/'+alias+' will be permanent.':'')))return
+  if(action==='unpublish'&&!confirm(localShop?labels(language).hideAsk:'Hide this page and stop new enquiries?'))return
   lock(true);say('')
   try{
-   const r=await api.put(path,{action,...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
+   const r=await api.put(path,{action,...(action==='publish'&&localShop&&approved?{ownerApproved:true}:{}),...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
+   review(false)
+   if(localShop&&action==='publish')setManual(false)
    set({...r.data,needsRegistration:page.needsRegistration})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
-   say(action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
+   say(localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
    return true
   }catch(e){
    if(e.response?.data?.code==='REGISTRATION_REQUIRED')set({...page,needsRegistration:true})
@@ -89,7 +100,12 @@ function Builder({b,path,page,set}){
   finally{lock(false)}
  }
  const localBuilder=simple&&workspace?.simpleSetup&&workspace.advancedAccess&&user.workspaceRole==='owner'&&b.localOffer
- if(localBuilder&&!direct&&!manual&&!page.live) return <SiteAssistant b={b} language={language} Site={Site} profile={p}
+ if(reviewing)return <OwnerReview Site={Site} language={language} page={page} busy={busy} note={note}
+   address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
+   close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
+ if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop business={b._id} Code={Code}
+   {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
+ if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    registration={page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
@@ -134,8 +150,8 @@ function Builder({b,path,page,set}){
     {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
     {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
     {page.needsRegistration&&<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>}
-    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" disabled={page.needsRegistration} onClick={()=>save('publish')}>{page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
-    <p role="status">{busy?'Saving…':note||(dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
+    <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" disabled={page.needsRegistration||localShop&&dirty} onClick={()=>save('publish')}>{localShop?labels(language).continuePage:page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
+    <p role="status">{busy?'Saving…':note||(dirty&&localShop?labels(language).saveBeforeReview:dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
    </fieldset>
    <div className="pb-preview-pane"><div className="pb-preview-bar"><strong>Website preview</strong><div>{[['desktop','Desktop'],['mobile','Mobile']].map(([key,label])=><button type="button" key={key} aria-pressed={device===key} onClick={()=>setDevice(key)}>{label}</button>)}</div></div><p className="pb-preview">Private preview · no real enquiries, orders or bookings</p><div className={'pb-device pb-device-'+device}><Site p={p}/></div></div>
   </div>

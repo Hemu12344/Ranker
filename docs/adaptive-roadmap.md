@@ -4,6 +4,8 @@ Audit snapshot · 31 December 2026 IST · Approved direction from the 14-page Ad
 
 See [Phase 2 verification and rollback](phase-2-verification.md) for subsequent fixes and remaining blockers. The [first Simple Mode increment](simple-pilot.md) is isolated behind a workspace flag.
 
+See the [remaining delivery plan and competitor comparison](launch-plan.md) for revised estimates and operating gates.
+
 ## Release evidence before this batch
 
 - [main at 05076e7](https://github.com/Hemu12344/growbhaya/commit/05076e79c8eec02e3a9d967cbf03705ac2ef2447) includes the public site and appearance fixes (#31–32). GitHub check runs show checks and both runtime audits passed. Branch protection was inaccessible (403). AWS Amplify and Render are the two production services. Vercel status is ancillary.

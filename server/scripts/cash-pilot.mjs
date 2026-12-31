@@ -31,6 +31,9 @@ Object.assign(process.env,{
 const nonce=randomBytes(8).toString('hex')
 await mongoose.connect('mongodb://127.0.0.1:27017/pilot_'+nonce+'?replicaSet=rs0')
 const app=express()
+// The synthetic signed-in buyer and the anonymous browser customer have
+// independent IP budgets, just as in launch-fixture. Keep both limiters active.
+api.set('trust proxy','loopback')
 // Synthetic mailbox on the ephemeral loopback server only. Never contact SMTP.
 let code
 mock.method(nodemailer,'createTransport',()=>({sendMail:async message=>{
@@ -106,12 +109,15 @@ try{
  const savedShop=await mongoose.model('Presence').findOne({workspaceId:workspace._id}).lean()
  assert.ok(savedShop.draft&&!savedShop.live)
  assert.equal(await PlatformAudit.countDocuments({workspace:workspace._id,action:'local_website_draft'}),1)
- assert.equal(await PlatformAudit.countDocuments({workspace:workspace._id,action:'local_website_publish'}),0)
+ assert.equal(await PlatformAudit.countDocuments({workspace:workspace._id,action:'local_website_publish','after.ownerApproved':true,'after.approvedRevision':1}),1)
+ assert.equal(await PlatformAudit.countDocuments({workspace:workspace._id,action:'local_website_unpublish'}),1)
+ assert.equal(savedShop.draft.photos,undefined)
+ assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({}),0)
  assert.equal(savedShop.draft.theme,'Ocean')
- assert.deepEqual(savedShop.draft.catalogue,['Doodh','bread','kirana'])
+ assert.deepEqual(savedShop.draft.catalogue,['Doodh','bread','kirana','Brown sugar','Rice','Coffee','Butter'])
  assert.equal(await mongoose.model('Presence').countDocuments({workspaceId:workspace._id}),1)
  assert.equal(workspace.owner.toString(),signup.id)
- console.log('PASS: one owner approval logged, separate verified trial created')
+ console.log('PASS: separate approval and unpublish logged, separate verified trial created')
  const order=await StoreOrder.findOne({cash:true,status:'fulfilled'})
  assert.equal(order.operations.length,5)
  assert.equal(order.paymentStatus,'refunded')
@@ -130,7 +136,7 @@ try{
  const products=await Promise.all(['a','b','c'].map(sku=>StoreProduct.create({...scope,name:sku,sku,priceMinor:10000,stock:1,active:true})))
  const place=async(product,pointsUsed)=>{
   const body={items:[{productId:String(product._id),quantity:1}],reference:randomBytes(16).toString('hex'),name:'Test',phone:'+919000000001',cash:true,fulfillmentMethod:'pickup',consent:true,joinRewards:true,pointsUsed,expectedTotalMinor:10000-pointsUsed*100}
-  const result=await fetch(base+'/api'+a.public+'/orders',{method:'POST',headers:{'Content-Type':'application/json','X-Store-Session':token},body:JSON.stringify(body)})
+  const result=await fetch(base+'/api'+a.public+'/orders',{method:'POST',headers:{'Content-Type':'application/json','X-Store-Session':token,'X-Forwarded-For':'192.0.2.15'},body:JSON.stringify(body)})
   return result.status
  }
  assert.deepEqual((await Promise.all([place(products[0],10),place(products[1],10)])).sort(),[201,400])

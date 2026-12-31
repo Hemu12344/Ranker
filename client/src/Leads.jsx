@@ -22,7 +22,7 @@ export default function Leads(){
 }
 function Board({b,initial}){
  const path='/campaigns/'+b._id
- const [rows,set]=useState([]),[campaigns,list]=useState([]),[draft,edit]=useState(null),[query,search]=useState(''),[filter,pick]=useState(initial==='Due'?'Due':'All'),[campaign,choose]=useState(''),[busy,lock]=useState(true),[notice,note]=useState(''),[limited,limit]=useState(false),[failed,fail]=useState(false)
+ const [rows,set]=useState([]),[campaigns,list]=useState([]),[draft,edit]=useState(null),[query,search]=useState(''),[filter,pick]=useState(['Due','New'].includes(initial)?initial:'All'),[campaign,choose]=useState(''),[busy,lock]=useState(true),[notice,note]=useState(''),[limited,limit]=useState(false),[failed,fail]=useState(false)
  useEffect(()=>{
   let live=true
   Promise.all([api.get(path+'/leads'),api.get(path)]).then(([r,c])=>{if(live){set(r.data.items);limit(r.data.limited);list(c.data.items)}}).catch(()=>{if(live)fail(true)}).finally(()=>{if(live)lock(false)})

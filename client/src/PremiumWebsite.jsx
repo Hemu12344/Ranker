@@ -1,3 +1,4 @@
+import IndustryMark from './simple/IndustryMark'
 import { Fragment, useState,cloneElement } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X, House, UserRound, Package, Grid2X2 } from 'lucide-react'
@@ -91,7 +92,14 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
  const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
  const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
  const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
- const action=c.cta||'Get in touch'
+ const wording={
+   food:['See the menu','Ask about a dish'],beauty:['View treatments','Ask about a visit'],
+   retail:['Browse products','Ask about an item'],fashion:['View the collection','Ask about a style'],
+   care:['See services','Contact the practice'],learn:['Explore classes','Ask about classes'],
+   fitness:['Explore sessions','Ask about sessions'],service:['View services','Request a quote'],
+ }[p.industry]
+ const catalogueLabel=wording?.[0]||'Explore our offerings'
+ const action=c.cta||wording?.[1]||'Get in touch'
  const primary=shop?['shop','Shop now']:booking?['book','Book an appointment']:['contact',action]
  const serviceCards=(limit)=>p.catalogue.slice(0,limit).map((name,i)=><article className="pw-service" key={i}><span className="pw-card-icon">{shop?<ShoppingBag size={23}/>:<Store size={23}/>}</span><h3>{name}</h3>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go(shop?'shop':'contact',<>{shop?'Shop products':'Enquire'} <ArrowRight size={16}/></>,{onClick:()=>choose(name)})}</article>)
  const cover=p.photos?.[0]
@@ -114,8 +122,8 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
   {page==='home'&&!shop&&<>
    <div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
     <div className="pw-hero-copy">{p.location&&<span className="pw-location"><MapPin size={15}/>{p.location}</span>}
-     <h1>{c.headline||p.name}</h1>{(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}<div className="pw-actions">{go(primary[0],<>{primary[1]}<ArrowRight size={19}/></>,{className:'pw-btn'})}{p.catalogue.length>0&&go('services','Explore our offerings',{className:'pw-outline'})}</div></div>
-    {cover?<div className="pw-hero-media"><img className="pw-hero-image" src={cover.src} alt={cover.alt||p.name}/></div>:<div className="pw-hero-art" aria-hidden="true"><div className="pw-art-ring"/><div className="pw-art-inner">{p.logo?<img src={p.logo} alt=""/>:<Store size={76} strokeWidth={1}/>}</div></div>}
+     <h1>{c.headline||p.name}</h1>{(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}<div className="pw-actions">{go(primary[0],<>{primary[1]}<ArrowRight size={19}/></>,{className:'pw-btn'})}{p.catalogue.length>0&&go('services',catalogueLabel,{className:'pw-outline'})}</div></div>
+    {cover?<div className="pw-hero-media"><img className="pw-hero-image" src={cover.src} alt={cover.alt||p.name}/></div>:wording&&!p.logo?<IndustryMark kind={p.industry}/>:<div className="pw-hero-art" aria-hidden="true"><div className="pw-art-ring"/><div className="pw-art-inner">{p.logo?<img src={p.logo} alt=""/>:<Store size={76} strokeWidth={1}/>}</div></div>}
    </div>
    {(p.hours||p.location||whatsapp)&&<div className="pw-info-strip">{p.location&&<div><MapPin size={21}/><span><small>Find us</small>{p.location}</span></div>}{p.hours&&<div><Clock3 size={21}/><span><small>Opening hours</small>{p.hours}</span></div>}{whatsapp&&<a href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={21}/><span><small>Have a question?</small>Chat on WhatsApp</span></a>}</div>}
   </>}

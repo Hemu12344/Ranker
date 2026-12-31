@@ -1,3 +1,4 @@
+import {Lead} from '../src/routes/leads.js'
 import {meteredDraft,shopBalance} from '../src/services/shopCredits.js'
 import {createToken} from '../src/controllers/auth.controller.js'
 // Synthetic accounts, local replica set, mock SMTP and no external provider calls.
@@ -105,6 +106,18 @@ try{
  await patch(verified,{advancedAccess:'approved'}).expect(400)
  await get('/api/competitors/business/'+businessId,verified).expect(200)
  await get('/api/tools/geo-board/'+businessId,verified).expect(200)
+ const taskPath='/api/presence/manage/'+businessId+'/today'
+ const task=async()=> (await get(taskPath,verified).expect(200)).body
+ assert.deepEqual(await task(),{task:'startSite'})
+ await get(taskPath,switched).expect(403)
+ await get('/api/presence/manage/'+new mongoose.Types.ObjectId()+'/today',verified).expect(404)
+ await Lead.create({workspaceId:other._id,businessId,stage:'New'})
+ assert.deepEqual(await task(),{task:'startSite'})
+ const enquiry=await Lead.create({workspaceId:registered.workspace.id,businessId,stage:'New',name:'Private lead'})
+ assert.deepEqual(await task(),{task:'newLead'})
+ await Lead.updateOne({_id:enquiry.id},{$set:{stage:'Contacted'}})
+ assert.deepEqual(await task(),{task:'startSite'})
+ console.log('PASS: owner next step ignores unrelated workspaces, hides lead details and tracks follow-up')
  const reach='/api/tools/simple-reach/'+businessId
  await get(reach,switched).expect(403)
  assert.equal((await get(reach,verified).expect(200)).body.data.website,'')
@@ -145,7 +158,29 @@ try{
  assert.equal(await PlatformAudit.countDocuments({action:'dashboard_revoke'}),1)
  console.log('PASS: same SEO, GEO and competitor APIs while locked, operator approval, stale decision, isolation and revoke')
  await confirm({...input,name:'Changed'}).expect(409)
+ const manage='/api/presence/manage/'+businessId
+ const shopWrite=(data,token=verified)=>request(api).put(manage).set('Authorization','Bearer '+token).send(data)
+ const profile={name:'Sample shop',location:'Mathura',hours:'',about:'Synthetic sample',theme:'Plum',whatsapp:'',catalogue:['Mineral water']}
+ const release={action:'publish',revision:1,profile,ownerApproved:true}
+ await shopWrite({...release,revision:0}).expect(409)
+ const shopDraft=(await shopWrite({action:'draft',revision:0,profile}).expect(201)).body
+ assert.deepEqual(await task(),{task:'continueSite'})
+ await shopWrite({action:'publish',revision:1,profile}).expect(409)
+ await shopWrite({...release,profile:{...profile,name:'Changed after review'}}).expect(409)
+ const staff=await User.create({email:'editor@example.invalid',name:'Test editor',password:key(),emailVerified:true,
+  memberships:[{workspace:registered.workspace.id,role:'admin',status:'active'}]})
+ await shopWrite(release,createToken(staff,registered.workspace.id)).expect(403)
+ await get('/api/presence/public/'+shopDraft.slug,verified).expect(404)
+ const simultaneous=await Promise.all([shopWrite(release),shopWrite(release)])
+ assert.deepEqual(simultaneous.map(r=>r.status).sort(),[200,409])
+ assert.deepEqual(await task(),{task:'checkReach'})
+ assert.equal(await PlatformAudit.countDocuments({action:'local_website_publish','after.approvedRevision':1}),1)
+ await shopWrite({action:'unpublish',revision:2}).expect(200)
+ await shopWrite(release).expect(409)
+ await get('/api/presence/public/'+shopDraft.slug,verified).expect(404)
+ console.log('PASS: exact saved draft, owner review, admin and revision denial, concurrent publish and rollback')
  process.env.SIMPLE_SETUP_WORKSPACES=''
+ await get(taskPath,verified).expect(404)
  await confirm(input).expect(404)
  assert.equal(await Business.countDocuments({}),1)
  console.log('PASS: owner-only private creation, one concurrent grant, replay after mode switch and rollback')

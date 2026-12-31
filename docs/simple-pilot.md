@@ -87,3 +87,7 @@ For the next research gate, observe the first independent kirana, salon and serv
 ## Next acceptance gate
 
 Use an isolated paired deployment to publish a test shop, compare its checked facts and evidence in both experiences, and measure indexing separately. For opt-in recurring work require explicit scope, a per-workspace spend cap, an idempotent schedule, cancellation, evidence timestamps and a reviewable action log. Stop on unpublish, suspended plan or exhausted budget. Never auto-apply a proposed change to a live site without approval.
+
+## Guided catalogue and owner review
+
+See the [completion plan and comparison](launch-plan.md) for the subsequent on-device list reader, home priorities, approved publication and remaining launch gates. This updates the earlier scope statement about photo drafts. The new reader proposes website labels only. Photo-to-inventory automation, prices, stock, handwriting recognition guarantees, paid-provider testing and recurring automatic edits are outside this increment.

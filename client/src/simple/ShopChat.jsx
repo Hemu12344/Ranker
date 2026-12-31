@@ -1,3 +1,4 @@
+import useDictation from './useDictation'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Mic,Square,Sparkles,Pencil} from 'lucide-react'
 import api from '../src/services/api'
@@ -12,13 +13,12 @@ export default function ShopChat({draft,t,update,provider,session,credits,refres
   const [edit,change]=useState('')
   const [error,warn]=useState('')
   const [busy,wait]=useState(false)
-  const [listening,hear]=useState(false)
-  const mic=useRef(null)
+  const {listening,speak}=useDictation({language:draft.language,session,t,write,warn})
   const flight=useRef(null)
   const field=edit||fields.find(k=>!draft[k].trim())
   const canExtract=Boolean(provider&&field==='name'&&!draft.name&&credits?.remaining)
   const current=()=>sameSession(session,localStorage.getItem('rankai_token'))
-  useEffect(()=>()=>{const old=mic.current;mic.current=null;old?.abort();flight.current?.abort()},[])
+  useEffect(()=>()=>{flight.current?.abort()},[])
   function accept(values) {
     if (!current())return warn(t.expired)
     const next={...draft,...values}
@@ -26,27 +26,6 @@ export default function ShopChat({draft,t,update,provider,session,credits,refres
     const kind=businessKind(next.offer)
     update({...values,category:kind==='other'?next.offer:t[kind],step:ready?'review':'details'})
     write('');change('');warn('')
-  }
-  function speak() {
-    if(mic.current){mic.current.stop();return}
-    const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition
-    if(!Recognizer)return warn(t.noMic)
-    if(!confirm(t.micConsent))return
-    try {
-      const speech=new Recognizer()
-      mic.current=speech
-      speech.lang=draft.language==='en'?'en-IN':'hi-IN'
-      speech.interimResults=false
-      speech.onresult=e=>{
-        if(mic.current!==speech||!current())return
-        const value=e.results[0][0].transcript.trim()
-        if(value.length>480||/(?:\p{N}[\s-]*){10,}/u.test(value))return warn(t.sensitive)
-        write(value)
-      }
-      speech.onerror=()=>{if(mic.current===speech)warn(t.noMic)}
-      speech.onend=()=>{if(mic.current===speech){mic.current=null;hear(false)}}
-      warn('');hear(true);speech.start()
-    } catch {mic.current=null;hear(false);warn(t.noMic)}
   }
   const clean=answer.trim()
   const unsafe=/(?:\p{N}[\s-]*){10,}/u.test(clean)||/[<>@]/.test(clean)

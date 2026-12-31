@@ -1,6 +1,9 @@
 """Real checkout in a mobile browser. Owner confirmation uses a separate browser session. Mail delivery is simulated."""
+import base64
 import json
 import os
+import re
+import time
 import shutil
 import sys
 import uuid
@@ -89,7 +92,17 @@ with sync_playwright() as p:
     assert receipt.value.status == 201
     expect(signup.get_by_role("heading",name="Aaj kya karna hai?")).to_be_visible(timeout=15000)
     expect(signup.get_by_role("link",name="Orders dekhein")).to_have_count(0)
+    expect(signup.locator(".gs-next")).to_contain_text("Pehle ye karein")
+    signup.set_viewport_size({"width":360,"height":990})
     capture("dashboard-hinglish")
+    signup.set_viewport_size({"width":360,"height":800})
+    signup.get_by_role("link",name="Samaan ya services jodein").click()
+    sheet=signup.locator("dialog.gs-capture")
+    expect(sheet).to_be_visible(timeout=15000)
+    signup.keyboard.press("Escape")
+    expect(sheet).to_have_count(0)
+    signup.goto(base+"/dashboard")
+    expect(signup.locator(".gs-next")).to_be_visible(timeout=15000)
     help_button=signup.get_by_role("button",name="Open help guide")
     help_button.click()
     expect(signup.get_by_role("dialog",name="Growbhaya guide")).to_be_visible()
@@ -139,22 +152,121 @@ with sync_playwright() as p:
     assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     looks.nth(1).click()
     expect(looks.nth(1)).to_have_attribute("aria-pressed","true")
+    chooser=signup.locator(".gs-add-button")
+    chooser.click()
+    def snap(name):
+        if os.getenv("SCREEN_DIR"):
+            signup.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],name+".png"),animations="disabled")
+    snap("add-hinglish")
+    assert not signup.evaluate("performance.getEntriesByType('resource').some(e=>e.name.includes('traineddata'))")
+    file=sheet.locator("input[type=file]")
+    file.set_input_files({"name":"test.jpg","mimeType":"image/jpeg","buffer":b"invalid input"})
+    expect(sheet.get_by_role("alert")).to_be_visible()
+    signup.evaluate("""void (window.SpeechRecognition=class {
+      start(){this.onresult({results:[[{transcript:'Chai aur Cheeni'}]]});this.onend()}
+      stop(){} abort(){}
+    })""")
+    signup.once("dialog",lambda d:d.accept())
+    sheet.get_by_role("button",name="Bolein").click()
+    expect(sheet.locator("textarea")).to_have_value("Chai aur Cheeni")
+    sheet.get_by_role("button",name="Naam check karein").click()
+    sheet.get_by_role("button",name="Preview mein jodein (2)").click()
+    expect(signup.locator(".gs-new")).to_contain_text("Chai")
+    signup.get_by_role("button",name="Naye naam hatayein").click()
+    expect(signup.locator(".gs-new")).to_have_count(0)
+    chooser.click()
+    # Real on-device OCR with a synthetic printed list. No real photos or identity documents.
+    png=signup.evaluate("""()=>{
+      const c=document.createElement("canvas")
+      c.width=760;c.height=520
+      const ctx=c.getContext("2d")
+      ctx.fillStyle="white";ctx.fillRect(0,0,c.width,c.height)
+      ctx.font="bold 48px Arial";ctx.fillStyle="#101010"
+      ;['Sugar','Rice','Coffee','Butter','Bread','Salt'].forEach((x,i)=>ctx.fillText(x,40,65+i*74))
+      return c.toDataURL().split(',')[1]
+    }""")
+    writes=[]
+    def note_write(req):
+        if req.method not in ('GET','OPTIONS'): writes.append(req.url)
+    signup.on("request",note_write)
+    file.set_input_files({"name":"list.png","mimeType":"image/png","buffer":base64.b64decode(png)})
+    names=sheet.locator(".gc-item input")
+    expect(names).to_have_count(5,timeout=45000)
+    assert [v.input_value() for v in names.all()]==["Sugar","Rice","Coffee","Butter","Salt"]
+    snap("review-list-hinglish")
+    names.first.fill("Rice")
+    expect(sheet.locator(".gc-next")).to_be_disabled()
+    names.first.fill("Brown sugar")
+    sheet.get_by_role("button",name="Naam hatayein 5").click()
+    sheet.get_by_role("button",name="Preview mein jodein (4)").click()
+    expect(signup.locator(".gs-new")).to_contain_text("Brown sugar")
+    assert not writes, writes
+    assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    print("PASS: real on-device list reader, voice preview, correction, rejection of duplicates, undo and no write before approval")
     save_draft=signup.get_by_role("button",name="Private draft save karein")
     signup.once("dialog",lambda d:d.dismiss())
     save_draft.click()
     expect(save_draft).to_be_enabled()
+    assert not writes
+    signup.remove_listener("request",note_write)
     signup.once("dialog",lambda d:d.accept())
     with signup.expect_response(lambda r:r.request.method=="PUT" and "/api/presence/manage/" in r.url) as saved:
         save_draft.click()
     assert saved.value.status==201
+    assert "data:image" not in saved.value.request.post_data
+    assert "base64" not in saved.value.request.post_data
     assert saved.value.request.post_data_json["action"]=="draft"
     expect(signup.get_by_text("Private draft save ho gaya.",exact=False)).to_be_visible()
+    publish=signup.get_by_role("button",name="Publish se pehle check karein")
+    publish.click()
+    expect(signup.locator("dialog.gs-publish")).to_contain_text("Brown sugar")
+    snap("owner-review-hinglish")
+    signup.get_by_role("button",name="Publish kiye bina wapas").click()
+    expect(signup.locator("dialog.gs-publish")).to_have_count(0)
+    slug=saved.value.json()["slug"]
+    assert signup.request.get(base+"/api/presence/public/"+slug).status==404
     signup.get_by_role("button",name="Badlaav karein").click()
     expect(signup.get_by_label("Business name",exact=True)).to_have_value("Asha Kirana",timeout=15000)
     print("PASS: voice consent and review, category-specific previews, dismissal, private save and optional editor")
+    publish.click()
+    with signup.expect_response(lambda r:r.request.method=="PUT" and "/api/presence/manage/" in r.url) as approved:
+        signup.get_by_role("button",name="Manzoor karke publish karein").click()
+    assert approved.value.status==200 and approved.value.request.post_data_json["ownerApproved"] is True
+    expect(signup.get_by_alt_text("Business page QR")).to_be_visible(timeout=15000)
+    snap("published-hinglish")
+    page.goto(base+"/p/"+slug)
+    page.get_by_role("button",name="Brown sugar").click()
+    page.locator("#enquire input[name=name]").fill("Fixture Visitor")
+    page.locator("#enquire input[type=tel]").fill("9000000001")
+    page.locator("#enquire textarea").fill("Can I collect this tomorrow?")
+    page.locator("#enquire input[name=consent]").check()
+    page.get_by_role("button",name="Send request").click()
+    expect(page.get_by_text("Your enquiry was sent",exact=False)).to_be_visible(timeout=12000)
+    signup.goto(base+"/dashboard")
+    expect(signup.locator(".gs-next")).to_contain_text("Customers ki nayi entry",timeout=15000)
+    snap("new-enquiry-hinglish")
+    signup.locator(".gs-next a").click()
+    expect(signup.get_by_text("Fixture Visitor",exact=True)).to_be_visible(timeout=15000)
+    expect(signup.get_by_label("Filter by stage")).to_have_value("New")
+    signup.goto(base+"/dashboard/presence")
+    signup.once("dialog", lambda d:d.accept())
+    with signup.expect_response(lambda r:r.request.method=="PUT" and "/api/presence/manage/" in r.url) as hidden:
+        signup.get_by_role("button",name="Page unpublish karein",exact=True).click(timeout=15000)
+    assert hidden.value.status==200
+    assert signup.request.get(base+"/api/presence/public/"+slug).status==404
+    print("PASS: dismissed release stays private, owner publishes, QR renders, enquiry appears in the right workspace, unpublish hides page")
     signup.wait_for_load_state("networkidle")
     signup.close()
     print("PASS: signup, OTP, device draft, language switching, preview, validation, retry, private approval and shop to builder")
+    # The signup, operator, buyer and delivery scenarios share the loopback IP.
+    # Give the second journey a full API window. Do not disable any server limiter.
+    headers=page.request.get(base+"/api/site").headers
+    window=dict(re.findall(r"(remaining|reset)=(\d+)",headers.get("ratelimit","")))
+    if int(window.get("remaining",0))<135:
+        seconds=int(window.get("reset",60))+1
+        assert 0<seconds<=62
+        print("Waiting for the server's API window before the independent cash journey",seconds)
+        time.sleep(seconds)
     profile = dict(name="Pilot Grocery",location="Demo",about="A test grocery",hours="",whatsapp="",theme="Forest",catalogue=["Rice"],
                    website=dict(enabled=True,design="Modern",headline="Pilot Grocery",tagline="",cta="",aboutTitle="",gallery=False,services=[],faq=[],
                                 commerce=dict(mode="manual",supportEmail="",delivery="",refund="",terms="",privacy="")))

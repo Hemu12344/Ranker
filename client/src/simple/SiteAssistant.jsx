@@ -1,3 +1,6 @@
+import CatalogueCapture from './CatalogueCapture'
+import {appendLabels,pageLimit} from './catalogue.mjs'
+import {ListPlus,ChevronRight,Undo2} from 'lucide-react'
 import api from '../src/services/api'
 import {useState} from 'react'
 import {Check,ChevronDown,Sparkles,Store,Scissors,Coffee,HeartPulse,GraduationCap,Dumbbell,Shirt,Wrench} from 'lucide-react'
@@ -7,9 +10,9 @@ import './assistant.css'
 
 const icons={retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration}) {
+export default function SiteAssistant({b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
-  const [kind,setKind]=useState(()=>businessKind(b.category+' '+b.localOffer))
+  const [kind,setKind]=useState(()=>profile.industry||businessKind(b.category+' '+b.localOffer))
   const [selected,select]=useState(0)
   const [choosing,choose]=useState(!stored)
   const Icon=icons[kind]
@@ -21,8 +24,12 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
   const [writing,setWriting]=useState(false)
   const [failed,setFailed]=useState(false)
   const [balance,setBalance]=useState(setup.credits)
-  const base=choosing?applyLook(profile,options[selected],b.localOffer):profile
-  const candidate=choosing?withCopy(base,copy,advanced):base
+  const base=choosing?applyLook({...profile,industry:kind},options[selected],b.localOffer):profile
+  const [capturing,capture]=useState(catalogueStart)
+  const [extra,setExtra]=useState([])
+  const designed=choosing?withCopy(base,copy,advanced):base
+  const candidate=extra.length?appendLabels(designed,extra):designed
+  const resetList=()=>setExtra([])
   const locked=busy||writing
   async function chooseWithAI(){
     if(locked||!confirm(t.shareDesign+' '+setup.designAI+'?'))return
@@ -57,7 +64,7 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
   }
   async function approve(){
     if(!confirm(t.chooseSave))return
-    if(await save('draft',candidate)){choose(false);setCopy(null)}
+    if(await save('draft',candidate)){choose(false);setCopy(null);resetList()}
   }
   return <section className="gs-designer" lang={language==='hi'?'hi':'en'}>
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
@@ -89,13 +96,21 @@ export default function SiteAssistant({b,setup,session,advanced,language,profile
         <button type="button" disabled={locked||!balance?.remaining} onClick={generate}>{writing?t.loading:t.makeCopy}</button>)}
       {failed&&<p role="alert">{t.unavailableCopy}</p>}
     </div>}
-    <p>{choosing?t.siteSafety:t.savedPage}</p>
+    {extra.length?<div className="gs-new" role="status">
+      <strong>{t.listPreview}</strong><p>{extra.join(' · ')}</p>
+      <button type="button" onClick={resetList} disabled={locked}><Undo2 size={16}/>{t.undoList}</button>
+    </div>:designed.catalogue.length<pageLimit?<button type="button" className="gs-add-button" disabled={locked} onClick={()=>capture(true)}>
+      <ListPlus size={23}/><span>{t.addList}<small>{t.addHint}</small></span><ChevronRight size={18}/>
+    </button>:<p>{t.listFull}</p>}
+    {capturing&&designed.catalogue.length<pageLimit&&<CatalogueCapture existing={designed.catalogue} t={t} session={session}
+      language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}
+    <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
     <div className="gs-approval">
-      {choosing?<button type="button" disabled={locked} className="gs-save" onClick={approve}>{busy?t.loading:t.approvePage}</button>:
+      {choosing||extra.length?<button type="button" disabled={locked} className="gs-save" onClick={approve}>{busy?t.loading:t.approvePage}</button>:
         <>
           <button type="button" disabled={locked} onClick={()=>choose(true)}>{t.chooseLook}</button>
-          {registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>}
+          {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
       <button type="button" disabled={locked} onClick={()=>edit(candidate)}>{t.changePage}</button>
       {note&&<p role="status">{note}</p>}

@@ -347,10 +347,12 @@ with sync_playwright() as p:
         path=route.request.url.split("?")[0]
         if path.endswith("/auth/me"):
             route.fulfill(json={"data":{"user":{"id":"local","emailVerified":True,"name":"Owner","workspaceRole":"owner"},
-              "workspace":{"id":"first","plan":"starter","advancedAccess":{"status":"locked","revision":0},
+              "workspace":{"id":"first","name":"Asha Salon","plan":"starter","advancedAccess":{"status":"locked","revision":0},
               "simpleSetup":{"first":False,"designAI":"gemini","credits":{"remaining":10,"limit":10}}}}})
         elif path.endswith("/businesses"):
             route.fulfill(json={"data":[{"_id":"demo","name":"Asha Salon","category":"Salon","city":"Mathura","localOffer":"Haircuts, styling","description":"Haircuts in Mathura"}]})
+        elif path.endswith("/auth/workspaces"):
+            route.fulfill(json={"data":[{"id":"first","name":"Asha Salon","role":"owner"}]})
         elif path.endswith("/presence/manage/demo"):
             assert route.request.method=="GET"
             route.fulfill(json={"needsRegistration":False,"revision":0,"websiteTier":"premium"})

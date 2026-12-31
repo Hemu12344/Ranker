@@ -1,3 +1,7 @@
+import {isDeepStrictEqual} from 'node:util'
+import {shopTask} from '../services/shopToday.js'
+import {requireActivePlan} from '../middleware/requireEntitlement.js'
+import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {needsRegistration} from '../services/businessCheck.js'
 import {connected,registerCarrier} from '../services/carrierStatus.js'
@@ -63,6 +67,7 @@ const premium=z.object({
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
 const profile=z.object({
+ industry:z.enum(['retail','beauty','food','care','learn','fitness','fashion','service','other']).optional(),
  website:premium.optional(),
  layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
  logo:z.union([photo,z.literal('')]).optional(),
@@ -79,7 +84,7 @@ const request=z.object({
  visit:visit.optional(),name:line(100).min(1),phone,message:line(450).min(1),consent:z.literal(true)
 }).strict()
 const edit=z.object({
- handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:draftProfile.optional()
+ ownerApproved:z.literal(true).optional(),handle:handle.optional(),action:z.enum(['draft','publish','unpublish']),revision:z.number().int().nonnegative(),profile:draftProfile.optional()
 }).strict()
 function fieldError(issues){
  const fields=[]
@@ -137,10 +142,25 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 })
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
- if(!mongoose.isObjectIdOrHexString(businessId)||!await Business.exists({_id:businessId,workspaceId,isActive:true}))
+ const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer').lean()
+ if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
+ req.localShop=Boolean(shop.localOffer)
  req.pageScope={workspaceId,businessId}
  next()
+})
+router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{
+ const scope=req.pageScope
+ if(!req.dashboardAccess||!simpleSetupEnabled(scope.workspaceId)||!req.localShop)
+   return res.sendStatus(404)
+ // Match the most recent window available in each existing tool. Do not copy contact data.
+ const [orders,leads,page]=await Promise.all([
+   websiteTier(req.workspace)==='advanced'
+     ?StoreOrder.find(scope).sort({_id:-1}).limit(100).select('status testOrder paymentMode paymentStatus returnRequest.status').lean():[],
+   Lead.find(scope).sort({updatedAt:-1}).limit(500).select('stage').lean(),
+   Presence.findOne(scope).select('draft.name live.name').lean(),
+ ])
+ res.json({task:shopTask({orders,leads,page})})
 })
 router.get('/manage/:id/stats',async(req,res)=>{
  const days=Number(req.query.days)
@@ -157,6 +177,10 @@ router.put('/manage/:id',async(req,res)=>{
  const invalid=()=>res.status(400).json({message:'Check the page fields and international WhatsApp number.'})
  if(!parsed.success)return res.status(400).json({message:fieldError(parsed.error.issues)})
  const {action,revision,profile:p}=parsed.data
+ if(req.localShop&&action!=='draft'&&req.workspaceRole!=='owner')return res.sendStatus(403)
+ if(req.localShop&&action==='publish'&&!parsed.data.ownerApproved){
+  return res.status(409).json({code:'OWNER_REVIEW_REQUIRED',message:'Review and approve the saved private version before publishing.'})
+ }
  if(action==='unpublish'){
   if(!revision)return invalid()
  }else{
@@ -182,23 +206,26 @@ router.put('/manage/:id',async(req,res)=>{
  if(alias)values.handle=alias
  const handleGuard=alias?{$or:[{handle:{$exists:false}},{handle:alias}]}:{}
  try{
-  if(req.dashboardAccess){
-   if(req.workspaceRole!=='owner')return res.sendStatus(403)
+  if(req.dashboardAccess||req.localShop){
+   if(req.dashboardAccess&&req.workspaceRole!=='owner')return res.sendStatus(403)
    const page=await mongoose.connection.transaction(async session=>{
+    // Never publish a new or modified payload in the approval request. A changed
+    // draft needs a new review even if the same owner is using a second tab.
+    if(req.localShop&&action==='publish'){
+     const version=revision&&await Presence.findOne({...req.pageScope,revision}).select('draft').session(session).lean()
+     if(!version||!isDeepStrictEqual(version.draft,p))return null
+    }
     const saved=!revision
       ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
       :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1}},{returnDocument:'after',session})
     if(!saved)return null
     await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
       reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,
-        revision:saved.revision,public:Boolean(saved.live)}}],{session})
+        revision:saved.revision,public:Boolean(saved.live),...(req.localShop&&action==='publish'?{ownerApproved:true,approvedRevision:revision}:{})}}],{session})
     return saved
    })
    if(page)return res.status(revision?200:201).json(view(page,req.workspace))
   }else{
-   if(action!=='draft'&&req.workspaceRole!=='owner'&&await Business.exists({
-     _id:req.pageScope.businessId,workspaceId:req.workspaceId,localOffer:{$exists:true}
-   }))return res.sendStatus(403)
    if(!revision){
     const page=await Presence.create({...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1})
     return res.status(201).json(view(page,req.workspace))
