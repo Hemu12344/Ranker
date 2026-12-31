@@ -1,3 +1,6 @@
+import StudioCover from './simple/StudioCover'
+import {studioText} from './simple/studio.mjs'
+import Market,{CheckPanel} from './simple/Market'
 import {conversation} from './simple/entryConversation.mjs'
 import {ShieldCheck} from 'lucide-react'
 import ShopHistory from './simple/ShopHistory'
@@ -60,7 +63,7 @@ function Builder({b,path,page,set}){
  const localShop=Boolean(b.localOffer)
  const [session]=useState(()=>localStorage.getItem('rankai_token'))
  const simple=experienceMode==='simple'
- const [params]=useSearchParams()
+ const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
  const direct=page.websiteTier==='advanced' && ['products','orders'].includes(tool)
  const [tab,setTab]=useState(direct?'orders':'design'),[device,setDevice]=useState('desktop')
@@ -97,7 +100,7 @@ function Builder({b,path,page,set}){
    const r=await api.put(path,{action,...(action==='publish'&&localShop&&approved?{ownerApproved:true}:{}),...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
    review(false)
    if(localShop&&action==='publish')setManual(false)
-   set({...r.data,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
+   set({...r.data,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
    say(localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
    return true
@@ -112,19 +115,30 @@ function Builder({b,path,page,set}){
  const history=localBuilder&&page.historyPilot&&page.draft&&!dirty?
   <ShopHistory key={page.revision} quotePilot={page.quotePilot} Site={Site} t={labels(language)} revision={page.revision} {...{path,session,language,busy}}
     onRestore={data=>{
-     set({...data,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
+     set({...data,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
      setPast([]);setFuture([]);update(data.draft);type(data.draft.catalogue.join('\n'))
      resetAssistant(n=>n+1);say(labels(language).savedPage)
     }}/>:null
+ if(localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
+   return <Market key={b._id} {...{path,language,session,Code}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
+     update({...initial(b,page.websiteTier),...values})
+     type(values.catalogue.join('\n'))
+     const next=new URLSearchParams(params)
+     next.delete('tool')
+     navigate(next)
+     window.scrollTo({top:0,behavior:'instant'})
+   }:undefined}/>
+ const checks=page.verificationSandbox?<CheckPanel {...{path,language,session,busy}} pending={page.verificationPending}
+   refresh={pending=>set({...page,verificationPending:pending})}/>:null
  if(reviewing)return <OwnerReview Site={Site} language={language} page={page} busy={busy} note={note}
    address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
    close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
  if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop history={history}
    reviewDraft={history&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+ if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
-   registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
+   sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
  return <div className="pb">
   <section className="gh-panel">
@@ -167,7 +181,7 @@ function Builder({b,path,page,set}){
     <details className="pb-extra-details"><summary>Photos, logo, reviews & location</summary><SiteExtras {...{p,edit,lock}}/></details>
     {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
     {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
-    {verification}
+    {checks}{verification}
     {!verification&&page.needsRegistration&&<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>}
     <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" disabled={Boolean(verification)||page.needsRegistration||localShop&&dirty} onClick={()=>save('publish')}>{localShop?labels(language).continuePage:page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
     <p role="status">{busy?'Saving…':note||(dirty&&localShop?labels(language).saveBeforeReview:dirty?'Save before changing businesses or leaving.':'Draft saved.')}</p>
@@ -228,8 +242,10 @@ function Site({p,slug,visit,section,shop,booking,tracking}){
    form?.scrollIntoView({behavior:'instant',block:'start'})
  }
  const cover=p.photos?.[0]
- const title={Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services'
- return <article className="pb-site pb-simple-site" data-tone={p.theme} data-layout={p.layout||'Classic'}>
+ const studio=p.studioLanguage?studioText(p.studioLanguage):null
+ const title=studio?(p.industry==='food'?studio.menu:studio.items):({Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services')
+ return <article className={'pb-site pb-simple-site'+(studio?' ds-basic':'')} data-tone={p.theme} data-layout={p.layout||'Classic'}>
+  {studio&&!p.whatsapp&&!p.map&&!p.hours?<StudioCover p={p} actions={slug?null:<button type="button" disabled>{studio.ask}<ArrowUpRight size={17}/></button>}/>:<>
   {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
   <header>
    {p.logo&&<img className="wb-logo" src={p.logo} alt={p.name+' logo'}/>}
@@ -239,7 +255,7 @@ function Site({p,slug,visit,section,shop,booking,tracking}){
    <div className="pb-row"><a href={slug?'#enquire':undefined}>Send enquiry ↓</a>
     {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
-  </header>
+  </header></>}
   <section className="wb-catalogue"><h2>{title}</h2><div className="pb-simple-catalogue">
    {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
    {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
@@ -265,6 +281,7 @@ function Enquiry({slug,item,choose,p,visit}){
   }catch(err){fail(err.response?.data?.message||'Could not confirm submission. Check your connection.')}
   finally{lock(false)}
  }
+ if(!slug&&p.studioLanguage)return <div className="ds-placeholder">{studioText(p.studioLanguage).contact}</div>
  return <section id="enquire" tabIndex={-1} aria-label="Request a callback"><h2>Request a callback</h2>
   {done?<p role="status">Thank you. Your enquiry was sent to {p.name}.</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
    <label>Interested in<select value={item} onChange={e=>choose(e.target.value)}><option value="">General enquiry</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>

@@ -1,5 +1,7 @@
 // Isolated replica set only. No external identity, mail, SMS or payments.
 import assert from 'node:assert/strict'
+import {sendVerifyCode} from '../src/services/twilioVerify.js'
+import {templates} from '../src/services/indiaSMS.js'
 import {createHash,randomBytes} from 'node:crypto'
 import {mock} from 'node:test'
 import {once} from 'node:events'
@@ -17,7 +19,10 @@ assert.equal(process.env.NODE_ENV,'test')
 // suite changes or bypasses the production rate limit middleware.
 const apiSuite=process.argv.includes('--api')
 if(!apiSuite){
-  for(const args of [[fileURLToPath(import.meta.url),'--api'],[fileURLToPath(new URL('./login-codes.mjs',import.meta.url))]]){
+  // Exercise the entire registration journey through the existing CI entry point.
+  const journeys=['login-codes','local-market','guided-registration']
+  const suites=journeys.map(file=>[fileURLToPath(new URL('./'+file+'.mjs',import.meta.url))])
+  for(const args of [[fileURLToPath(import.meta.url),'--api'],...suites]){
     const child=spawn(process.execPath,args,{stdio:'inherit'})
     assert.equal((await once(child,'exit'))[0],0)
   }
@@ -42,10 +47,18 @@ try{
     iss:'accounts.google.com',aud:audience,exp:Date.now()/1000+60,sub:audience,nonce:idToken,
     email_verified:true,email:audience==='browser'?'web@example.invalid':'google@example.invalid',hd:'example.invalid',name:'Example Studio',
   })}))
-  const fakeSMS=({destination,code})=>{
-    assert.match(destination,/^\+9190000000\d{2}$/)
-    sms=code
-  }
+  // Simulate Twilio at its HTTP boundary, including template selection.
+  const service='VA'+'1'.repeat(32)
+  const provider={TWILIO_VERIFY_SID:service,TWILIO_VERIFY_APPROVED:'true',
+    TWILIO_API_KEY_SID:'SK'+'2'.repeat(32),TWILIO_API_KEY_SECRET:random(),
+    ...Object.fromEntries(templates().map((r,i)=>['TWILIO_'+r.idKey,'HJ'+String(i).repeat(32)]))}
+  const fakeSMS=details=>sendVerifyCode({...details,host:'growbhaya.com'},templates(),provider,async(url,{body})=>{
+    assert.equal(url,'https://verify.twilio.com/v2/Services/'+service+'/Verifications')
+    const to=body.get('To')
+    assert.match(to,/^\+9190000000\d{2}$/)
+    sms=body.get('CustomCode')
+    return {status:201,json:async()=>({service_sid:service,to,status:'pending',channel:'sms',sid:'VE'+'4'.repeat(32)})}
+  })
   if(apiSuite){
     const post=(path,data={},token)=>request(api).post('/api/'+path)
       .set('Authorization',token?'Bearer '+token:'').send(data)

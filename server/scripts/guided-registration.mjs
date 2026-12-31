@@ -1,5 +1,6 @@
 // Exercise the public build with the private mobile transport and all workspace pilots OFF.
 import assert from 'node:assert/strict'
+import {installBusinessSandbox} from './business-check-sandbox.mjs'
 import {randomBytes} from 'node:crypto'
 import {mock} from 'node:test'
 import {once} from 'node:events'
@@ -28,6 +29,7 @@ try{
     assert.match(message.to.address,/^(local|team|web)@example\.invalid$/)
     code=message.text.match(/(?:code is|code hai|कोड है) (\d{6})/)[1]
   }}))
+  installBusinessSandbox(api)
   const site=express()
   site.get('/fixture/email',(_req,res)=>res.json({code}))
   const dist=resolve(process.env.ENTRY_DIST||fileURLToPath(new URL('../../client/dist/',import.meta.url)))
@@ -49,6 +51,10 @@ try{
   assert.deepEqual([...shops[0].siteChoices],['gallery','booking'])
   assert.equal(await Audit.countDocuments({workspace:workspaceId,action:'confirm_first_shop'}),1)
   assert.equal(await mongoose.model('Presence').countDocuments({workspaceId,live:{$ne:null}}),0)
+  assert.equal(await mongoose.model('Lead').countDocuments({workspaceId,businessId:shops[0]._id,stage:'New'}),1)
+  assert.equal(await Audit.countDocuments({workspace:workspaceId,action:'market_share'}),1)
+  assert.equal(await Audit.countDocuments({workspace:workspaceId,action:'market_hide'}),1)
+  assert.equal(await Audit.countDocuments({workspace:workspaceId,action:/^sandbox_business_/}),4)
   console.log('PASS owner lock, choices, single approval audit and private website')
 }finally{
   server?.close()

@@ -2,7 +2,16 @@
 
 Live sending is disabled by default. WebOTP is exercised using an isolated synthetic mailbox. AWS End User Messaging SMS is a proposed domestic route. No provider, DLT registration, production send, template submission, account purchase or IAM change is implied.
 
-## Prepared in the repository
+## Third-party registration OTP under test
+
+Provider registration, account setup and live SMS are deferred until development and testing finish. The new [Twilio Verify adapter](../server/src/services/twilioVerify.js) uses [Create Verification](https://www.twilio.com/docs/verify/api/verification) with an app-generated custom code. The same Growbhaya challenge owns expiry, throttling, attempt limits and single use. An accepted SMS never proves possession. There is no automatic switch to another paid route on failure.
+
+- For automated tests use the isolated procedure in [Trial store](trial-store.md). It intercepts the HTTP request and supplies a synthetic response. No account, credential, mobile number or provider sandbox is required. Email login stays independent.
+- Before any live trial, confirm India delivery rules, DLT and sender mapping, enable custom codes, review provider verification feedback requirements and price, agree a hard provider-side budget and validate all six origin and language variants on devices. The AWS message price field cannot cap a Verify request. Keep deployment switches off if those conditions cannot be met.
+- Future server configuration uses `SMS_PROVIDER=twilio-verify`, a VA service SID, dedicated SK key and secret, and six distinct HJ template SIDs. The variable names are in [server/.env.example](../server/.env.example). Store them in the server secret manager. Never expose them to client code or logs. The shared mobile secret, daily limit (1–50), production host allowlist and DLT and live approvals still apply. The Twilio path also requires `TWILIO_VERIFY_APPROVED=true`. The default transport remains AWS. Unknown provider settings disable delivery.
+- Keep `LOGIN_MOBILE_ENABLED=false`, `OTP_ENROLLMENT=off` and all approvals false during this release. For later rollback, stop enrolling new users before disabling delivery. Follow the recovery steps below for any already enrolled user. Preserve existing verification requirements.
+
+## AWS candidate prepared in the repository
 
 - Generate six candidate templates with `cd server && node scripts/india-sms.mjs --templates`. This command is offline. Each language has separate apex and www variants because the final WebOTP line must name the exact origin. Both numeric slots (`{#num#}` on Vi) represent the same six-digit OTP. Keep the literal WebOTP hash before the second slot, even when a code starts with zero. Use the host after any redirect. Never use an untrusted request value or a preview host.
 - The CLI and the server adapter share India template validation. The validator constructs only transactional, India-only requests with a five-minute lifetime, explicit maximum USD price and `DryRun: true`. It sends no delivery request. The synthetic value used by validation is unrelated to any login challenge. The API does not import this tool.
