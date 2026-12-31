@@ -165,6 +165,8 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width":390,"height":820})
     page.route("**/api/**",signup_failure)
     page.goto(BASE+"/login?mode=register")
+    expect(page.locator(".gb-path")).to_have_count(3)
+    page.locator(".gb-path").last.click()
     page.get_by_label("Full name").fill("Demo Owner")
     if not page.locator(".ga-workspace").evaluate("(node)=>node.open"):
         page.locator(".ga-workspace summary").click()

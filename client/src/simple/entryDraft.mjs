@@ -1,4 +1,4 @@
-import {readChoice,validChoice} from './startChoice.mjs'
+import {deferredLanguage,readChoice,validChoice} from './startChoice.mjs'
 const limits={name:120,category:180,city:100,country:80,about:500}
 
 export function entryLink(base,intent,language) {
@@ -8,12 +8,17 @@ export function entryLink(base,intent,language) {
 
 export function registrationDestination(search) {
   const choice=readChoice(search)
-  return choice?entryLink('/onboarding',choice.intent,choice.language):'/onboarding'
+  if(choice)return entryLink('/onboarding',choice.intent,choice.language)
+  const language=deferredLanguage(search)
+  return language?'/onboarding?lang='+language:'/onboarding'
 }
 
 export function applyEntryHint(draft,search,adaptive) {
   const choice=readChoice(search)
-  if (!choice) return draft
+  if (!choice) {
+    const language=deferredLanguage(search)
+    return language?{...draft,language}:draft
+  }
   const {intent:start,language}=choice
   const step=start==='local'?'details':adaptive?start:'intent'
   return {...draft,language,step}

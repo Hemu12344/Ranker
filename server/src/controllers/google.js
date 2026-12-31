@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import {randomBytes} from 'node:crypto'
 import {OAuth2Client} from 'google-auth-library'
 import User from '../models/user.js'
+import {ownerMembership,registrationFields} from '../config/guidedRegistration.js'
 import Workspace from '../models/workspace.js'
 import {createToken} from './auth.controller.js'
 import {issueMfaChallenge} from '../services/mfaSession.js'
@@ -73,14 +74,17 @@ export const googleSession=register=>async(req,res)=>{
     const result=await mongoose.connection.transaction(async session=>{
       if(!await Challenge.findOneAndDelete(challenge(),{session}))throw expired()
       if(action==='create'){
-        const workspace=new Workspace({name:name+"'s Workspace"})
+        const signup=registrationFields(req.body?.signup)
+        if(!signup)throw failure(400,'Choose an available registration option.')
+        const workspace=new Workspace({...signup,name:name+"'s Workspace"})
         const user=new User({name,email,googleSubject:subject,emailVerified:true,
           password:randomBytes(36).toString('hex'),lastLoginAt:new Date(),
-          memberships:[{workspace:workspace._id,role:'owner',status:'active'}]})
+          memberships:[ownerMembership(workspace)]})
         workspace.owner=user._id
         await workspace.save({session})
         await user.save({session})
-        return {token:createToken(user,workspace._id)}
+        return {token:createToken(user,workspace._id),
+          ...(workspace.guidedStart==='local'?{user:{id:user._id},workspace:{id:workspace._id,guidedStart:'local'}}:{})}
       }
       const filter={_id:found._id,email,status:'active',googleSubject:subject}
       if(action==='link')Object.assign(filter,{googleSubject:{$exists:false},password:found.password})

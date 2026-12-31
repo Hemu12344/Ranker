@@ -1,5 +1,6 @@
-import {conversation,siteChoices} from './entryConversation.mjs'
-import {Check,Plus} from 'lucide-react'
+import {conversation} from './entryConversation.mjs'
+import {ShopDesign} from './ShopPreview'
+import {readPreview,clearPreview} from './shopHandoff.mjs'
 import './entryConversation.css'
 import BusinessEntry from './BusinessEntry'
 import {applyEntryHint,sensitive} from './entryDraft.mjs'
@@ -40,9 +41,19 @@ export default function GuidedSetup({FullSetup}) {
   const navigate=useNavigate()
   const key=draftKey(user.id || user._id,workspace.id)
   const adaptive=workspace.simpleSetup.adaptive
+  const managed=user.mobileVerified||workspace.guidedStart==='local'
+  const professional=['web','team'].includes(workspace.guidedStart)
   const [draft,setDraft]=useState(()=>{
-    const saved=loadDraft(key,readExperiencePreference(user,workspace).language,adaptive)
-    return user.mobileVerified&&saved.step!=='review'?{...saved,step:'details'}:saved
+    const language=workspace.guidedLanguage||readExperiencePreference(user,workspace).language
+    const saved=loadDraft(key,language,adaptive)
+    if(managed){
+      const preview=workspace.guidedStart==='local'&&readPreview(sessionStorage,key)
+      if(preview)return preview
+      if(saved.step==='review')return saved
+      return {...saved,step:'details',language:!saved.name&&workspace.guidedLanguage?workspace.guidedLanguage:saved.language}
+    }
+    if(professional)return {...saved,step:workspace.guidedStart,language}
+    return saved
   })
   const [credits,setCredits]=useState(workspace.simpleSetup.credits)
   const [alternate,setAlternate]=useState('')
@@ -71,6 +82,7 @@ export default function GuidedSetup({FullSetup}) {
     if (!current()) return setWarning('expired')
     if ([changes.category,changes.about].some(value=>value&&sensitive(value))) return setWarning('sensitive')
     const next={...draft,...changes}
+    if(managed)clearPreview(sessionStorage)
     setDraft(next)
     setWarning('')
     if (changes.step || changes.language) {
@@ -86,7 +98,8 @@ export default function GuidedSetup({FullSetup}) {
   function clear() {
     if (!confirm(t.clearAsk)) return
     try {localStorage.removeItem(key)} catch {setStorage(false);return}
-    setDraft({...emptyDraft(language),step:user.mobileVerified?'details':'intent'})
+    if(managed)clearPreview(sessionStorage)
+    setDraft({...emptyDraft(language),step:managed?'details':'intent'})
     setSuggestions([])
     setWarning('')
     setStorage(null)
@@ -116,6 +129,7 @@ export default function GuidedSetup({FullSetup}) {
         {mode:'simple',language,goal:'sales',businessType:'small'}
       rememberPreference(user,workspace,preference)
     }
+    if(managed)clearPreview(sessionStorage)
     try {
       for(const suffix of ['',':web',':team'])localStorage.removeItem(key+suffix)
     }catch{ /* server receipt is authoritative */ }
@@ -141,7 +155,7 @@ export default function GuidedSetup({FullSetup}) {
         setProposed(description)
         if (!choices.length && !description) setWarning('unavailable')
       } else {
-        const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(user.mobileVerified?{siteChoices:choices}:{}),...(about.trim()?{about:about.trim()}:{}),approved:true},config)
+        const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(managed?{siteChoices:choices,preferredDesign:draft.preferredDesign}:{}),...(about.trim()?{about:about.trim()}:{}),approved:true},config)
         if (!current() || controller.signal.aborted) return setWarning('expired')
         if (!data.businessId) throw Error()
         finish(data)
@@ -161,9 +175,9 @@ export default function GuidedSetup({FullSetup}) {
   return <SetupFrame {...{t,language,busy}} setLanguage={value=>update({language:value})}
     title={businessEntry?t[step]:name || t.local} subtitle={businessEntry?t.assistant:city||'India'}>
         {businessEntry?<BusinessEntry key={step} {...{t,language,session}} intent={step} storageKey={key} setWorking={setSaving}
-          onExit={()=>update({step:'intent'})} onDone={finish} onLater={()=>dashboard()}/>:<>
+          onExit={()=>update({step:professional?(step==='web'?'team':'web'):'intent'})} onDone={finish} onLater={()=>dashboard()}/>:<>
         <div className="gs-progress">
-          {(preview||index>0)&&(!user.mobileVerified||index!==1)&&<button type="button" disabled={busy} onClick={back}><ArrowLeft size={17}/>{t.back}</button>}
+          {(preview||index>0)&&(!managed||index!==1)&&<button type="button" disabled={busy} onClick={back}><ArrowLeft size={17}/>{t.back}</button>}
           {!preview&&<div aria-hidden="true">{[0,1,2].map(n=><i key={n} data-done={index>=n}/>)}</div>}
         </div>
         <h1 ref={heading} tabIndex={-1}>{t[title]}</h1>
@@ -188,18 +202,8 @@ export default function GuidedSetup({FullSetup}) {
         </>:step==='details'?<>
           <ShopChat key={language} {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
         </>:<>
-          <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>
-          {user.mobileVerified&&<fieldset className="gb-wishes" disabled={busy}>
-            <legend>{guide.wants}</legend>
-            {siteChoices.map(key=>{
-              const chosen=choices.includes(key)
-              return <button type="button" key={key} aria-pressed={chosen}
-                onClick={()=>update({siteChoices:chosen?choices.filter(k=>k!==key):[...choices,key]})}>
-                {chosen?<Check size={16}/>:<Plus size={16}/>}{guide[key]}
-              </button>
-            })}
-            <small>{guide.plan}</small>
-          </fieldset>}
+          {managed?<ShopDesign {...{draft,update,busy}}/>:
+            <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}
           <label>{t.category}<input value={category} disabled={busy} maxLength={180} onChange={e=>update({category:e.target.value})}/></label>
           {workspace.simpleSetup.ai&&<div className="gs-suggest">
             <button type="button" disabled={busy||credits?.remaining===0} onClick={()=>submit('suggest')}><Sparkles size={16}/>{saving==='suggest'?t.loading:t.help}{credits&&" · 1 credit"}</button>
@@ -210,8 +214,8 @@ export default function GuidedSetup({FullSetup}) {
             </section>}
           </div>}
           {about&&<label>{t.about}<textarea disabled={busy} maxLength={500} rows={3} value={about} onChange={e=>update({about:e.target.value})}/></label>}
-          {user.mobileVerified&&<p className="gb-verify-hold"><LockKeyhole size={17}/>{guide.hold}</p>}
-          {!user.mobileVerified&&<p className="gs-private"><LockKeyhole size={16}/>{t.privacy}</p>}
+          {managed&&<p className="gb-verify-hold"><LockKeyhole size={17}/>{guide.hold}</p>}
+          {!managed&&<p className="gs-private"><LockKeyhole size={16}/>{t.privacy}</p>}
           <button type="button" className="gs-primary" disabled={busy} onClick={()=>submit('save')}>{saving==='save'?t.loading:t.confirm}<ArrowRight size={18}/></button>
         </>}
         {warning&&<p role="alert">{t[warning]}</p>}

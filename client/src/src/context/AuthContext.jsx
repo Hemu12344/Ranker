@@ -1,3 +1,4 @@
+import {clearPreview,keepPreview} from '../../simple/shopHandoff.mjs'
 import { AuthContext } from './authState'
 import { scheduleEffect } from '../../scheduleEffect.js'
 import {
@@ -23,6 +24,7 @@ export function AuthProvider({ children }) {
     requestGeneration.current += 1
     setSessionUnavailable(false)
     setLoading(false)
+    clearPreview(sessionStorage)
     localStorage.removeItem('rankai_token')
     localStorage.removeItem('rankai_onboarding_pending')
 
@@ -128,7 +130,7 @@ export function AuthProvider({ children }) {
     return payload
   }
 
-  const register = async (details) => {
+  const register = async (details,preview) => {
     const response = await api.post(
       '/auth/register',
       details
@@ -144,6 +146,7 @@ export function AuthProvider({ children }) {
 
     localStorage.setItem('rankai_token', payload.token)
 
+    if(preview)keepPreview(sessionStorage,payload,preview)
     localStorage.setItem(
       'rankai_onboarding_pending',
       'true'

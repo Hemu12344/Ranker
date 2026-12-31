@@ -27,6 +27,11 @@ test('signup keeps all nine language and business combinations without propagati
     assert.equal(registrationDestination(qs+'&plan=agency&token=discard&role=admin'),'/onboarding'+qs)
   }
 })
+test('deferring signup keeps a supported language without copying any other query',()=>{
+  assert.equal(registrationDestination('?lang=hi&token=discard'),'/onboarding?lang=hi')
+  assert.equal(registrationDestination('?start=owner&lang=en'),'/onboarding')
+  assert.deepEqual(setupSuggestion('?lang=hinglish',true),{language:'hinglish'})
+})
 test('standard setup gets editable suggestions only for a pending owner',()=>{
   const qs='?start=web&lang=hinglish&plan=enterprise'
   assert.deepEqual(setupSuggestion(qs,false),{})

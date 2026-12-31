@@ -72,12 +72,12 @@ with sync_playwright() as pw:
     button('हिन्दी').click()
     code=page.request.get(base+'/fixture/code').json()['code']
     otp.fill('111111' if code=='000000' else '000000')
-    button('जाँच करके आगे बढ़ें').click()
     expect(page.locator('.gb-intake [role=alert]')).to_contain_text('कोड')
     otp.fill('')
     snap('otp')
-    otp.fill(code)
-    button('जाँच करके आगे बढ़ें').click()
+    with page.expect_response('**/api/auth/mobile/register/verify') as verified:
+        otp.fill(code)
+    assert verified.value.ok
     chat=page.locator('.gs-chat')
     expect(chat).to_be_visible(timeout=15000)
     assert 'start=local&lang=hi' in page.url
@@ -91,12 +91,37 @@ with sync_playwright() as pw:
     button('ऑर्डर').click()
     page.locator('.gs-language select').select_option('hinglish')
     expect(button('Photos')).to_have_attribute('aria-pressed','true')
-    expect(page.locator('.gs-proof')).to_contain_text('मीरा')
+    expect(page.locator('.gb-shop-sample')).to_contain_text('मीरा')
     page.set_viewport_size({"width":390,"height":900})
     snap('wish-list')
     button('Haan, save karein').click()
     page.wait_for_url('**/dashboard?business=*',timeout=16000)
     expect(page.locator('body')).to_contain_text('मीरा',timeout=15000)
+    # WebOTP simulation. Even an immediate message waits for a matching server
+    # challenge. There is no second click and no code in the page URL or storage.
+    page = browser.new_page(viewport={"width":390,"height":850},service_workers="block")
+    page.route('**/*',local)
+    page.on('pageerror',lambda error: errors.append(str(error)[:90]))
+    attempts=[]
+    page.on('request',lambda r:attempts.append(True) if r.url.endswith('/mobile/register/verify') else None)
+    page.add_init_script("""window.OTPCredential=class {}
+        Object.defineProperty(navigator,'credentials',{value:{
+          get({otp,signal}) {
+            window.calledBeforeSend=otp.transport[0]==='sms'&&!signal.aborted
+            return new Promise(resolve=>{window.deliver=code=>resolve({code})})
+          }
+        }})""")
+    page.goto(base+'/login?mode=register&lang=en')
+    page.locator('.gb-path').first.click()
+    page.locator('input[type=tel]').fill('9000000006')
+    button('Send me a code').click()
+    expect(page.locator('input[autocomplete=one-time-code]')).to_be_visible()
+    assert page.evaluate('window.calledBeforeSend')
+    code=page.request.get(base+'/fixture/webotp').json()['code']
+    page.evaluate('(value)=>window.deliver(value)',code)
+    expect(page.locator('.gs-chat')).to_be_visible(timeout=15000)
+    assert attempts==[True] and '9000000006' not in page.url and '9000000006' not in page.evaluate('JSON.stringify(localStorage)')
+    print('PASS simulated WebOTP delivery, single automatic verification and navigation')
     # The professional route still uses its own verified account and URL-first setup.
     page = browser.new_page(viewport={"width":390,"height":850},service_workers="block")
     page.route('**/*', local)
@@ -111,7 +136,7 @@ with sync_playwright() as pw:
     expect(page.locator('#verify-feedback')).to_contain_text('अपना ईमेल देखें',timeout=12000)
     snap('email-verify')
     page.locator('.verify-code').fill(page.request.get(base+'/fixture/email').json()['code'])
-    page.locator('.verifyV .primary-button').click()
+    # Completion of six digits auto-submits the code exactly once.
     expect(page.locator('.gs-shell[lang=hi]')).to_be_visible(timeout=14000)
     expect(page.locator('.gs-content input').first).to_be_visible()
     assert 'start=web&lang=hi' in page.url
