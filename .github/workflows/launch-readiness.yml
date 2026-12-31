@@ -39,6 +39,9 @@ jobs:
       - name: Verify AI budgets and workspace isolation
         run: node scripts/commercial-fixture.mjs
         working-directory: server
+      - name: Exercise twenty isolated test launches and rollback on provider failure
+        run: node scripts/rehearsal-fixture.mjs
+        working-directory: server
       - name: Verify subscription recovery and signed callbacks with a local gateway double
         run: node scripts/billing-fixture.mjs
         working-directory: server
