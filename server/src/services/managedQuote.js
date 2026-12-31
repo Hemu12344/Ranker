@@ -1,3 +1,4 @@
+import {pendingChecks,rejectLaunch} from './managedVerification.js'
 import {rehearsalEnabled,rehearse,reverseTestLaunch} from './managedRehearsal.js'
 import {randomUUID} from 'node:crypto'
 import {isDeepStrictEqual} from 'node:util'
@@ -87,6 +88,10 @@ export function registerManagedQuotes(router,Presence,roles,active){
     if(!parsed.success)return res.sendStatus(400)
     const {action,address,revision,id}=parsed.data
     if(action==='rehearse'&&!rehearsalEnabled(req.workspaceId))return res.sendStatus(404)
+    if(action==='rehearse'){
+      const pending=await pendingChecks(req)
+      if(pending.length)return rejectLaunch(res,pending)
+    }
     const result=await mongoose.connection.transaction(async session=>{
       const scope={...req.pageScope,revision}
       const page=await Presence.findOne(scope).select('+launchQuote').session(session).lean()

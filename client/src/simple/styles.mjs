@@ -1,7 +1,7 @@
 // Existing site layouts, ordered by merchant type and the owner's style choice.
 // The category never supplies prices, promises or invented merchandise.
 const rules=[
-  ['food',/restaurant|dhaba|cafe|café|bakery|pizza|mithai|tiffin|sweet shop|रेस्टोरेंट|बेकरी|ढाबा|मिठाई|खाना/i],
+  ['food',/restaurant|dhaba|cafe|कॉफ़ी|कॉफी|कैफ़े|चाय|chai|coffee|café|bakery|pizza|mithai|tiffin|sweet shop|रेस्टोरेंट|बेकरी|ढाबा|मिठाई|खाना/i],
   ['retail',/e[ -]?commerce|online (shop|store)|retail|ई-?कॉमर्स|kirana|grocery|grocer|general store|sabzi|rashan|ration|किराना|राशन|सब्जी/i],
   ['beauty',/salon|parlou?r|spa\b|barber|beauty|makeup|सैलून|ब्यूटी|पार्लर/i],
   ['fashion',/boutique|fashion|cloth|tailor|jewel|saree|कपड़|बुटीक|साड़ी|दर्जी/i],

@@ -17,9 +17,11 @@ export const confirmation = z.object({
   offer: text(180),
   category: text(180),
   about: text(500).optional(),
+  siteChoices:z.array(z.enum(['items','gallery','booking','orders'])).max(4)
+    .refine(picks=>new Set(picks).size===picks.length).optional(),
 }).strict()
 
-export const businessConfirmation=confirmation.omit({offer:true}).extend({
+export const businessConfirmation=confirmation.omit({offer:true,siteChoices:true}).extend({
   intent:z.enum(['web','team']),
   website:z.string().transform(homepage).refine(Boolean).optional(),
   country:text(80),
@@ -41,10 +43,10 @@ export function confirmFirstShop(Preference, adaptive=false) {
     const {workspaceId, user} = req
     const enabled=adaptive?adaptiveEntryEnabled:simpleSetupEnabled
     if (!enabled(workspaceId)) return res.sendStatus(404)
-    if (adaptive && req.dashboardAccess) return res.sendStatus(403)
+    if (adaptive && (req.dashboardAccess||req.workspace?.mobileLocal)) return res.sendStatus(403)
     const parsed = (adaptive?businessConfirmation:confirmation).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({code:'INVALID_SETUP'})
-    const {name,city,offer,category,language,about,intent,website,country} = parsed.data
+    const {name,city,offer,category,language,about,intent,website,country,siteChoices} = parsed.data
     const digest = createHash('sha256').update(JSON.stringify(parsed.data)).digest('hex')
     const scope = {userId:user._id,workspaceId}
     const preferences = adaptive
@@ -60,9 +62,9 @@ export function confirmFirstShop(Preference, adaptive=false) {
         if (await Business.exists({workspaceId}).session(session)) return null
         const businessId = new mongoose.Types.ObjectId()
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
-        if (!adaptive) await enrollLocalOwner(user._id,workspaceId,session)
+        if (!adaptive && !(req.workspace?.mobileLocal && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
         const profile=adaptive ? {country,website:website||'',description:about||''} :
-          {country:'India',localOffer:offer,description:about || offer}
+          {country:'India',localOffer:offer,description:about || offer,...(siteChoices?{siteChoices}:{})}
         await Business.create([{_id:businessId,workspaceId,name,city,category,...profile}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:adaptive?'confirm_first_'+intent:'confirm_first_shop',

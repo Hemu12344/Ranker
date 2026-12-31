@@ -34,6 +34,7 @@ required: true,
 trim: true,
 },
 
+siteChoices:{type:[{type:String,enum:['items','gallery','booking','orders']}],default:undefined},
 localOffer: {type:String,trim:true,maxlength:180},
 
 description: {

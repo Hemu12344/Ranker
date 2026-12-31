@@ -1,0 +1,62 @@
+const lines={
+  language:['Language','भाषा','Bhasha'],
+  guide:['Signup assistant','खाता बनाने में मदद','Signup mein madad'],
+  welcome:['What would you like to do?','आप क्या करना चाहते हैं?','Aap kya karna chahte hain?'],
+  local:['Take my shop online','अपनी दुकान ऑनलाइन लाना','Apni dukaan online laani hai'],
+  localNote:['Get a website with a mobile number','मोबाइल नंबर से वेबसाइट बनवाएँ','Mobile number se website banwayein'],
+  web:['Grow my website','वेबसाइट से और ग्राहक पाना','Apni website grow karni hai'],
+  webNote:['Search, AI mentions and enquiries','खोज, एआई में ज़िक्र और पूछताछ','Search, AI mentions aur enquiries'],
+  team:['Manage clients or branches','कई क्लाइंट या शाखाएँ संभालना','Clients ya branches sambhalni hain'],
+  teamNote:['Team access and reports','टीम की अनुमति और रिपोर्ट','Team access aur reports'],
+  say:['Speak your answer','बोलकर जवाब दें','Bolkar jawab dein'],
+  stop:['Stop listening','सुनना बंद करें','Sunna band karein'],
+  permission:['Your browser may send speech to its speech provider. Say only what you need. Never say your number, OTP or ID. Continue?',
+    'आपका ब्राउज़र आवाज़ पहचानने के लिए उसे बाहर भेज सकता है। सिर्फ़ अपना काम बताएँ। नंबर, ओटीपी या पहचान की जानकारी न बोलें। आगे बढ़ें?',
+    'Browser aapki awaaz speech service ko bhej sakta hai. Sirf apna kaam batayein. Number, OTP ya ID na bolein. Aage badhein?'],
+  heard:['Tap the highlighted choice to confirm.','सही विकल्प पर टैप करके पुष्टि करें।','Sahi option par tap karke confirm karein.'],
+  noMic:['Please tap a choice or try speaking again.','कोई विकल्प चुनें या फिर से बोलें।','Option chunein ya dobara bolein.'],
+  switch:['Change my answer','जवाब बदलें','Jawab badlein'],
+  phone:['What’s your mobile number?','आपका मोबाइल नंबर क्या है?','Aapka mobile number kya hai?'],
+  hint:['No email or password needed. We’ll send a one-time code.','ईमेल या पासवर्ड ज़रूरी नहीं है। हम आपके नंबर पर एक कोड भेजेंगे।','Email ya password nahi chahiye. Hum ek OTP bhejenge.'],
+  number:['10-digit mobile number','10 अंकों का मोबाइल नंबर','10 digit ka mobile number'],
+  send:['Send me a code','मुझे कोड भेजें','Mujhe OTP bhejein'],
+  verify:['Enter the code','कोड डालें','OTP daalein'],
+  sent:['Sent to the number ending in','इस नंबर के आखिरी अंक हैं','Is number ke aakhri digits hain'],
+  otp:['Six-digit code','6 अंकों का कोड','6 digit ka OTP'],
+  expire:['Valid for 5 minutes. Never share it.','5 मिनट तक मान्य है। किसी को न बताएँ।','5 minute ke liye valid hai. Kisi ko na batayein.'],
+  next:['Verify and continue','जाँच करके आगे बढ़ें','Verify karke aage badhein'],
+  edit:['Change number','नंबर बदलें','Number badlein'],
+  retry:['Resend code','दोबारा कोड भेजें','OTP dobara bhejein'],
+  wait:['Please wait…','कृपया रुकें…','Ek pal…'],
+  unavailable:['Mobile sign-in is unavailable right now. Try again later or use email.','अभी मोबाइल से लॉग इन नहीं हो पा रहा है। बाद में कोशिश करें या ईमेल चुनें।','Abhi mobile login available nahi hai. Baad mein try karein ya email chunein.'],
+  incorrect:['Check your latest code or request a new one.','नया कोड जाँचें या फिर से मँगाएँ।','Latest OTP check karein ya naya mangwayein.'],
+  invalid:['Enter a valid Indian mobile number.','भारत का सही मोबाइल नंबर डालें।','Sahi Indian mobile number daalein.'],
+  limit:['Too many attempts. Please wait before trying again.','कई बार कोशिश हो चुकी है। थोड़ी देर बाद फिर कोशिश करें।','Kaafi attempts ho gaye. Thodi der baad try karein.'],
+  missing:['No shop account yet. Choose sign up.','अभी दुकान का खाता नहीं है। नया खाता बनाएँ।','Abhi dukaan ka account nahi hai. Signup chunein.'],
+  alternative:['Use email or Google','ईमेल या Google चुनें','Email ya Google chunein'],
+  signIn:['Use a mobile number','मोबाइल नंबर से लॉग इन करें','Mobile se login karein'],
+  sandbox:['Test only • No SMS is sent','सिर्फ़ परीक्षण • असली एसएमएस नहीं जाएगा','Sirf test • Asli SMS nahi jayega'],
+  wants:['What would you like on your website?','आप अपनी वेबसाइट पर क्या दिखाना चाहते हैं?','Aap apni website par kya dikhana chahte hain?'],
+  items:['Products & services','सामान और सेवाएँ','Products aur services'],
+  gallery:['Photos','तस्वीरें','Photos'],
+  booking:['Appointments','अपॉइंटमेंट','Booking'],
+  orders:['Orders','ऑर्डर','Orders'],
+  plan:['Your choices guide your draft. Some features depend on your plan.','इनसे आपका मसौदा बनेगा। कुछ सुविधाएँ आपके प्लान पर निर्भर हैं।','Inse aapka draft banega. Kuch features plan par depend karte hain.'],
+  hold:['Your draft stays private. Hosting requires verified Udyam (MSME), Aadhaar and GST, then your approval. Do not send documents in chat.',
+    'आपका मसौदा निजी रहेगा। वेबसाइट चालू करने से पहले उद्यम (एमएसएमई), आधार और जीएसटी की जाँच और आपकी मंज़ूरी ज़रूरी है। चैट में दस्तावेज़ न भेजें।',
+    'Draft private rahega. Hosting se pehle Udyam (MSME), Aadhaar aur GST verification aur aapki approval zaroori hai. Chat mein documents na bhejein.'],
+}
+export function conversation(language){
+  const i={hi:1,hinglish:2}[language]||0
+  return Object.fromEntries(Object.entries(lines).map(([k,row])=>[k,row[i]]))
+}
+
+export const siteChoices=['items','gallery','booking','orders']
+export const digits=value=>value.replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406))
+export function spokenIntent(value) {
+  if(typeof value!=='string'||value.length>140||/[\p{N}@]/u.test(value))return null
+  if(/agency|clients?|branches|team|क्लाइंट|एजेंसी|शाखा|टीम|ग्राहकों/i.test(value))return 'team'
+  if(/grow|existing|already|seo|traffic|बढ़ा|और ग्राहक|पहले से|badh|pehle se/i.test(value))return 'web'
+  if(/shop|store|duka+n|dookan|duk[aā]n|kirana|website bana|दुकान|स्टोर|वेबसाइट बन|किराना/i.test(value))return 'local'
+  return null
+}

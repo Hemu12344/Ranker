@@ -18,7 +18,7 @@ export default function SiteAssistant({history,manage,quotePilot,revision,b,setu
   const [selected,select]=useState(0)
   const [choosing,choose]=useState(!stored)
   const Icon=icons[kind]
-  const [shop,setShop]=useState(()=>['manual','online'].includes(profile.website?.commerce?.mode))
+  const [shop,setShop]=useState(()=>['manual','online'].includes(profile.website?.commerce?.mode)||Boolean(!stored&&advanced&&profile.website?.enabled&&b.siteChoices?.includes('orders')))
   const [preference,prefer]=useState('any')
   const canShop=advanced&&profile.website?.enabled
   const options=canShop?shoppingLooks(kind,shop):library(kind,profile.website?.enabled)
@@ -133,7 +133,7 @@ export default function SiteAssistant({history,manage,quotePilot,revision,b,setu
         <>
           <button type="button" disabled={locked} onClick={()=>choose(true)}>{t.chooseLook}</button>
           {!live&&canShop&&shop&&<StoreStart business={b._id} names={profile.catalogue} {...{manage,session,t}} disabled={locked}/>}
-          {!live&&quotePilot&&<LaunchQuote key={revision} business={b._id} {...{session,revision,language}} disabled={locked}/>}
+          {!live&&quotePilot&&<LaunchQuote key={revision} blocked={Boolean(registration)} business={b._id} {...{session,revision,language}} disabled={locked}/>}
           {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
       <button type="button" disabled={locked} onClick={()=>edit(candidate)}>{t.changePage}</button>

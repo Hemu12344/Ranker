@@ -79,6 +79,7 @@ const words = {
   qYear:['First 12 months','पहले 12 महीने','Pehle 12 mahine'],
   qRenew:['Next 12 months, estimated with tax','अगले 12 महीने, टैक्स सहित अनुमान','Agle 12 mahine, tax ke saath estimate'],
   q_domain:['Domain','डोमेन','Domain'],
+  qMonthEquivalent:['per month before tax, included in the annual estimate.','प्रति माह, कर से पहले। यह सालाना अनुमान में शामिल है।','har mahine, tax se pehle. Yeh saal ke estimate mein included hai.'],
   q_hosting:['Hosting, SSL & backups','होस्टिंग, SSL और बैकअप','Hosting, SSL aur backup'],
   q_setup:['One-time setup','एक बार का सेटअप','Ek baar ka setup'],
   q_search:['AI, SEO & GEO support','AI, SEO और GEO सहायता','AI, SEO aur GEO support'],

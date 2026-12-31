@@ -11,6 +11,7 @@ minlength: 2,
 maxlength: 100,
 },
 
+mobileLocal:{type:Boolean,immutable:true},
 brandPhoto: {type:String,default:''},
 owner: {
 type: mongoose.Schema.Types.ObjectId,

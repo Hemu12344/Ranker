@@ -1,3 +1,4 @@
+import {mobilePilot} from '../config/mobileSignup.js'
 import {withSpendWorkspace} from '../services/aiSpend.js'
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
@@ -68,7 +69,9 @@ if(user.mfaEnabled&&decoded.mfa!==true)return res.status(401).json({message:'Sec
 req.mfaVerified=decoded.mfa===true
 req.authTime=Number.isSafeInteger(decoded.authTime)?decoded.authTime:null
 const endpoint=req.baseUrl+req.path
-if (!user.emailVerified && !['/api/auth/me','/api/account/verify','/api/account/otp'].includes(endpoint))
+if (user.phoneVerifiedAt && !mobilePilot())
+ return res.status(403).json({code:'MOBILE_UNAVAILABLE'})
+if (!user.emailVerified && !user.phoneVerifiedAt && !['/api/auth/me','/api/account/verify','/api/account/otp'].includes(endpoint))
  return res.status(403).json({message:'Verify your email before accessing this workspace.',code:'EMAIL_REQUIRED'})
 const membership = user.memberships.find(
 (item) =>
@@ -88,7 +91,8 @@ _id: decoded.workspaceId,
 status: "active",
 });
 
-if (!workspace) {
+if (!workspace || (user.phoneVerifiedAt && (!workspace.mobileLocal || membership.role!=='owner' ||
+    String(workspace.owner)!==String(user._id) || user.platformRole!=='user'))) {
 return res.status(403).json({
 success: false,
 message: "Workspace is unavailable.",

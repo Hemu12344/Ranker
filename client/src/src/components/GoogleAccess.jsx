@@ -1,3 +1,4 @@
+import {accessLanguage} from '../../simple/accessLanguage.mjs'
 import {registrationDestination} from '../../simple/entryDraft.mjs'
 import {useEffect,useRef,useState} from 'react'
 import AuthFeedback from '../../AuthFeedback'
@@ -28,7 +29,8 @@ function loadGoogle(){
   return loading
 }
 
-export default function GoogleAccess({register,busy}){
+export default function GoogleAccess({register,busy,language}){
+  const t=accessLanguage(language)
   const target=useRef(null)
   const navigate=useNavigate()
   const {refreshUser}=useAuth()
@@ -103,22 +105,22 @@ export default function GoogleAccess({register,busy}){
     })
     return ()=>{live=false;clearTimeout(renderTimer);el?.replaceChildren()}
   }),[register,attempt,startCooldown])
-  if(challenge)return <MfaLogin challenge={challenge} onCancel={reset}/>
+  if(challenge)return <MfaLogin language={language} challenge={challenge} onCancel={reset}/>
   return <div className="ga-google" hidden={status==='off'&&!pending&&!error}>
     <div ref={target} inert={working||busy||cooldownRemaining>0} hidden={Boolean(pending)}/>
-    {status==='waiting'&&<small role="status">Checking Google sign-in…</small>}
+    {status==='waiting'&&<small role="status">{t.google}</small>}
     {['api','failed'].includes(status)&&<div role="status">
-      <p>{status==='api'?'Google sign-in service is unavailable.':'The Google button could not load.'}</p>
-      <small>Use email below or <button type="button" disabled={working||busy||cooldownRemaining>0} onClick={reset}>{cooldownRemaining?'try again in '+formatWait(cooldownRemaining):'try Google again'}</button>.</small>
+      <p>{status==='api'?t.unavailable:t.load}</p>
+      <small>{t.below}<button type="button" disabled={working||busy||cooldownRemaining>0} onClick={reset}>{cooldownRemaining?t.retry+formatWait(cooldownRemaining):t.again}</button>.</small>
     </div>}
-    {working&&<small role="status">Verifying your account…</small>}
-    <AuthFeedback feedback={error} remaining={cooldownRemaining}/>
+    {working&&<small role="status">{t.check}</small>}
+    <AuthFeedback language={language} feedback={error} remaining={cooldownRemaining}/>
     {pending&&<form onSubmit={e=>{e.preventDefault();submit(pending,e.currentTarget.elements.confirm.value)}}>
-      <label>Existing Growbhaya password<input type="password" name="confirm" required autoComplete="current-password"/></label>
-      <button className="ga-submit" disabled={working||busy||cooldownRemaining>0}>Link Google and sign in</button>
-      <button type="button" disabled={working} onClick={reset}>Cancel</button>
+      <label>{t.existing}<input type="password" name="confirm" required autoComplete="current-password"/></label>
+      <button className="ga-submit" disabled={working||busy||cooldownRemaining>0}>{t.link}</button>
+      <button type="button" disabled={working} onClick={reset}>{t.cancel}</button>
     </form>}
-    {(status==='ready'||pending)&&<div className="ga-or">or use email</div>}
+    {(status==='ready'||pending)&&<div className="ga-or">{t.or}</div>}
   </div>
 }
 
