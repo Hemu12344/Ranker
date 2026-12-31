@@ -17,3 +17,15 @@
 .gv[data-home=team] .gv-side nav a[aria-current=location]{background:#513db1;color:white}
 .gv[data-home=shop] .gv-side nav a[aria-current=location]{background:#09624f;color:white}
 .gv[data-home=shop] .gv-simple-bottom a[aria-current=location]{color:var(--ink);background:color-mix(in srgb,#15ab84 15%,var(--paper))}
+
+/* Keep a long website, business name and translated actions usable at phone widths. */
+.grohome[data-desk] .gd-desk header>div{min-width:0;max-width:100%}
+.grohome[data-desk] .gd-desk :is(h2,h3,button,footer a),.gd-extras summary{white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:100%}
+@container(max-width:350px){
+  .grohome[data-desk] .gh-head,.grohome[data-desk] .gh-head>div:last-child{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .grohome[data-desk] .gh-head :is(select,a){width:100%;box-sizing:border-box;min-height:44px;justify-content:center}
+  .grohome[data-desk] .gh-head select{text-overflow:ellipsis}
+  .grohome[data-desk] .gh-head a{white-space:normal;overflow-wrap:anywhere}
+  .grohome[data-desk] .gd-extras{padding:0 12px}
+  .grohome[data-desk] .gd-extras summary{display:grid;grid-template-columns:18px minmax(0,1fr) 18px;gap:6px}
+}

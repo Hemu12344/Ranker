@@ -24,7 +24,18 @@ with sync_playwright() as p:
             for width in [320,390,1280]:
                 page.set_viewport_size({"width":width,"height":980})
                 page.evaluate("document.fonts.ready")
-                assert el.evaluate("e=>e.scrollWidth<=e.clientWidth+1"), (name,width)
+                if selector==".grohome" and width==320:
+                    picker=el.locator(".gh-head select")
+                    action=el.locator(".gh-head a")
+                    assert picker.bounding_box()["width"]>255
+                    assert action.bounding_box()["y"]>=picker.bounding_box()["y"]+picker.bounding_box()["height"]
+                sizes=el.evaluate("""e=>{
+                    const edge=e.getBoundingClientRect().right
+                    return [e.clientWidth,e.scrollWidth,Array.from(e.querySelectorAll('*'))
+                        .filter(c=>c.getBoundingClientRect().right>edge+1)
+                        .map(c=>[c.tagName,c.getAttribute("class"),c.clientWidth]).slice(0,8)]
+                }""")
+                assert sizes[1]<=sizes[0]+1,(name,width,sizes)
                 if os.getenv("SCREEN_DIR"):
                     page.mouse.move(2,2)
                     el.evaluate("e=>window.scrollBy({top:e.getBoundingClientRect().top-135, behavior:'instant'})")
