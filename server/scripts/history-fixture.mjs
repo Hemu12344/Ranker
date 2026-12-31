@@ -52,6 +52,12 @@ try{
    await get(copy,switched).expect(404)
    process.env.SHOP_HISTORY_WORKSPACES='*'
    const foreign=copy.replace(businessId,otherBusinessId)
+   const otherManage='/api/presence/manage/'+otherBusinessId
+   const otherWrite=data=>request(api).put(otherManage).set('Authorization','Bearer '+switched).send(data)
+   await otherWrite({action:'draft',revision:0,profile}).expect(201)
+   await otherWrite(release).expect(200)
+   await otherWrite({action:'unpublish',revision:2}).expect(200)
+   assert.equal((await get(otherManage+'/history',switched).expect(200)).body.versions.length,1)
    await get(foreign,switched).expect(404)
    await post(foreign+'/restore',{approved:true,revision:3},switched).expect(409)
    const changed={...profile,name:'Different shop name'}
@@ -76,7 +82,8 @@ try{
    await shopWrite({...release,revision:8}).expect(200)
    const visible=()=>get('/api/presence/public/'+shopDraft.slug,verified)
    assert.equal((await visible().expect(200)).body.name,profile.name)
-   assert.equal(await PlatformAudit.countDocuments({action:'local_history_restore'}),2)
+   assert.equal(await PlatformAudit.countDocuments({action:'local_history_restore',workspace:workspace.id,actor:owner.id}),2)
+   assert.equal(await PlatformAudit.countDocuments({action:'local_history_restore',workspace:other.id}),0)
    assert.equal(await PlatformAudit.countDocuments({action:'local_history_undo'}),1)
    for(let i=0;i<3;i++){
      const newer={...profile,name:'Edition '+i}
@@ -88,11 +95,22 @@ try{
    const recent=(await versions())[0]
    await mongoose.model('ShopPageVersion').updateOne({_id:recent._id},{$set:{expiresAt:new Date(0)}})
    await get(historyPath+'/'+recent._id,verified).expect(404)
-   await shopWrite({action:'unpublish',revision:15}).expect(200)
+   const premium={...profile,website:{enabled:true,design:'Modern',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]}}
+   await Workspace.updateOne({_id:workspace._id},{$set:{plan:'growth',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)}})
+   await shopWrite({action:'draft',revision:15,profile:premium}).expect(200)
+   await shopWrite({...release,revision:16,profile:premium}).expect(200)
+   await shopWrite({action:'unpublish',revision:17}).expect(200)
+   const paid=(await versions())[0]
+   await Workspace.updateOne({_id:workspace._id},{$set:{plan:'trial'}})
+   await post(historyPath+'/'+paid._id+'/restore',{revision:18,approved:true},verified).expect(402)
+   assert.equal((await get(manage,verified).expect(200)).body.revision,18)
+   process.env.SHOP_HISTORY_WORKSPACES=''
+   await get(historyPath,verified).expect(404)
+   await post(historyPath+'/'+paid._id+'/restore',{revision:18,approved:true},verified).expect(404)
    await visible().expect(404)
    console.log('PASS: owner history, retention, hidden content, revision race, private restore, undo and separate publication')
  }
- }finally{
+}finally{
  await mongoose.connection.dropDatabase()
  await mongoose.disconnect()
 }

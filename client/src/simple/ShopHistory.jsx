@@ -12,7 +12,7 @@ export default function ShopHistory({busy,t,...props}){
   </>
 }
 
-function Copies({path,revision,session,language,Site,t,close,onRestore}){
+function Copies({path,revision,quotePilot,session,language,Site,t,close,onRestore}){
   const ref=useRef(null)
   const [selected,select]=useState(null)
   const [result,setResult]=useState(null)
@@ -69,7 +69,7 @@ function Copies({path,revision,session,language,Site,t,close,onRestore}){
       </span><ChevronRight size={18}/>
     </button>)}
     {profile&&<>
-      <p>{t.historyUntil} {date(selected.expiresAt)}</p>
+      <p>{t.historyUntil.replace('{date}',date(selected.expiresAt))}</p>
       <article>
         <strong>{profile.name}</strong>
         <div>{profile.location} {profile.hours}</div>
@@ -77,7 +77,7 @@ function Copies({path,revision,session,language,Site,t,close,onRestore}){
         <ul>{profile.catalogue.map((name,i)=><li key={i}>{name} {profile.prices?.[i]}</li>)}</ul>
       </article>
       <details><summary>{t.inspectDraft}</summary><div className="gs-full-site"><Site p={profile}/></div></details>
-      <p>{t.historyScope}</p>
+      <p>{t.historyScope} {quotePilot&&t.historyQuote}</p>
       <button type="button" className="gc-next" onClick={restore} disabled={saving||!!error}>
         {saving?t.loading:selected.kind==='undo'?t.undoDraft:t.historyRestore}
       </button>

@@ -104,7 +104,7 @@ function Builder({b,path,page,set}){
  }
  const localBuilder=simple&&workspace?.simpleSetup&&workspace.advancedAccess&&user.workspaceRole==='owner'&&b.localOffer
  const history=localBuilder&&page.historyPilot&&page.draft&&!dirty?
-  <ShopHistory key={page.revision} Site={Site} t={labels(language)} revision={page.revision} {...{path,session,language,busy}}
+  <ShopHistory key={page.revision} quotePilot={page.quotePilot} Site={Site} t={labels(language)} revision={page.revision} {...{path,session,language,busy}}
     onRestore={data=>{
      set({...data,needsRegistration:page.needsRegistration})
      setPast([]);setFuture([]);update(data.draft);type(data.draft.catalogue.join('\n'))
