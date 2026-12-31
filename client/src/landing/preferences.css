@@ -1,0 +1,23 @@
+.gb-cookie-settings {min-height:44px;color:var(--muted);font-size:14px}
+.gb-cookie-settings:hover {color:var(--blue)}
+.gb-public .gb-notice {position:fixed;inset:auto 0 max(16px,env(safe-area-inset-bottom));margin:auto;z-index:10;width:min(880px,96%);display:flex;align-items:center;gap:16px;background:var(--card);color:var(--navy);text-align:left;border:1px solid var(--edge);border-radius:19px;padding:19px 50px 19px 22px;box-shadow:0 12px 64px #071c4529,0 3px 7px #19377414;max-height:70dvh;overflow:auto}
+.gb-public .gb-notice>svg {color:var(--blue)}
+.gb-notice p {margin:4px 0 0;font-size:14px;line-height:1.38}
+.gb-notice p a {color:var(--blue);text-decoration:underline}
+.gb-notice .gb-dismiss {position:absolute;top:6px;right:6px;justify-content:center;width:40px;height:40px;color:var(--muted)}
+.gb-notice-options {display:flex;gap:8px}
+.gb-notice-options button {border-radius:12px;border:1px solid var(--edge);min-height:44px;background:var(--hover);color:var(--blue);padding:7px 13px;font-weight:650;font-size:14px;white-space:nowrap;justify-content:center}
+.gb-notice-options button:hover {box-shadow:0 0 0 1px var(--blue)}
+.gb-public:has(.gb-expanded) .gb-notice,.gb-public:has(.gb-try input:focus) .gb-notice {display:none}
+@media(prefers-reduced-motion:no-preference){
+  .gb-notice {animation:notice-up .34s ease-out}
+  @keyframes notice-up {from {opacity:0;transform:translateY(16px)}}
+}
+@media(max-width:800px){
+  .gb-public .gb-notice {display:block;width:min(420px,94%);padding:15px;bottom:max(10px,env(safe-area-inset-bottom))}
+  .gb-public .gb-notice>svg {display:none}
+  .gb-notice p {padding-right:14px;font-size:13px}
+  .gb-notice strong {display:block;padding-right:25px;font-size:15px}
+  .gb-notice-options {margin-top:11px}
+  .gb-notice-options button {flex:1;white-space:normal;padding:6px;font-size:13px;line-height:1.25}
+}

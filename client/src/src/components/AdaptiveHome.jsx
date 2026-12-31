@@ -7,6 +7,9 @@ import BusinessPreview from './BusinessPreview'
 import ShopWindow from './ShopWindow'
 import {previewOnly} from '../services/api'
 import './adaptiveHome.css'
+import FreeTools from '../../landing/FreeTools'
+import ModelRibbon from '../../landing/ModelRibbon'
+import Walkthrough from '../../landing/Walkthrough'
 
 const potteryStyles=looks('other')
 
@@ -79,6 +82,12 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
   const [look,setLook]=useState(potteryStyles[0])
   const [step,show]=useState(0)
   const translate=lines=>lines[['en','hi','hinglish'].indexOf(language)]
+  const change=key=>{cta.choose({intent:key,language});show(0)}
+  function watch(){
+    const tour=document.getElementById('walkthrough')
+    tour.focus({preventScroll:true})
+    tour.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+  }
   const example=examples[intent]
   const [Icon,label,copy]=example.steps[step]
   const to=cta.link
@@ -90,7 +99,7 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
           <div className="gb-entry-tools">
             <div role="group" aria-label="Choose a starting point">
               {Object.entries(examples).map(([key,{icon:Symbol,label}])=>
-                <button type="button" aria-pressed={intent===key} key={key} onClick={()=>{cta.choose({intent:key,language});show(0)}}>
+                <button type="button" aria-pressed={intent===key} key={key} onClick={()=>change(key)}>
                   <Symbol size={17}/>{translate(label)}
                 </button>)}
             </div>
@@ -101,9 +110,12 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
           <h1 className={customTitle?'gb-custom':''}>{customTitle?content.headline:
             <>{translate(example.heading)}<em>{translate(example.accent)}</em></>}</h1>
           <p>{customDescription?content.description:translate(example.intro)}</p>
+          {cta.enhanced&&<FreeTools key={intent} intent={intent} t={translate} cta={cta}/>}
           <div className="gb-buttons">
             <Link className="gb-primary" to={to}>{previewOnly?'Explore demo':cta.trial?defaultLabel:cta.label}<ArrowRight size={19}/></Link>
-            {previewOnly?<Link className="gb-example-link" to="/solutions">Solutions <ArrowUpRight size={17}/></Link>:
+            {cta.enhanced?<button type="button" className="gb-watch-button" onClick={watch}>
+              <CirclePlay size={18}/>{translate(['Watch demo','डेमो देखें','Demo dekhein'])}
+            </button>:previewOnly?<Link className="gb-example-link"  to="/solutions">Solutions <ArrowUpRight size={17}/></Link>:
               <Link className="gb-example-link" to="/demo"><CirclePlay size={19}/>{translate(['See a demo','डेमो देखें','Demo dekhein'])}</Link>}
           </div>
           {cta.trial&&!previewOnly&&<div className="gb-trial"><Check size={15}/>{translate(['30 days free','30 दिन मुफ़्त','30 din free'])}<Check size={15}/>{translate(['No card required','कार्ड नहीं चाहिए','Card nahi chahiye'])}</div>}
@@ -128,9 +140,11 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
               <button onClick={()=>show((step+1)%3)}>{translate(step===2?['Replay','फिर देखें','Phir dekhein']:step===0&&intent==='local'?['Try designs','डिज़ाइन देखें','Design dekhein']:['Next','आगे','Aage'])}<ChevronRight size={17}/></button>
             </footer>
           </article>
+          {cta.enhanced&&<ModelRibbon key={intent} intent={intent} t={translate}/>}
         </div>
       </div>
     </div>
+    {cta.enhanced&&<Walkthrough t={translate} {...{intent,change}}/>}
     <div className="gb-sample">
       <p><Sparkles size={16}/>{translate(['Interactive demo · Sample data','डेमो · उदाहरण के आँकड़े','Demo · Sample data'])}</p>
       <h2>{translate(intent==='web'?['Where do customers find you?','ग्राहक आपको कहाँ खोजते हैं?','Customers aapko kahaan dhoondte hain?']:
