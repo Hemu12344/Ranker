@@ -1,3 +1,4 @@
+import ShopResults from './ShopResults'
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowRight, ArrowUpRight, Camera, ChartNoAxesCombined, ChevronDown, Globe2, MessagesSquare, PackagePlus, ShoppingBag, Sparkles, TrendingUp} from 'lucide-react'
@@ -16,8 +17,8 @@ export default function ShopActions({language,business,name,canSee,orders,guided
     if(!guided)return
     const controller=new AbortController()
     const options={signal:controller.signal,timeout:7000,expectedSession:localStorage.getItem('rankai_token')}
-    api.get('/presence/manage/'+business+'/today',options)
-      .then(({data})=>{if(!controller.signal.aborted)set({business,version,task:data.task})})
+    api.get('/presence/manage/'+business+'/today?summary=1',options)
+      .then(({data})=>{if(!controller.signal.aborted)set({business,version,task:data.task,summary:data.summary})})
       .catch(()=>{if(!controller.signal.aborted)set({business,version,task:null})})
     return ()=>controller.abort()
   }),[business,guided,version])
@@ -53,6 +54,7 @@ export default function ShopActions({language,business,name,canSee,orders,guided
       <small><Sparkles size={15}/>{t.priority}</small>
       <p>{t[task]}</p>{link(first,true)}
     </article>:pending?<p role="status">{t.loading}</p>:guided&&<p role="status">{t.noTask} <button type="button" onClick={()=>reload(v=>v+1)}>{t.refresh}</button></p>}
+    {task&&result?.summary&&<ShopResults key={business} language={language} summary={result.summary}/>}
     <h2>{t.today}</h2>
     <nav aria-label={t.today}>{main.map(item=>link(item))}</nav>
     {more.length>0&&<details><summary>{t.restTools}<ChevronDown size={16}/></summary>

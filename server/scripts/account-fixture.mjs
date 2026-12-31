@@ -117,6 +117,15 @@ try{
  assert.deepEqual(await task(),{task:'newLead'})
  await Lead.updateOne({_id:enquiry.id},{$set:{stage:'Contacted'}})
  assert.deepEqual(await task(),{task:'startSite'})
+ await Lead.create({workspaceId:other._id,businessId,source:'Website',stage:'Lost'})
+ const summary=async()=> (await get(taskPath+'?summary=1',verified).expect(200)).body.summary
+ assert.equal((await summary()).week.enquiries,0)
+ await Lead.updateOne({_id:enquiry.id},{$set:{source:'Website'}})
+ const report=await summary()
+ assert.equal(report.week.enquiries,1)
+ assert.equal(report.day.enquiries,1)
+ assert.ok(!('netMinor' in report.day))
+ assert.ok(!JSON.stringify(report).includes('Private lead'))
  console.log('PASS: owner next step ignores unrelated workspaces, hides lead details and tracks follow-up')
  const reach='/api/tools/simple-reach/'+businessId
  await get(reach,switched).expect(403)

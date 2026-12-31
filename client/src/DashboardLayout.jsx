@@ -1,3 +1,4 @@
+import {ShoppingBag,Package} from 'lucide-react'
 import AccessRequest from './simple/AccessRequest'
 import {labels} from './simple/copy.mjs'
 import ShopActions from './simple/ShopActions'
@@ -186,6 +187,17 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  if(admin)items.push({id:'owner',label:tr('Control centre'),group:'Administration',to:'/owner'})
  const name=user?.name||user?.email||'Account'
  const simpleGuide=mode==='simple'&&workspace?.simpleSetup
+ const shopLabels=labels(lang)
+ const quick=mode==='simple'&&access&&workspace?.simpleSetup&&role==='owner'&&businessId?[
+   ['overview',null,LayoutDashboard,shopLabels.navHome],
+   ...(workspace.simpleSetup.orders?[
+     ['presence','orders',ShoppingBag,shopLabels.navOrders],
+     ['presence','products',Package,shopLabels.navItems]
+   ]:[['presence',null,Globe2,shopLabels.navWeb],['reach',null,TrendingUp,shopLabels.navReach]]),
+   ['leads',null,Users,shopLabels.navPeople]
+ ].filter(([page])=>canSee(page==='reach'?'scans':page)).map(([page,section,Icon,name])=>({
+   name,Icon,pages:[{to:businessLink(page,businessId,section)}],active:id===page&&(!section||section===tool)
+ })):groups
  const help=!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>
  return <div className="app-shell gv">
  {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
@@ -222,7 +234,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
    {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
- {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
+ {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{quick.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>
  {search&&<Finder items={items} close={()=>find(false)}/>}
  {!simpleGuide&&help}

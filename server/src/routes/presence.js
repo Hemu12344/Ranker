@@ -1,3 +1,4 @@
+import {shopResults} from '../services/shopResults.js'
 import {registerManagedQuotes} from '../services/managedQuote.js'
 import {deliveryUpdatesEnabled,quoteEnabled} from '../config/merchantPilot.js'
 import {buyerUpdate,registerDeliveryUpdates} from '../services/deliveryUpdate.js'
@@ -181,7 +182,14 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
    Lead.find(scope).sort({updatedAt:-1}).limit(500).select('stage').lean(),
    Presence.findOne(scope).select('draft.name live.name').lean(),
  ])
- res.json({task:shopTask({orders,leads,page})})
+ const data={task:shopTask({orders,leads,page})}
+ if(req.query.summary==='1'){
+   const store=websiteTier(req.workspace)==='advanced'
+   const now=Date.now()
+   const [day,week]=await Promise.all([1,7].map(days=>shopResults(scope,store,days,now)))
+   data.summary={day,week}
+ }
+ res.set('Cache-Control','no-store').json(data)
 })
 router.get('/manage/:id/stats',async(req,res)=>{
  const days=Number(req.query.days)
