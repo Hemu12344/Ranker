@@ -65,13 +65,13 @@ function Summary({icon, title, rows}) {
   </section>
 }
 
-export default function Operations({site, data, refresh}) {
+export default function Operations({site, data, refresh, refreshSpend}) {
   const status = data.operations
   const allowed = value => value ? 'Allowed' : 'Blocked'
   const enabled = value => value ? 'On' : 'Off'
   return <div className="ops">
     <Switches site={site} refresh={refresh}/>
-    {data.aiSpend&&<SpendControls data={data.aiSpend} refresh={refresh}/>}
+    {data.aiSpend&&<SpendControls data={data.aiSpend} refresh={refreshSpend}/>}
     <h2>Service configuration</h2>
     <p>Settings from the API. Verify DNS, provider access and payments separately.</p>
     {!status ? <p role="status">This API version does not report service configuration.</p> :

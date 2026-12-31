@@ -33,3 +33,7 @@ export function useDesk(path){
   }
   return {data,busy,send,reload,error}
 }
+
+export function languageCopy(lang){
+  return (en,hi,hinglish)=>lang==='hi'?hi:lang==='hinglish'?hinglish:en
+}

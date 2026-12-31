@@ -1,12 +1,9 @@
 import {Link} from 'react-router-dom'
 import {ArrowUpRight,Globe,RefreshCw} from 'lucide-react'
 import {businessLink} from '../experienceTools.mjs'
-import {useDesk} from './useDesk'
+import {useDesk,languageCopy} from './useDesk'
 import './desk.css'
 
-export function languageCopy(lang){
-  return (en,hi,hinglish)=>lang==='hi'?hi:lang==='hinglish'?hinglish:en
-}
 export function Pending({error,reload,t}){
   return <div className="gh-panel" role={error?'alert':'status'}>{error?<>{t('Unable to confirm. Reload before retrying.','पुष्टि नहीं हुई। दोबारा लोड करें।','Confirm nahi hua. Pehle reload karein.')}
     <button type="button" onClick={reload}>{t('Reload','फिर लोड करें','Reload karein')}</button></>:t('Checking latest results…','नतीजे देख रहे हैं…','Naye results dekh rahe hain…')}</div>

@@ -1,3 +1,4 @@
+import {clientReports} from '../services/clientReports.js'
 import {growthDesk} from '../services/outcomeDesk.js'
 import {siteForAudit,reachSummary} from '../services/simpleReach.js'
 import {Presence} from './presence.js'
@@ -120,4 +121,5 @@ router.get('/simple-reach/:businessId',requireActivePlan,async(req,res)=>{
   result(res,reachSummary({business,website,allowed,audit,page,...evidence}))
 })
 growthDesk(router,{businessFor,visibility,active:requireActivePlan,owner:requireWorkspaceRole('owner'),paid:requireTool('website_audit')})
+clientReports(router,requireTool('portfolio'))
 export default router
