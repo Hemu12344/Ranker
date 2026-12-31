@@ -1,18 +1,18 @@
+import {studioData,preparedDecision,updateStudio} from './agencyStudio.js'
+import {buildEdition} from './agencyEvidence.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
-import {createHash} from 'node:crypto'
 import {rateLimit} from 'express-rate-limit'
 import PlatformAudit from '../models/PlatformAudit.js'
 import Business from '../models/Business.js'
 import User from '../models/user.js'
 import {dashboardLocked} from './dashboardAccess.js'
 import Workspace from '../models/workspace.js'
-import Competitor from '../models/competitor.js'
-import Recommendation from '../models/recommendation.js'
 import {hasTool} from '../config/entitlements.js'
 import {enrolled} from '../config/merchantPilot.js'
-import {periods,leadCounts,deskOnly} from './outcomeDesk.js'
-import {agencyEnabled,reviewRange,observations,decision,shareCommand,receipt,shareProof,grant} from './agencyReview.js'
+import {reportId,digest,summaries} from './reportData.js'
+import {deskOnly} from './outcomeDesk.js'
+import {agencyEnabled,studioEnabled,decision,shareCommand,receipt,shareProof,grant} from './agencyReview.js'
 
 // One current sign-off per property. Never send a portfolio, actor identity,
 // contacts, prompts or competitor names in the client export.
@@ -22,33 +22,8 @@ const Report=mongoose.model('ClientSignoff',new mongoose.Schema({
   state:{type:String,enum:['ready','withdrawn']},actor:mongoose.Schema.Types.ObjectId,
   proof:{type:String,index:true,sparse:true},expires:Date,
 },{timestamps:true}))
-const reportId=(w,b)=>String(w)+':'+String(b)
-// Preserve legacy signatures. Bind enhanced reviews even when several branches have identical counts.
-const digest=(snapshot,id)=>createHash('sha256')
-  .update(JSON.stringify(snapshot.days?[id,snapshot]:snapshot)).digest('hex')
-function counts(Model,workspaceId,ids,status,session){
-  return Model.aggregate([{$match:{workspaceId,businessId:{$in:ids},status}},
-    {$group:{_id:'$businessId',total:{$sum:1}}}]).session(session||null)
-}
-async function summaries(workspace,items,days,session,now){
-  const workspaceId=workspace._id
-  const range=days?reviewRange(days,now):periods()
-  const ids=items.map(b=>b._id)
-  const leads=await leadCounts(workspaceId,ids,range,session)
-  const rivals=await counts(Competitor,workspaceId,ids,'approved',session)
-  const actions=await counts(Recommendation,workspaceId,ids,'pending',session)
-  const ai=days?await observations(workspaceId,ids,range,session):null
-  const count=(rows,id)=>rows.find(r=>String(r._id)===String(id))?.total||0
-  return items.map(b=>({
-    name:b.name,city:b.city,category:b.category,
-    from:range.current.toISOString().slice(0,10),through:new Date(+range.end-1).toISOString().slice(0,10),
-    leads:leads(b._id),trackedCompetitors:count(rivals,b._id),openActions:count(actions,b._id),
-    ...(days?{days,agency:workspace.name,previousFrom:range.previous.toISOString().slice(0,10),
-      visibility:ai.get(String(b._id))||null}:{}),
-  }))
-}
 const command=decision.extend({action:z.enum(['approve','withdraw','export'])}).strict()
-const fields='name city category'
+const fields='workspaceId name aliases city category'
 const audit=(session,actor,workspace,businessId,action,revision,hash)=>
   PlatformAudit.create([{workspace,actor,action:'client_report_'+action,
     reason:'Single business report decision',after:{businessId,revision,digest:hash}}],{session})
@@ -62,6 +37,7 @@ function chooseWindow(req,res,next){
 }
 export function clientReports(router,paid){
   const path='/client-reports'
+  router.post('/client-studio/:businessId',deskOnly,paid,updateStudio)
   router.get(path,deskOnly,paid,chooseWindow,async(req,res)=>{
     const workspaceId=req.workspaceId
     const items=await Business.find({workspaceId,isActive:true}).sort({_id:1}).limit(101).select(fields).lean()
@@ -69,7 +45,8 @@ export function clientReports(router,paid){
     if(limited)items.pop()
     const [rows,saved]=await Promise.all([summaries(req.workspace,items,req.reviewDays),
       Report.find({workspaceId,businessId:{$in:items.map(b=>b._id)}}).select('businessId revision digest state expires').lean()])
-    res.json({limited,items:rows.map((snapshot,i)=>{
+    const studio=await studioData(req,items,saved)
+    res.json({limited,...(studio?{studio}:{}),items:rows.map((snapshot,i)=>{
       const id=items[i]._id
       const report=saved.find(r=>String(r.businessId)===String(id))
       const hash=digest(snapshot,reportId(workspaceId,id))
@@ -99,8 +76,10 @@ export function clientReports(router,paid){
         await audit(session,req.user._id,workspaceId,businessId,action,revision,saved.digest)
         return {success:true}
       }
-      const [snapshot]=await summaries(req.workspace,[b],req.reviewDays,session)
-      if(digest(snapshot,_id)!==expected)return null
+      const snapshot=req.query.prepared==='1'
+        ?await preparedDecision(req,b,session)
+        :(await summaries(req.workspace,[b],req.reviewDays,session))[0]
+      if(!snapshot||digest(snapshot,_id)!==expected)return null
       const ready=saved?.state==='ready'&&saved.digest===expected
       if((action==='approve')===ready)return null
       let result={success:true}
@@ -149,7 +128,10 @@ export async function openClientReport(req,res){
     // Rebuild the original approved window even after UTC midnight. Refuse
     // drift. Never substitute today's figures for the signed snapshot.
     const end=Date.parse(snapshot.through+'T00:00:00Z')+86400000
-    const [current]=await summaries(workspace,[b],snapshot.days,session,end)
+    if(snapshot.brand&&!studioEnabled(workspaceId))return null
+    const current=snapshot.brand
+      ?await buildEdition(workspace,b,snapshot.days,snapshot.brand,end,session)
+      :(await summaries(workspace,[b],snapshot.days,session,end))[0]
     if(digest(current,_id)!==saved.digest||+expires<=Date.now())return null
     // Serialize with revocation, rotation and approval in the same document.
     const write=await Report.updateOne({_id,proof,revision,state:'ready'},{$currentDate:{updatedAt:true}},{session,timestamps:false})

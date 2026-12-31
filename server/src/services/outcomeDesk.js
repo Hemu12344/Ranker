@@ -1,4 +1,4 @@
-import {agencyEnabled} from './agencyReview.js'
+import {agencyEnabled,studioEnabled} from './agencyReview.js'
 import {buildSEOActionPlan} from './seoScoring.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
@@ -17,7 +17,10 @@ export const deskEnabled=req=>enrolled(req.workspaceId,process.env.OUTCOME_DESK_
 export async function deskFeatures(req){
   if(!deskEnabled(req))return {}
   const pref=await mongoose.model('ExperiencePreference').findOne({userId:req.user._id,workspaceId:req.workspaceId}).lean()
-  return {desk:{team:['agency','large'].includes(pref?.businessType),portfolio:hasTool(req.workspace,'portfolio'),...(agencyEnabled(req.workspaceId)?{review:true}:{})}}
+  const portfolio=hasTool(req.workspace,'portfolio')
+  const reviewer=portfolio&&studioEnabled(req.workspaceId)&&['admin','agency_manager'].includes(req.workspaceRole)
+  return {desk:{team:reviewer||['agency','large'].includes(pref?.businessType),portfolio,
+    ...(agencyEnabled(req.workspaceId)?{review:true}:{})}}
 }
 export function deskOnly(req,res,next){
   res.set('Cache-Control','no-store')

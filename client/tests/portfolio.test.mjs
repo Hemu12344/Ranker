@@ -26,3 +26,18 @@ test('city and approval filters scope the sums, missing AI data is different fro
   assert.equal(portfolioRows(items,'','falling').totals.previous,2)
   assert.equal(portfolioRows([]).totals.current,0)
 })
+
+import {editionSelection,inkFor,completedWork} from '../src/desks/edition.mjs'
+test('a private edition never changes the live portfolio or clears an outstanding team check',()=>{
+  const base={...items[0],assigned:true}
+  const studio={draft:{snapshot:items[1].snapshot,ready:false},checkRequired:true}
+  assert.equal(editionSelection(base,studio,false),base)
+  const draft=editionSelection(base,studio,true)
+  assert.equal(draft.snapshot.name,'Central')
+  assert.equal(draft.needsCheck,true)
+  assert.equal(base.snapshot.name,'West')
+  assert.equal(editionSelection(base,{...studio,checkedAt:'2026-01-01'},true).needsCheck,false)
+  assert.deepEqual(portfolioRows([base,items[1]],'','assigned').rows,[base])
+  assert.equal(inkFor('__proto__'),inkFor('lagoon'))
+  assert.equal(completedWork([{count:2},{count:3}]),5)
+})

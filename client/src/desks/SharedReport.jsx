@@ -1,3 +1,5 @@
+import WorkSummary from './WorkSummary'
+import {inkFor} from './edition.mjs'
 import Evidence from './Evidence'
 import {useEffect,useState} from 'react'
 import {useLocation,Link} from 'react-router-dom'
@@ -64,8 +66,8 @@ function Receipt({secret,t}){
     <button onClick={()=>{set(null);refresh(n=>n+1)}}><RefreshCw size={16}/>{t('Try again','फिर कोशिश करें','Retry karein')}</button></article>
   const {report:s}=data
   const v=s.visibility
-  return <article>
-    <header><span><ShieldCheck size={18}/>{s.agency}</span>
+  return <article style={{'--review-ink':inkFor(s.brand?.theme)}}>
+    <header><span>{s.brand?.logo?<img src={s.brand.logo} alt=""/>:<ShieldCheck size={18}/>}{s.agency}</span>
       <h1>{s.name}</h1><p>{s.city} · {s.category}</p>
       <p>{s.from} — {s.through} UTC</p>
     </header>
@@ -81,6 +83,7 @@ function Receipt({secret,t}){
       [t('Tracked competitors','प्रतिस्पर्धी','Tracked competitors'),s.trackedCompetitors],
       [t('Open recommendations','बाकी सुझाव','Pending suggestions'),s.openActions],
     ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <WorkSummary report={s} t={t}/>
     {v&&<Evidence data={v} t={t}/>}
     <p>{v?t('Last AI sample','आखिरी AI नमूना','Last AI sample')+' · '+v.latest+' UTC':t('No eligible AI answers in this period.','इस अवधि में कोई योग्य AI जवाब नहीं।','Is period mein AI data nahi hai.')}</p>
     <p>{t('Website leads can include store enquiries. AI answers are samples and do not establish a ranking.',

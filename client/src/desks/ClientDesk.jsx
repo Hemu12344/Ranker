@@ -1,3 +1,6 @@
+import ReportStudio,{ReviewStep} from './ReportStudio'
+import WorkSummary from './WorkSummary'
+import {completedWork,inkFor,editionSelection} from './edition.mjs'
 import {portfolioRows,providerLabel} from './portfolio.mjs'
 import Evidence from './Evidence'
 import {useState} from 'react'
@@ -25,8 +28,12 @@ function download(report){
   viewport.content='width=device-width,initial-scale=1'
   const policy=add('meta','',doc.head)
   policy.httpEquiv='Content-Security-Policy'
-  policy.content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  policy.content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
   add('style','body{max-width:680px;margin:8% auto;padding:24px;font:16px/1.55 system-ui;color:#18224a;overflow-wrap:anywhere}h1{font-size:2rem;line-height:1.1}small{color:#5842ab;font-weight:bold}p{color:#495771}dl{margin:32px 0}div{display:flex;justify-content:space-between;border-top:1px solid #dadceb;padding:12px 0}dd{font-weight:bold}',doc.head)
+  if(report.brand){
+    add('style','body{border-top:8px solid '+inkFor(report.brand.theme)+'}small,h2{color:'+inkFor(report.brand.theme)+'}img{display:block;width:60px;height:60px;object-fit:contain}',doc.head)
+    if(report.brand.logo?.startsWith('data:image/jpeg;base64,'))add('img','').src=report.brand.logo
+  }
   add('small',report.agency?report.agency+' · '+report.days+' day review':'Growbhaya  /  Weekly business review')
   add('h1',report.name)
   add('p',report.category+' · '+report.city)
@@ -37,6 +44,12 @@ function download(report){
     const group=add('div','',metrics)
     add('dt',name,group)
     add('dd',String(value),group)
+  }
+  if(report.brand){
+    add('h2','Recommendations marked complete · '+completedWork(report.work))
+    for(const row of report.work)add('p',row.category+' · '+row.count)
+    const m=report.benchmark
+    if(m)add('p','Same prompt, provider, model and evidence type · '+m.beforeAt.slice(0,10)+' to '+m.afterAt.slice(0,10)+' · mentions '+m.beforeMentions+' to '+m.afterMentions+' across '+m.pairs+' matched answers')
   }
   if(report.days){
     const v=report.visibility
@@ -73,19 +86,30 @@ export default function ClientDesk({b,lang,owner,portfolio,review}){
   </section>
 }
 function Reports({b,t,owner,days}){
+  const [draftMode,chooseDraft]=useState(true)
   const [access,created]=useState(null)
   const [city,choose]=useState('')
   const [filter,show]=useState('all')
   const query=days?'?days='+days:''
   const path='/tools/client-reports'
-  const {data,busy,send,error,reload}=useDesk(path+query)
+  const {data,busy,send,error,reload}=useDesk(path+query+(days?'&focus='+b._id:''))
   if(!data||error)return <Pending {...{error,reload,t}}/>
-  const board=days?portfolioRows(data.items,city,filter):null
-  const selected=(board?.rows||data.items).find(row=>row.id===b._id)
+  const {studio}=data
+  const prepared=Boolean(draftMode&&studio?.draft)
+  const rows=data.items.map(row=>({...row,assigned:studio?.pending.includes(row.id),
+    ready:studio?.draftStates?.[row.id]??row.ready}))
+  const board=days?portfolioRows(rows,city,filter):null
+  const active=(!board||board.rows.some(row=>row.id===b._id))&&data.items.find(row=>row.id===b._id)
+  const selected=editionSelection(active,studio,prepared)
+  async function configure(action,label,extra={}){
+    if(!window.confirm(label+' · '+b.name+' · '+b.city+'?'))return
+    const result=await send({action,approved:true,revision:studio.revision,...extra},'/tools/client-studio/'+b._id)
+    if(result){chooseDraft(true);show('all')}
+  }
   const report=selected?.snapshot
   async function decide(action,label,extra={}){
     if(!window.confirm(label+' · '+report.name+' · '+report.city+' · '+report.through+'?'))return
-    const outcome=await send({action,revision:selected.revision,digest:selected.digest,approved:true,...extra},path+'/'+selected.id+query)
+    const outcome=await send({action,revision:selected.revision,digest:selected.digest,approved:true,...extra},path+'/'+selected.id+(prepared?'?days='+report.days+'&prepared=1':query))
     if(outcome&&action==='approve'&&filter==='pending')show('all')
     if(outcome?.key)created({url:location.origin+'/client-review#'+outcome.key,revision:selected.revision+1})
     if(outcome?.report)download(outcome.report)
@@ -96,17 +120,20 @@ function Reports({b,t,owner,days}){
   return <>
     {days?<p>{t('Complete UTC days compared with the preceding period. Website leads include store enquiries.','पूरे UTC दिनों की पिछली अवधि से तुलना। वेबसाइट लीड में स्टोर की पूछताछ भी है।','Poore UTC din ka pichhli period se comparison. Website leads mein store ki enquiries bhi hain.')}</p>:<p>{t('Website leads over 7 complete UTC days compared with the previous 7.','पिछले 7 पूरे UTC दिन की वेबसाइट लीड की तुलना उससे पहले के 7 दिनों से।','Pichhle 7 poore UTC din ki website leads ka usse pehle ke 7 din se comparison.')}</p>}
     {data.limited&&<p role="status">{t('Showing first 100 businesses.','पहले 100 व्यवसाय।','Pehle 100 businesses.')}</p>}
-    {days?<PortfolioBoard {...{b,t,city,choose,filter,show,board}}/>:<div className="gd-clients">{data.items.map(({id,snapshot:s})=>
+    {days?<PortfolioBoard pending={studio?.pending.length} {...{b,t,city,choose,filter,show,board}}/>:<div className="gd-clients">{data.items.map(({id,snapshot:s})=>
       <Link key={id} aria-current={id===b._id?'true':undefined} to={businessLink('overview',id)}>
         <span><strong>{s.name}</strong><small>{s.city} · {s.category}</small></span>
         <b>{s.leads.current}<small>{t('Previous','पिछले','Pehle')} · {s.leads.previous}</small></b>
         <ArrowUpRight size={17}/>
       </Link>)}</div>}
     {!report&&<p role="status">{t('This business is outside the current list. Select a business above.','इस सूची से व्यवसाय चुनें।','Upar ki list se business chunein.')}</p>}
+    {studio&&report&&<ReportStudio studio={studio} submit={configure} choose={chooseDraft} {...{owner,b,t,busy,days,prepared}}/>}
     {report&&<div className="gd-work">
       <small>{selected.ready?t('Approved','मंज़ूर','Approved'):t('Private preview','निजी पूर्वावलोकन','Private preview')}</small>
       <h3>{report.name} · {report.city}</h3>
-      {days&&<p>{t('Prepared by','रिपोर्ट बनाने वाली टीम','Report by')} · {report.agency}</p>}
+      {prepared&&<div className="gsr-brand" style={{background:inkFor(report.brand.theme)}}>
+        {report.brand.logo&&<img alt="" src={report.brand.logo}/>}{report.brand.name}</div>}
+      {days&&!prepared&&<p>{t('Prepared by','रिपोर्ट बनाने वाली टीम','Report by')} · {report.agency}</p>}
       <p>{report.from} – {report.through} UTC</p>
       <p>{t('Website leads','वेबसाइट लीड','Website leads')} · {report.leads.current} / {report.leads.previous} {t('previously','पहले','pehle')} · {report.leads.won} {t('won','सफल','won')}</p>
       <p>{report.trackedCompetitors} {t('competitors tracked','प्रतिस्पर्धी','competitors')} · {report.openActions} {t('open recommendations','बाकी सुझाव','pending suggestions')}</p>
@@ -117,15 +144,16 @@ function Reports({b,t,owner,days}){
         {selected.signed&&!selected.ready&&<p role="status">{t('A different version was approved. Withdraw it or review this one.','पुराना वर्शन मंज़ूर है। उसे वापस लें या यह रिपोर्ट जाँचें।','Purana version approved hai. Approval hataein ya naya check karein.')}</p>}
       </>}
       {days&&report.visibility&&<Evidence data={report.visibility} t={t}/>}
+      {prepared&&<><WorkSummary report={report} t={t}/><ReviewStep studio={studio} t={t} busy={busy} submit={configure}/></>}
       <p>{t('Export includes only this business. Withdrawal blocks future downloads and link access.','सिर्फ़ इस व्यवसाय का डेटा जाएगा। मंज़ूरी वापस लेने से आगे के डाउनलोड और लिंक बंद होंगे।','Sirf is business ka data jayega. Approval hatane se aage ke downloads aur link band honge.')}</p>
       <footer>
-        {selected.ready&&<button disabled={busy} onClick={()=>decide('export',save)}><Download size={15}/>{save}</button>}
-        {owner&&<button disabled={busy} onClick={()=>selected.ready?decide('withdraw',withdraw):decide('approve',approve)}>{selected.ready?withdraw:approve}</button>}
+        {selected.ready&&!selected.needsCheck&&<button disabled={busy} onClick={()=>decide('export',save)}><Download size={15}/>{save}</button>}
+        {owner&&(selected.ready||!selected.needsCheck)&&<button disabled={busy} onClick={()=>selected.ready?decide('withdraw',withdraw):decide('approve',approve)}>{selected.ready?withdraw:approve}</button>}
         {owner&&selected.signed&&!selected.ready&&<button disabled={busy} onClick={()=>decide('withdraw',withdraw)}>{withdraw}</button>}
         <Link to={businessLink('competitors',b._id)}>{t('Competitors','प्रतिस्पर्धी','Competitors')}</Link>
         <Link to={businessLink('tools',b._id,'portfolio')}>{t('AI benchmarks','AI तुलना','AI comparison')}</Link>
       </footer>
-      {owner&&days&&selected.ready&&<AccessLink t={t} busy={busy} decide={decide} expires={selected.expires}
+      {owner&&days&&selected.ready&&!selected.needsCheck&&<AccessLink t={t} busy={busy} decide={decide} expires={selected.expires}
         url={access?.revision===selected.revision?access.url:null}/>}
     </div>}
   </>

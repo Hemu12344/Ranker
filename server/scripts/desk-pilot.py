@@ -56,6 +56,16 @@ with sync_playwright() as p:
             expect(page.locator(".ga-score")).to_contain_text("34")
             page.get_by_role("button",name="7 days",exact=True).click()
             expect(page.locator(".ga-score")).to_contain_text("17")
+            expect(page.locator(".gsr-rivals")).to_contain_text("Indigo Works")
+            page.locator(".gsr-compose summary").click()
+            page.get_by_label("Agency name").fill("River Studio")
+            page.get_by_role("button",name="Indigo",exact=True).click()
+            page.get_by_role("checkbox",name="Repeat every").check()
+            page.get_by_role("button",name="Prepare & schedule",exact=True).click()
+            expect(page.locator(".gsr-brand")).to_contain_text("River Studio")
+            expect(page.locator(".gsr-plan")).to_contain_text("Next draft")
+            page.get_by_role("button",name="Pause schedule").click()
+            expect(page.locator(".gsr-plan")).to_contain_text("Schedule paused")
             page.get_by_role("button",name="Approve report").click()
             expect(page.get_by_role("button",name="Download report")).to_be_visible()
             expect(page.locator(".ga-evidence")).to_contain_text("OpenAI")
@@ -64,7 +74,8 @@ with sync_playwright() as p:
                 page.get_by_role("button",name="Download report").click()
             html=saved.value.path().read_text()
             assert "Ceramics team" in html and "Other client" not in html and "<script" not in html
-            assert "Pilot team" in html and "Private answer" not in html and "Private contact" not in html
+            assert "Indigo Works" not in html and "Private memo" not in html
+            assert "River Studio" in html and "Private answer" not in html and "Private contact" not in html
             page.get_by_label("Client email").fill("web@example.invalid")
             page.get_by_role("button",name="Create private link").click()
             url=page.get_by_label("Private link",exact=True).input_value()
@@ -78,6 +89,8 @@ with sync_playwright() as p:
             expect(report).to_contain_text("Ceramics team")
             expect(report).not_to_contain_text("Other client")
             expect(report).to_contain_text("Claude")
+            expect(report).to_contain_text("River Studio")
+            expect(report).not_to_contain_text("Indigo Works")
             for width in [320,390,1280]:
                 recipient.set_viewport_size({"width":width,"height":1024})
                 assert recipient.evaluate("document.documentElement.scrollWidth<=innerWidth+1")

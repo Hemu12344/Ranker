@@ -4,7 +4,7 @@ export function portfolioRows(items,city='',filter='all'){
   const cities=[...new Set(items.map(({snapshot})=>snapshot.city))].sort((a,b)=>a.localeCompare(b))
   const delta=row=>row.snapshot.leads.current-row.snapshot.leads.previous
   const rows=items.filter(row=>(!city||row.snapshot.city===city)&&(
-    filter==='all'||(filter==='falling'&&delta(row)<0)||(filter==='pending'&&!row.ready)||
+    filter==='all'||(filter==='assigned'&&row.assigned)||(filter==='falling'&&delta(row)<0)||(filter==='pending'&&!row.ready)||
     (filter==='missing'&&!row.snapshot.visibility)
   )).sort((a,b)=>delta(a)-delta(b)||b.snapshot.openActions-a.snapshot.openActions||
     a.snapshot.name.localeCompare(b.snapshot.name))

@@ -4,6 +4,8 @@ import {enrolled} from '../config/merchantPilot.js'
 import Scan from '../models/Scan.js'
 
 export const agencyEnabled=id=>enrolled(id,process.env.AGENCY_REVIEW_WORKSPACES)
+export const studioEnabled=id=>agencyEnabled(id)&&enrolled(id,process.env.OUTCOME_DESK_WORKSPACES)&&
+  enrolled(id,process.env.AGENCY_STUDIO_WORKSPACES)
 const day=86400000
 export function reviewRange(days,now=Date.now()){
   if(days!==7&&days!==28)throw new RangeError('Unsupported reporting window')

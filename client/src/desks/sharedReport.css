@@ -6,9 +6,10 @@
 .gar-tools{margin-bottom:16px}
 .gar article{padding:clamp(18px,4vw,46px);border-radius:24px;border:1px solid #dce4e6;background:white;box-shadow:0 16px 56px #254e6010}
 .gar h1{font:700 clamp(25px,5vw,45px)/1.18 system-ui;color:#142738;letter-spacing:-.04em;margin:15px 0 5px}
-.gar header span{color:#145c56;font-weight:650}
+.gar header img{width:46px;height:46px;border-radius:8px;object-fit:contain}
+.gar header span{color:var(--review-ink);font-weight:650}
 .gar p{font-size:15px;color:#506371;margin:6px 0}
-.gar-summary{margin:24px 0 12px;background:linear-gradient(115deg,#123747,#155c56);color:white;border-radius:18px;padding:clamp(15px,3vw,28px)}
+.gar-summary{margin:24px 0 12px;background:linear-gradient(115deg,#123747,var(--review-ink));color:white;border-radius:18px;padding:clamp(15px,3vw,28px)}
 .gar-summary strong{font:700 48px/1 system-ui;display:block;margin-top:12px}
 .gar-summary p{color:#d8fff5}
 .gar dl{margin-bottom:24px}

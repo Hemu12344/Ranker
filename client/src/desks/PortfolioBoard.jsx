@@ -5,10 +5,11 @@ import {businessLink} from '../experienceTools.mjs'
 import {deltaText} from './portfolio.mjs'
 import './portfolio.css'
 
-export function PortfolioBoard({board,b,t,city,choose,filter,show}){
+export function PortfolioBoard({pending,board,b,t,city,choose,filter,show}){
   const {cities,rows,totals:v}=board
   const options=[
     ['all',t('All clients','सभी क्लाइंट','Sabhi clients')],
+    ...(pending||filter==='assigned'?[['assigned',t('My checks','मेरी जाँच','Mere checks')+' · '+pending]]:[]),
     ['falling',t('Leads down','लीड घटीं','Leads kam hui')],
     ['missing',t('No AI data','AI डेटा नहीं है','AI data nahi hai')],
     ['pending',t('Awaiting approval','मंज़ूरी बाकी','Approval baaki')],
@@ -35,7 +36,7 @@ export function PortfolioBoard({board,b,t,city,choose,filter,show}){
         <b>{v.pending}</b><small>{t('Private reports','निजी रिपोर्ट','Private reports')}</small></div>
     </div>
     <p>{t('Filtered totals · biggest lead drop first. Bars compare current and previous leads.','चुने हुए व्यवसायों का योग · सबसे बड़ी गिरावट पहले। पट्टियों में अभी और पिछली अवधि की लीड हैं।','Selected clients ka total · sabse badi girawat pehle. Bars mein abhi aur pehle ki leads hain.')}</p>
-    <div className="gd-clients">{rows.map(({id,snapshot:s,ready})=>{
+    <div className="gd-clients">{rows.map(({id,snapshot:s,ready,assigned})=>{
       const delta=s.leads.current-s.leads.previous
       return <Link key={id} aria-current={id===b._id?'true':undefined} to={businessLink('overview',id)+'&review='+s.days}>
         <span><strong>{s.name}</strong><small>{s.city} · {s.category}</small></span>
@@ -44,7 +45,7 @@ export function PortfolioBoard({board,b,t,city,choose,filter,show}){
         <span className="ga-bars" aria-hidden="true">{[s.leads.current,s.leads.previous].map((n,i)=>
           <i key={i} style={{width:n/peak*100+'%'}}/>)}</span>
         <span className="ga-change" data-negative={delta<0}>{deltaText(delta)}</span>
-        <small className="ga-label">{ready&&<Check size={14}/>}{ready?t('Approved','मंज़ूर','Approved'):t('Review','समीक्षा','Review')} · {s.visibility?'AI '+s.visibility.hits+'/'+s.visibility.answers:t('No AI data','AI डेटा नहीं है','AI data nahi hai')}</small>
+        <small className="ga-label">{assigned&&t('Assigned to you · ','आपको सौंपा · ','Aapko assigned · ')}{ready&&<Check size={14}/>}{ready?t('Approved','मंज़ूर','Approved'):t('Review','समीक्षा','Review')} · {s.visibility?'AI '+s.visibility.hits+'/'+s.visibility.answers:t('No AI data','AI डेटा नहीं है','AI data nahi hai')}</small>
       </Link>
     })}</div></>:<div className="ga-empty" role="status"><p>{t('No matching businesses.','कोई मेल नहीं मिला।','Koi match nahi mila.')}</p>
       <button onClick={()=>{choose('');show('all')}}>{t('Clear filters','फ़िल्टर हटाएँ','Filters hataein')}</button></div>}

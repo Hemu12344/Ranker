@@ -31,3 +31,15 @@ Local Node 24 checks covered 324 backend tests, 7 upgrade tests and 131 client t
 Use the existing CI commands plus NODE_ENV=test node scripts/local-market.mjs from server. The commercial and release fixtures run the additional agency checks. Consult GitHub checks for the exact pushed revision. No production toggle is part of this change.
 
 Before expanding the pilot, have an agency complete two real reporting cycles for three properties. Measure preparation time, delivery errors, confirmed client access, and willingness to pay. Confirm there are no cross-client disclosures. Further work includes recurring draft preparation, explicit delivery preferences, richer agency branding, scoped integrations and matched-prompt competitor trends. No claim of commercial superiority follows from synthetic testing.
+
+## Report studio increment
+
+This opt-in extension adds a private edition for each client, with agency name, one of three palettes, optional workspace logo and an optional first reviewer. Owner approval stays separate from the team check. First reviewers must be active admins or agency managers with dashboard access in this workspace. Digest and revision guards protect against replacement during review. Only the approved client receives the single scoped report. No automated mail or external AI calls occur.
+
+The team sees changes among up to 100 approved competitors in the latest comparable scans of the two periods. Show at most 10 changes. Require at least three paired observations on the same provider, model, question and evidence type. The recipient sees aggregate mentions and completed work by category. The portfolio approval count follows each property's working draft when present, while scores use live data for the selected window.
+
+Add the same exact workspace IDs to AGENCY_STUDIO_WORKSPACES after enabling OUTCOME_DESK_WORKSPACES and AGENCY_REVIEW_WORKSPACES on a Mongo replica set. Create the AgencyRoutine indexes before activation. Every immediate or scheduled edition uses one existing weekly report credit. When enabled, preparation is due every 7 or 28 days at 00:05 UTC. The monitoring worker picks one due property per tick, checks scope, plan, membership, maintenance and quota, and atomically replaces the private working copy. A delay skips missed cycles. An exhausted quota retries next Monday. Publication and previous sign-off remain separate.
+
+Rollback by pausing schedules and withdrawing grants before removing the studio allowlist. Removing the flag alone suspends processing and branded reads but preserves stored data and due times. Re-enabling can resume pending work. No backfill is needed.
+
+Local checks in the commercial fixture cover concurrent preparation, team checks, quotas, stale revisions, schedule cancellation, audit and privacy. The paired browser fixture covers branding, scheduling, pause, export, address-bound client access and withdrawal at 320, 390 and 1280 px. Live tenant rollout still requires the CI and hosting checks above.
