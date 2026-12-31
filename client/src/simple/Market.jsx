@@ -50,6 +50,10 @@ function Buyer({data,path}){
   const [error,warn]=useState('')
   const [status,change]=useState('')
   const [id]=useState(()=>crypto.randomUUID())
+  const [channel]=useState(()=>new URLSearchParams(location.search).get('via')==='qr'?'qr':'link')
+  useEffect(()=>scheduleEffect(()=>{
+    if(data.countViews)api.post(path+'/visit',{id,version:data.version,channel}).catch(()=>{})
+  }),[data,path,id,channel])
   const basket=Object.entries(counts).map(([index,quantity])=>({index:Number(index),quantity}))
   const estimate=basket.every(i=>data.listing.items[i.index].price!==null)
     ?basket.reduce((n,i)=>n+i.quantity*data.listing.items[i.index].price,0):null
@@ -67,7 +71,7 @@ function Buyer({data,path}){
     if(!/^[6-9]\d{9}$/.test(phone)||!form.get('name').trim())return warn(t.name+' · '+t.phone)
     change('sending');warn('')
     try{
-      await api.post(path+'/enquiries',{id,version:data.version,name:form.get('name').trim(),
+      await api.post(path+'/enquiries',{id,...(data.countViews?{channel}:{}),version:data.version,name:form.get('name').trim(),
         phone:'+91'+phone,consent:form.has('consent'),basket})
       change('done')
     }catch(e){
@@ -148,7 +152,7 @@ function Merchant({data,path,session,Code,language,previewWebsite}){
     <p>{t.summary}</p>
     {plan.active&&<small>{t.until} · {new Date(plan.endsAt).toLocaleDateString(language==='hi'?'hi-IN':'en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
     {slug&&<div className="mk-link">
-      {visible&&<><Code key={url} url={url} filename="growbhaya-store.png"/><div><h2><CheckCircle2/>{t.online}</h2>
+      {visible&&<><Code key={url} url={url+'?via=qr'} filename="growbhaya-store.png"/><div><h2><CheckCircle2/>{t.online}</h2>
         <a href={url} target="_blank" rel="noreferrer">{url}</a>
         <button onClick={share} disabled={busy}><Share2/>{t.share}</button>
         {message&&<p role="status">{message}</p>}</div></>}

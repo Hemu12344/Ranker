@@ -44,7 +44,7 @@ export const change=z.discriminatedUnion('action',[
 ])
 const selection=z.object({index:z.number().int().nonnegative(),quantity:z.number().int().min(1).max(99)}).strict()
 export const enquiry=z.object({
-  id:z.uuid(),version:z.number().int().positive(),name:label(60),
+  id:z.uuid(),channel:z.enum(['qr','link']).optional(),version:z.number().int().positive(),name:label(60),
   phone:z.string().regex(/^\+91[6-9]\d{9}$/),consent:z.literal(true),
   basket:z.array(selection).min(1).max(8).refine(rows=>new Set(rows.map(r=>r.index)).size===rows.length),
 }).strict()

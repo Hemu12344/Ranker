@@ -4,6 +4,8 @@ import {rateLimit} from 'express-rate-limit'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import Audit from '../models/PlatformAudit.js'
+import {z} from 'zod'
+import {recordVisit} from './siteStats.js'
 import {Lead} from './leads.js'
 import {marketPlan,hasMarket,initialListing,change,listing,enquiry,enquiryNotes} from '../services/localMarket.js'
 
@@ -36,6 +38,13 @@ async function visible(req,res,next){
   if(!workspace||!active||!hasMarket(workspace)||m.live.items.length>marketPlan(workspace).limit)return missing(res)
   req.market=m
   next()
+}
+const storeView=z.object({id:z.uuid(),version:z.number().int().positive(),channel:z.enum(['qr','link'])}).strict()
+const tracking=()=>process.env.MARKET_VISITS_ENABLED==='true'
+function storeVisit(m,id,channel,converted=false){
+  // One ephemeral page load. Different namespace from both site visits and CRM IDs.
+  const visit='store:'+createHash('sha256').update(m.slug+':'+id).digest('hex')
+  return recordVisit({workspaceId:m.workspace,businessId:m._id},visit,converted,{marketChannel:channel})
 }
 export function registerMarket(router){
   // Mounted after the presence owner/admin and active business checks.
@@ -84,7 +93,15 @@ export function registerMarket(router){
     }catch(error){if(error.code===11000)return stale(res);throw error}
   })
   router.get('/market/:slug',visible,(req,res)=>{
-    res.json({listing:listing.parse(req.market.live),version:req.market.version})
+    res.json({listing:listing.parse(req.market.live),version:req.market.version,...(tracking()?{countViews:true}:{})})
+  })
+  router.post('/market/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
+    if(!tracking())return missing(res)
+    const input=storeView.safeParse(req.body)
+    if(!input.success)return res.sendStatus(400)
+    if(input.data.version!==req.market.version)return stale(res)
+    await storeVisit(req.market,input.data.id,input.data.channel)
+    res.sendStatus(204)
   })
   router.post('/market/:slug/enquiries',rateLimit({windowMs:900000,limit:6}),visible,async(req,res)=>{
     const parsed=enquiry.safeParse(req.body)
@@ -102,6 +119,10 @@ export function registerMarket(router){
         notes,nextDate:'',campaign:'',label:'Growbhaya store',createdAt:new Date(),updatedAt:new Date()}},
         {upsert:true,timestamps:false})
     }catch(error){if(error.code!==11000||!await Lead.exists(target))throw error}
+    // If the page-view beacon failed, count the consented enquiry once. Analytics
+    // failure must never block lead delivery or change its idempotency key.
+    if(tracking())await storeVisit(m,id,parsed.data.channel||'link',true)
+      .catch(()=>console.warn('Store visit counter unavailable'))
     res.status(201).json({received:true})
   })
 }
