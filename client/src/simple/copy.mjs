@@ -1,5 +1,13 @@
 // UI copy is local. Switching language never sends business details to a provider.
 const words = {
+  localQuestions:['Three quick questions','बस तीन सवाल','Bas teen sawaal'],
+  moreSetup:['Google Maps or full setup','Google Maps या पूरा फ़ॉर्म','Google Maps ya poora form'],
+  differentSetup:['Change business type or goal','व्यवसाय का प्रकार या लक्ष्य बदलें','Business type ya goal badlein'],
+  checkProfile:['Check the category and country. Confirm to save in your workspace. Nothing will be published.','श्रेणी और देश जाँच लें। पुष्टि करने पर जानकारी आपके खाते में सेव होगी। कुछ भी प्रकाशित नहीं होगा।','Category aur country check karein. Confirm karne par details account mein save hongi. Kuch bhi publish nahi hoga.'],
+  preferenceRetry:['Your business is saved. Try saving your preferences again.','व्यवसाय सेव हो गया है। अपनी पसंद फिर से सेव करें।','Business save ho gaya hai. Apni preferences phir se save karein.'],
+  retryPreferences:['Save preferences','पसंद सेव करें','Preferences save karein'],
+  checkSave:['We could not verify the save. Check your dashboard before starting again.','सेव होने की पुष्टि नहीं हुई। फिर से शुरू करने से पहले अपना डैशबोर्ड देखें।','Save confirm nahi hua. Dobara shuru karne se pehle dashboard check karein.'],
+  fixDetails:['Check the details and try again.','जानकारी जाँचें और फिर से कोशिश करें।','Details check karke dobara try karein.'],
   historyTitle:['Older versions','पुराने वर्शन','Purane versions'],
   historyPolicy:['We keep the last 3 versions for up to 30 days after you replace or hide a page.','पेज बदलने या छिपाने के बाद हम पिछले 3 वर्शन 30 दिनों तक रखते हैं।','Page badalne ya chhupane ke baad aakhri 3 versions 30 din tak milenge.'],
   historyEmpty:['No older versions saved yet.','अभी कोई पुराना वर्शन नहीं है।','Abhi koi purana version nahi hai.'],

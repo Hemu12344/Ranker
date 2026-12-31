@@ -1,4 +1,6 @@
-import {setupSuggestion} from '../../simple/startChoice.mjs'
+import LocalSetup from '../../simple/LocalSetup'
+import {sameSession} from '../../sessionPolicy.mjs'
+import {publicRollout,setupSuggestion} from '../../simple/startChoice.mjs'
 import GuidedSetup from '../../simple/GuidedSetup'
 import BusinessLookup from './BusinessLookup'
 import { mockOnly, defaultProviders } from '../../siteState'
@@ -43,20 +45,25 @@ if (user?.workspaceRole==='owner' && workspace?.simpleSetup?.first) {
   return <GuidedSetup key={user.id+':'+workspace.id} FullSetup={FullSetup}/>
 }
 const hint=setupSuggestion(window.location.search,user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true')
-return <FullSetup suggestion={hint}/>
+return <FullSetup key={[user?.id||user?._id,workspace?.id||workspace?._id].join(":")} suggestion={hint}/>
 }
 
 function FullSetup({initialType,initialLanguage,onBack,suggestion={}}) {
 const navigate = useNavigate()
 const {user,workspace,refreshUser}=useAuth()
 
+const [session]=useState(()=>localStorage.getItem('rankai_token'))
+const [quick,setQuick]=useState(()=>suggestion.businessType==='small' && publicRollout(import.meta.env.VITE_LOCAL_CONVERSATION))
+const [status,setStatus]=useState('')
+const currentSession=()=>sameSession(session,localStorage.getItem('rankai_token'))
 const [step, setStep] = useState(initialType ? 1 : 0)
 const [businessType, setBusinessType] = useState(initialType || suggestion.businessType || 'small')
 const [language, setLanguage] = useState(initialLanguage || suggestion.language || 'en')
 const [goal, setGoal] = useState(suggestion.goal || 'customers')
 const simple = businessType === 'small'
-const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'})
+const saveExperience = () => saveExperiencePreference(user,workspace,{businessType,language,goal,mode:simple?'simple':'advanced'},session)
 const createdBusiness = useRef(null)
+const saveInProgress=useRef(false)
 const [saving, setSaving] = useState(false)
 const [error, setError] = useState('')
 
@@ -134,7 +141,8 @@ setStep((current) => simple && current === 4 ? 1 : Math.max(current - 1, 0))
 }
 
 const finishSetup = async () => {
-if (saving) return
+if (saveInProgress.current || saving || status==='unverified') return
+if (!currentSession()) return setError(quick?'expired':'Your session changed. Reload before continuing.')
 
 setError('')
 
@@ -159,6 +167,7 @@ return
 
 const toArray = splitItems
 
+saveInProgress.current=true
 setSaving(true)
 
 try {
@@ -178,30 +187,52 @@ targetAudience: business.targetAudience.trim(),
 keywords: toArray(business.keywords),
 country: business.country.trim(),
 state: business.state.trim(),
-})
+}, {expectedSession:session})
 createdBusiness.current=response.data?.data?._id||response.data?.data?.id||true
 }
 
+if (!currentSession()) throw new Error('Session changed')
 if(!mockOnly)localStorage.setItem('rankai_providers',providers.join(','))
 await saveExperience()
+if (!currentSession()) throw new Error('Session changed')
 localStorage.removeItem('rankai_onboarding_pending')
 
 if(workspace?.simpleSetup?.first) void refreshUser()
 navigate('/dashboard'+(typeof createdBusiness.current==='string'?'?business='+encodeURIComponent(createdBusiness.current):''), { replace: true })
 } catch (err) {
-console.error(
-'Onboarding business save failed:',
-err.response?.data || err.message,
-)
-
-setError(
-err.response?.data?.message ||
-'Unable to save your business. Please try again.',
-)
+if (!currentSession()) {
+  setError(quick?'expired':'Your session changed. Reload before continuing.')
+} else if (!quick) {
+  setError(err.response?.data?.message || 'Unable to save your business. Please try again.')
+} else if (createdBusiness.current) {
+  setStatus('created')
+  setError('preferenceRetry')
+} else if (err.response?.status>=400 && err.response.status<500 && err.response.status!==408) {
+  setError('fixDetails')
+} else {
+  // A lost response is not proof of failure. Never replay a non-idempotent create.
+  setStatus('unverified')
+  setError('checkSave')
+}
 } finally {
+saveInProgress.current=false
 setSaving(false)
 }
 }
+
+if (quick) return <LocalSetup
+  {...{business,session,language,setLanguage,saving,status,error}}
+  reviewing={step===4}
+  onChange={changes=>{setError('');setBusiness(old=>({...old,...changes}))}}
+  onReview={review=>{setError('');setStep(review?4:1)}}
+  onManual={page=>{setStep(page);setQuick(false);setError('')}}
+  onConfirm={finishSetup}
+  openDashboard={()=>{
+    if(!currentSession()) return window.location.replace('/dashboard')
+    if(status==='unverified') localStorage.removeItem('rankai_onboarding_pending')
+    navigate('/dashboard',{replace:true})
+  }}
+/>
 
 const displayedSteps = simple ? [0,1,4] : [0,1,2,3,4]
 const displayIndex=displayedSteps.indexOf(step)

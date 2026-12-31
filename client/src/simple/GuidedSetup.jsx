@@ -5,10 +5,10 @@ import {useEffect, useRef, useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {
   ArrowLeft, ArrowRight, Building2, CheckCheck, ChevronRight, Compass, Eye,
-  Globe2, Languages, LockKeyhole, MapPin, Sparkles, Store, TrendingUp,
+  Globe2, LockKeyhole, MapPin, Sparkles, Store,
 } from 'lucide-react'
 import api from '../src/services/api'
-import {Theme} from '../src/Site'
+import SetupFrame from './SetupFrame'
 import {useAuth} from '../src/context/authState'
 import {readExperiencePreference, rememberPreference} from '../src/services/experience'
 import {sameSession} from '../sessionPolicy.mjs'
@@ -150,22 +150,8 @@ export default function GuidedSetup({FullSetup}) {
   if (alternate) return <FullSetup initialType={alternate} initialLanguage={language} onBack={()=>setAlternate('')}/>
   const busy=Boolean(saving)
   const back=()=>preview?setPreview(false):update({step:index===2?'details':'intent'})
-  return <main className="gs-shell" lang={language==='hi'?'hi':'en'}>
-    <header>
-      <div className="gs-brand"><span><TrendingUp size={21}/></span>Growbhaya</div>
-      <div className="gs-choices"><label className="gs-language"><Languages size={17}/>
-        <select aria-label={t.language} value={language} disabled={busy} onChange={e=>update({language:e.target.value})}>
-          <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>
-        </select>
-      </label><Theme/></div>
-    </header>
-    <div className="gs-panel">
-      <aside aria-hidden="true">
-        <div className="gs-badge"><Sparkles size={16}/>{t.assistant}</div>
-        <img src="/growth/merchant.webp" alt=""/>
-        <div className="gs-stamp"><Store size={20}/><div><strong>{businessEntry?t[step]:name || t.local}</strong><small>{businessEntry?t.assistant:city||'India'}</small></div></div>
-      </aside>
-      <section className="gs-content">
+  return <SetupFrame {...{t,language,busy}} setLanguage={value=>update({language:value})}
+    title={businessEntry?t[step]:name || t.local} subtitle={businessEntry?t.assistant:city||'India'}>
         {businessEntry?<BusinessEntry key={step} {...{t,language,session}} intent={step} storageKey={key} setWorking={setSaving}
           onExit={()=>update({step:'intent'})} onDone={finish} onLater={()=>dashboard()}/>:<>
         <div className="gs-progress">
@@ -215,7 +201,5 @@ export default function GuidedSetup({FullSetup}) {
         </div>}
         {storage!==null&&!preview&&index>0&&<small role="status"><CheckCheck size={15}/>{storage?t.saved:t.storage}</small>}
         </>}
-      </section>
-    </div>
-  </main>
+  </SetupFrame>
 }
