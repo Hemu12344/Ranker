@@ -29,7 +29,7 @@ test('Live SMS requires both approvals, six IDs, an exact site origin, a separat
   for(const key of Object.keys(env))assert.equal(smsScope(origin,{...env,[key]:''}),null,key)
   for(const origin of ['https://growbhaya.com.invalid','http://growbhaya.com','https://growbhaya.amplify.app',undefined])
     assert.equal(smsScope(origin,env),null)
-  for(const extra of [{JWT_SECRET:env.MOBILE_OTP_SECRET},{SMS_DAILY_LIMIT:'51'},{SMS_DAILY_LIMIT:'0'},
+  for(const extra of [{JWT_SECRET:env.MOBILE_OTP_SECRET},{SMS_MAX_USD:'0.071'},{SMS_TEMPLATE_WWW_EN:env.SMS_TEMPLATE_APEX_EN},{SMS_DAILY_LIMIT:'51'},{SMS_DAILY_LIMIT:'0'},
     {NODE_ENV:'staging'},{GROWBHAYA_PILOT_STAGING:'true'}])assert.equal(smsScope(origin,{...env,...extra}),null)
   for(const row of templates()){
     const {host}=smsScope('https://'+row.host,env)
