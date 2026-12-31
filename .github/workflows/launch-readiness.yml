@@ -76,6 +76,7 @@ jobs:
         working-directory: client
         env:
           VITE_API_URL: http://127.0.0.1:4173/api
+          VITE_ADAPTIVE_HOME: "true"
       - run: pip install playwright==1.51.0
       - run: command -v google-chrome || python -m playwright install --with-deps chromium
       - name: Check public storefront at four screen widths with fixture API
@@ -83,3 +84,4 @@ jobs:
         run: |
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/growbhaya-preview.log 2>&1 &
           python scripts/mobile-store-fixture.py
+          python scripts/adaptive-entry-fixture.py

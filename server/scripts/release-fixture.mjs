@@ -2,6 +2,7 @@
 // calls, including those for synthetic origin headers, terminate on loopback.
 import assert from 'node:assert/strict'
 import {checkRelease} from './check-release.mjs'
+import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import express from 'express'
 import mongoose from 'mongoose'
@@ -31,6 +32,32 @@ try {
   for(const origin of origins) await checkRelease(origin,'https://api.invalid',sha,sha,request)
   await assert.rejects(checkRelease('https://other.invalid','https://api.invalid',sha,sha,request),/Origin unavailable/)
   console.log('PASS: built routes, API revision, www, apex, configured preview and denied origin on loopback')
+  const {default:Workspace}=await import('../src/models/workspace.js')
+  const {default:User}=await import('../src/models/user.js')
+  const {default:Business}=await import('../src/models/Business.js')
+  const {default:Audit}=await import('../src/models/PlatformAudit.js')
+  const {createToken}=await import('../src/controllers/auth.controller.js')
+  const ids={},sessions={}
+  for (const intent of ['web','team']) {
+    const workspace=await Workspace.create({name:'Pilot '+intent})
+    const user=await User.create({name:'Pilot owner',email:intent+'@example.invalid',
+      emailVerified:true,password:randomUUID(),memberships:[{workspace:workspace.id,role:'owner',status:'active'}]})
+    ids[intent]=workspace.id
+    sessions[intent]=createToken(user,workspace.id)
+  }
+  process.env.SIMPLE_SETUP_WORKSPACES=process.env.ADAPTIVE_ENTRY_WORKSPACES=Object.values(ids).join(',')
+  const browser=spawn('python',['scripts/entry-pilot.py'],{stdio:['pipe','inherit','inherit']})
+  browser.stdin.end(JSON.stringify({base:'http://127.0.0.1:'+server.address().port,sessions}))
+  const [exit]=await once(browser,'exit')
+  assert.equal(exit,0)
+  for (const [intent,workspaceId] of Object.entries(ids)) {
+    const businesses=await Business.find({workspaceId})
+    assert.equal(businesses.length,1)
+    assert.equal(businesses[0].website,intent==='web'?'https://ceramics.example.com/':'')
+    assert.equal((await Workspace.findById(workspaceId)).plan,'trial')
+    assert.equal(await Audit.countDocuments({workspace:workspaceId,action:'confirm_first_'+intent}),1)
+  }
+  assert.equal(await mongoose.model('SetupBudget').countDocuments({}),0)
 } finally {
   server.close()
   await mongoose.connection.dropDatabase()
