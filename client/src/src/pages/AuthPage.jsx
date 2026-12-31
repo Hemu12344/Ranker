@@ -1,11 +1,14 @@
-import {registrationDestination} from '../../simple/entryDraft.mjs'
+import {registrationCopy} from './registrationCopy.mjs'
+import {readChoice,publicRollout} from '../../simple/startChoice.mjs'
+import {Wordmark} from '../components/BusinessPreview'
+import {registrationDestination,entryLink} from '../../simple/entryDraft.mjs'
 import { useSite } from '../../siteState'
 import { useRef, useState } from 'react'
 import AuthFeedback from '../../AuthFeedback'
 import { authFeedback, formatWait } from '../../authFeedback.mjs'
 import { useCooldown } from '../../useCooldown'
-import { Link, useNavigate } from 'react-router-dom'
-import {ArrowRight,Eye,EyeOff,TrendingUp,ArrowLeft,ScanSearch} from 'lucide-react'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
+import {ArrowRight,Eye,EyeOff,ArrowLeft,ScanSearch} from 'lucide-react'
 import { Theme } from '../Site'
 import GoogleAccess from '../components/GoogleAccess'
 import MfaLogin from '../components/MfaLogin'
@@ -14,6 +17,10 @@ import { useAuth } from '../context/authState'
 
 export default function AuthPage() {
 const {content}=useSite()
+const {search}=useLocation()
+const choice=readChoice(search)
+const t=registrationCopy(choice)
+const withChoice=path=>choice?entryLink(path,choice.intent,choice.language):path
 const navigate = useNavigate()
 const { login, register } = useAuth()
 
@@ -23,7 +30,7 @@ const [loading, setLoading] = useState(false)
 const [error, setError] = useState(null)
 const cooldown = useCooldown('auth')
 const inFlight = useRef(false)
-const showValidation = message => setError({ title: 'Check your details', message, tone: 'error' })
+const showValidation = message => setError({ title: t.check, message, tone: 'error' })
 const [challenge,setChallenge]=useState('')
 
 const [form, setForm] = useState({
@@ -33,7 +40,7 @@ password: '',
 workspaceName: '',
 })
 
-const quickSignup = import.meta.env.VITE_QUICK_SIGNUP === 'true'
+const quickSignup = publicRollout(import.meta.env.VITE_QUICK_SIGNUP)
 const isRegister = !content.pauseSignup && mode === 'register'
 
 const updateField = (event) => {
@@ -62,12 +69,12 @@ const handleSubmit = async (event) => {
   // Registration validation
 
   if (isRegister && name.length < 2) {
-    showValidation('Please enter a valid name.')
+    showValidation(t.validName)
     return
   }
 
   if (isRegister && workspaceName && workspaceName.length < 2) {
-    showValidation('Use at least two characters for your workspace name or leave it blank.')
+    showValidation(t.validTeam)
     return
   }
 
@@ -81,7 +88,7 @@ const handleSubmit = async (event) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
   if (!emailRegex.test(email)) {
-    showValidation('Please enter a valid email address.')
+    showValidation(t.validEmail)
     return
   }
 
@@ -94,7 +101,7 @@ const handleSubmit = async (event) => {
 
   if (isRegister && password.length < 8) {
     showValidation(
-      'Password must contain at least 8 characters.'
+      t.validPassword
     )
     return
   }
@@ -103,7 +110,7 @@ const handleSubmit = async (event) => {
     isRegister &&
     new TextEncoder().encode(password).length > 72
   ) {
-    showValidation('Password must not exceed 72 UTF-8 bytes.')
+    showValidation(t.longPassword)
     return
   }
 
@@ -145,12 +152,17 @@ const switchMode = () => {
   setForm({...form,password:''})
   setShowPassword(false)
   if (!cooldown.remaining) setError(null)
-  navigate(isRegister?'/login':'/login?mode=register',{replace:true})
+  navigate(withChoice(isRegister?'/login':'/login?mode=register'),{replace:true})
 }
-return <main className="ga">
-  <header><Link to="/" className="ga-logo"><i><TrendingUp/></i>Growbhaya</Link><Theme/></header>
+const journey=isRegister&&t.journey
+return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
+  <header><Link to={withChoice('/')} className="ga-logo"><Wordmark/></Link><Theme/></header>
   <div className="ga-grid">
-    <aside>
+    {journey?<aside className="ga-journey">
+      <img src={choice.intent==='local'?'/growth/merchant.webp':'/growth/meadow.webp'} width="1100" height="733" alt=""/>
+      <h1>{journey[1]}</h1>
+      <ol>{journey.slice(2).map((line,i)=><li key={i}><span>{i+1}</span>{line}</li>)}</ol>
+    </aside>:<aside>
       <span className="ga-tag">Search &amp; AI visibility</span>
       <h1>See what your<br/> customers <em>see.</em></h1>
       <p>Check which questions bring up your business, who else appears and what to improve next.</p>
@@ -166,34 +178,35 @@ return <main className="ga">
         </svg>
         <div><small>First scan</small><small>Latest scan</small></div>
       </article>
-    </aside>
+    </aside>}
     <section>
-      <h2>{isRegister?'Create your account':'Welcome back'}</h2>
-      <p>{isRegister?'Start your 30-day trial. No card required.':'Sign in to your Growbhaya workspace.'}</p>
+      {journey&&<Link className="ga-choice" to={withChoice('/')}><ArrowLeft size={16}/>{journey[0]}</Link>}
+      <h2>{isRegister?t.register:t.welcome}</h2>
+      <p>{isRegister?t.trial:t.login}</p>
       {challenge?<MfaLogin challenge={challenge} onCancel={()=>setChallenge('')}/>:<>
-      {isRegister&&<p className="ga-terms">By signing up, you agree to the <Link to="/terms" target="_blank" rel="noopener">Terms</Link> and acknowledge the <Link to="/privacy" target="_blank" rel="noopener">Privacy Policy</Link>.</p>}
+      {isRegister&&<p className="ga-terms">{t.legal}<Link to="/terms" target="_blank" rel="noopener">{t.terms}</Link>{t.and}<Link to="/privacy" target="_blank" rel="noopener">{t.privacy}</Link>{t.end}</p>}
       <GoogleAccess key={String(isRegister)} register={isRegister} busy={loading || cooldown.remaining > 0}/>
       <form onSubmit={handleSubmit}>
         {isRegister&&<>
-          <label>Full name<input name="name" required autoComplete="name" maxLength={100} placeholder="Your full name" value={form.name} onChange={updateField}/></label>
+          <label>{t.name}<input name="name" required autoComplete="name" maxLength={100} placeholder={t.nameHint} value={form.name} onChange={updateField}/></label>
           <details className="ga-workspace" open={!quickSignup}>
-            <summary>Choose a workspace name (optional)</summary>
-            <label>Workspace name<input name="workspaceName" minLength={2} maxLength={100} placeholder="Your business or team" value={form.workspaceName} onChange={updateField}/></label>
-            <small>Leave blank to use your name. You can set up your business later.</small>
+            <summary>{t.workspace}</summary>
+            <label>{t.workspaceName}<input name="workspaceName" minLength={2} maxLength={100} placeholder={t.workspaceHint} value={form.workspaceName} onChange={updateField}/></label>
+            <small>{t.leaveBlank}</small>
           </details>
         </>}
-        <label>Email address<input type="email" required autoComplete="email" name="email" maxLength={254} placeholder="you@company.com" value={form.email} onChange={updateField}/></label>
-        <div><div className="ga-between"><label htmlFor="ga-pass">Password</label>{!isRegister&&<Link to="/account/forgot">Forgot password?</Link>}</div>
-        <div className="ga-pass"><input id="ga-pass" name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?'At least 8 characters':'Enter your password'} value={form.password} onChange={updateField}/>
-        <button type="button" aria-label={showPassword?'Hide password':'Show password'} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
+        <label>{t.email}<input type="email" required autoComplete="email" name="email" maxLength={254} placeholder="you@company.com" value={form.email} onChange={updateField}/></label>
+        <div><div className="ga-between"><label htmlFor="ga-pass">{t.password}</label>{!isRegister&&<Link to="/account/forgot">{t.forgot}</Link>}</div>
+        <div className="ga-pass"><input id="ga-pass" name="password" required type={showPassword?'text':'password'} autoComplete={isRegister?'new-password':'current-password'} placeholder={isRegister?t.minimum:t.password} value={form.password} onChange={updateField}/>
+        <button type="button" aria-label={showPassword?t.hide:t.show} onClick={()=>setShowPassword(!showPassword)}>{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button></div></div>
         <AuthFeedback feedback={error || (cooldown.remaining ? {title: 'Too many attempts', message: 'For your security, please wait before trying again.', tone: 'warning', retryAfter: cooldown.remaining} : null)} remaining={cooldown.remaining}/>
-        <button className="ga-submit" disabled={loading || cooldown.remaining > 0}>{loading?'Please wait…':cooldown.remaining?'Try again in '+formatWait(cooldown.remaining):isRegister?'Create account':'Sign in'} <ArrowRight size={17}/></button>
+        <button className="ga-submit" disabled={loading || cooldown.remaining > 0}>{loading?t.wait:cooldown.remaining?t.again+formatWait(cooldown.remaining):isRegister?t.create:t.signin} <ArrowRight size={17}/></button>
       </form>
-      {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?'Already have an account?':'New to Growbhaya?'} <button disabled={loading} onClick={switchMode}>{isRegister?'Sign in':'Create account'}</button></footer>}
+      {content.pauseSignup?<p>New registrations are paused.</p>:<footer>{isRegister?t.existing:t.newUser} <button disabled={loading} onClick={switchMode}>{isRegister?t.signin:t.create}</button></footer>}
       </>}
     </section>
   </div>
-  <Link className="ga-back" to="/"><ArrowLeft size={15}/> Back to home</Link>
+  <Link className="ga-back" to={withChoice('/')}><ArrowLeft size={15}/> {t.back}</Link>
 </main>
 }
 

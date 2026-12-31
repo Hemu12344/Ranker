@@ -69,6 +69,44 @@ with sync_playwright() as p:
     assert not previews and not saved
     print("PASS: responsive landing, 3 languages, 3 routes and interactive samples at 320 to 1360 px")
 
+    # All public signup entry points must carry the same two allowlisted values.
+    page.goto(BASE+"/?start=local&lang=hinglish&ref=discard")
+    expect(page.locator(".gb-window")).to_be_visible()
+    for mode in ("Ocean","Plum","Forest"):
+        if mode=="Ocean":
+            page.locator(".gb-scene footer button").last.click()
+        page.locator(".gb-design-options button").filter(has_text=mode).click()
+        expect(page.locator(".gb-window")).to_have_attribute("data-palette",mode)
+        assert page.locator(".gb-shelf li").count()==3
+    page.locator(".gb-entry-tools button").nth(2).click()
+    page.reload()
+    expect(page.locator(".gb-entry-tools button").last).to_have_attribute("aria-pressed","true")
+    signup="/login?mode=register&start=team&lang=hinglish"
+    for selector in (".gb-actions .gb-primary",".gb-start .gb-primary",".gb-map a[href*='mode=register']"):
+        expect(page.locator(selector)).to_have_attribute("href",signup)
+    page.locator(".gb-actions .gb-primary").click()
+    expect(page).to_have_url(BASE+signup)
+    expect(page.locator(".ga h2")).to_have_text("Apna account banayein")
+    expect(page.locator(".ga-workspace")).not_to_have_attribute("open","")
+    expect(page.locator(".ga-choice")).to_have_text("Mere clients")
+    page.locator("input[name=password]").fill("demo-value")
+    page.locator(".ga footer button").click()
+    expect(page.locator("input[name=password]")).to_have_value("")
+    page.locator(".ga footer button").click()
+    expect(page).to_have_url(BASE+signup)
+    page.locator(".ga-choice").click()
+    expect(page.locator(".gb-entry-tools select")).to_have_value("hinglish")
+    page.locator(".gb-entry-tools select").select_option("hi")
+    page.locator(".gb-entry-tools button").first.click()
+    page.locator(".gb-start .gb-primary").click()
+    expect(page.locator(".ga h2")).to_have_text("अपना खाता बनाएँ")
+    expect(page.locator(".ga-choice")).to_have_text("मेरी दुकान")
+    capture(page,"signup-hindi")
+    page.go_back()
+    expect(page.locator(".gb-entry-tools select")).to_have_value("hi")
+    assert not previews and not saved
+    print("PASS: design changes, refresh, all three signup links, Hindi, Hinglish and return without password retention")
+    page.goto(BASE)
     page.get_by_role("button",name="My website").click()
     page.locator(".gb-start .gb-primary").click()
     expect(page).to_have_url(BASE+"/login?mode=register&start=web&lang=en")

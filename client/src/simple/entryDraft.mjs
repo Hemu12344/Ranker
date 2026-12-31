@@ -1,21 +1,20 @@
-const languages=['en','hi','hinglish']
-const routes=['local','web','team']
+import {readChoice,validChoice} from './startChoice.mjs'
 const limits={name:120,category:180,city:100,country:80,about:500}
 
 export function entryLink(base,intent,language) {
-  if (!routes.includes(intent)||!languages.includes(language)) return base
+  if (!validChoice(intent,language)) return base
   return base+(base.includes('?')?'&':'?')+'start='+intent+'&lang='+language
 }
 
 export function registrationDestination(search) {
-  const params=new URLSearchParams(search)
-  return entryLink('/onboarding',params.get('start'),params.get('lang'))
+  const choice=readChoice(search)
+  return choice?entryLink('/onboarding',choice.intent,choice.language):'/onboarding'
 }
 
 export function applyEntryHint(draft,search,adaptive) {
-  const params=new URLSearchParams(search)
-  const start=params.get('start'),language=params.get('lang')
-  if (!languages.includes(language)||!routes.includes(start)) return draft
+  const choice=readChoice(search)
+  if (!choice) return draft
+  const {intent:start,language}=choice
   const step=start==='local'?'details':adaptive?start:'intent'
   return {...draft,language,step}
 }

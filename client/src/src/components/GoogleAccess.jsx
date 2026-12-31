@@ -104,11 +104,11 @@ export default function GoogleAccess({register,busy}){
     return ()=>{live=false;clearTimeout(renderTimer);el?.replaceChildren()}
   }),[register,attempt,startCooldown])
   if(challenge)return <MfaLogin challenge={challenge} onCancel={reset}/>
-  return <div className="ga-google">
+  return <div className="ga-google" hidden={status==='off'&&!pending&&!error}>
     <div ref={target} inert={working||busy||cooldownRemaining>0} hidden={Boolean(pending)}/>
     {status==='waiting'&&<small role="status">Checking Google sign-in…</small>}
-    {['off','api','failed'].includes(status)&&<div role="status">
-      <p>{status==='off'?'Google sign-in is not enabled yet.':status==='api'?'Google sign-in service is unavailable.':'The Google button could not load.'}</p>
+    {['api','failed'].includes(status)&&<div role="status">
+      <p>{status==='api'?'Google sign-in service is unavailable.':'The Google button could not load.'}</p>
       <small>Use email below or <button type="button" disabled={working||busy||cooldownRemaining>0} onClick={reset}>{cooldownRemaining?'try again in '+formatWait(cooldownRemaining):'try Google again'}</button>.</small>
     </div>}
     {working&&<small role="status">Verifying your account…</small>}
