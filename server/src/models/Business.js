@@ -1,3 +1,5 @@
+import {presentationOptions} from '../services/presentation.js'
+import {studioMark,shopIndustry} from '../services/businessStudio.js'
 import mongoose from 'mongoose'
 
 const businessSchema = new mongoose.Schema(
@@ -34,6 +36,13 @@ required: true,
 trim: true,
 },
 
+firstPresentation:{type:new mongoose.Schema({
+ ...Object.fromEntries(Object.entries(presentationOptions).map(([key,values])=>[key,{type:String,enum:values,required:true}])),
+ invitation:{type:String,maxlength:40}
+},{_id:false}),default:undefined},
+firstMark:{type:String,enum:studioMark.options},
+startWith:{type:String,enum:['store','website']},
+firstIndustry:{type:String,enum:shopIndustry.options},
 preferredDesign:{type:String,enum:['Modern','Editorial','Elegant']},
 siteChoices:{type:[{type:String,enum:['items','gallery','booking','orders']}],default:undefined},
 localOffer: {type:String,trim:true,maxlength:180},

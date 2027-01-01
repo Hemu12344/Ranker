@@ -1,3 +1,4 @@
+import MerchantHome from './MerchantHome'
 import {marketText} from './marketText.mjs'
 import ShopResults from './ShopResults'
 import {useEffect,useState} from 'react'
@@ -10,7 +11,7 @@ import {labels} from './copy.mjs'
 import './shop.css'
 
 const priority={returns:'orders',orderReview:'orders',newLead:'customers',startSite:'website',continueSite:'website',checkReach:'reach'}
-export default function ShopActions({language,business,name,canSee,orders,guided,market}) {
+export default function ShopActions({language,business,name,offer,canSee,orders,guided,market,pilot,plan,startWith}) {
   const t={...labels(language),market:marketText(language).title}
   const [result,set]=useState(null)
   const [version,reload]=useState(0)
@@ -19,12 +20,15 @@ export default function ShopActions({language,business,name,canSee,orders,guided
     const controller=new AbortController()
     const options={signal:controller.signal,timeout:7000,expectedSession:localStorage.getItem('rankai_token')}
     api.get('/presence/manage/'+business+'/today?summary=1',options)
-      .then(({data})=>{if(!controller.signal.aborted)set({business,version,task:data.task,summary:data.summary})})
+      .then(({data})=>{if(!controller.signal.aborted)set({business,version,task:data.task,summary:data.summary,home:data.home})})
       .catch(()=>{if(!controller.signal.aborted)set({business,version,task:null})})
     return ()=>controller.abort()
   }),[business,guided,version])
   const pending=guided&&(result?.business!==business||result?.version!==version)
   const task=guided&&!pending?result.task:null
+  if(pilot&&pending&&market)return <section className="gs-today gs-focus" aria-busy="true"><p role="status">{t.loading}</p></section>
+  if(task&&result.home&&market&&guided)return <MerchantHome key={business+version}
+    {...{name,business,language,canSee,offer}} home={result.home} summary={result.summary} refresh={()=>reload(v=>v+1)}/>
   const tasks=business?[
     ...(market&&guided?[['market','presence',ShoppingBag]]:[]),
     ['website','presence',Globe2],
@@ -36,7 +40,7 @@ export default function ShopActions({language,business,name,canSee,orders,guided
     ['post','content',PackagePlus],
     ['reviews','reputation',MessagesSquare],
   ].filter(([,page])=>canSee(page)):[['resume','onboarding',Globe2]]
-  const first=tasks.find(([id])=>id===(market&&guided&&['startSite','continueSite'].includes(task)?'market':priority[task]))
+  const first=tasks.find(([id])=>id===(market&&guided&&task==='startSite'&&(startWith==='store'||(!startWith&&(!plan||plan==='trial')))?'market':priority[task]))
   const others=tasks.filter(item=>item!==first)
   const main=guided?others.filter(([id])=>!['post','grow','reviews'].includes(id)):others
   const more=others.filter(item=>!main.includes(item))

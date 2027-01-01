@@ -8,7 +8,7 @@ import ShopChat from './ShopChat'
 import './shop.css'
 import './shopPreview.css'
 
-const icons={retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,
+const icons={craft:Store,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,
   fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
 export function ShopDesign({draft,update,busy}){

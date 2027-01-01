@@ -1,4 +1,6 @@
-import {useState} from 'react'
+import CitationPanel from './CitationPanel'
+import AuditMovement from './AuditMovement'
+import {useRef,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowUpRight,Globe,RefreshCw} from 'lucide-react'
 import {businessLink} from '../experienceTools.mjs'
@@ -13,6 +15,7 @@ export default function GrowthDesk({b,lang,owner}){
   const t=languageCopy(lang)
   const path='/tools/outcomes/'+b._id
   const {data,busy,send,reload,error}=useDesk(path)
+  const focus=useRef(null)
   const [chosen,pick]=useState('')
   const [changes,edit]=useState({})
   if(!data||error)return <Pending {...{error,reload,t}}/>
@@ -57,9 +60,15 @@ export default function GrowthDesk({b,lang,owner}){
         <strong>{answers?hits+'/'+answers:'—'}</strong><small>{answers?t('Unbranded answers','बिना ब्रांड के जवाब','Bina brand wale jawab'):t('No eligible answers','जवाब नहीं मिले','Abhi data nahi')}</small></Link>
     </div>
     <p>{t('Leads cover the last 7 complete UTC days. AI uses up to 20 recent scans.','लीड पिछले 7 पूरे UTC दिन की हैं। AI में हाल के 20 स्कैन तक शामिल हैं।','Leads pichhle 7 poore UTC din ki hain. AI mein 20 tak recent scans hain.')}</p>
-    <div className="gd-work">
+    {audit?.movement&&<AuditMovement key={audit.id} {...{audit,t,busy}} choose={review?null:key=>{
+      pick(key)
+      focus.current.focus({preventScroll:true})
+      focus.current.scrollIntoView({block:'center'})
+    }}/>}
+    {data.citations&&<CitationPanel report={data.citations} t={t}/>}
+    <div className="gd-work" tabIndex={-1} ref={focus}>
       <small>{review?status[review.status]:t('Next step','अगला कदम','Agla step')}</small>
-      {check&&!review&&audit.checks.length>1&&<div className="gd-choice">
+      {check&&!review&&!audit.movement&&audit.checks.length>1&&<div className="gd-choice">
         {audit.checks.map((item,i)=><button type="button" disabled={busy} key={item.key} onClick={()=>pick(item.key)}
           aria-pressed={item.key===check.key}>{i+1}. {item.title}</button>)}
       </div>}

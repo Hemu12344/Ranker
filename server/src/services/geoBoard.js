@@ -12,7 +12,7 @@ function shopPath(url) {
   const path=new URL(url).pathname
   return path.match(/^\/p\/([a-z0-9-]+)(?:\/|$)/)?.[1] || null
 }
-export function geoBoard(scans,business,approved,deep) {
+export function geoBoard(scans,business,approved,deep,collector) {
   const own = new Set([business.name,...(business.aliases || [])].map(norm).filter(Boolean))
   const rivals = new Map(approved.map(c=>[norm(c.name),c.name]).filter(([key])=>key && !own.has(key)))
   const site = host(business.website)
@@ -37,13 +37,15 @@ export function geoBoard(scans,business,approved,deep) {
     if (!deep) continue
     const names = (r.competitorDetails || []).filter(c=>c.verified===true)
       .map(c=>rivals.get(norm(c.name))).filter(Boolean)
-    const domains = [...new Set((r.evidenceType==='search_grounded'?r.sources || []:[])
+    const sources=r.evidenceType==='search_grounded'&&Array.isArray(r.sources)?r.sources:[]
+    const domains = [...new Set(sources
       .map(s=>host(s?.url)).filter(Boolean))]
     rows.push({scan:scan._id,date:scan.completedAt || scan.createdAt,provider:r.provider,
       model:r.model,prompt:r.prompt,hit,names:[...new Set(names)],domains,
       cited:site==='growbhaya.com'
-        ? Boolean(shop && r.evidenceType==='search_grounded' && r.sources?.some(s=>shopPath(s?.url)===shop))
+        ? Boolean(shop && sources.some(s=>shopPath(s?.url)===shop))
         : !!site && domains.some(d=>d===site || d.endsWith('.'+site))})
+    collector?.collect(scan,r,rows.at(-1))
   }
   return {scans:scans.length,excluded,providers:[...providers.values()],deep,rows,approved:rivals.size}
 }

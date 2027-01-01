@@ -1,5 +1,6 @@
 // Disposable replica set and synthetic shops only. No payment or hosted provider.
 import assert from 'node:assert/strict'
+import {checkStorage} from './site-storage-fixture.mjs'
 import {randomBytes} from 'node:crypto'
 import mongoose from 'mongoose'
 import request from 'supertest'
@@ -110,6 +111,15 @@ try{
    await visible().expect(404)
    console.log('PASS: owner history, retention, hidden content, revision race, private restore, undo and separate publication')
  }
+ // A separate shop cohort has its own restore budget.
+ const tenant=await Workspace.create({name:'Storage pilot'})
+ owner.memberships.push({workspace:tenant.id,role:'owner',status:'active'})
+ staff.memberships.push({workspace:tenant.id,role:'admin',status:'active'})
+ await owner.save()
+ await staff.save()
+ const tenantToken=createToken(owner,tenant.id)
+ await setup(tenantToken)
+ await checkStorage({api,workspace:tenant,other,verified:tenantToken,switched,staff,profile})
 }finally{
  await mongoose.connection.dropDatabase()
  await mongoose.disconnect()

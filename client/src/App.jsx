@@ -4,6 +4,7 @@ import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
 const Market=lazy(()=>import('./simple/Market'))
+const SharedReport=lazy(()=>import('./desks/SharedReport'))
 const PublicPresence=lazy(()=>import('./Presence').then(module=>({default:module.PublicPresence})))
 const Leads=lazy(()=>import('./Leads'))
 const Home=lazy(()=>import('./Home'))
@@ -786,6 +787,7 @@ const { isAuthenticated, loading, user, workspace, sessionUnavailable, refreshUs
 const {content}=useSite()
 const {pathname,search}=useLocation()
 const pendingLocal=(user?.mobileVerified||workspace?.guidedStart==='local')&&workspace?.simpleSetup?.first
+const buildingFirst=pendingLocal&&workspace.simpleSetup?.firstWebsite&&pathname==='/dashboard/presence'&&new URLSearchParams(search).get('start')==='first'
 const pending=user?.workspaceRole==='owner'&&(!workspace?.advancedAccess||pendingLocal)&&workspace?.simpleSetup?.first!==false&&localStorage.getItem('rankai_onboarding_pending')==='true'
 const guided=pathname==='/onboarding'&&user?.workspaceRole==='owner'&&workspace?.simpleSetup?.first
 const page=content.pages[{'/login':'login','/onboarding':'onboarding','/accept-invitation':'invitation'}[pathname]]
@@ -842,6 +844,7 @@ return (
  {page&&((pathname!=='/login'&&!guided)||[page.title,page.note,content.announcement].some(t=>t?.trim()))&&<div className="spread announcement"><div><b>{page.title}</b> {page.note} {content.announcement}</div>{pathname!=='/login'&&!guided&&<Theme/>}</div>}<Routes><Route path="/account/:kind" element={<Account/>}/>
 <Route path="/feedback/:code" element={<PublicFeedback/>}/>
 <Route path="/store/:slug" element={<Market/>}/>
+<Route path="/client-review" element={<SharedReport/>}/>
 <Route path="/p/:slug/:section?" element={<PublicPresence/>}/>
 
 <Route path="/accept-invitation" element={<AcceptInvitation/>}/>
@@ -859,7 +862,7 @@ isAuthenticated ? (
 <Route element={<AuthGuard />}>
 <Route path="/owner" element={user?.platformRole==='super_admin'?<Owner/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="/onboarding" element={!pendingLocal&&workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
-<Route path="/dashboard" element={pending?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
+<Route path="/dashboard" element={buildingFirst&&pending?<Onboarding/>:pending?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
 <Route path="reach" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Reach/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>

@@ -1,3 +1,5 @@
+import {checkReviewedText,copyRequest,reviewPilot,reviewedSource} from '../services/copyReview.js'
+import {studioOffer} from '../services/designStudio.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import {meteredDraft} from '../services/shopCredits.js'
 import {paymentTotals} from '../services/storeFulfilment.js'
@@ -316,12 +318,19 @@ router.post('/:businessId/content-draft', requireActivePlan, async (req, res) =>
 })
 router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   if(!paidActive(req.workspace))return res.status(403).json({message:'A paid plan is required for AI website drafts.'})
-  const parsed=z.object({language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant']),requirements:z.string().trim().max(500)}).strict().safeParse(req.body)
+  const parsed=copyRequest.safeParse(req.body)
   if(!parsed.success)return res.status(400).json({message:'Invalid website preferences.'})
   const configs=websiteDraftProviders()
   const config=configs[0]
   if(!config)return res.status(503).json({message:'AI provider unavailable.'})
   const local=Boolean(req.growthBusiness.localOffer&&simpleSetupEnabled(req.workspaceId))
+  const {review,...selection}=parsed.data
+  const reviewing=Boolean(req.growthBusiness.localOffer&&reviewPilot(req.workspaceId))
+  if(review&&!reviewing)return res.sendStatus(403)
+  const source=reviewing?reviewedSource(req,config,parsed.data):req.growthBusiness
+  if(!source)return res.status(409).json({message:'Check access and review the current business details again.'})
+  const designs=local&&studioOffer(req)
+  if(designs&&!designs.providers.includes(config.provider))return res.sendStatus(409)
   const makeDraft=async()=>{
     const reservation=await reserveAI(req,'website-draft',config)
     if(!reservation)throw Object.assign(Error('Daily limit'),{status:429})
@@ -330,8 +339,9 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
       for(const candidate of local?[config]:configs){
         let draft
         try {
-          draft=await generateWebsiteDraft({business:req.growthBusiness,selection:parsed.data,config:candidate,
+          draft=await generateWebsiteDraft({business:source,selection,config:candidate,
             advanced:['growth','agency','enterprise'].includes(req.workspace.plan)})
+          if(reviewing)checkReviewedText(draft)
         } catch {continue}
         await GrowthAdvice.updateOne({_id:reservation._id},{$set:{status:'completed',provider:candidate.provider,model:candidate.model}})
         return {...draft,provider:candidate.provider,model:candidate.model}

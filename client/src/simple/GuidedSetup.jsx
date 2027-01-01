@@ -36,7 +36,7 @@ function loadDraft(key,language,adaptive) {
   } catch { return fallback }
 }
 
-export default function GuidedSetup({FullSetup}) {
+export default function GuidedSetup({FullSetup,review}) {
   const {user,workspace,refreshUser}=useAuth()
   const navigate=useNavigate()
   const key=draftKey(user.id || user._id,workspace.id)
@@ -47,7 +47,7 @@ export default function GuidedSetup({FullSetup}) {
     const language=workspace.guidedLanguage||readExperiencePreference(user,workspace).language
     const saved=loadDraft(key,language,adaptive)
     if(managed){
-      const preview=workspace.guidedStart==='local'&&readPreview(sessionStorage,key)
+      const preview=review||(workspace.guidedStart==='local'&&readPreview(sessionStorage,key))
       if(preview)return preview
       if(saved.step==='review')return saved
       return {...saved,step:'details',language:!saved.name&&workspace.guidedLanguage?workspace.guidedLanguage:saved.language}

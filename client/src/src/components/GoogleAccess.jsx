@@ -30,7 +30,7 @@ function loadGoogle(){
   return loading
 }
 
-export default function GoogleAccess({register,busy,language,divider,signup,preview,mobileProof,onProofExpired}){
+export default function GoogleAccess({register,busy,language,divider,signup,preview,mobileProof,verifyPhoneAfterEmail,onProofExpired}){
   const t=accessLanguage(language)
   const target=useRef(null)
   const navigate=useNavigate()
@@ -52,7 +52,7 @@ export default function GoogleAccess({register,busy,language,divider,signup,prev
     setError(null)
     try{
       const destination=registrationDestination(window.location.search)
-      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{}),...(register&&mobileProof?{mobileProof}:{})})
+      const {data}=await api.post('/auth/google/'+(register?'register':'login'),{credential,password,...(register&&signup?{signup}:{}),...(register&&mobileProof?{mobileProof}:{}),...(register&&verifyPhoneAfterEmail?{verifyPhoneAfterEmail:true}:{})})
       if(data?.data?.mfaRequired){setPending(null);setChallenge(data.data.challenge);return}
       if(!data?.data?.token)throw Error()
       localStorage.setItem('rankai_token',data.data.token)
