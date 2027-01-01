@@ -8,6 +8,7 @@ import SetupBudget from '../models/SetupBudget.js'
 import {spendWorkspace,hasDesignBudget} from './aiSpend.js'
 import {designInput,providerText} from './shopBrief.js'
 import {meteredDraft,shopBalance} from './shopCredits.js'
+import {visualAccess,artDirection} from './businessStudio.js'
 import {websiteTier} from './premiumWebsite.js'
 
 const sources=[['gemini','GEMINI'],['openai','OPENAI'],['claude','ANTHROPIC'],['perplexity','PERPLEXITY']]
@@ -32,21 +33,25 @@ export function studioOffer(req){
 const number=z.number().int().min(1).max(5)
 export const rhythm=z.object({scale:number,space:number,curve:number}).strict()
 const proposal=designInput.omit({provider:true}).extend({
+  booking:z.boolean().optional(),
   providers:z.array(designInput.shape.provider).min(1).max(4),
   goal:designInput.shape.goal.unwrap(),preference:designInput.shape.preference.unwrap(),
 }).strict()
 
 // No merchant-supplied text or images, links, IDs, prices or contact data.
-export async function suggest(config,{kind,styles,goal,preference},transport){
+export async function suggest(config,{kind,styles,goal,preference,art,booking},transport){
   const count=Math.min(4,styles.length)
+  const extra=art?' Add visual, an object choosing one exact string per key from '+JSON.stringify(art)+
+    '. Spread is side-by-side, poster is centred, showroom is image-led. '+(booking?'Prioritise appointment requests. ':''):''
   const prompt='Art-direct a mobile storefront for an Indian merchant. Choose '+count+
     ' distinct zero-based template indices in order of fit. Prioritise readability, category, customer task and requested style. '+
     'Choose integer scale (small to large heading), space (compact to airy), curve (square to round buttons) from 1 through 5. '+
-    'Return only JSON with keys picks (array), scale, space, curve. '+JSON.stringify({kind,styles,goal,preference})
+    'Return only JSON with keys picks (array), scale, space, curve. '+extra+JSON.stringify({kind,styles,goal,preference})
   const text=await providerText(config,prompt,transport,'storeDesign')
-  const {picks,...tokens}=rhythm.extend({picks:z.array(z.number().int().min(0).lt(styles.length))
+  const visualFields=art?{visual:z.object(Object.fromEntries(Object.entries(art).map(([k,choices])=>[k,z.enum(choices)]))).strict().optional()}:{}
+  const {picks,visual,...tokens}=rhythm.extend({...visualFields,picks:z.array(z.number().int().min(0).lt(styles.length))
     .length(count).refine(v=>new Set(v).size===count)}).strict().parse(JSON.parse(text))
-  return {provider:config.provider,picks,tokens}
+  return {provider:config.provider,picks,tokens,...(visual?{visual}:{})}
 }
 
 const median=values=>{
@@ -67,7 +72,12 @@ export function combine(votes){
   for(const {id} of ranked)if(top.size<Math.max(3,votes.length))top.add(id)
   const picks=ranked.filter(r=>top.has(r.id)).map(r=>r.id)
   const blend=Object.fromEntries(['scale','space','curve'].map(k=>[k,Math.round(median(votes.map(v=>v.tokens[k])))]))
-  return {picks,best,blend,votes}
+  // Ordinal values use medians above. Pick the most supported complete
+  // direction, retaining the provider order on ties. No generated code.
+  const directions=votes.filter(v=>v.visual).map(v=>v.visual)
+  const score=entry=>directions.reduce((sum,row)=>sum+Object.keys(entry).filter(k=>row[k]===entry[k]).length,0)
+  const visual=directions.reduce((winner,next)=>!winner||score(next)>score(winner)?next:winner,null)
+  return {picks,best,blend,votes,...(visual?{visual}:{})}
 }
 
 export async function designStudio(req,res){
@@ -84,7 +94,8 @@ export async function designStudio(req,res){
   if(!business?.localOffer)return res.sendStatus(404)
   if((await shopBalance(req.workspace)).remaining<providers.length||
      !await SetupBudget.reserve(String(req.workspaceId),'suggestions'))return res.sendStatus(429)
-  const options={kind,styles,goal,preference}
+  const art=artDirection(visualAccess(req.workspace))
+  const options={kind,styles,goal,preference,...(art?{art,booking:!!parsed.data.booking&&tier==='advanced'}:{})}
   const results=await Promise.allSettled(offer.configs.map(config=>
     meteredDraft(req,'storeDesign',config.provider,[businessId,options],()=>suggest(config,options))))
   const votes=results.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[])

@@ -28,3 +28,34 @@ The focused tests cover language and category choices, page limits, duplicate ad
 The builder change passed 347 server, 7 upgrade and 145 client checks, client lint and a production-mode build. The browser rehearsal used a temporary MongoDB replica set and isolated payment responses. The separate mobile cash journey verified delivery estimates, consent, expiring rounded map positions, withdrawal, denial for a different buyer, returns, stock and refund. Provider traffic and external maps were simulated. The live customer data, keys and deployment stayed untouched.
 
 Before enabling a workspace, require both CI events and the hosted launch checks for the final revision, a paired Amplify and isolated API build, and owner usability and commercial sign-off. Check the current evidence on [PR 47](https://github.com/Hemu12344/growbhaya/pull/47). Paid model quality, field delivery tracking and production payment activation remain unverified.
+
+## Business-specific storefront pilot
+
+### Merchant decisions
+
+The owner picks the customer task and a look. An industry suggestion never opens ordering or enables delivery. A salon can take appointment requests and sell products together. A café can show a menu without checkout. A repair service can invite a quotation request. A course provider can collect enquiries. An existing online payment connection stays under its original controls. The mobile and laptop editors share the customer renderer, change history and private approval flow.
+
+The merchant's name determines a repeatable variation of the category artwork frame locally. Editing products keeps the same starting look. The design comparison can use up to one, two or four budgeted providers when available and approved. The added inputs are the appointment goal and permitted design choices. This request excludes photos, contact details, names and free text. The server rejects unexpected keys and out-of-plan suggestions. The comparison chooses a complete proposal with the most matching style attributes across responses. Ties use provider order. Existing numeric sizing and spacing use the median. The owner can compare against the original look and override each setting. No additional model request is required.
+
+| Pilot tier | Website controls | Customer tasks |
+| --- | --- | --- |
+| Starter | Split or Poster, two fonts, two frames, seven palettes, static image | Enquiries |
+| Growth | Adds Gallery, italic headings, Circle, photo focus and Rise | Adds bookings, orders or both |
+| Max and Enterprise | Adds Cut, Reveal and Float | Same task controls as Growth |
+
+These limits are provisional. Trial catalogues, existing subscriptions and plan pricing stay unchanged. The tools support English, Hindi and Hinglish. Some existing buyer forms still use English.
+
+### Security and rollout
+
+1. Deploy both readers behind the existing local setup, editor and pages flags. Add the same exact workspace ID to `BUSINESS_STUDIO_WORKSPACES` only after paired release checks and owner acceptance. Design provider access separately requires its existing configuration, consent, credits and spend limits.
+2. Only local owners can save the optional `website.visual` and `website.fulfillment` fields. No migration or backfill is needed. The server rechecks entitlement on save, quote, restore and publish. Image selection points into the merchant's approved photo list. Publication still requires an exact draft revision, owner approval and all applicable verification checks.
+3. Newly configured orders default to arranging fulfilment with the merchant. Pickup only, delivery only and both are explicit choices. Existing stores without the field retain all previous methods. Both pricing and order creation reject disallowed methods with HTTP 409 before stock or payment work. An exact, previously accepted order retry can still fetch its receipt. Cash, shipping fees, availability and delivery slots have separate settings.
+4. Remove the workspace ID to pause changes. Keep the reader and checkout enforcement in place for published stores. An owner can hide the site. To revert content, restore an eligible version as a private draft and review it before publishing. Rolling back checkout code to a version that ignores the new field could re-enable delivery.
+
+### Acceptance and remaining work
+
+- The client and server unit checks cover plan and workspace access, provider output rejection, locally stable styling, customer tasks and order restrictions.
+- The browser fixture covers six trades at 320, 390 and 1360 px, reduced motion, deep links, product display and preselection of a requested treatment. The paired API fixture exercises mixed tasks, private edits, owner review and sandbox checkout. Run the existing launch readiness workflow on the final revision.
+- Before enabling any workspace, require a matching Amplify preview and isolated API revision, budgeted real-provider evaluation with consent, human review of each language and tier, and a focused security review. Current evidence and remaining release blockers are tracked on [PR 47](https://github.com/Hemu12344/growbhaya/pull/47). Vendor comparisons require a timed merchant study with the same briefs and tasks.
+
+Local validation for this batch passed all eight additional unit cases and the six business journeys across three viewport sizes. The isolated design and checkout rehearsal passed direct cross-workspace write denial, rejection of unsupported visual tokens, missing and disallowed fulfilment methods, valid pickup, sandbox payment events, duplicate callback handling, refund and unpublish. No live providers or customer records were used.

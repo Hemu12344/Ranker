@@ -44,6 +44,7 @@ export async function testDesigns(api,server){
     consent:true,styles:['Ocean','Plum','Forest'].map(theme=>({theme,layout:'Classic',design:'Modern'}))}
   const activate=plan=>Workspace.updateOne({_id:id},{$set:{plan,billingMode:'manual',paidEndsAt:new Date(Date.now()+3600000)}})
   process.env.SIMPLE_SETUP_WORKSPACES=id
+  process.env.BUSINESS_STUDIO_WORKSPACES=id
   process.env.STORE_EDITOR_WORKSPACES=id
   process.env.STORE_PAGES_WORKSPACES=id
   process.env.AI_SPEND_WORKSPACES=id
@@ -59,7 +60,9 @@ export async function testDesigns(api,server){
     assert.ok(!opts.body.includes(id)&&!opts.body.includes(business.id))
     calls.push(providers[i])
     if(fail&&i===1)return {ok:false}
-    const text=JSON.stringify({picks:votes[i].slice(0,opts.body.includes('Choose 3')?3:4),
+    const visual=opts.body.includes('Prioritise appointment requests')||opts.body.includes('image-led')?
+      {scene:'showroom',frame:'round',font:'display',motion:opts.body.includes('curtain')?'curtain':'rise'}:undefined
+    const text=JSON.stringify({visual,picks:votes[i].slice(0,opts.body.includes('Choose 3')?3:4),
       scale:[1,3,5,5][i],space:[2,3,5,1][i],curve:[5,3,4,2][i]})
     return {ok:true,json:async()=>({usage:{input_tokens:30,output_tokens:40},
       ...(i===0?{candidates:[{content:{parts:[{text}]}}]}:i===2?{content:[{type:'text',text}]}:
@@ -122,6 +125,9 @@ export async function testDesigns(api,server){
     const profile=(await request(api).get('/api/presence/manage/'+business.id).set('Authorization',auth).expect(200)).body
     assert.equal(profile.live,undefined)
     assert.equal(profile.draft.website.headline,'Handmade in Jaipur')
+    assert.equal(profile.draft.website.visual.scene,'showroom')
+    assert.equal(profile.draft.website.visual.motion,'drift')
+    assert.equal(profile.draft.website.fulfillment,'pickup')
     assert.equal(profile.draft.website.pages.length,2)
     assert.equal(profile.draft.website.pages[0].category,'Tableware')
     assert.equal(profile.draft.website.pages[1].category,'Gifts')

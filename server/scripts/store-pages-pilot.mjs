@@ -20,6 +20,7 @@ export async function checkPages({api,server,profile,auth,other,id,business,acti
  assert.doesNotMatch(JSON.stringify(snapshot),/"(?:keyId|stock|workspaceId|buyer|secret)":/i)
  assert.equal(snapshot.gateway,false)
  await request(api).get(path+'/store-preview').set('Authorization','Bearer '+other).expect(404)
+ await request(api).put(path).set('Authorization','Bearer '+other).send({action:'draft',revision,profile:draft}).expect(404)
  await request(api).get(url).expect(404)
  await save({action:'publish'}).expect(409)
  const publish={action:'publish',ownerApproved:true}
@@ -28,6 +29,17 @@ export async function checkPages({api,server,profile,auth,other,id,business,acti
  const invalid=structuredClone(draft)
  invalid.website.pages[0].slug='cart'
  await save({action:'draft',profile:invalid}).expect(400)
+ for(const visual of [{motion:'url(https://example.invalid)'},{css:'script'},{photo:4}]){
+  const payload=structuredClone(draft)
+  Object.assign(payload.website.visual,visual)
+  await save({action:'draft',profile:payload}).expect(400)
+ }
+ process.env.BUSINESS_STUDIO_WORKSPACES=''
+ await save({action:'draft'}).expect(402)
+ process.env.BUSINESS_STUDIO_WORKSPACES=id
+ await activate('growth')
+ await save({action:'draft',profile:{...draft,website:{...draft.website,finish:undefined}}}).expect(402)
+ await activate('agency')
  process.env.STORE_PAGES_WORKSPACES=''
  await get().expect(404)
  await save({action:'draft'}).expect(402)
@@ -50,6 +62,17 @@ export async function checkPages({api,server,profile,auth,other,id,business,acti
  assert.match((await request(api).get(doc).expect(200)).text,/Everyday stoneware/)
  await request(api).get(url+'/document/page-unknown').expect(404)
  assert.match((await request(api).get(url+'/sitemap.xml').expect(200)).text,/page-catalogue-2/)
+ const inventory=await request(api).get(url+'/products').expect(200)
+ assert.deepEqual(inventory.body.fulfillmentMethods,['pickup'])
+ const items=[{productId:snapshot.products.find(row=>row.inStock)._id,quantity:1}]
+ const deniedMethod={items,fulfillmentMethod:'delivery'}
+ for(const [endpoint,body] of [['quote',deniedMethod],['quote',{items}],['orders',{...deniedMethod,name:'Test',phone:'+919000000001',
+   consent:true,reference:'9'.repeat(32),deliveryAddress:'Test street'}]]){
+  const denied=await request(api).post(url+'/'+endpoint).send(body).expect(409)
+  assert.equal(denied.body.code,'STORE_METHOD')
+ }
+ await request(api).post(url+'/quote').send({items,fulfillmentMethod:'pickup'}).expect(200)
+ console.log('PASS: pickup-only quote, blocked delivery and cross-plan visual enforcement')
  await withShopCheckout({api,path,url,auth},async receipt=>{
   const browser=spawn('python',['scripts/store-pages-pilot.py'],{stdio:['pipe','inherit','inherit']})
   browser.stdin.end(JSON.stringify({receipt,base:'http://127.0.0.1:'+server.address().port,slug:profile.slug}))

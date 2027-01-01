@@ -1,3 +1,5 @@
+import BusinessArt from './BusinessArt'
+import BusinessCover from './BusinessCover'
 import Ceramics from './Ceramics'
 import {useState} from 'react'
 import {MapPin,ArrowUpRight,ArrowLeft,ArrowRight,GraduationCap,Scissors,HeartPulse,Sun,Wrench,Store} from 'lucide-react'
@@ -9,7 +11,8 @@ import {rhythmStyle} from './designStudio.mjs'
 const marks={learn:GraduationCap,beauty:Scissors,care:HeartPulse,fitness:Sun,service:Wrench}
 // Original illustrations are decorative. A real cover photo or logo supplied
 // by the merchant always takes precedence over the category artwork.
-export function ShopArt({kind,style}){
+export function ShopArt({kind,style,detailed}){
+ if(detailed&&['beauty','fitness','learn','care','service'].includes(kind))return <BusinessArt kind={kind}/>
  if(kind==='craft')return <Ceramics style={style}/>
  const Mark=marks[kind]||Store
  return <svg className="ds-art" viewBox="0 0 320 295" aria-hidden="true" fill="none">
@@ -58,6 +61,7 @@ export default function StudioCover({p,actions}){
  const i=index%Math.max(1,p.catalogue.length)
  const image=p.photos?.[0]
  const style=c.design||p.studioDesign||({Restaurant:'Editorial',Studio:'Modern',Consultancy:'Elegant'}[p.layout]||'Modern')
+ if(c.visual)return <BusinessCover p={p} actions={actions} art={<ShopArt detailed kind={p.industry} style={style}/>}/>
  return <section className="ds-cover" data-rhythm={p.studioRhythm?true:undefined} style={rhythmStyle(p.studioRhythm)} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
    <div className="ds-intro">
      {p.location&&<span><MapPin size={14}/>{p.location}</span>}

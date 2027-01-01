@@ -5,7 +5,7 @@ import {conversation} from './simple/entryConversation.mjs'
 import {ShieldCheck} from 'lucide-react'
 import ShopHistory from './simple/ShopHistory'
 import {applyPublicationInfo} from './simple/shopMetadata.mjs'
-import PublishedShop from './simple/PublishedShop'
+import PublishedShop,{PageEditLink} from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
 import {labels} from './simple/copy.mjs'
 import SiteAssistant from './simple/SiteAssistant'
@@ -65,6 +65,7 @@ function Builder({b,path,page,set}){
  const simple=experienceMode==='simple'
  const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
+ const visualEdit=!!(page.studio?.visuals&&tool==='visual'&&page.draft)
  const direct=page.websiteTier==='advanced' && ['products','orders'].includes(tool)
  const [tab,setTab]=useState(direct?'orders':'design'),[device,setDevice]=useState('desktop')
  const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
@@ -99,7 +100,10 @@ function Builder({b,path,page,set}){
   try{
    const r=await api.put(path,{action,...(action==='publish'&&localShop&&approved?{ownerApproved:true}:{}),...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
    review(false)
-   if(localShop&&action==='publish')setManual(false)
+   if(localShop&&action==='publish'){
+     setManual(false)
+     if(visualEdit){const next=new URLSearchParams(params);next.delete('tool');navigate(next)}
+   }
    set({...r.data,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
    say(localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
@@ -133,10 +137,11 @@ function Builder({b,path,page,set}){
  if(reviewing)return <OwnerReview Site={Site} language={language} page={page} busy={busy} note={note}
    address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
    close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
- if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop history={history}
-   reviewDraft={history&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
+ if(localBuilder&&!direct&&!manual&&page.live&&!visualEdit&&tool!=='catalogue')return <PublishedShop history={history}
+   visual={page.studio?.visuals&&page.draft?<PageEditLink language={language} business={b._id}/>:null}
+   reviewDraft={(history||page.studio?.visuals)&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+ if(localBuilder&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant done={visualEdit?()=>{const next=new URLSearchParams(params);next.delete('tool');navigate(next)}:null} studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
@@ -233,6 +238,7 @@ function Site({p,slug,visit,section,shop,booking,tracking,editor}){
  const [item,choose]=useState('')
  if(!slug&&p.website?.enabled){if(['manual','online'].includes(p.website.commerce?.mode))shop=<section className="pb-preview-shop"><h2>Shop preview</h2><p>Live products are managed separately in Products, orders & bookings. This preview shows your draft catalogue only.</p>{p.catalogue.map((name,i)=><article key={i}><strong>{name}</strong><span>{p.prices?.[i]||'Price set in product manager'}</span><button disabled>Add to cart</button></article>)}</section>;if(p.website.booking)booking=<section className="pb-preview-shop"><h2>Appointment request</h2><p>Visitors can request a time once the page is published with bookings enabled.</p><button disabled>Request appointment</button></section>}
  if(!slug&&shop)tracking=<section className="pb-preview-shop"><h2>Order tracking preview</h2><p>Customers enter their reference and mobile number to view fulfilment progress and submit feedback after delivery.</p><button disabled>Find my order</button></section>
+ if(booking&&slug&&p.website?.visual)booking=<BookingRequest p={p} slug={slug} visit={visit} service={item}/>
  if(p.website?.enabled)return <PremiumWebsite p={p} editor={editor} slug={slug} section={section} choose={choose} shop={shop} tracking={tracking} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
  function askAbout(product) {
    choose(product)

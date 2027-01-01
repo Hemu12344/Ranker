@@ -1,3 +1,5 @@
+import {BusinessGoals,OrderOptions} from './BusinessTools'
+import {designDraft,visualWords,visualVars,recommendVisual} from './businessStudio.mjs'
 import {Direction,DesignCredit,CustomerRun} from './DesignStudio'
 import {designWords,withRhythm} from './designStudio.mjs'
 import {prepareImage} from '../siteTools.mjs'
@@ -20,14 +22,21 @@ import './assistant.css'
 
 const icons={craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const offer=studio&&setup.designs
   const words=designWords(language)
+  const v=visualWords(language)
+  const access=studio?.visuals
+  const priorStore=['manual','online'].includes(profile.website?.commerce?.mode)
+  const legacy=priorStore&&!profile.website?.fulfillment
+  const [method,setMethod]=useState(()=>profile.website?.fulfillment||(legacy?undefined:'arrange'))
   const [advice,review]=useState(null)
   const [blend,toggle]=useState(null)
   const needsChoice=Boolean(advice&&blend===null)
-  function pick(i){
+  const [requestedTone,requestTone]=useState(null)
+  function pick(i,requested){
+    requestTone(requested)
     select(i);setCopy(null)
     if(advice&&blend===null)toggle(true)
   }
@@ -46,7 +55,7 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
   const options=canShop?shoppingLooks(kind,shop):library(kind,seed.website?.enabled)
   const layoutName=look=>look.shopLayout==='fashion'?t.fashionLayout:look.shopLayout==='menu'?(kind==='food'?t.menuLayout:t.itemList):t.grocery
   function resetPicks(){
-    setPicks(null);setAll(false);setFailed(false);setCopy(null);review(null);toggle(null)
+    requestTone(null);setPicks(null);setAll(false);setFailed(false);setCopy(null);review(null);toggle(null)
   }
   const [picks,setPicks]=useState(null)
   const [all,setAll]=useState(false)
@@ -78,7 +87,7 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     finally{read(false)}
   }
   const draft=extra.length?appendLabels(designed,extra):designed
-  const candidate=choosing?withRhythm(draft,advice,blend):draft
+  const candidate=choosing?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
   const resetList=()=>setExtra([])
   const locked=busy||writing||reading
   async function chooseWithAI(){
@@ -87,7 +96,7 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     setFailed(false)
     try{
       const styles=options.map(({layout,theme,design,shopLayout})=>({layout,theme,design,...(shop?{shopLayout}:{})}))
-      const source=offer?{providers:offer.providers}:{provider:setup.designAI}
+      const source=offer?{providers:offer.providers,...(access?{booking}:{})}:{provider:setup.designAI}
       const {data}=await api.post(offer?'/experience/simple/designs':'/experience/simple/styles',
         {businessId:b._id,kind,styles,preference,goal:shop?'shop':'enquiry',...source,consent:true},{expectedSession:session,timeout:30000})
       if(!sameSession(session,localStorage.getItem('rankai_token')))return
@@ -120,25 +129,32 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     if(await save('draft',page)){attach('');choose(false);resetPicks();resetList();return true}
   }
   return <section className="gs-designer" lang={language==='hi'?'hi':'en'}>
+    {done&&<button type="button" className="gs-edit-site" disabled={locked} onClick={done}>{t.viewWebsite}</button>}
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
     <h2>{choosing?t.chooseLook:t.checkSite}</h2>
     {choosing&&<>
       {studio&&<DesignVoice key={kind+shop+language} {...{studio,language,session,options,visible,selected,finish,setFinish}} disabled={locked}
-        choose={i=>{pick(i);if(!visible.includes(i))setAll(true)}}/>}
+        currentTone={candidate.website?.visual?.tone} choose={(i,tone)=>{pick(i,tone);if(!visible.includes(i))setAll(true)}}/>}
       <div className="gs-industry"><Icon size={18}/><strong>{t[kind]}</strong>
         <label>{t.looks}<ChevronDown size={15}/><select aria-label={t.looks} value={kind} disabled={locked}
           onChange={e=>{setKind(e.target.value);select(0);resetPicks()}}>
           {Object.keys(icons).map(k=><option key={k} value={k}>{t[k]}</option>)}
         </select></label>
       </div>
-      {canShop&&profile.website?.commerce?.mode!=='online'&&<div className="gs-goal">
+      {access&&canShop&&<>
+       <BusinessGoals {...{language,kind,shop,booking}} online={profile.website?.commerce?.mode==='online'}
+        change={(sell,book)=>{setShop(sell);setAppointments(book);resetPicks();setAll(selected>2)}}
+        disabled={locked} hint={t.recommend} shopHelp={profile.website?.commerce?.mode==='online'?null:t.shopHelp}/>
+       {shop&&<OrderOptions value={method} choose={setMethod} disabled={locked} {...{language,legacy}}/>}
+      </>}
+      {!access&&canShop&&profile.website?.commerce?.mode!=='online'&&<div className="gs-goal">
         <strong>{t.storeGoal}</strong>
         <div>{[false,true].map(store=><button type="button" key={String(store)} aria-pressed={store===shop}
           disabled={locked} onClick={()=>{setShop(store);resetPicks();setAll(selected>2)}}>
           {store===shop&&<Check size={15}/>}{store?t.storeChoice:t.leadChoice}</button>)}</div>
         {shop&&<p>{t.shopHelp}</p>}
       </div>}
-      {canShop&&(booking||appointments!==null||['care','beauty','fitness','service','learn'].includes(kind))&&<div className="gs-goal gs-appointments">
+      {!access&&canShop&&(booking||appointments!==null||['care','beauty','fitness','service','learn'].includes(kind))&&<div className="gs-goal gs-appointments">
         <strong>{t.bookingGoal}</strong>
         <div>{[false,true].map(value=><button type="button" key={String(value)} aria-pressed={value===booking}
           disabled={locked} onClick={()=>setAppointments(value)}>
@@ -152,11 +168,15 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
         </select>
       </label>}
       {offer&&<Direction {...{offer,advice,blend,toggle,balance,writing}} disabled={locked} t={words} request={chooseWithAI}/>}
+      {blend&&advice?.visual&&<p role="status">{v.model}</p>}
       <div className={'gs-templates'+(offer?' ds-ranked':'')}>
-        {visible.map(i=>{const look=options[i];return <button type="button" key={look.theme+look.design} aria-pressed={!needsChoice&&i===selected} disabled={locked}
+        {visible.map(i=>{
+          const look=options[i]
+          const visual=access&&draft.website?.enabled&&(i===selected?candidate.website.visual:recommendVisual({...draft,theme:look.theme},access,i))
+          return <button type="button" key={look.theme+look.design} aria-pressed={!needsChoice&&i===selected} disabled={locked}
           onClick={()=>pick(i)}>
-          {studio?<span className="gs-mini ds-designed" data-layout={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
-            {offer&&designed.photos?.[0]?<img src={designed.photos[0].src} alt=""/>:<ShopArt kind={kind} style={look.design}/>}<span>{b.name}</span><small>{b.city}</small></span>:
+          {studio?<span className="gs-mini ds-designed" data-scene={visual?.scene} style={visualVars(visual)} data-layout={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
+            {(offer||visual)&&designed.photos?.[0]?<img src={designed.photos[0].src} alt=""/>:<ShopArt detailed={!!visual} kind={kind} style={look.design}/>}<span>{b.name}</span><small>{b.city}</small></span>:
           <span className="gs-mini" data-shop={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
             <span><Icon size={18}/>{b.name}</span><small>{b.city}</small>
             <span aria-hidden="true"><i/><i/><i/></span>
@@ -191,13 +211,13 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
       language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}
     <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
-    {offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} t={words} key={kind+selected+shop+candidate.catalogue.length}/>}
-    {studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
+    {offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} booking={access&&booking} t={{...words,...v}} key={kind+selected+shop+booking+candidate.catalogue.length}/>}
+    {studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
     <div className="gs-approval">
       {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:
         <>
-          <button type="button" disabled={locked} onClick={()=>choose(true)}>{t.chooseLook}</button>
+          <button type="button" disabled={locked} onClick={()=>{setMethod(profile.website?.fulfillment||(legacy?undefined:'arrange'));choose(true)}}>{t.chooseLook}</button>
           {!live&&canShop&&shop&&<StoreStart business={b._id} names={profile.catalogue} {...{manage,session,t}} disabled={locked}/>}
           {!live&&quotePilot&&<LaunchQuote key={revision} blocked={Boolean(registration)} business={b._id} {...{session,revision,language}} disabled={locked}/>}
           {!live&&sandbox}

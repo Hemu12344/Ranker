@@ -4,6 +4,7 @@ import shutil
 import time
 import urllib.request
 from playwright.sync_api import sync_playwright, expect
+from business_visuals import check_visuals
 
 BASE = "http://127.0.0.1:4173"
 for _ in range(30):
@@ -75,6 +76,7 @@ def no_overflow(page):
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"))
+    check_visuals(browser,BASE)
     for width in (360, 390, 768, 1440):
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.route("**/api/**", mock)

@@ -33,6 +33,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
+import {visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
 import {storePages,pageLimit} from '../services/storePages.js'
 import { websiteTier, premiumError, designAccess } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
@@ -70,6 +71,7 @@ const photo=z.string().max(215000).refine(value=>{
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
 const premium=z.object({
+ visual:visualSchema.optional(),fulfillment:fulfillmentSchema.optional(),
  pages:storePages.optional(),
  finish:z.enum(['signature','showcase']).optional(),
  sectionOrder:sectionList.refine(rows=>rows.length===6).optional(),
@@ -260,6 +262,11 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
+  if(p.website?.visual||p.website?.fulfillment){
+   if(!req.localShop||req.workspaceRole!=='owner')return res.sendStatus(403)
+   const photo=p.website.visual?.photo
+   if(photo!==undefined&&!p.photos?.[photo])return res.status(400).json({message:'Choose an available cover photo.'})
+  }
   if(p.website?.pages?.length){
    if(!req.localShop||req.workspaceRole!=='owner')return res.sendStatus(403)
    if(p.website.pages.some(page=>page.photo!==undefined&&!p.photos?.[page.photo]))
@@ -434,7 +441,7 @@ router.get('/public/:slug/products',visible,async(req,res)=>{
  const testCheckout=testCheckoutEnabled()&&Boolean(await StorePaymentConnection.exists({workspaceId,businessId,mode:'test'}))
  const connection=storeMode(live.website)==='online'?await StorePaymentConnection.findOne({workspaceId,businessId,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean():null
  const pricing=checkoutPricing(await StorePricing.findOne({workspaceId,businessId}).select('delivery.enabled returns slots cash earnPercent').lean(),workspaceId)
- res.json({more:products.length>200,data:products.slice(0,200).map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),earnPercent:pricing?.earnPercent,cash:pricing?.cash,slots:pricing?.slots,deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
+ res.json({fulfillmentMethods:fulfillmentMethods(live.website),more:products.length>200,data:products.slice(0,200).map(({stock,...p})=>({...p,inStock:stock>0})),testCheckout,storeMode:storeMode(live.website),onlineCheckout:onlineMethodAllowed({website:live.website,connection}),earnPercent:pricing?.earnPercent,cash:pricing?.cash,slots:pricing?.slots,deliveryPricing:pricing?.delivery?.enabled===true,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0})
 })
 router.get('/public/:slug/products/:productId/photo',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing
@@ -463,6 +470,7 @@ router.post('/public/:slug/quote',rateLimit({windowMs:60000,limit:40}),visible,p
  if(!parsed.success)return res.status(400).json({message:'Check your cart and delivery details.'})
  if(storeMode(req.listing.live.website)==='enquiry')return res.sendStatus(404)
  const {items,couponCode:coupon='',deliveryPin:pin='',fulfillmentMethod:method='arrange'}=parsed.data
+ if(!fulfillmentMethods(req.listing.live.website).includes(method))return res.status(409).json({code:'STORE_METHOD',message:'Order options changed. Reload the shop and choose again.'})
  if(new Set(items.map(i=>i.productId.toLowerCase())).size!==items.length)return res.status(400).json({message:'Duplicate products.'})
  const scope=req.storeScope
  const rows=await StoreProduct.find({...scope,active:true,_id:{$in:items.map(i=>i.productId)}}).select('stock priceMinor').lean()
@@ -501,6 +509,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(prior)return reply(prior)
  const mode=storeMode(req.listing.live.website)
  if(mode==='enquiry')return res.status(404).json({message:'Online ordering is not enabled for this website.'})
+ if(!fulfillmentMethods(req.listing.live.website).includes(fulfillmentMethod))return res.status(409).json({code:'STORE_METHOD',message:'Order options changed. Reload the shop and choose again.'})
  if(!cash&&!testOrder&&((mode==='online')!==onlinePayment))return res.status(400).json({message:'The store payment method changed. Reload before placing an order.'})
  if(onlinePayment){
   const connection=await StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()

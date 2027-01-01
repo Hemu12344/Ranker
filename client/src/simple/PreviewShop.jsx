@@ -6,14 +6,16 @@ import './previewShop.css'
 const format=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'})
 const money=value=>format.format(value/100)
 
-export function ShopCheck({session,language,navigate}){
+export function ShopCheck({session,language,navigate,fulfillment}){
+ const delivery=!fulfillment||['both','delivery'].includes(fulfillment)
+ const pickup=!fulfillment||['both','pickup'].includes(fulfillment)
  const {snapshot:s,reload}=session,t=pageWords(language)
  if(s===null)return <p role="status">{t.loading}</p>
  if(!s)return <button type="button" onClick={reload}>{t.retry}</button>
  return <details className="ps-check"><summary><ShoppingBag size={16}/>{t.try}</summary>
   <p>{t.practice}</p>
-  {[[t.stock,s.products.some(p=>p.inStock)],[t.gateway,s.gateway],[t.cod,s.cash],[t.pickup,s.pickup],
-   [t.maps,s.deliveryUpdates],[t.returns,s.returns]].map(([key,ok])=>
+  {[[t.stock,s.products.some(p=>p.inStock)],[t.gateway,s.gateway],...(delivery?[[t.cod,s.cash],[t.maps,s.deliveryUpdates]]:[]),
+   ...(pickup?[[t.pickup,s.pickup]]:[]),[t.returns,s.returns]].map(([key,ok])=>
     <div key={key}>{ok?<CheckCircle2 size={16}/>:<CircleDashed size={16}/>}{key}<small>{ok?t.ready:t.off}</small></div>)}
   <button type="button" onClick={()=>navigate('shop')}>{t.try}<ArrowRight/></button>
  </details>

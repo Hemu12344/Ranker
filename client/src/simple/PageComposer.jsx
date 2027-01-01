@@ -2,6 +2,8 @@ import {useEffect,useRef,useReducer,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {ArrowUp,ArrowDown,Eye,EyeOff,Undo2,Redo2,Smartphone,Monitor,Mic,Square,PanelsTopLeft,X,Maximize2,Minimize2} from 'lucide-react'
 import {limits,isStore,homeRows,visible,arrange,replaceCopy,history} from './pageComposition.mjs'
+import {VisualTools,OrderOptions} from './BusinessTools'
+import {visualWords} from './businessStudio.mjs'
 import {PagePicker,PageTools} from './PageTools'
 import {usePreviewShop} from './usePreviewShop'
 import {ShopCheck} from './PreviewShop'
@@ -46,6 +48,7 @@ function Viewport({Site,page,phone,label,field,editor}){
     }
     return
    }
+   if(frame.innerHeight>470&&page.website?.visual&&field==='headline')frame.scrollTo(0,0)
    const target=root.querySelector(({headline:'.ds-intro h1',tagline:'.ds-intro p',cta:'.ds-cta',about:'.pw-home-about'})[field])||root.querySelector('.ds-intro')
    if(!target||frame.innerHeight>470)return
    const top=target.getBoundingClientRect().top
@@ -68,7 +71,7 @@ function Viewport({Site,page,phone,label,field,editor}){
  {root&&createPortal(<Site key={section||field} editor={editor} p={page}/>,root)}</>
 }
 
-function Composer({business,candidate,language,session,Site,locked,commit,note,close,w,limit}){
+function Composer({access,business,candidate,language,session,Site,locked,commit,note,close,w,limit}){
  const modal=useRef(null)
  useEffect(()=>{
   const node=modal.current
@@ -138,7 +141,12 @@ function Composer({business,candidate,language,session,Site,locked,commit,note,c
    </div>
    <div className="pc-edit" ref={editorRef} inert={before||locked}>
     {!!limit&&<PagePicker {...{pages,current,limit,language,navigate,create,disabled,suggestions}}/>}
-    {commerce&&<ShopCheck session={preview} {...{language,navigate}}/>}
+    {access&&section==='home'&&<VisualTools p={now} {...{access,language,change,disabled}}/>}
+    {commerce&&access&&<details className="vt-style"><summary>{visualWords(language).methods} · {visualWords(language)[now.website.fulfillment||'original']}</summary>
+     <OrderOptions disabled={disabled} language={language} legacy={!candidate.website.fulfillment}
+      value={now.website.fulfillment} choose={fulfillment=>change({page:{...now,website:{...now.website,fulfillment}}})}/>
+    </details>}
+    {commerce&&<ShopCheck session={preview} fulfillment={now.website.fulfillment} {...{language,navigate}}/>}
     {limit&&current?<PageTools key={current.slug} products={commerce?preview.snapshot?.products:null} {...{current,now,limit,selection,select,update,language,session,setRecording}} disabled={locked||before}/>:
      limit&&section!=='home'?<button type="button" onClick={()=>navigate('home')}>{pt.home}</button>:<>
     <div className="pc-fields">{Object.keys(limits).filter(k=>k!=='cta'||(!isStore(now)&&!now.website.booking)).map(key=>

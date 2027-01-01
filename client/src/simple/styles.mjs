@@ -11,7 +11,11 @@ const rules=[
   ['fitness',/fitness|gym|yoga|जिम|योग/i],
   ['service',/repair|service|electrician|plumb|mechanic|consult|मिस्त्री|मरम्मत|सर्विस/i],
 ]
-export const businessKind=(text)=>rules.find(([,rx])=>rx.test(text))?.[0]||'other'
+export function businessKind(text){
+  const matches=rules.filter(([,rx])=>rx.test(text))
+  // Prefer the trade itself over a generic sales channel, e.g. online fashion.
+  return (matches.find(([kind])=>kind!=='retail')||matches[0])?.[0]||'other'
+}
 const variants={
   craft:['Studio','Forest','Elegant','fashion'],
   retail:['Classic','Forest','Modern','grocery'],
