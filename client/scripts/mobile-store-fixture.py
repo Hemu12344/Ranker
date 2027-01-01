@@ -379,6 +379,9 @@ with sync_playwright() as p:
                 approved.append(route.request.post_data_json)
                 return route.fulfill(status=201,json={"draft":approved[-1]["profile"],"websiteTier":"premium","revision":1})
             assert route.request.method=="GET"
+            if approved:
+                return route.fulfill(json={"needsRegistration":False,"revision":1,"websiteTier":"premium",
+                   "draft":{**approved[0]["profile"],"studioLanguage":"en"}})
             route.fulfill(json={"needsRegistration":False,"revision":0,"websiteTier":"premium"})
         elif path.endswith("/growth/demo/website-draft"):
             requests.append(route.request.post_data_json)
@@ -476,6 +479,19 @@ with sync_playwright() as p:
     saved=approved[0]["profile"]
     assert saved["website"]["headline"]=="Asha Salon in Mathura" and not saved["website"]["tagline"]
     assert not saved["website"].get("commerce") and saved["about"]=="Haircuts in Mathura"
+    page.reload()
+    page.get_by_role("button",name="Make changes",exact=True).click(timeout=15000)
+    contact=page.locator(".pb-device .ds-cta button").first
+    expect(contact).to_be_visible()
+    assert contact.evaluate(r"""button=>{
+        const css=getComputedStyle(button)
+        const luminance=rgb=>rgb.match(/\d+/g).slice(0,3).map(v=>Number(v)/255)
+          .map(c=>c<=0.04045?c/12.92:((c+.055)/1.055)**2.4)
+          .reduce((total,c,i)=>total+c*[.2126,.7152,.0722][i],0)
+        const fg=luminance(css.color),bg=luminance(css.backgroundColor)
+        return css.backgroundColor.startsWith('rgb(')&&(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05)>=4.5
+    }"""), "The manual preview lost the cover's contact button colours"
+    no_overflow(page)
     page.close()
     print("PASS: voice, cancel, scoped writer consent, one of four suggestions, undo, no extra credit and private save")
     print("PASS: premium local owner explores nine looks, approves a model shortlist and chooses a multi-page preview")
