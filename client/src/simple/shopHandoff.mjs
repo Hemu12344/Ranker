@@ -1,3 +1,4 @@
+import {pendingCover} from './coverPhoto.mjs'
 import {handoffWork,forgetWork} from './firstWebsite.mjs'
 import {draftKey,emptyDraft,readDraft,validDetails} from './draft.mjs'
 import {validChoice} from './startChoice.mjs'
@@ -40,6 +41,7 @@ export function readPreview(storage,key,now=Date.now()){
 }
 
 export function clearPreview(storage){
+  pendingCover.clear()
   forgetWork(storage)
   try{storage.removeItem(slot)}catch{ /* Storage may be unavailable in private browsing. */ }
 }

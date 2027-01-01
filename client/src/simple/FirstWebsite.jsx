@@ -12,6 +12,8 @@ import {firstWords} from './firstWords.mjs'
 import {providerName} from './designStudio.mjs'
 import {draftKey} from './draft.mjs'
 import {readWork,saveWork,forgetWork,directions} from './firstWebsite.mjs'
+import CoverPhoto from './CoverPhoto'
+import {pendingCover} from './coverPhoto.mjs'
 import FirstReply from './FirstReply'
 import StudioCover,{ShopArt} from './StudioCover'
 import useDictation from './useDictation'
@@ -36,12 +38,12 @@ function VoiceChoice({language,session,options,choose}){
  </div>
 }
 
-function Choice({look,work,family,mark,t,w,index,choose,disabled}){
+function Choice({look,work,family,mark,t,w,index,choose,disabled,photo}){
  return <button className="fw-choice" onClick={()=>choose(look)} disabled={disabled}>
-   <span className="fw-sample ds-cover" data-tone={look.theme} data-design={look.design}>
+   <span className="fw-sample ds-cover" data-tone={look.theme} data-design={look.design} data-frame={photo?'photo':undefined}>
     <span className="fw-line"><b>{index+1}</b></span>
     <strong>{work}</strong>
-    <span className="ds-visual"><ShopArt mark={mark} kind={family} style={look.design}/></span>
+    <span className="ds-visual">{photo?<img src={photo} alt=""/>:<ShopArt mark={mark} kind={family} style={look.design}/>}</span>
    </span>
    <span className="fw-footer"><span>{index===0&&<small><Sparkles size={14}/>{w.first}</small>}{t[look.design]}</span>
     <b>{w.use}<ArrowRight size={17}/></b></span>
@@ -62,6 +64,9 @@ export default function FirstWebsite(){
  const [busy,lock]=useState('')
  const [warning,warn]=useState('')
  const [session]=useState(()=>localStorage.getItem('rankai_token'))
+ const coverPreview=!!workspace.simpleSetup.coverPreview
+ const [photo,setPhoto]=useState(()=>coverPreview&&entry.design?pendingCover.read(key,session,'choice'):'')
+ const [framing,setFraming]=useState(false)
  const current=()=>sameSession(session,localStorage.getItem('rankai_token'))
  const flight=useRef(null)
  const navigate=useNavigate()
@@ -73,10 +78,12 @@ export default function FirstWebsite(){
  const field=changing||(!work?'work':!look?'design':!name?'name':!city?'city':'review')
  const heading=useRef(null)
  useEffect(()=>{
+  pendingCover.clear()
   const check=()=>{
    if(sameSession(session,localStorage.getItem('rankai_token')))return
    flight.current?.abort()
    forgetWork(sessionStorage)
+   pendingCover.clear()
    expire(true)
   }
   window.addEventListener('storage',check)
@@ -102,6 +109,7 @@ export default function FirstWebsite(){
   if(!current())return warn('expired')
   warn('')
   if(field==='work'){
+   if(text!==work)setPhoto('')
    setWork(text)
    suggest(null)
    change('')
@@ -115,11 +123,14 @@ export default function FirstWebsite(){
   }
  }
  function choose(option){
-  if(keep({design:option.design,family,mark,order:options.map(look=>look.design)})&&pathname!=='/dashboard/presence')
+  if(framing||flight.current)return
+  if(keep({design:option.design,family,mark,order:options.map(look=>look.design)})&&pathname!=='/dashboard/presence'){
+   if(photo)pendingCover.offer(key,session,'choice',photo)
    navigate('/dashboard/presence?start=first')
+  }
  }
  async function submit(action){
-  if(flight.current)return
+  if(framing||flight.current)return
   if(!current())return warn('expired')
   if(action==='ai'&&!window.confirm(w.consent.replace('{provider}',providerName(provider))))return
   const controller=new AbortController()
@@ -140,6 +151,7 @@ export default function FirstWebsite(){
     if(!data.businessId)throw Error()
     if(!data.replayed)rememberPreference(user,workspace,{mode:'simple',language,goal:'sales',businessType:'small'})
     forgetWork(sessionStorage)
+    if(photo)pendingCover.offer(key,session,data.businessId,photo)
     localStorage.removeItem('rankai_onboarding_pending')
     navigate('/dashboard/presence?business='+encodeURIComponent(data.businessId)+'&tool=launch',{replace:true})
     void refreshUser()
@@ -151,10 +163,12 @@ export default function FirstWebsite(){
    lock('')
   }
  }
+ const tools=coverPreview&&<CoverPhoto {...{language,session,photo}} change={setPhoto} disabled={!!busy} lock={setFraming}/>
+ const locked=!!busy||framing
  if(expired)return <main className="gs-shell fw-shell"><p role="alert">{t.expired}</p></main>
  return <main className="gs-shell fw-shell" lang={language==='hi'?'hi':'en'}>
   <header><Wordmark/><div className="gs-choices"><label className="gs-language"><Languages size={17}/>
-   <select aria-label={t.language} value={language} disabled={!!busy} onChange={e=>setLanguage(e.target.value)}>
+   <select aria-label={t.language} value={language} disabled={locked} onChange={e=>setLanguage(e.target.value)}>
     <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>
    </select></label><Theme/></div></header>
   <section className="fw-start" ref={heading} tabIndex={-1} aria-busy={!!busy}>
@@ -166,30 +180,33 @@ export default function FirstWebsite(){
     </div>:field==='design'?<>
      <h1>{w.pick}</h1>
      <div className="fw-summary"><strong dir="auto">{work}</strong>
-      <button className="fw-link" disabled={!!busy} onClick={()=>change('work')}><PenLine size={15}/>{w.change}</button>
+      <button className="fw-link" disabled={locked} onClick={()=>change('work')}><PenLine size={15}/>{w.change}</button>
      </div>
      {provider&&<div className="fw-ai" aria-live="polite">{proposal?<span>{w.matched.replace('{provider}',providerName(provider))}</span>:
-      <button className="fw-link" disabled={!!busy||workspace.simpleSetup.credits?.remaining===0} onClick={()=>submit('ai')}>
+      <button className="fw-link" disabled={locked||workspace.simpleSetup.credits?.remaining===0} onClick={()=>submit('ai')}>
        <Sparkles size={17}/>{busy?t.loading:w.ai+' · '+providerName(provider)+' · '+w.one}
       </button>}</div>}
-     {!busy&&<VoiceChoice key={language+work+options[0].design} {...{language,session,options,choose}}/>}
+     {tools}
+     {!locked&&<VoiceChoice key={language+work+options[0].design} {...{language,session,options,choose}}/>}
      <div className="fw-layouts">{options.map((option,index)=>
-      <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose}} disabled={!!busy}/>)}</div>
+      <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose,photo}} disabled={locked}/>)}</div>
     </>:<div className="fw-stage">
      <div className="fw-screen">
       <div className="fw-bar"><Sparkles size={17}/>{w.builder}</div>
       <div className="fw-preview" aria-live="polite">
        <StudioCover p={{studioMark:mark,studioLanguage:language,industry:family,theme:look.theme,studioDesign:look.design,
+        ...(photo?{photos:[{src:photo}],studioFrame:'photo'}:{}),
         name:name||work,about:name?work:'',location:city,catalogue:[]}}
         actions={<span>{studioText(language).ask}<ArrowRight size={16}/></span>}/>
       </div>
-      <button className="fw-link" disabled={!!busy} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button>
+      {field==='review'&&tools}
+      <button className="fw-link" disabled={locked} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button>
      </div>
      <div className="fw-card">{field==='review'?<>
        <h2>{w.confirm}</h2>
        <p>{w.hold}</p>
-       <button className="fw-main" disabled={!!busy} onClick={()=>submit('save')}><Check size={20}/>{busy?t.loading:t.confirm}</button>
-       <button className="fw-link" disabled={!!busy} onClick={()=>change('name')}>{w.changeName}</button>
+       <button className="fw-main" disabled={locked} onClick={()=>submit('save')}><Check size={20}/>{busy?t.loading:t.confirm}</button>
+       <button className="fw-link" disabled={locked} onClick={()=>change('name')}>{w.changeName}</button>
       </>:<FirstReply key={field} initial={field==='name'?name:city} {...{field,language,session}} done={reply}/>}</div>
     </div>}
   </section>

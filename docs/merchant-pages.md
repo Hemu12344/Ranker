@@ -112,3 +112,13 @@ With local guided signup, the first website flag and Market enabled, an owner ca
 The review reads the current business and workspace at the requested site revision. It copies item names and exact rupee prices only, uses the business city, reports skipped entries and asks about missing or ambiguous prices. Trial permits five items. It never replaces a saved store. Store save, sharing and hosted site approval remain separate. Disable LOCAL_FIRST_WEBSITE to turn off this entry point without removing any saved stores or sites.
 
 Local checks passed for three signup routes, simulated Hindi voice selection, refresh, a two-service draft, invalid and stale source revisions, private store save, no link and repeat access. The 17 focused browser-independent checks include Indian price grouping, Hindi digits, privacy filters and plan limits. Real speech, delivery and paired staging still need validation.
+
+### First cover preview • PR 47
+
+Use `LOCAL_COVER_PREVIEW=true` only alongside the guided local first website pilot. The server advertises this opt-in to eligible owners. Only a new first website uses it. Photo editing and comparisons use no provider or AI credits. A browser without a supported decoder can still use the artwork and complete setup.
+
+The merchant selects a still business image, moves the square frame by tap or arrow key and adjusts zoom. The browser checks the format and size before decoding (JPG, PNG or WebP, up to 6 MiB, 6,000 px per side and 13.5 MP). Only a fresh JPEG of the selected area, at most 215,000 data URL characters, may be included in the approved site draft. The original file, filename and EXIF are not sent. No ID document belongs in this feature. Refresh clears the pending photo. Replacing, removing or cancelling it never changes the saved draft.
+
+A short in-memory transfer between routes checks account, workspace, login session and destination. The builder destination also includes the newly confirmed business ID. The transfer expires after 90 seconds or on cleanup. Browser storage and history contain no photo. The initial business approval excludes images and each website approval remains independent. Existing publication, photo limits, recovery and plan enforcement still apply. Deploy the optional `studioFrame` reader first. To roll back, disable the flag and retain compatible readers for saved and published pages.
+
+Local results on Node 24 include 19 focused checks, production build, lint on changed components and all three registration paths. The browser test covers a corrupt image, keyboard crop, cancellation, AI reordering without image disclosure, removal, refresh, rejection and one approved private write on an isolated replica set. No hosted release or real customer outcome was measured.

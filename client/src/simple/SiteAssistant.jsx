@@ -17,7 +17,10 @@ import CatalogueCapture from './CatalogueCapture'
 import {appendLabels,pageLimit} from './catalogue.mjs'
 import {Amphora,ListPlus,ChevronRight,Undo2} from 'lucide-react'
 import api from '../src/services/api'
-import {useRef,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
+import CoverPhoto from './CoverPhoto'
+import {coverWords} from './coverWords.mjs'
+import {pendingCover} from './coverPhoto.mjs'
 import {Check,ChevronDown,Sparkles,Store,Scissors,Coffee,HeartPulse,GraduationCap,Dumbbell,Shirt,Wrench} from 'lucide-react'
 import {labels} from './copy.mjs'
 import {applyLook,businessKind,library,withCopy,manualStore,shoppingLooks} from './styles.mjs'
@@ -25,7 +28,7 @@ import './assistant.css'
 
 const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const offer=studio&&setup.designs
   const words=designWords(language)
@@ -73,13 +76,16 @@ export default function SiteAssistant({openStore,launch,done,studio,sandbox,hist
   const [capturing,capture]=useState(catalogueStart)
   const [extra,setExtra]=useState([])
   const picker=useRef(null)
-  const [photo,attach]=useState('')
+  const customCover=Boolean(launch&&studio&&coverKey&&!stored&&!live&&!profile.photos?.length)
+  const [photo,attach]=useState(()=>customCover?pendingCover.read(coverKey,session,b._id):'')
+  useEffect(()=>{if(customCover)pendingCover.clear()},[customCover])
+  const [framing,setFraming]=useState(false)
   const [reading,read]=useState(false)
   const [photoError,photoWarning]=useState(false)
   const wording=studioText(language)
   const preview=choosing?withCopy(base,copy,advanced):base
   const designed=choosing&&studio?{...preview,studioDesign:options[selected].design,
-    ...(photo?{photos:[{src:photo,alt:b.name.slice(0,90)},...(preview.photos||[])]}:{})}:preview
+    ...(photo?{...(customCover?{studioFrame:'photo'}:{}),photos:[{src:photo,alt:b.name.slice(0,90)},...(preview.photos||[])]}:{})}:preview
   async function upload(event){
     const file=event.target.files?.[0]
     event.target.value=''
@@ -94,7 +100,7 @@ export default function SiteAssistant({openStore,launch,done,studio,sandbox,hist
   const draft=extra.length?appendLabels(designed,extra):designed
   const candidate=choosing&&!first?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
   const resetList=()=>setExtra([])
-  const locked=busy||writing||reading
+  const locked=busy||writing||reading||framing
   async function chooseWithAI(){
     if(locked||(!offer&&!confirm(t.shareDesign+' '+setup.designAI+'?')))return
     setWriting(true)
@@ -130,7 +136,8 @@ export default function SiteAssistant({openStore,launch,done,studio,sandbox,hist
     finally{await refreshBalance()}
   }
   async function approve(page){
-    if(!confirm(t.chooseSave))return
+    if(locked||!sameSession(session,localStorage.getItem('rankai_token')))return
+    if(!confirm(photo&&customCover?coverWords(language).approve:t.chooseSave))return
     if(await save('draft',page)){attach('');choose(false);resetPicks();resetList();return true}
   }
   return <section className="gs-designer" lang={language==='hi'?'hi':'en'}>
@@ -194,7 +201,8 @@ export default function SiteAssistant({openStore,launch,done,studio,sandbox,hist
         </button>})}
       </div>
     </>}
-    {choosing&&studio&&(profile.photos?.length||0)<5&&<div className="ds-photo">
+    {choosing&&customCover&&<CoverPhoto {...{language,session,photo}} change={attach} lock={setFraming} disabled={busy||writing}/>}
+    {choosing&&!customCover&&studio&&(profile.photos?.length||0)<5&&<div className="ds-photo">
       <input hidden type="file" ref={picker} accept="image/jpeg,image/png,image/webp" onChange={upload}/>
       <button type="button" disabled={locked} onClick={()=>photo?attach(''):picker.current.click()}>
         {reading?t.loading:photo?wording.remove:wording.cover}

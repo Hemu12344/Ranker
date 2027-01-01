@@ -9,6 +9,7 @@ import {applyPublicationInfo} from './simple/shopMetadata.mjs'
 import PublishedShop,{PageEditLink} from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
 import {labels} from './simple/copy.mjs'
+import {draftKey} from './simple/draft.mjs'
 import SiteAssistant from './simple/SiteAssistant'
 import {useAuth} from './src/context/authState'
 import {publicOrigin} from './publicOrigin.mjs'
@@ -156,6 +157,7 @@ function Builder({b,path,page,set,session}){
     next.set('business',b._id);next.set('tool','market');next.set('from','website');navigate(next)
     window.scrollTo(0,0)
    }:null}
+   coverKey={workspace.simpleSetup.coverPreview?draftKey(user.id||user._id,workspace.id):null}
    launch={tool==='launch'&&!!b.firstIndustry&&!page.draft} done={visualEdit?()=>{const next=new URLSearchParams(params);next.delete('tool');navigate(next)}:null} studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}

@@ -67,7 +67,7 @@ export default function StudioCover({p,actions}){
  const image=p.photos?.[0]
  const style=c.design||p.studioDesign||({Restaurant:'Editorial',Studio:'Modern',Consultancy:'Elegant'}[p.layout]||'Modern')
  if(c.visual)return <BusinessCover p={p} actions={actions} art={<ShopArt detailed mark={p.studioMark} kind={p.industry} style={style}/>}/>
- return <section className="ds-cover" data-rhythm={p.studioRhythm?true:undefined} style={rhythmStyle(p.studioRhythm)} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
+ return <section className="ds-cover" data-frame={image&&!c.finish?p.studioFrame:undefined} data-rhythm={p.studioRhythm?true:undefined} style={rhythmStyle(p.studioRhythm)} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
    <div className="ds-intro">
      {p.location&&<span><MapPin size={14}/>{p.location}</span>}
      <h1>{c.headline||p.name}</h1>

@@ -79,3 +79,19 @@
  .fw-choice .ds-art{transition:transform .35s}
 }
 @keyframes fw-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+
+.fw-choice .fw-sample[data-frame=photo]{padding:26px 21px 20px;gap:20px;justify-content:space-evenly}
+.fw-choice .fw-sample[data-frame=photo] .fw-line{z-index:1}
+.fw-choice .fw-sample[data-frame=photo] .ds-visual{width:62%;max-width:190px;flex:none}
+.fw-choice .fw-sample[data-frame=photo] strong{text-align:center;align-self:center;min-width:0}
+.fw-choice .fw-sample[data-frame=photo]:not([data-design=Modern]) .ds-visual{order:-1}
+.fw-choice .fw-sample[data-frame=photo][data-design=Modern]{padding-top:42px}
+.fw-preview .ds-cover[data-frame=photo] .ds-visual{width:92%;margin:auto}
+.fw-preview .ds-cover[data-frame=photo] .ds-intro>span{max-width:100%}
+.fw-layouts:has([data-frame=photo]){margin-top:18px}
+@media(max-width:900px){
+ .fw-choice .fw-sample[data-frame=photo]{padding:30px 19px 20px;gap:15px}
+ .fw-choice .fw-sample[data-frame=photo] .ds-visual{width:40%;max-width:130px}
+ .fw-choice .fw-sample[data-frame=photo][data-design=Modern]{padding-top:30px}
+ .fw-choice .fw-sample[data-frame=photo] strong{font-size:clamp(16px,4.75vw,21px);text-align:left}
+}

@@ -22,6 +22,21 @@ def snap(p,name):
         if p.viewport_size!=viewport:
             p.set_viewport_size(viewport)
 
+def try_photo(p,adjust=False):
+    sample=Path(__file__).resolve().parents[1]/'public/growth/meadow.webp'
+    p.locator('.cp-photo input[type=file]').set_input_files(sample)
+    expect(p.locator('.cp-dialog')).to_be_visible()
+    if adjust:
+        p.locator('.cp-adjust input').press('ArrowRight')
+        p.locator('.cp-area').press('ArrowRight')
+        if shots:
+            p.screenshot(path=str(Path(shots)/'first-crop.png'),animations='disabled')
+    p.locator('.cp-apply').click()
+    expect(p.locator('.cp-actions img')).to_be_visible()
+    src=p.locator('.cp-actions img').get_attribute('src')
+    assert src.startswith('data:image/jpeg;base64,') and len(src)<=215000
+    return src
+
 def local(route):
     if not route.request.url.startswith(base+'/'):
         errors.append(urlparse(route.request.url).hostname)
@@ -137,6 +152,12 @@ with sync_playwright() as pw:
             expect(p.locator('.fw-summary strong')).to_have_text(work)
             expect(choices.first.locator('.ds-cover')).to_have_attribute('data-design','Editorial')
             expect(p.locator('.fw-ai button')).to_be_visible()
+            sent_photos=[]
+            p.on('request',lambda req:sent_photos.append(req.method) if req.post_data_buffer and b'data:image/' in req.post_data_buffer else None)
+            p.locator('.cp-photo input[type=file]').set_input_files({'name':'invalid.jpg','mimeType':'image/jpeg','buffer':b'bad'})
+            expect(p.locator('.cp-photo [role=alert]')).to_be_visible()
+            src=try_photo(p,True)
+            expect(p.locator('.fw-layouts img')).to_have_count(3)
             p.once('dialog',lambda d:d.dismiss())
             p.locator('.fw-ai button').click()
             expect(choices.first.locator('.ds-cover')).to_have_attribute('data-design','Editorial')
@@ -150,7 +171,15 @@ with sync_playwright() as pw:
                 p.locator('.fw-ai button').click()
             assert matched.value.ok,matched.value.status
             expect(choices.first.locator('.ds-cover')).to_have_attribute('data-design','Elegant')
+            expect(p.locator('.fw-layouts img')).to_have_count(3)
+            p.locator('.cp-remove').click()
             expect(choices.first.locator('.ds-art')).to_have_attribute('data-mark','landscape')
+            assert try_photo(p)!=src
+            p.locator('.cp-photo input[type=file]').set_input_files(Path(__file__).resolve().parents[1]/'public/growth/merchant.webp')
+            expect(p.locator('.cp-dialog')).to_be_visible()
+            p.keyboard.press('Escape')
+            expect(p.locator('.cp-dialog')).to_have_count(0)
+            expect(p.locator('.fw-layouts img')).to_have_count(3)
             snap(p,'first-layouts')
             p.set_viewport_size({'width':1280,'height':850})
             snap(p,'first-desktop')
@@ -166,7 +195,9 @@ with sync_playwright() as pw:
             p.locator('.fw-voice-choice button').click()
             p.wait_for_url('**/dashboard/presence?start=first')
             expect(p.locator('.fw-preview .ds-cover')).to_have_attribute('data-design',selected)
+            expect(p.locator('.fw-preview .ds-visual img')).to_have_count(1)
             p.reload()
+            expect(p.locator('.fw-preview .ds-visual img')).to_have_count(0)
             expect(p.locator('.fw-preview .ds-cover')).to_have_attribute('data-design',selected)
             for field,answer in [('name','धरती साथी'),('city','जयपुर')]:
                 p.locator('[data-prompt='+field+'] textarea').fill(answer)
@@ -179,6 +210,7 @@ with sync_playwright() as pw:
             expect(p.locator('[data-prompt=city] textarea')).to_have_value('जयपुर')
             p.locator('.fw-question .fw-main').click()
             p.set_viewport_size({'width':1280,'height':850})
+            cropped=try_photo(p,True)
             snap(p,'first-private')
             p.set_viewport_size({'width':390,'height':850})
             with p.expect_response('**/experience/simple/confirm') as approved:
@@ -189,6 +221,12 @@ with sync_playwright() as pw:
             expect(p.locator('.gs-full-site')).to_contain_text(work)
             expect(p.locator('.gs-industry')).to_have_count(0)
             assert work not in p.evaluate('JSON.stringify(sessionStorage)')
+            expect(p.locator('.gs-full-site .ds-visual img')).to_have_count(1)
+            assert p.locator('.gs-full-site .ds-visual img').get_attribute('src')==cropped
+            assert 'data:image/' not in p.evaluate('JSON.stringify([sessionStorage,localStorage,history.state])')
+            p.once('dialog',lambda d:d.dismiss())
+            p.locator('.gs-designer .gs-save').click()
+            assert not sent_photos
             snap(p,'first-builder')
             p.once('dialog',lambda d:d.accept())
             with p.expect_response(lambda r:'/api/presence/manage/' in r.url and r.request.method=='PUT') as saved:
@@ -197,6 +235,8 @@ with sync_playwright() as pw:
             draft=saved.value.json()
             assert not draft.get('live') and draft['draft']['studioDesign']==selected
             assert draft['draft']['studioMark']=='landscape'
+            assert sent_photos==['PUT'] and draft['draft']['photos']==[{'src':cropped,'alt':'धरती साथी'}]
+            print('PASS customer photo, local crop, AI privacy, reload, rejected save and approved private draft',flush=True)
             assert draft['draft']['catalogue']==['खेतों का ड्रोन सर्वे','मिट्टी की जाँच']
             expect(p.locator('.gs-add-button:not(.gs-open-market)')).to_be_visible()
             expect(p.locator('.gs-designer .ds-photo')).to_have_count(0)

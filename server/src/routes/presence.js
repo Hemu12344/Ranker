@@ -88,6 +88,7 @@ const premium=z.object({
 const profile=z.object({
  studioRhythm:rhythm.optional(),
  studioMark:studioMark.optional(),
+ studioFrame:z.literal('photo').optional(),
  studioDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
  studioLanguage:z.enum(['hi','hinglish','en']).optional(),
  industry:shopIndustry.optional(),

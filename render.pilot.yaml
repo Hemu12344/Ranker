@@ -43,6 +43,8 @@ services:
         value: "true"
       - key: LOCAL_FIRST_WEBSITE
         value: "true"
+      - key: LOCAL_COVER_PREVIEW
+        value: "true"
       - key: LOCAL_STUDIO_ENABLED
         value: "true"
       - key: PILOT_OBSERVATIONS_MODE

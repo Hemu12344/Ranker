@@ -131,12 +131,12 @@ try{
     // Exercise the actual reservations and provider schema with no network calls.
     const policy={version:'fixture',plans:{trial:10000},providers:{gemini:10000},
       planTokens:{trial:10000},providerTokens:{gemini:10000},rates:{'gemini/fixture':{input:10,output:10,fixed:3}}}
-    Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
+    Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_COVER_PREVIEW:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
       SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
     const transport=mock.method(globalThis,'fetch',async(url,options)=>{
       assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
       assert.ok(options.body.includes(work))
-      assert.doesNotMatch(options.body,/Owner|example.invalid|धरती साथी|जयपुर|9000000020/u)
+      assert.doesNotMatch(options.body,/Owner|example.invalid|धरती साथी|जयपुर|9000000020|data:image|base64/u)
       const text=JSON.stringify({family:'other',mark:'landscape',order:['Elegant','Modern','Editorial']})
       return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:211,candidatesTokenCount:23},
         candidates:[{content:{parts:[{text}]}}]})}
