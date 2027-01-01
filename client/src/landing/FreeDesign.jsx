@@ -76,9 +76,9 @@ function DesignPicker({name,channel,work,language,onPick}){
 }
 
 // This lives only inside the guest dialog. No URL, storage, session or AI calls.
-export default function FreeDesign({t,value,language}){
+export default function FreeDesign({t,value,language,openShop}){
  const [text,type]=useState('')
- const [channel,setChannel]=useState('website')
+ const channel='website'
  const [choice,apply]=useState(null)
  const [ask,open]=useState(false)
  const work=text.trim()||value
@@ -96,7 +96,7 @@ export default function FreeDesign({t,value,language}){
   </label>
   <div className="gb-select-work">
    {[[PanelsTopLeft,'website',['Website','वेबसाइट','Website']],[Store,'store',['Store','दुकान','Dukaan']]].map(([Icon,id,label])=>
-    <button key={id} type="button" aria-pressed={channel===id} onClick={()=>{setChannel(id);change(null)}}>
+    <button key={id} type="button" aria-pressed={channel===id} disabled={id==='store'&&!valid} onClick={()=>id==='store'?openShop({work:text.trim()}):change(null)}>
       <Icon size={18}/>{t(label)}</button>)}
   </div>
   {!valid?<p role="alert">{t(unsafe)}</p>:<>
