@@ -1,4 +1,5 @@
 import {ShoppingBag,Minus,Plus,ArrowRight,CheckCircle2,CircleDashed} from 'lucide-react'
+import {productCategory} from '../experienceTools.mjs'
 import {pageWords} from './storePages.mjs'
 import './previewShop.css'
 
@@ -19,16 +20,16 @@ export function ShopCheck({session,language,navigate}){
 }
 
 // Private rehearsal has no checkout, buyer information, location, localStorage or write endpoint.
-export function PreviewShop({preview,language,navigate,cart=false}){
+export function PreviewShop({preview,category,language,navigate,cart=false}){
  const {snapshot:s,basket,adjust,reload}=preview,t=pageWords(language)
  if(s===null)return <p role="status">{t.loading}</p>
  if(!s)return <button type="button" onClick={reload}>{t.retry}</button>
- const items=s.products.filter(p=>!cart||basket[p._id])
+ const items=s.products.filter(p=>cart?basket[p._id]:!category||productCategory(p)===category)
  const count=Object.values(basket).reduce((a,b)=>a+b,0)
  const total=s.products.reduce((sum,row)=>sum+(basket[row._id]||0)*row.priceMinor,0)
  return <section className="ps-preview">
   <h2>{cart?t.cart:t.try}</h2><p>{t.practice}</p>
-  {!s.products.length?<p>{t.noStock}</p>:!items.length?<p>{t.empty}</p>:<>
+  {!s.products.length?<p>{t.noStock}</p>:!items.length?<p>{!cart&&category?t.noMatch:t.empty}</p>:<>
    {s.more&&!cart&&<small>{t.recent}</small>}
    {items.map(({name,variantLabel,priceMinor,inStock,_id})=><article key={_id}>
     <span><strong>{name} {variantLabel}</strong><small>{money(priceMinor)}</small></span>

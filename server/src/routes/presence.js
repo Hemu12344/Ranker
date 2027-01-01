@@ -354,7 +354,7 @@ router.get('/manage/:id/store-preview',roles('owner'),storeAllowed,async(req,res
  if(!req.localShop||!pageLimit(req.workspace))return res.sendStatus(404)
  const scope=req.pageScope
  const [products,settings,connection]=await Promise.all([
-  StoreProduct.find({...scope,active:true}).select('name priceMinor stock variantLabel').sort({_id:-1}).limit(21).lean(),
+  StoreProduct.find({...scope,active:true}).select('name priceMinor category stock variantLabel').sort({_id:-1}).limit(21).lean(),
   StorePricing.findOne(scope).select('cash slots returns delivery.enabled').lean(),
   StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
  ])

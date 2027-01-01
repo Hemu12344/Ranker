@@ -139,7 +139,7 @@ function Composer({business,candidate,language,session,Site,locked,commit,note,c
    <div className="pc-edit" ref={editorRef} inert={before||locked}>
     {!!limit&&<PagePicker {...{pages,current,limit,language,navigate,create,disabled,suggestions}}/>}
     {commerce&&<ShopCheck session={preview} {...{language,navigate}}/>}
-    {limit&&current?<PageTools key={current.slug} {...{current,now,limit,selection,select,update,language,session,setRecording}} disabled={locked||before}/>:
+    {limit&&current?<PageTools key={current.slug} products={commerce?preview.snapshot?.products:null} {...{current,now,limit,selection,select,update,language,session,setRecording}} disabled={locked||before}/>:
      limit&&section!=='home'?<button type="button" onClick={()=>navigate('home')}>{pt.home}</button>:<>
     <div className="pc-fields">{Object.keys(limits).filter(k=>k!=='cta'||(!isStore(now)&&!now.website.booking)).map(key=>
      <button type="button" disabled={listening} aria-pressed={field===key} key={key} onClick={()=>{warn('');pick(key)}}>{w[key]}</button>)}</div>

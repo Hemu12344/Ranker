@@ -35,6 +35,7 @@ export default function OwnerReview({language,page,address,close,publish,busy,no
         <strong>{label} · {items.length}</strong>
         {items.map(item=><details key={item.slug}>
          <summary>{item.title} · /{item.slug}</summary>
+         {item.category&&<p>{pt.showFirst} · {item.category}</p>}
          <p>{item.intro}</p>{item.description&&<p>{pt.description} · {item.description}</p>}
          {item.blocks.map((block,i)=><p key={i}><strong>{block.heading}</strong> {block.body}</p>)}
         </details>)}

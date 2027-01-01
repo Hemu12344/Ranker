@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import {ArrowUp,ArrowDown,ChevronDown,Copy,FilePlus2,GripVertical,Layers,Sparkles,Mic,Palette,Plus,Square,Trash2,Type,Check} from 'lucide-react'
 import {pageWords,duplicatePage,move,makeBlock,copyLimits,looks,palettes,kinds,invalidPage} from './storePages.mjs'
+import {productCategories} from '../experienceTools.mjs'
 import {labels} from './copy.mjs'
 import useDictation from './useDictation'
 import './pageTools.css'
@@ -36,7 +37,7 @@ export function PagePicker({pages,current,limit,language,navigate,create,suggest
  </div>
 }
 
-export function PageTools({current,now,limit,selection,select,update,language,session,disabled,setRecording}){
+export function PageTools({current,products,now,limit,selection,select,update,language,session,disabled,setRecording}){
  const t=pageWords(language), common=labels(language)
  const pages=now.website.pages, pos=pages.indexOf(current),blocks=current.blocks
  const {tab='title',index=-1}=selection
@@ -67,6 +68,8 @@ export function PageTools({current,now,limit,selection,select,update,language,se
   patch({blocks:[...blocks,makeBlock(kind,now,t)]})
   onTab('heading',blocks.length)
  }
+ const categories=productCategories(products).filter(c=>!/[<>]/u.test(c)&&Array.from(c).every(ch=>ch.charCodeAt(0)>=32))
+ const missing=current.category&&!categories.includes(current.category)
  const mode=['layout','blocks'].includes(tab)?tab:'title'
  const options=source===current?['title','intro','description']:['heading',...('body' in source?['body']:[])]
  const locked=disabled||listening
@@ -99,6 +102,14 @@ export function PageTools({current,now,limit,selection,select,update,language,se
    </div></>}
   </>}
   {mode==='blocks'&&<>
+   {products&&blocks.some(b=>b.kind==='catalogue')&&<label className="pt-category">{t.showFirst}
+    <select disabled={locked} value={current.category||''} onChange={e=>patch({category:e.target.value||undefined})}>
+     <option value="">{t.allItems}</option>
+     {missing&&<option disabled>{current.category}</option>}
+     {categories.map(c=><option key={c} value={c}>{c}</option>)}
+    </select>
+    {missing&&<small>{t.noMatch}</small>}
+   </label>}
    <p>{t.drop}</p>
    {blocks.map((b,i)=><div className="pt-block" key={i} draggable={!locked}
     onDragStart={event=>{drag.current=i;event.dataTransfer.setData('text/plain',String(i));event.dataTransfer.effectAllowed='move'}}
@@ -109,7 +120,10 @@ export function PageTools({current,now,limit,selection,select,update,language,se
     {[-1,1].map(step=><button type="button" key={step} disabled={locked||!blocks[i+step]} aria-label={(step===1?'↓ ':'↑ ')+b.heading}
      onClick={()=>reposition(i,i+step)}>{step===1?<ArrowDown/>:<ArrowUp/>}</button>)}
     <button type="button" disabled={locked||blocks.length<2} aria-label={t.remove+' '+b.heading}
-     onClick={()=>patch({blocks:blocks.filter((_,j)=>i!==j)})}><Trash2/></button>
+     onClick={()=>{
+      const next=blocks.filter((_,j)=>i!==j)
+      patch({blocks:next,category:next.some(b=>b.kind==='catalogue')?current.category:undefined})
+     }}><Trash2/></button>
    </div>)}
    <h3>{t.add} · {blocks.length}/8</h3>
    <div className="pt-inline">{kinds.map(kind=>

@@ -16,6 +16,7 @@ const page=z.object({
   title:text(60).min(1),intro:text(240),description:text(160),
   look:z.enum(['folio','market','studio']),
   palette:z.enum(['clay','ink','leaf']),
+  category:text(80).min(1).optional(),
   photo:z.number().int().min(0).max(4).optional(),
   blocks:z.array(block).min(1).max(8)
 }).strict()

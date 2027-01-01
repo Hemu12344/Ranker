@@ -8,7 +8,7 @@ test('page schema reserves core paths and forbids untrusted markup, raw links, u
  assert.ok(storePages.safeParse([page]).success)
  for(const edit of [{slug:'cart'},{slug:'page-../contact'},{slug:'page-shop?'},{title:'<script>'},{intro:'<style>'},
    {blocks:[]},{blocks:[{kind:'html',heading:'Sale'}]},{blocks:[{...page.blocks[0],link:'https://example.com'}]},
-   {photo:5},{palette:'#fafafa'},{blocks:Array(9).fill(page.blocks[0])}]){
+   {category:'<script>'},{category:'x'.repeat(81)},{photo:5},{palette:'#fafafa'},{blocks:Array(9).fill(page.blocks[0])}]){
   assert.equal(storePages.safeParse([{...page,...edit}]).success,false)
  }
  assert.equal(storePages.safeParse([page,page]).success,false)

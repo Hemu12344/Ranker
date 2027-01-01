@@ -27,7 +27,7 @@ function readWishlist(slug){try{const raw=JSON.parse(localStorage.getItem('growb
 export default function Storefront(props){
  return <StoreSession key={props.slug} {...props}/>
 }
-function StoreSession({onCount,slug,name,visit,section='shop'}){
+function StoreSession({onCount,slug,name,visit,section='shop',initialCategory=''}){
  const [params]=useSearchParams()
  const detail=params.get('product')
  const [language,setLanguage]=useState(()=>{try{return localStorage.getItem('store-language')||'en'}catch{return 'en'}})
@@ -65,7 +65,7 @@ function StoreSession({onCount,slug,name,visit,section='shop'}){
  const [slots,setSlots]=useState([]),[slot,setSlot]=useState('')
  const [coupon,setCoupon]=useState(''),[pin,setPin]=useState(''),[deliveryPricing,setDeliveryPricing]=useState(false),[quote,setQuote]=useState(null)
  const [variantChoices,setVariantChoices]=useState({})
- const [query,setQuery]=useState(''),[sort,setSort]=useState('featured'),[category,setCategory]=useState(''),[fulfillmentMethod,setFulfillmentMethod]=useState('arrange')
+ const [query,setQuery]=useState(''),[sort,setSort]=useState('featured'),[category,setCategory]=useState(initialCategory),[fulfillmentMethod,setFulfillmentMethod]=useState('arrange')
  useEffect(()=>{try{localStorage.setItem(cartKey,JSON.stringify(cleanCart(cart)))}catch{/* optional storage */}},[cart,cartKey])
  const reminderKey=cartKey+':reminder'
  const [reminders,setReminders]=useState(()=>{try{return !!localStorage.getItem(reminderKey)}catch{return false}})

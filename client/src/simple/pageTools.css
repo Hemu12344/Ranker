@@ -35,3 +35,6 @@
 .pt-clay{background:#945039}.pt-leaf{background:#316257}.pt-ink{background:#162b49}
 .pc-stage[inert]{opacity:1}
 .pc footer [role=alert]{font-size:13px}
+
+.pt-category{display:grid;gap:6px;font-size:13px;font-weight:600;margin:12px 0}
+.pt-category select{font:inherit;color:inherit;border:1px solid #ced6e0;border-radius:10px;background:white;padding:10px;min-height:44px;width:100%;min-width:0}

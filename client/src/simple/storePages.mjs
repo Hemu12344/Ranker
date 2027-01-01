@@ -1,4 +1,7 @@
 const labels={
+ showFirst:['Show this category first','पहले यह श्रेणी दिखाएँ','Pehle yeh category dikhayein'],
+ allItems:['All products','सभी उत्पाद','Saare products'],
+ noMatch:['This category is missing from the preview. Check Products before publishing.','यह श्रेणी झलक में नहीं है। प्रकाशित करने से पहले उत्पाद जाँचें।','Preview mein yeh category nahi hai. Publish se pehle products dekhein.'],
  morePages:['More','और पेज','Aur pages'],book:['Request a visit','अपॉइंटमेंट माँगें','Booking maangein'],
  wide:['Expand preview','पूरी स्क्रीन','Bada preview'],shrink:['Show editor','एडिटर खोलें','Editor kholein'],
  try:['Try the shop','दुकान आज़माएँ','Dukaan try karein'],stock:['In-stock items','उपलब्ध सामान','Available products'],

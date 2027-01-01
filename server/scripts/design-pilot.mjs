@@ -111,7 +111,9 @@ export async function testDesigns(api,server){
       samples.push({token:createToken(u,w.id),business:b.id,tier})
     }
     await request(api).post('/api/presence/manage/'+business.id+'/products').set('Authorization',auth).send({
-      sku:'CUPS',name:'Stoneware cups',description:'Set of two',priceMinor:65000,stock:5,active:true}).expect(201)
+      sku:'GIFTS',name:'Gift hamper',category:'Gifts',priceMinor:90000,stock:2,active:true}).expect(201)
+    await request(api).post('/api/presence/manage/'+business.id+'/products').set('Authorization',auth).send({
+      sku:'CUPS',name:'Stoneware cups',category:'Tableware',description:'Set of two',priceMinor:65000,stock:5,active:true}).expect(201)
     const pilot=spawn('python',['scripts/design-pilot.py'],{stdio:['pipe','inherit','inherit']})
     pilot.stdin.end(JSON.stringify({base:'http://127.0.0.1:'+server.address().port,token,business:business.id,samples}))
     const [exit]=await once(pilot,'exit')
@@ -121,6 +123,8 @@ export async function testDesigns(api,server){
     assert.equal(profile.live,undefined)
     assert.equal(profile.draft.website.headline,'Handmade in Jaipur')
     assert.equal(profile.draft.website.pages.length,2)
+    assert.equal(profile.draft.website.pages[0].category,'Tableware')
+    assert.equal(profile.draft.website.pages[1].category,'Gifts')
     assert.equal(profile.draft.website.pages[0].title,'Everyday stoneware')
     assert.deepEqual(profile.draft.website.pages[0].blocks.map(b=>b.kind),['visit','catalogue','question'])
     assert.equal(profile.draft.about,'Small batches, fired with care.')
