@@ -1,5 +1,6 @@
 import {useAuth} from '../src/context/authState'
 import {clearGuestCanvas,offerGuestCanvas} from './entry.mjs'
+import {labels} from './coauthor.mjs'
 import ShareCard from './ShareCard'
 import {useState} from 'react'
 import {Link} from 'react-router-dom'
@@ -50,8 +51,16 @@ export default function Account({access,site,t,apply,download,saving,onSaved}){
  const [busy,wait]=useState(false)
  const [notice,say]=useState('')
  const [approved,approve]=useState(null)
- const checked=approved?.site===site&&approved?.revision===page?.revision
- const next=draftChange(b,page,site)
+ const [include,setInclude]=useState({})
+ const checked=approved?.site===site&&approved?.revision===page?.revision&&approved?.include===include
+ const optional=[
+  ['visual',t(['Layout & supported colours','लेआउट और उपलब्ध रंग','Layout aur supported colours'])],
+  ...(page?.websiteTier==='advanced'?[
+   ...(site.faq.length?[['faq',t(['Replace FAQs','सवाल बदलें','FAQ replace karein'])]]:[]),
+   ...(site.services?.length?[['services',t(['Match descriptions by catalogue name','सूची में समान नाम के विवरण','Catalogue mein same naam ki details'])]]:[])
+  ]:[])
+ ]
+ const next=draftChange(b,page,site,{...include,faq:include.faq&&site.faq.length>0})
  const fields={headline:'Headline',intro:'Introduction',action:'Button',aboutTitle:'About heading',about:'Story'}
  async function save(){
   if(!next?.diff.length||busy||!checked||!sameSession(session,token()))return
@@ -59,6 +68,7 @@ export default function Account({access,site,t,apply,download,saving,onSaved}){
   try{
    const {data}=await api.put(path(pick),next.body,{expectedSession:session})
    if(!sameSession(session,token()))return
+   setInclude({})
    access.update(data)
    onSaved(site,pick,data.revision)
    say(t(['Private draft saved. Review the hosted design before publishing.','ड्राफ़्ट सेव हुआ। प्रकाशित करने से पहले डिज़ाइन जाँचें।','Draft saved. Publish se pehle hosted design check karein.']))
@@ -78,15 +88,20 @@ export default function Account({access,site,t,apply,download,saving,onSaved}){
    </>:<>
     <button className="gbsx-light" disabled={busy} onClick={()=>apply(readDraft(b,page,site.lang),b.name)}>{t(['Load business copy','व्यवसाय का टेक्स्ट लाएँ','Business ka text laayein'])}</button>
     <button className="gbsx-light" disabled={saving||busy} onClick={download}>{t(['Download preview HTML','HTML डाउनलोड करें','HTML download karein'])}</button>
-    <p>{t(['Only the changes below go to your private draft. For layout, photos, links and publishing use the full editor.',
-     'सिर्फ नीचे का टेक्स्ट निजी ड्राफ़्ट में जाएगा। लेआउट, फ़ोटो, लिंक और प्रकाशन के लिए पूरा एडिटर खोलें।',
-     'Sirf neeche ka text private draft mein jayega. Layout, photos, links aur publish ke liye full editor kholein.'])}</p>
+    <p>{t(['Include optional updates in this draft. Review images, links and publishing in the full editor.',
+     'इस ड्राफ़्ट में वैकल्पिक बदलाव चुनें। फ़ोटो, लिंक और प्रकाशन के लिए पूरा एडिटर खोलें।',
+     'Optional changes chunein. Photos, links aur publish ke liye full editor kholein.'])}</p>
+    {optional.map(([key,label])=><label key={key} className="gbsx-approve">
+     <input type="checkbox" checked={!!include[key]} disabled={busy} onChange={e=>setInclude({...include,[key]:e.target.checked})}/>{label}
+    </label>)}
+    {include.visual&&['Ink','Clay'].includes(site.palette)&&<small>{t(['This colour is preview-only. Your hosted colour will stay the same.','यह रंग सिर्फ़ प्रीव्यू में है। वेबसाइट का रंग नहीं बदलेगा।','Ye colour sirf preview ke liye hai. Hosted colour same rahega.'])}</small>}
+    {include.services&&site.services?.some(s=>!(page.draft||page.live||next?.body.profile)?.catalogue?.includes(s.name))&&<small>{t(['Unmatched items stay in the preview. Add their exact names in the full editor first.','सूची में न मिलने वाले नाम पहले पूरे एडिटर में जोड़ें।','Missing names pehle full editor mein jodein.'])}</small>}
     {notice&&<strong role="status">{notice}</strong>}
-    {!next?<><small>{t(['Load the latest copy for this business. Keep the introduction within 240 characters.',
+    {!next?<><small>{t(['Check FAQ entries and the 240-character intro or reload the latest version.',
      'ताज़ा टेक्स्ट लाएँ और परिचय 240 अक्षरों में रखें।','Latest text laayein aur intro 240 characters mein rakhein.'])}</small>
      <button className="gbsx-light" onClick={access.refresh}>Refresh</button></>:next?.diff.length?<>
-     {next.diff.map(({field,from,to})=><div className="gbsx-diff" key={field}><strong>{fields[field]}</strong><del>{from||'—'}</del><ins>{to||'—'}</ins></div>)}
-     <label className="gbsx-approve"><input type="checkbox" disabled={busy} checked={checked} onChange={e=>approve(e.target.checked?{site,revision:page.revision}:null)}/>
+     {next.diff.map(({field,from,to})=><div className="gbsx-diff" key={field}><strong>{fields[field]||t(labels[field])}</strong><del>{from||'—'}</del><ins>{to||'—'}</ins></div>)}
+     <label className="gbsx-approve"><input type="checkbox" disabled={busy} checked={checked} onChange={e=>approve(e.target.checked?{site,revision:page.revision,include}:null)}/>
       {t(['I reviewed these changes for','मैंने बदलाव जाँच लिए हैं','Maine changes check kiye hain'])} {b.name}</label>
      <button className="gbsx-primary" onClick={save} disabled={!checked||busy}>{t(['Save private draft','निजी ड्राफ़्ट सेव करें','Private draft save karein'])}</button>
     </>:next&&!notice?<small>{t(['No copy changes','टेक्स्ट में बदलाव नहीं','Text mein koi change nahi'])}</small>:null}

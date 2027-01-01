@@ -1,5 +1,7 @@
+import {writerStatus} from '../services/studioStatus.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
-import {meteredDraft} from '../services/shopCredits.js'
+import {agentRequest,agentTasks,propose,extraWriters} from '../services/studioAgent.js'
+import {shopBalance,meteredDraft} from '../services/shopCredits.js'
 import {paymentTotals} from '../services/storeFulfilment.js'
 import { Router } from 'express'
 import mongoose from 'mongoose'
@@ -350,6 +352,45 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
     if(e.status===429)return res.status(429).json({message:'Shared daily AI limit reached.'})
     res.status(502).json({message:'AI could not generate a valid website draft. Your existing draft is safe. Use a starter design or retry later.'})
   }
+})
+// Consent is specific to the selected provider, copy and action. Unlike a
+// background job, this request cannot retry or fall back to another provider.
+const studioAllowed=req=>req.workspaceRole==='owner'&&Boolean(req.user.emailVerified||req.user.phoneVerifiedAt)&&paidActive(req.workspace)
+const studioProviders=req=>process.env.STUDIO_AGENT_ENABLED==='false'?[]:[...websiteDraftProviders(),...extraWriters(req.workspaceId)]
+ .filter(c=>!['credentials','unknown-model'].includes(writerStatus(c.provider)))
+ .sort((a,b)=>Number(writerStatus(b.provider)==='available')-Number(writerStatus(a.provider)==='available'))
+router.get('/:businessId/studio-agent',async(req,res)=>{
+ if(!studioAllowed(req))return res.status(403).json({message:'A verified paid owner is required.'})
+ const [daily,monthly]=await Promise.all([quota(req),shopBalance(req.workspace)])
+ res.json({providers:studioProviders(req).map(c=>c.provider),tasks:agentTasks(extended(req)),daily,monthly})
+})
+router.post('/:businessId/studio-agent',requireActivePlan,async(req,res)=>{
+ if(!studioAllowed(req))return res.status(403).json({message:'A verified paid owner is required.'})
+ const parsed=agentRequest.safeParse(req.body)
+ if(!parsed.success)return res.status(400).json({message:'Check the brief and provider consent.'})
+ const input=parsed.data,advanced=extended(req)
+ if(!agentTasks(advanced).includes(input.task))return res.status(403).json({message:'Growth or higher required.'})
+ const config=studioProviders(req).find(c=>c.provider===input.provider)
+ if(!config)return res.status(503).json({message:'Provider unavailable.'})
+ try{
+  const data=await meteredDraft(req,'studio',config.provider,[String(req.growthBusiness._id),input],async()=>{
+   const ticket=await reserveAI(req,'studio-'+input.task,config)
+   if(!ticket)throw Object.assign(Error('Limit'),{status:429})
+   try{
+    const proposal=await propose(input,advanced,config)
+    await GrowthAdvice.updateOne({_id:ticket._id},{$set:{status:'completed'}})
+    return proposal
+   }catch(error){
+    await GrowthAdvice.updateOne({_id:ticket._id},{$set:{status:'failed'}})
+    throw error
+   }
+  })
+  if(!data)return res.status(429).json({message:'Duplicate request or monthly limit reached.'})
+  res.json({data,provider:config.provider,task:input.task})
+ }catch(error){
+  if(error.status===429)return res.status(429).json({message:'Daily limit reached or AI budget unavailable.'})
+  res.status(502).json({message:'No valid suggestion. Your original draft is unchanged.'})
+ }
 })
 export default router
 
