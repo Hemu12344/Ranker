@@ -91,7 +91,7 @@ export default function Writer({site,t,apply}){
   {!paid?<><p>{t(['The layout uses an on-device model. Generative writing with Gemini or OpenAI requires an eligible paid owner account.',
    'लेआउट इसी डिवाइस पर चुना गया। Gemini या OpenAI से लिखने के लिए योग्य सशुल्क मालिक खाता चाहिए।',
    'Layout is device par select hua hai. Gemini ya OpenAI se likhne ke liye eligible paid owner account chahiye.'])}</p>
-   {!previewOnly&&<Link target="_blank" rel="noopener" to={user?'/dashboard/subscription':'/login'}><LockKeyhole size={15}/>{user?t(['View plan','प्लान देखें','Plan dekhein']):t(['Owner sign in','मालिक लॉगिन','Owner login'])}</Link>}
+   {!previewOnly&&<Link target="_blank" rel="noopener" to={user?'/dashboard/subscription':'/login?start=web&lang='+site.lang}><LockKeyhole size={15}/>{user?t(['View plan','प्लान देखें','Plan dekhein']):t(['Owner sign in','मालिक लॉगिन','Owner login'])}</Link>}
    <small>{t(['Leave this tab open to keep your preview.','ड्राफ़्ट रखने के लिए टैब खुला रखें।','Preview ke liye tab khula rakhein.'])}</small>
   </>:businesses===null?<button className="gbsx-light" disabled={busy} onClick={list}>{t(['Choose a business','व्यवसाय चुनें','Business chunein'])}</button>:
    businesses.length===0?<Link to="/dashboard/businesses">{t(['Add a business','व्यवसाय जोड़ें','Business jodein'])}</Link>:<>

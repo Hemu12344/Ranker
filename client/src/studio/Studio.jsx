@@ -1,12 +1,12 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowLeft,ArrowRight,ArrowUp,Check,ChevronDown,Cloud,Eye,FilePlus2,Layers,Monitor,Palette,Redo2,Smartphone,Sparkles,Text,Undo2,X} from 'lucide-react'
-import {clearBrief,peekBrief} from './entry.mjs'
+import {guestCanvas,clearGuestCanvas,clearBrief,peekBrief} from './entry.mjs'
 import {acceptable,directions,editPlan,picture,plan,samples,words} from './planner.mjs'
 import {documentFor,images,downloadSite,validEmail} from './site.mjs'
 import {Design,Sections,TextFields} from './Controls'
 import Account from './Access'
-import {useAccess} from './useAccess'
+import {token,useAccess} from './useAccess'
 import {premium} from './workspace.mjs'
 import Writer from './Writer'
 import './studio.css'
@@ -89,13 +89,14 @@ export default function Studio(){
  const lang=['hi','hinglish'].includes(params.get('lang'))?params.get('lang'):'en'
  const t=options=>words(lang,options)
  const [arrival]=useState(peekBrief)
- const [start,show]=useState(params.get('agent')==='1')
+ const [carried]=useState(()=>guestCanvas(token()))
+ const [start,show]=useState(!carried&&params.get('agent')==='1')
  const [hasSite,created]=useState(!start)
  const [view,focus]=useState(false)
  const [compact,phone]=useState(false)
- const [panel,choose]=useState(()=>params.get('account')==='1'?'account':window.matchMedia('(max-width: 780px)').matches?'':'agent')
+ const [panel,choose]=useState(()=>carried||params.get('account')==='1'?'account':window.matchMedia('(max-width: 780px)').matches?'':'agent')
  const access=useAccess(panel==='account'&&!start)
- const [history,set]=useState(()=>({past:[],site:initial(lang,arrival),future:[]}))
+ const [history,set]=useState(()=>({past:[],site:carried||initial(lang,arrival),future:[]}))
  const {site,past,future}=history
  const [msg,say]=useState('')
  const [problem,warn]=useState('')
@@ -104,7 +105,7 @@ export default function Studio(){
  const last=useRef({})
  const fields=useRef(null)
  useEffect(()=>{
-  clearBrief()
+  clearBrief();clearGuestCanvas()
   const old=document.title
   document.title='Growbhaya Studio'
   return ()=>{document.title=old}
@@ -148,7 +149,10 @@ export default function Studio(){
    return warn(t(['Check your name, headline, button and email.','नाम, शीर्षक, बटन और ईमेल जाँचें।','Naam, headline, button aur email check karein.']))
   }
   busy(true);warn('')
-  try{await downloadSite(site);success(true)}
+  try{
+   if(!await access.checkExport())return warn(t(['Check your plan and try again.','प्लान जाँचें और फिर कोशिश करें।','Plan check karke try karein.']))
+   await downloadSite(site);success(true)
+  }
   catch{warn(t(['Download failed. Check your connection.','डाउनलोड नहीं हुआ। कनेक्शन जाँचें।','Download nahi hua. Connection check karein.']))}
   finally{busy(false)}
  }

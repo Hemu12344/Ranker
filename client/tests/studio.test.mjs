@@ -90,3 +90,18 @@ test('paid website updates are bound to a business and revision, change copy onl
  assert.equal(draftChange(b,page,{...site,intro:'x'.repeat(241)}),null)
  assert.equal(draftChange(b,{websiteTier:'premium',revision:0},plan('Design studio',b.name,'en')).body.action,'draft')
 })
+
+test('explicit guest rejoin cannot carry authenticated or mismatched drafts',async()=>{
+ const {offerGuestCanvas,guestCanvas,clearGuestCanvas}=await import('../src/studio/entry.mjs')
+ const site=plan('Mugs and vases','Atelier','en')
+ assert.equal(offerGuestCanvas({...site,source:'account'},'t'),false)
+ assert.equal(offerGuestCanvas(site,''),false)
+ assert.equal(offerGuestCanvas(site,'right'),true)
+ assert.equal(guestCanvas('other'),null)
+ assert.deepEqual(guestCanvas('right'),site)
+ clearGuestCanvas()
+ assert.equal(guestCanvas('right'),null)
+ const {collectionFor}=await import('../src/landing/storeThemes.mjs')
+ assert.equal(collectionFor('Mugs, plates, vases','Mitti').id,'craft')
+ assert.equal(collectionFor('Custom leather handbags','Nomad').id,'fashion')
+})

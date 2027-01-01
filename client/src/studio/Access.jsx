@@ -1,21 +1,39 @@
+import {useAuth} from '../src/context/authState'
+import {clearGuestCanvas,offerGuestCanvas} from './entry.mjs'
 import ShareCard from './ShareCard'
 import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowUpRight,LockKeyhole} from 'lucide-react'
 import {token,path} from './useAccess'
 import api,{previewOnly} from '../src/services/api'
-import {sameSession} from '../sessionPolicy.mjs'
+import {sameSession,usableToken} from '../sessionPolicy.mjs'
 import {premium,draftChange,readDraft,workspaceURL} from './workspace.mjs'
 
-export function Picker({access,t,disabled,language='en'}){
+export function Picker({access,t,disabled,language='en',site}){
  const {user,eligible,rows,pick,loading,choose,error,refresh,page}=access
+ const {refreshUser}=useAuth()
+ const [status,report]=useState('')
+ async function resume(){
+  const session=token()
+  if(!usableToken(session)||!offerGuestCanvas(site,session))return report('missing')
+  report('waiting')
+  const account=await refreshUser().catch(()=>null)
+  if(!account){
+   clearGuestCanvas()
+   report('missing')
+  }else setTimeout(clearGuestCanvas,1000)
+ }
  if(loading)return <span role="status">…</span>
  if(!eligible)return <div className="gbsx-writer">
   <p>{t(['Preview and edit here for free. A paid owner or admin account unlocks hosted copy updates and HTML export.',
    'ड्राफ़्ट मुफ्त में बदलें। वेबसाइट का टेक्स्ट सेव करने और HTML डाउनलोड के लिए सशुल्क मालिक या एडमिन खाता चाहिए।',
    'Yahan free mein edit karein. Website ka text save karne aur HTML download ke liye paid owner ya admin account chahiye.'])}</p>
-  {!previewOnly&&<Link target="_blank" rel="noopener" to={user?'/dashboard':'/login'}><LockKeyhole size={16}/>{user?'Dashboard':t(['Sign in','लॉगिन','Login'])}</Link>}
+  {!previewOnly&&<Link target="_blank" rel="noopener" to={user?'/dashboard':'/login?start=web&lang='+language}><LockKeyhole size={16}/>{user?'Dashboard':t(['Sign in','लॉगिन','Login'])}</Link>}
   {!user&&!previewOnly&&<Link target="_blank" rel="noopener" to={'/login?mode=register&start=web&lang='+language}>{t(['Create an account','खाता बनाएँ','Account banayein'])}<ArrowUpRight size={15}/></Link>}
+  {!user&&site&&!previewOnly&&<>
+   <button className="gbsx-light" disabled={status==='waiting'} onClick={resume}>{t(['Continue after sign-in','लॉगिन के बाद जारी रखें','Login ke baad continue karein'])}</button>
+   {status==='missing'&&<small role="status">{t(['Sign in first in the other tab. This preview is still here.','पहले दूसरे टैब में लॉगिन करें। आपका ड्राफ़्ट यहीं है।','Pehle doosre tab mein login karein. Preview yahin hai.'])}</small>}
+  </>}
   <Link target="_blank" rel="noopener" to="/pricing">{t(['Compare plans','प्लान देखें','Plans dekhein'])}<ArrowUpRight size={15}/></Link>
  </div>
  return <>
@@ -49,12 +67,13 @@ export default function Account({access,site,t,apply,download,saving,onSaved}){
  }
  return <>
   <ShareCard {...{site,t}}/>
-  <Picker {...{access,t}} language={site.lang} disabled={busy}/>
+  <Picker {...{access,t,site}} language={site.lang} disabled={busy}/>
   {eligible&&page&&b&&<>
    <strong>{workspace.plan} · {b.name}</strong>
    <a className="gbsx-light" href={workspaceURL(pick,'editor')} target="_blank" rel="noopener">{t(['Full editor & publishing','एडिटर और प्रकाशन','Full editor aur publish'])}<ArrowUpRight size={15}/></a>
    {!premium(page)?<>
     <p>{t(['Studio updates and export require a paid plan.','स्टूडियो अपडेट और डाउनलोड के लिए सशुल्क प्लान चाहिए।','Studio updates aur export ke liye paid plan chahiye.'])}</p>
+    <button className="gbsx-light" onClick={access.refresh}>{t(['Check plan again','प्लान फिर जाँचें','Plan dobara check karein'])}</button>
     <a href="/dashboard/subscription" target="_blank" rel="noopener">{t(['View plan','प्लान देखें','Plan dekhein'])}</a>
    </>:<>
     <button className="gbsx-light" disabled={busy} onClick={()=>apply(readDraft(b,page,site.lang),b.name)}>{t(['Load business copy','व्यवसाय का टेक्स्ट लाएँ','Business ka text laayein'])}</button>

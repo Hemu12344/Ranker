@@ -10,7 +10,7 @@ export const themes=[
  {name:'Pulse',tone:'night',grid:'feature'}
 ]
 export const collections=[
- ['fashion',/fashion|shirts?|clothes|clothi?ng|jeans|wear|boutique|kapd|kapr|dress|sari|saree|कपड़|बुटीक|साड़ी/i,
+ ['fashion',/fashion|shirts?|clothes|clothi?ng|jeans|wear|boutique|kapd|kapr|dress|sari|saree|handbags?|purses?|leather bags?|कपड़|बुटीक|साड़ी/i,
   ['Fashion','फ़ैशन','Fashion'],'Niva','fashion5 model6 street',
   'men model8 jackets fashion3','Denim jacket|Blush blouse|Biker jacket|Classic tee','डेनिम जैकेट|गुलाबी टॉप|बाइकर जैकेट|टी-शर्ट',[1890,1290,2450,790]],
  ['jewel',/jewel|gold|silver|earrings?|necklace|jhumk|गहन|सोना|चाँदी|ज्वेल/i,
@@ -34,7 +34,7 @@ export const collections=[
  ['flowers',/flower|florist|bouquet|फूल|गुलदस्त/i,
   ['Flowers','फूल','Flowers'],'Petal','flower lily roses',
   'tulips lily petals roses','Pink tulips|Spring bouquet|Blush stems|Roses','ट्यूलिप|गुलदस्ता|गुलाबी फूल|गुलाब',[540,790,490,590]],
- ['craft',/ceramic|pottery|craft|handmade|clay|handicraft|मिट्टी|हस्तशिल्प/i,
+ ['craft',/ceramic|pottery|craft|handmade|clay|handicraft|\b(?:mugs?|plates?|bowls?|vases?|stoneware|crockery)\b|मिट्टी|हस्तशिल्प|बर्तन|गमले|मग/i,
   ['Craft','हस्तशिल्प','Craft'],'Mitti','clay home decor',
   'vase clay decor2 home','Glazed plates|Stoneware set|Pendant light|Bud vase','प्लेट|सिरेमिक सेट|लैंप|फूलदान',[650,1290,2100,450]],
  ['home',/interior|furniture|home|chair|decor|sofa|lamp|सजावट|फ़र्नीचर|फर्नीचर|सोफा/i,

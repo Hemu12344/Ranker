@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {useAuth} from '../src/context/authState'
 import api,{previewOnly} from '../src/services/api'
 import {sameSession} from '../sessionPolicy.mjs'
-import {canManage} from './workspace.mjs'
+import {canManage,premium} from './workspace.mjs'
 
 export const token=()=>localStorage.getItem('rankai_token')
 export const path=id=>'/presence/manage/'+encodeURIComponent(id)
@@ -44,6 +44,11 @@ export function useAccess(active){
   return ()=>controller.abort()
  },[active,eligible,pick,rows,reload,session])
  return {...state,business,eligible,user,loading,workspace,session,
+  checkExport:async()=>{
+   if(!eligible||!pick||!premium(state.page)||!sameSession(session,token()))return false
+   const {data}=await api.get(path(pick),{expectedSession:session})
+   return sameSession(session,token())&&premium(data)
+  },
   update:page=>set({...empty,rows,pick,page}),
   choose:id=>set({...empty,rows,pick:id}),refresh:()=>{set({...empty,rows,pick});retry(i=>i+1)}}
 }
