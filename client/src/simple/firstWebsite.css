@@ -95,3 +95,9 @@
  .fw-choice .fw-sample[data-frame=photo][data-design=Modern]{padding-top:30px}
  .fw-choice .fw-sample[data-frame=photo] strong{font-size:clamp(16px,4.75vw,21px);text-align:left}
 }
+.fw-screen .fw-customer{max-width:100%;text-align:left;border-radius:0;box-shadow:none}
+.fw-screen .fw-customer .eq-preview{padding:clamp(14px,4cqw,24px)}
+.fw-preview .ds-cta button{font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.fw-offers{display:grid;padding:14px;gap:6px}
+.fw-offers button{display:flex;align-items:center;justify-content:space-between;color:var(--tone);border:1px solid var(--edgeH);background:white;min-height:44px;text-align:left;cursor:pointer}
+.fw-offers button[aria-pressed=true]{color:white;background:var(--tone)}

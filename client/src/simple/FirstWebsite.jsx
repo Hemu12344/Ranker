@@ -12,6 +12,9 @@ import {firstWords} from './firstWords.mjs'
 import {providerName} from './designStudio.mjs'
 import {draftKey} from './draft.mjs'
 import {readWork,saveWork,forgetWork,directions} from './firstWebsite.mjs'
+import {applyLook} from './styles.mjs'
+import {enquiryGuide} from './enquiryGuide.mjs'
+import EnquiryPreview from './EnquiryPreview'
 import CoverPhoto from './CoverPhoto'
 import {pendingCover} from './coverPhoto.mjs'
 import FirstReply from './FirstReply'
@@ -48,6 +51,27 @@ function Choice({look,work,family,mark,t,w,index,choose,disabled,photo}){
    <span className="fw-footer"><span>{index===0&&<small><Sparkles size={14}/>{w.first}</small>}{t[look.design]}</span>
     <b>{w.use}<ArrowRight size={17}/></b></span>
  </button>
+}
+
+function ShopSample({look,work,family,mark,photo,language,name,city,interactive}){
+ const [open,toggle]=useState(false)
+ const [item,choose]=useState('')
+ const profile=applyLook({studioMark:mark,studioLanguage:language,industry:family,studioDesign:look.design,
+  ...(photo?{photos:[{src:photo}],studioFrame:'photo'}:{}),
+  name:name||work,about:name?work:'',location:city,catalogue:[]},look,work)
+ const guide=interactive&&enquiryGuide(profile)
+ return <div className="fw-preview" aria-live="polite">
+   <StudioCover p={profile} actions={guide?<button type="button" aria-expanded={open} onClick={()=>toggle(!open)}>
+      {guide.action}<ArrowRight size={16}/></button>:<></>}/>
+   {guide&&open&&<div className="pb-site fw-customer" data-tone={look.theme}>
+     {guide.target==='services'&&<div className="fw-offers">
+       <strong>{guide.title}</strong>
+       {profile.catalogue.map((row,i)=><button key={i} type="button" aria-pressed={item===row}
+        onClick={()=>choose(row)}>{row}<ArrowRight size={15}/></button>)}
+     </div>}
+     <EnquiryPreview {...{item,guide,choose}} p={profile}/>
+   </div>}
+ </div>
 }
 
 export default function FirstWebsite(){
@@ -193,12 +217,8 @@ export default function FirstWebsite(){
     </>:<div className="fw-stage">
      <div className="fw-screen">
       <div className="fw-bar"><Sparkles size={17}/>{w.builder}</div>
-      <div className="fw-preview" aria-live="polite">
-       <StudioCover p={{studioMark:mark,studioLanguage:language,industry:family,theme:look.theme,studioDesign:look.design,
-        ...(photo?{photos:[{src:photo}],studioFrame:'photo'}:{}),
-        name:name||work,about:name?work:'',location:city,catalogue:[]}}
-        actions={<span>{studioText(language).ask}<ArrowRight size={16}/></span>}/>
-      </div>
+      <ShopSample key={field+language} {...{look,work,family,mark,photo,language,name,city}}
+        interactive={field==='review'&&workspace.simpleSetup.firstWebsite.quickEnquiry}/>
       {field==='review'&&tools}
       <button className="fw-link" disabled={locked} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button>
      </div>

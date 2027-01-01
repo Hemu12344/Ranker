@@ -28,7 +28,8 @@ def try_photo(p,adjust=False):
     expect(p.locator('.cp-dialog')).to_be_visible()
     if adjust:
         p.locator('.cp-adjust input').press('ArrowRight')
-        p.locator('.cp-area').press('ArrowRight')
+        for _ in range(5):p.locator('.cp-area').press('ArrowRight')
+        p.locator('.cp-area').press('ArrowDown')
         if shots:
             p.screenshot(path=str(Path(shots)/'first-crop.png'),animations='disabled')
     p.locator('.cp-apply').click()
@@ -212,6 +213,14 @@ with sync_playwright() as pw:
             p.set_viewport_size({'width':1280,'height':850})
             cropped=try_photo(p,True)
             snap(p,'first-private')
+            p.locator('.fw-preview .ds-cta button').click()
+            p.locator('.fw-customer select').select_option(index=1)
+            p.locator('.fw-customer .eq-questions button').last.click()
+            expect(p.locator('.fw-customer .eq-inbox')).to_contain_text('खेतों का ड्रोन सर्वे')
+            expect(p.locator('.fw-customer .eq-inbox')).to_contain_text('यह काम कब तक हो सकता है?')
+            assert not sent_photos
+            snap(p,'first-example')
+            p.locator('.fw-preview .ds-cta button').click()
             p.set_viewport_size({'width':390,'height':850})
             with p.expect_response('**/experience/simple/confirm') as approved:
                 p.locator('.fw-card .fw-main').click()
@@ -226,6 +235,12 @@ with sync_playwright() as pw:
             assert 'data:image/' not in p.evaluate('JSON.stringify([sessionStorage,localStorage,history.state])')
             p.once('dialog',lambda d:d.dismiss())
             p.locator('.gs-designer .gs-save').click()
+            assert not sent_photos
+            p.locator('.gs-full-site .pb-item').last.click()
+            expect(p.locator('.eq-preview select')).to_have_value('मिट्टी की जाँच')
+            p.locator('.eq-questions button').first.click()
+            expect(p.locator('.eq-inbox')).to_contain_text('लगभग कितना खर्च आएगा?')
+            expect(p.locator('.eq-preview')).to_contain_text('सिर्फ़ उदाहरण')
             assert not sent_photos
             snap(p,'first-builder')
             p.once('dialog',lambda d:d.accept())

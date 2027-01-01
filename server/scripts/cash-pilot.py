@@ -153,6 +153,8 @@ with sync_playwright() as p:
     expect(looks.first).to_have_attribute("aria-pressed","true")
     signup.get_by_label("Doosri category dekhein").select_option("food")
     expect(signup.locator(".gs-full-site article.pb-site")).to_have_attribute("data-layout","Restaurant")
+    signup.locator(".gs-full-site .ds-cta button").click()
+    expect(signup.locator(".gs-full-site .wb-catalogue")).to_be_focused()
     signup.get_by_label("Doosri category dekhein").select_option("retail")
     if os.getenv("SCREEN_DIR"):
         signup.set_viewport_size({"width":360,"height":1450})
@@ -213,6 +215,14 @@ with sync_playwright() as p:
     assert not writes, writes
     assert signup.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     print("PASS: real on-device list reader, voice preview, correction, rejection of duplicates, undo and no write before approval")
+    signup.locator(".gs-full-site .pb-item").filter(has_text="Brown sugar").click()
+    expect(signup.locator(".eq-preview select")).to_have_value("Brown sugar")
+    signup.locator(".eq-questions button").first.click()
+    expect(signup.locator(".eq-inbox")).to_contain_text("Brown sugar")
+    expect(signup.locator(".eq-preview")).to_contain_text("Kuch nahi bheja gaya")
+    expect(signup.locator(".eq-preview input")).to_have_count(0)
+    assert not writes
+    snap("sample-lead")
     save_draft=signup.get_by_role("button",name="Private draft save karein")
     signup.once("dialog",lambda d:d.dismiss())
     save_draft.click()
@@ -318,11 +328,28 @@ with sync_playwright() as p:
     expect(page.locator("#enquire input[name=consent]")).not_to_be_checked()
     page.locator("#enquire input[name=name]").fill("Fixture Visitor")
     page.locator("#enquire input[type=tel]").fill("9000000001")
+    page.locator("#enquire .eq-questions button").first.click()
+    expect(page.locator("#enquire textarea")).to_have_value("Kya ye abhi mil sakta hai?")
     page.locator("#enquire textarea").fill("Can I collect this tomorrow?")
+    page.once("dialog",lambda d:d.dismiss())
+    page.locator("#enquire .eq-questions button").last.click()
+    expect(page.locator("#enquire textarea")).to_have_value("Can I collect this tomorrow?")
+    page.once("dialog",lambda d:d.accept())
+    page.locator("#enquire .eq-questions button").last.click()
+    expect(page.locator("#enquire textarea")).to_have_value("Iska kya daam hai?")
+    if os.getenv("SCREEN_DIR"):
+        page.locator("#enquire").screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"buyer-enquiry.png"),animations="disabled")
+    page.locator("#enquire button[type=submit]").click()
+    assert page.locator("#enquire input[name=consent]").evaluate("el=>el.validity.valueMissing")
+    assert page.locator("#enquire input[name=consent]").evaluate("el=>el.validationMessage")=="Bhejne se pehle contact ki permission dein."
     page.locator("#enquire input[name=consent]").check()
     expect(page.locator("#enquire input[name=consent]")).to_be_checked()
-    page.get_by_role("button",name="Send request").click()
-    expect(page.get_by_text("Your enquiry was sent",exact=False)).to_be_visible(timeout=12000)
+    with page.expect_response("**/enquiries") as received:
+        page.get_by_role("button",name="Sawaal bhejein").click()
+    assert received.value.status==201
+    assert received.value.request.post_data_json["message"]=="Brown sugar · Iska kya daam hai?"
+    expect(page.get_by_text("Aapka sawaal Asha Kirana ko bhej diya hai.")).to_be_visible(timeout=12000)
+    print("PASS: private enquiry practice, editable buyer question, explicit consent and one real loopback enquiry")
     signup.goto(base+"/dashboard")
     expect(signup.locator(".gs-next")).to_contain_text("Customers ki nayi entry",timeout=15000)
     expect(signup.locator(".gs-results")).to_contain_text("Website enquiries")

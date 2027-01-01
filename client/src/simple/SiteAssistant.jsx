@@ -28,7 +28,7 @@ import './assistant.css'
 
 const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const offer=studio&&setup.designs
   const words=designWords(language)
@@ -84,7 +84,9 @@ export default function SiteAssistant({coverKey,openStore,launch,done,studio,san
   const [photoError,photoWarning]=useState(false)
   const wording=studioText(language)
   const preview=choosing?withCopy(base,copy,advanced):base
-  const designed=choosing&&studio?{...preview,studioDesign:options[selected].design,
+  const guided=quickEnquiry&&!stored&&!live&&!revision&&!preview.website?.enabled
+  const designed=choosing&&(studio||guided)?{...preview,studioDesign:options[selected].design,
+    ...(guided?{studioEnquiry:'quick',studioLanguage:language}:{}),
     ...(photo?{...(customCover?{studioFrame:'photo'}:{}),photos:[{src:photo,alt:b.name.slice(0,90)},...(preview.photos||[])]}:{})}:preview
   async function upload(event){
     const file=event.target.files?.[0]

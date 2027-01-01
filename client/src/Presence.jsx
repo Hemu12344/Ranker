@@ -1,3 +1,5 @@
+import EnquiryPreview,{Questions} from './simple/EnquiryPreview'
+import {enquiryGuide} from './simple/enquiryGuide.mjs'
 import StudioCover from './simple/StudioCover'
 import {studioText} from './simple/studio.mjs'
 import Market,{CheckPanel} from './simple/Market'
@@ -23,7 +25,7 @@ import {BookingManager,BookingRequest} from './WebsiteBookings'
 import {Layouts,SiteExtras,Prices,SiteStats,SocialProof} from './SiteExtras'
 import PremiumWebsite,{PremiumEditor} from './PremiumWebsite'
 import {validHandle,pricedList,visitId,maps,trafficSource,trackedSection} from './siteTools.mjs'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {Link,useParams,useOutletContext,useSearchParams} from 'react-router-dom'
 import {MapPin,Clock,ArrowUpRight,MessageCircle,Download} from 'lucide-react'
 import api from './src/services/api'
@@ -157,7 +159,7 @@ function Builder({b,path,page,set,session}){
     next.set('business',b._id);next.set('tool','market');next.set('from','website');navigate(next)
     window.scrollTo(0,0)
    }:null}
-   coverKey={workspace.simpleSetup.coverPreview?draftKey(user.id||user._id,workspace.id):null}
+   quickEnquiry={page.quickEnquiry} coverKey={workspace.simpleSetup.coverPreview?draftKey(user.id||user._id,workspace.id):null}
    launch={tool==='launch'&&!!b.firstIndustry&&!page.draft} done={visualEdit?()=>{const next=new URLSearchParams(params);next.delete('tool');navigate(next)}:null} studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
@@ -253,12 +255,20 @@ function Visitor({slug,section}){
 }
 function Site({p,slug,visit,section,shop,booking,tracking,editor}){
  const [item,choose]=useState('')
+ const article=useRef(null)
  if(!slug&&p.website?.enabled){if(['manual','online'].includes(p.website.commerce?.mode))shop=<section className="pb-preview-shop"><h2>Shop preview</h2><p>Live products are managed separately in Products, orders & bookings. This preview shows your draft catalogue only.</p>{p.catalogue.map((name,i)=><article key={i}><strong>{name}</strong><span>{p.prices?.[i]||'Price set in product manager'}</span><button disabled>Add to cart</button></article>)}</section>;if(p.website.booking)booking=<section className="pb-preview-shop"><h2>Appointment request</h2><p>Visitors can request a time once the page is published with bookings enabled.</p><button disabled>Request appointment</button></section>}
  if(!slug&&shop)tracking=<section className="pb-preview-shop"><h2>Order tracking preview</h2><p>Customers enter their reference and mobile number to view fulfilment progress and submit feedback after delivery.</p><button disabled>Find my order</button></section>
  if(booking&&slug&&p.website?.visual)booking=<BookingRequest p={p} slug={slug} visit={visit} service={item}/>
  if(p.website?.enabled)return <PremiumWebsite p={p} editor={editor} slug={slug} section={section} choose={choose} shop={shop} tracking={tracking} booking={booking} enquiry={<Enquiry {...{slug,item,choose,p,visit}}/>}/>
+ const guide=p.studioEnquiry==='quick'&&p.studioLanguage?enquiryGuide(p):null
+ function jump(to){
+   const target=article.current?.querySelector(to)
+   target?.focus({preventScroll:true})
+   target?.scrollIntoView({behavior:'instant',block:'center'})
+ }
  function askAbout(product) {
    choose(product)
+   if(guide&&!slug)return jump('[data-enquiry-preview]')
    // Transfer keyboard focus and finish moving before the customer starts typing.
    const form=document.getElementById('enquire')
    form?.focus({preventScroll:true})
@@ -266,29 +276,36 @@ function Site({p,slug,visit,section,shop,booking,tracking,editor}){
  }
  const cover=p.photos?.[0]
  const studio=p.studioLanguage?studioText(p.studioLanguage):null
- const title=studio?(p.industry==='food'?studio.menu:studio.items):({Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services')
- return <article className={'pb-site pb-simple-site'+(studio?' ds-basic':'')} data-tone={p.theme} data-layout={p.layout||'Classic'}>
-  {studio&&!p.whatsapp&&!p.map&&!p.hours?<StudioCover p={p} actions={slug?null:<button type="button" disabled>{studio.ask}<ArrowUpRight size={17}/></button>}/>:<>
+ const trialAction=guide&&<button type="button" onClick={()=>guide.target==='services'?jump('.wb-catalogue'):askAbout('')}>
+   {guide.action}<ArrowUpRight size={17}/></button>
+ const title=guide?guide.title:studio?(p.industry==='food'?studio.menu:studio.items):({Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services')
+ return <article ref={article} lang={guide?(p.studioLanguage==='hi'?'hi':'en'):undefined} className={'pb-site pb-simple-site'+(studio?' ds-basic':'')} data-tone={p.theme} data-layout={p.layout||'Classic'}>
+  {studio&&!p.whatsapp&&!p.map&&!p.hours?<StudioCover p={p} actions={guide?trialAction:slug?null:<button type="button" disabled>{studio.ask}<ArrowUpRight size={17}/></button>}/>:<>
   {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
   <header>
    {p.logo&&<img className="wb-logo" src={p.logo} alt={p.name+' logo'}/>}
    {p.location&&<span><MapPin size={16}/>{p.location}</span>}
    <h1>{p.name}</h1><p>{p.about}</p>
    {p.hours&&<span><Clock size={16}/>{p.hours}</span>}
-   <div className="pb-row"><a href={slug?'#enquire':undefined}>Send enquiry ↓</a>
+   <div className="pb-row">{guide?trialAction:<a href={slug?'#enquire':undefined}>Send enquiry ↓</a>}
     {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header></>}
-  <section className="wb-catalogue"><h2>{title}</h2><div className="pb-simple-catalogue">
-   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
+  <section className="wb-catalogue" tabIndex={guide?-1:undefined}><h2>{title}</h2><div className="pb-simple-catalogue">
+   {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug&&!guide} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
    {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
   </section>
   <SocialProof p={p}/>
-  <Enquiry {...{slug,item,choose,p,visit}}/>
-  {slug&&<div className="pb-simple-action"><a href="#enquire">Send enquiry <ArrowUpRight size={16}/></a>{p.whatsapp&&<a aria-label="Chat on WhatsApp" href={'https://wa.me/'+p.whatsapp.slice(1)} target="_blank" rel="noreferrer"><MessageCircle size={20}/></a>}</div>}
+  {!slug&&guide?<EnquiryPreview key={p.industry+p.studioLanguage} {...{guide,p,item,choose}}/>:<Enquiry {...{slug,item,choose,p,visit,guide}}/>}
+  {slug&&<div className="pb-simple-action"><a href="#enquire">{guide?(guide.target==='contact'?guide.action:studio.ask):'Send enquiry'} <ArrowUpRight size={16}/></a>{p.whatsapp&&<a aria-label="Chat on WhatsApp" href={'https://wa.me/'+p.whatsapp.slice(1)} target="_blank" rel="noreferrer"><MessageCircle size={20}/></a>}</div>}
  </article>
 }
-function Enquiry({slug,item,choose,p,visit}){
+function Enquiry({slug,item,choose,p,visit,guide}){
+ const [message,setMessage]=useState('')
+ function pick(question){
+  if(message.trim()&&!guide.questions.includes(message)&&!confirm(guide.replace))return
+  setMessage(question)
+ }
  const [busy,lock]=useState(false),[error,fail]=useState(''),[done,finish]=useState(false)
  async function submit(e){
   e.preventDefault()
@@ -301,19 +318,22 @@ function Enquiry({slug,item,choose,p,visit}){
     message:[item,data.get('message').trim()].filter(Boolean).join(' · '),consent:data.has('consent')
    })
    finish(true)
-  }catch(err){fail(err.response?.data?.message||'Could not confirm submission. Check your connection.')}
+  }catch(err){fail(guide?.error||err.response?.data?.message||'Could not confirm submission. Check your connection.')}
   finally{lock(false)}
  }
  if(!slug&&p.studioLanguage)return <div className="ds-placeholder">{studioText(p.studioLanguage).contact}</div>
- return <section id="enquire" tabIndex={-1} aria-label="Request a callback"><h2>Request a callback</h2>
-  {done?<p role="status">Thank you. Your enquiry was sent to {p.name}.</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
-   <label>Interested in<select value={item} onChange={e=>choose(e.target.value)}><option value="">General enquiry</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>
-   <label>Your name<input name="name" autoComplete="name" required maxLength={100}/></label>
-   <PhoneField label="Mobile number" name="phone" required/>
-   <label>How can we help?<textarea name="message" rows={3} required maxLength={290}/></label>
-   <label className="pb-consent"><input type="checkbox" name="consent" required/> I agree to share my details with {p.name} so they can contact me about this enquiry.</label>
+ return <section id="enquire" tabIndex={-1} aria-label={guide?.message||'Request a callback'}><h2>{guide?.message||'Request a callback'}</h2>
+  {done?<p role="status">{guide?guide.sent.replace('{name}',()=>p.name):<>Thank you. Your enquiry was sent to {p.name}.</>}</p>:<form onSubmit={submit}><fieldset disabled={busy||!slug}>
+   <label>{guide?.interested||'Interested in'}<select value={item} onChange={e=>choose(e.target.value)}><option value="">{guide?.general||'General enquiry'}</option>{p.catalogue.map((x,i)=><option key={i}>{x}</option>)}</select></label>
+   {guide&&<Questions {...{guide,pick}} selected={message}/>}
+   <label>{guide?.name||'Your name'}<input name="name" autoComplete="name" required maxLength={100}/></label>
+   <PhoneField label={guide?.mobile||'Mobile number'} language={guide?p.studioLanguage:undefined} name="phone" required/>
+   <label>{guide?.message||'How can we help?'}<textarea name="message" value={message} onChange={e=>setMessage(e.target.value)} rows={3} required maxLength={290}/></label>
+   <label className="pb-consent"><input type="checkbox" name="consent" required
+     onInvalid={e=>e.currentTarget.setCustomValidity(guide?.required||'')}
+     onChange={e=>e.currentTarget.setCustomValidity('')}/> {guide?guide.consent.replace('{name}',()=>p.name):<>I agree to share my details with {p.name} so they can contact me about this enquiry.</>}</label>
    {error&&<p role="alert">{error}</p>}
-   <button type="submit">{busy?'Sending…':'Send request'}</button>
+   <button type="submit">{busy?guide?.sending||'Sending…':guide?.send||'Send request'}</button>
   </fieldset></form>}
  </section>
 }

@@ -237,7 +237,8 @@ async function setupFeatures(req) {
   const entry={...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
-    if(!existing)entry.firstWebsite={provider:firstProvider(req)}
+    if(!existing)entry.firstWebsite={provider:firstProvider(req),
+      ...(process.env.LOCAL_QUICK_ENQUIRY==='true'&&websiteTier(req.workspace)==='basic'?{quickEnquiry:true}:{})}
     if(entry.market)entry.siteToStore=true
   }
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}

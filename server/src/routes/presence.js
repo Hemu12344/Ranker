@@ -88,6 +88,7 @@ const premium=z.object({
 const profile=z.object({
  studioRhythm:rhythm.optional(),
  studioMark:studioMark.optional(),
+ studioEnquiry:z.literal('quick').optional(),
  studioFrame:z.literal('photo').optional(),
  studioDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
  studioLanguage:z.enum(['hi','hinglish','en']).optional(),
@@ -235,12 +236,15 @@ router.get('/manage/:id/stats',async(req,res)=>{
  if(![7,30].includes(days))return res.sendStatus(400)
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
+const quickEnquiries=req=>process.env.LOCAL_QUICK_ENQUIRY==='true'&&process.env.LOCAL_STUDIO_ENABLED!=='false'&&
+ req.localShop&&req.dashboardAccess&&req.workspaceRole==='owner'&&String(req.workspace.owner)===String(req.user._id)&&setupAllowed(req)
 const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{}),
  ...(process.env.LOCAL_STUDIO_ENABLED!=='false'&&(workspace.guidedStart==='local'||workspace.mobileLocal)?{studio:{...designAccess(workspace),...(enrolled(workspace._id,process.env.STORE_EDITOR_WORKSPACES)?{editor:true}:{})}}:{}),
  ...(historyEnabled(workspace._id)?{historyPilot:true}:{})})
 registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
+ ...(quickEnquiries(req)?{quickEnquiry:true}:{}),
  needsRegistration:await needsRegistration(req.pageScope),
  ...(managedScope(req)?{verificationPending:await pendingChecks(req)}:{}),
  ...(rehearsalAvailable(req)?{verificationSandbox:true}:{})
@@ -259,6 +263,12 @@ router.put('/manage/:id',async(req,res)=>{
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
+  if(p.studioEnquiry){
+   if(!req.localShop||req.workspaceRole!=='owner'||!p.studioLanguage)return res.sendStatus(403)
+   // Existing drafts and public readers survive rollback. An ordinary edit
+   // must not silently introduce this experience on an existing site.
+   if(!revision&&!quickEnquiries(req))return res.sendStatus(403)
+  }
   if(action==='publish'){
    const pending=await pendingChecks(req)
    if(pending.length)return rejectLaunch(res,pending)
@@ -299,9 +309,10 @@ router.put('/manage/:id',async(req,res)=>{
     const history=req.localShop&&action!=='draft'&&req.dashboardAccess&&historyEnabled(req.workspaceId)
     const capacity=req.localShop&&req.dashboardAccess&&action==='draft'&&revision?draftLimit(req.workspace):0
     let version
-    if(capacity||history||(req.localShop&&action==='publish')){
+    if(capacity||history||(revision&&p?.studioEnquiry)||(req.localShop&&action==='publish')){
      version=revision&&await Presence.findOne({...req.pageScope,...handleGuard,revision})
        .select(history||capacity?'revision draft live':'draft').session(session).lean()
+     if(action==='draft'&&p.studioEnquiry&&version&&version.draft?.studioEnquiry!==p.studioEnquiry)return null
      if(!version||(action==='publish'&&!isDeepStrictEqual(version.draft,p)))return null
     }
     const saved=!revision
