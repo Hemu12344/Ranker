@@ -1,3 +1,4 @@
+import HomeAgent from '../../studio/HomeAgent'
 import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowRight, ArrowUpRight, CirclePlay, Building2, Check, ChevronLeft, ChevronRight, Globe2, Languages,
@@ -115,6 +116,7 @@ export default function AdaptiveHome({content,cta,customTitle,customDescription}
           <h1 className={customTitle?'gb-custom':''}>{customTitle?content.headline:
             <>{translate(example.heading)}<em>{translate(example.accent)}</em></>}</h1>}
           <p>{customDescription?content.description:translate(example.intro)}</p>
+          {cta.enhanced&&!cta.welcome&&intent!=='team'&&publicRollout(import.meta.env.VITE_GROWBHAYA_STUDIO)&&<HomeAgent language={language} t={translate}/>}
           {cta.enhanced&&<FreeTools key={intent} intent={intent} t={translate} cta={cta}/>}
           <div className="gb-buttons">
             <Link className="gb-primary" to={to}>{previewOnly?'Explore demo':cta.trial?defaultLabel:cta.label}<ArrowRight size={19}/></Link>

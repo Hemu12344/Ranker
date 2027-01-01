@@ -1,3 +1,4 @@
+import FirstStep from '../../studio/FirstStep'
 import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import LandingPreferences from '../../landing/LandingPreferences'
 import {preference,rememberLanding} from '../../landing/preferences.mjs'
@@ -165,9 +166,10 @@ export default function LandingPage({ site, auth, Theme }) {
   const signed=auth.isAuthenticated
   const trial=!previewOnly&&!signed&&!content.pauseSignup
   const guided=adaptive&&path==='/'
+  const welcome=guided&&enhanced&&publicRollout(import.meta.env.VITE_GROWBHAYA_STUDIO)&&!hash&&!new URLSearchParams(search).has('start')&&!new URLSearchParams(search).has('themes')
   const signup=guided?entryLink('/login?mode=register',choice.intent,choice.language):'/login?mode=register'
   const cta={
-    signed,trial,...(guided?{choice,choose,enhanced}:{}),
+    signed,trial,welcome,...(guided?{choice,choose,enhanced}:{}),
     link:previewOnly?'/demo':signed?'/dashboard':trial?signup:'/login',
     label:previewOnly?'Explore demo':signed?'Open dashboard':trial?content.cta||'Start free trial':'Sign in',
   }
@@ -201,7 +203,7 @@ export default function LandingPage({ site, auth, Theme }) {
     {(content.maintenance||content.announcement)&&<div role="status" className="gb-alert">
       {content.maintenance?'Maintenance in progress. ':''}{content.announcement}
     </div>}
-    <main><PageContent page={page} site={site} cta={cta}/></main>
+    <main>{welcome&&<FirstStep language={choice.language}/>}<PageContent page={page} site={site} cta={cta}/></main>
     <div className="gb-footer">
       <div className="gb-map">
         <div><Link to="/" aria-label="Growbhaya home"><Wordmark/></Link>

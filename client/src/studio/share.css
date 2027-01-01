@@ -1,0 +1,6 @@
+.gb-gift{border:1px solid #d5e6dc;border-radius:15px;padding:6px 12px;background:#f4faf5;color:#163d2c}
+.gb-gift summary,.gbsx .gb-gift button{display:flex;align-items:center;gap:8px;min-height:39px;cursor:pointer;font-size:15px;font-weight:650;list-style:none}
+.gb-gift summary:after{content:'+';margin-left:auto;font-size:20px;font-weight:450}
+.gb-gift[open] summary:after{content:'−'}
+.gb-gift canvas{display:block;margin:8px auto;width:min(100%,290px);height:auto;border-radius:10px;box-shadow:0 4px 16px #14322714}
+.gb-gift small,.gf-store-start .gf-final .gb-gift small{display:block;min-height:auto;font-size:12px;font-weight:480;margin:4px 0 7px}

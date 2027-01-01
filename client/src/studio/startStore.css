@@ -1,0 +1,56 @@
+.gf-store-start{background:#faf9f6;color:#1a2320;min-height:100dvh;display:grid;place-items:center;padding:32px 20px;color-scheme:light;font:480 16px/1.48 'DM Sans Variable',system-ui;overflow-wrap:anywhere}
+.gf-store-start *{box-sizing:border-box;min-width:0}
+.gf-store-start .gf-gallery[hidden]{display:none}
+.gf-store-start .gf-gallery{position:fixed;inset:0;z-index:10;min-height:0;padding:0;display:grid;place-items:center;background:#fff}
+.gf-gallery>.sg{max-width:1120px;height:100dvh}
+.gf-store-start :is(.gf-inner,.gf-final) :is(a,button,small,summary){display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:inherit;font-size:14px;font-weight:650;text-decoration:none;min-height:40px}
+.gf-store-start :is(.gf-inner,.gf-final) small{color:#266550;cursor:default}
+.gf-canvas,.gf-final{width:min(100%,1030px);background:white;box-shadow:0 18px 70px #1320150c;border:1px solid #e2e3de;border-radius:26px;overflow:hidden}
+.gf-canvas{display:grid;grid-template-columns:.91fr 1.09fr}
+.gf-visual{position:relative;isolation:isolate;background:#f2eee4}
+.gf-visual img{position:absolute;z-index:-1;inset:0;width:100%;height:100%;object-fit:cover;object-position:27% center}
+.gf-visual span{display:inline-block;color:#182522;font-size:24px;font-weight:810;letter-spacing:-.065em;margin:32px}
+.gf-inner,.gf-final{padding:clamp(24px,4vw,48px)}
+.gf-inner form,.gf-final{display:flex;flex-direction:column;gap:18px}
+.gf-inner form{margin-top:22px}
+.gf-store-start h1{font:580 clamp(33px,4vw,48px)/1.08 'DM Sans Variable',system-ui;letter-spacing:-.06em;margin:0 0 8px}
+.gf-inner label{display:grid;gap:6px;font-size:14px;font-weight:640}
+.gf-inner input,.gf-inner textarea{width:100%;color:#172221;background:white;border:1px solid #cdd5d2;border-radius:12px;padding:12px 14px;font:450 16px/1.38 'DM Sans Variable',system-ui}
+.gf-inner :is(input,textarea):focus{outline:2px solid #26755a;outline-offset:2px}
+.gf-store-start :is(.gf-inner,.gf-final) .gf-next{color:white;border:0;border-radius:33px;padding:14px 20px;min-height:51px;background:#142722;font-size:16px;justify-content:center;gap:12px}
+.gf-store-start .gf-next:disabled{opacity:.5}
+.gf-store-start [role=alert]{font-size:14px;color:#a92736}
+.gf-final{max-width:600px}
+.gf-lastnav{display:flex;justify-content:space-between}
+.gf-summary{padding:13px;border:1px solid #dfe3df;border-radius:18px;display:grid;grid-template-columns:minmax(65px,25%) 1fr;gap:16px;align-items:center}
+.gf-summary img{width:100%;height:118px;border-radius:11px;object-fit:cover}
+.gf-summary>div{display:grid;gap:6px}
+.gf-summary strong{font-size:22px;letter-spacing:-.04em}
+.gf-summary span,.gf-final p{font-size:15px;color:#535c5a;line-height:1.5;margin:0}
+.gf-store-start .gf-upsell summary{font-size:15px;display:flex;justify-content:space-between}
+.gf-upsell{border-top:1px solid #e6e7e5;padding-top:13px}
+.gf-upsell a{color:#285342;text-decoration:underline}
+@media(max-width:720px){
+ .gf-store-start{padding:0;display:block;background:white}
+ .gf-canvas,.gf-final{display:block;border:none;box-shadow:none;border-radius:0;margin:auto}
+ .gf-final{display:flex;padding:16px 22px 38px}
+ .gf-visual{height:clamp(114px,22dvh,190px)}
+ .gf-visual img{object-position:center 47%}
+ .gf-visual span{font-size:21px;margin:14px 18px;text-shadow:0 1px 8px #fff}
+ .gf-inner{padding:8px 22px 30px}
+ .gf-inner form{margin-top:4px;gap:12px}
+ .gf-store-start h1{font-size:34px;line-height:1.15}
+}
+.gf-store-start .gf-manage{max-width:640px}
+.gf-manage label{display:grid;gap:5px;font-size:14px}
+.gf-manage select{font-size:16px;padding:12px;border-radius:12px;border:1px solid #ccd3cf;background:white;color:inherit}
+.gf-controls{display:grid;gap:7px}
+.gf-store-start .gf-controls a{display:grid;grid-template-columns:auto 1fr auto;gap:12px;padding:14px;border-radius:13px;background:#f4f6f4}
+.gf-store-start .gf-controls a:is([data-suggest=true],:hover){background:#174536;color:white}
+.gf-store-start .gf-manage .gf-controls a:is([data-suggest=true],:hover){color:white}
+.gf-agent{padding:4px 14px;background:#f1f6f3;border-radius:13px}
+.gf-agent label{padding:6px 0}
+.gf-store-start .gf-agent button{color:#10634b}
+.gf-agent summary{width:100%}
+.gf-agent summary:after{content:'+';font-size:20px;margin-left:auto}
+.gf-agent[open] summary:after{content:'−'}

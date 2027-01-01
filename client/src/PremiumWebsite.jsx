@@ -21,7 +21,7 @@ const industryPresets = [
 ]
 
 const sections=['Services','Booking','About','Gallery','Reviews','FAQ']
-function SectionOrder({config,update}){
+function SectionOrder({config,update,websiteOnly}){
  const order=config.sectionOrder||sections
  const hidden=config.hiddenSections||[]
  function move(i,offset){
@@ -30,14 +30,14 @@ function SectionOrder({config,update}){
   update({sectionOrder:next})
  }
  return <fieldset className="block-order"><legend>Homepage sections</legend>
- <p>Sections appear when they have content. Shop pages keep products first.</p>
+ <p>Sections appear when they have content.{!websiteOnly&&' Shop pages keep products first.'}</p>
  {order.map((key,i)=><div key={key}>
  <label><input type="checkbox" checked={!hidden.includes(key)} onChange={()=>update({hiddenSections:hidden.includes(key)?hidden.filter(x=>x!==key):[...hidden,key]})}/>{key}</label>
  <button type="button" aria-label={'Move '+key+' up'} disabled={!i} onClick={()=>move(i,-1)}>↑</button>
  <button type="button" aria-label={'Move '+key+' down'} disabled={i===order.length-1} onClick={()=>move(i,1)}>↓</button>
  </div>)}</fieldset>
 }
-export function PremiumEditor({p,edit,tier,b,lock,studio}){
+export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly}){
  const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
@@ -55,13 +55,13 @@ export function PremiumEditor({p,edit,tier,b,lock,studio}){
  }
  return <section className="premium-edit">
   <div className="pw-edit-heading"><h2>Website experience</h2><span>{allowed?'Paid plan included':'Paid plans'}</span></div>
-  <p>Choose a polished style, create your content with AI, then add your real business images and selling features.</p>
+  <p>Choose a polished style, create your content with AI, then add your real business images{!websiteOnly&&' and selling features'}.</p>
   <label className="pw-toggle"><input type="checkbox" checked={config.enabled} disabled={!allowed&&!config.enabled} onChange={e=>update({enabled:e.target.checked})}/> Enable premium multi-page site</label>
   {!allowed&&<Link to="/dashboard/subscription">Explore paid plans →</Link>}
   {config.enabled&&allowed&&<>
-   <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid pw-visual-presets">{industryPresets.map(preset=><button type="button" key={preset.name} aria-pressed={config.design===preset.design&&p.theme===preset.theme} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,shopLayout:preset.name.startsWith('Restaurant')?'menu':preset.name.endsWith('Fashion')?'fashion':'grocery',headline:(config.headline||p.name||'').slice(0,120),tagline:(config.tagline||p.about||preset.intro).slice(0,240),cta:preset.cta}})}><span className="pw-preset-swatch" data-tone={preset.theme} data-design={preset.design}><i/><i/><i/></span><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
-   {studio&&<SectionOrder config={config} update={update}/>}
-   <label>Shop layout<select value={config.shopLayout||'grocery'} onChange={e=>update({shopLayout:e.target.value})}><option value="grocery">Grocery · compact grid</option><option value="fashion">Fashion · portrait gallery</option><option value="menu">Restaurant · menu list</option></select></label>
+   <div className="pw-presets"><h3>Industry starter designs</h3><p>Choose a starting style. Your business details and photos stay unchanged. Review the suggested copy before publishing.</p><div className="pw-preset-grid pw-visual-presets">{industryPresets.filter(row=>!websiteOnly||!row.name.includes('Retail')).map(preset=><button type="button" key={preset.name} aria-pressed={config.design===preset.design&&p.theme===preset.theme} onClick={()=>edit({theme:preset.theme,website:{...config,design:preset.design,shopLayout:preset.name.startsWith('Restaurant')?'menu':preset.name.endsWith('Fashion')?'fashion':'grocery',headline:(config.headline||p.name||'').slice(0,120),tagline:(config.tagline||p.about||preset.intro).slice(0,240),cta:preset.cta}})}><span className="pw-preset-swatch" data-tone={preset.theme} data-design={preset.design}><i/><i/><i/></span><strong>{preset.name}</strong><small>{preset.design} · {preset.theme}</small></button>)}</div></div>
+   {studio&&<SectionOrder websiteOnly={websiteOnly} config={config} update={update}/>}
+   {!websiteOnly&&<label>Shop layout<select value={config.shopLayout||'grocery'} onChange={e=>update({shopLayout:e.target.value})}><option value="grocery">Grocery · compact grid</option><option value="fashion">Fashion · portrait gallery</option><option value="menu">Restaurant · menu list</option></select></label>}
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
    <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>

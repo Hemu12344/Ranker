@@ -1,7 +1,10 @@
+import {publicRollout as studioEnabled} from './simple/startChoice.mjs'
 import {registrationDestination} from './simple/entryDraft.mjs'
 import BusinessLookup from './src/pages/BusinessLookup'
 import LegalPage from './legal/LegalPage'
 import { getLegalPage } from './legal/content'
+const StartStore=lazy(()=>import('./studio/StartStore'))
+const GrowbhayaStudio=lazy(()=>import('./studio/Studio'))
 const PublicFeedback=lazy(()=>import('./Reputation').then(module=>({default:module.PublicFeedback})))
 const Market=lazy(()=>import('./simple/Market'))
 const PublicPresence=lazy(()=>import('./Presence').then(module=>({default:module.PublicPresence})))
@@ -803,6 +806,12 @@ useEffect(() => {
 }, [robotsPolicy])
 if (legalPage) return <LegalPage page={legalPage} Theme={Theme} />
 
+if ((pathname==='/start-store'||pathname==='/start-store/')&&studioEnabled(import.meta.env.VITE_GROWBHAYA_STUDIO)) {
+ return loading?<main role="status">Growbhaya…</main>:<Suspense fallback={<main role="status">Growbhaya…</main>}><StartStore key={[workspace?.id,user?.id].join('-')}/></Suspense>
+}
+if ((pathname==='/studio'||pathname==='/studio/')&&studioEnabled(import.meta.env.VITE_GROWBHAYA_STUDIO)) {
+ return loading?<main role="status">Growbhaya Studio…</main>:<Suspense fallback={<main role="status">Growbhaya Studio…</main>}><GrowbhayaStudio key={[workspace?.id,user?.id].join('-')}/></Suspense>
+}
 if (pageList.some(page => page.path === (pathname.replace(/\/$/, '') || '/'))) return <Landing/>
 
 if (previewOnly) return <main className="flex min-h-screen items-center justify-center bg-[#080b14] px-6 text-white">

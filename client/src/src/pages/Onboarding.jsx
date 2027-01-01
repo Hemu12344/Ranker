@@ -293,13 +293,13 @@ className={index <= step ? 'completed' : ''}
 <div className="onboarding-welcome ob-v2-welcome">
 <div className="onboarding-hero-icon"><Sparkles size={30}/></div>
 <h1>Set up your business</h1>
-<p className="onboarding-description">Choose the experience that fits your business. You can change it anytime.</p>
+<p className="onboarding-description">Tell us what you do and what you want to achieve.</p>
 <h2>What kind of business do you run?</h2>
 <div className="ob-v2-options" role="group" aria-label="Business type">
 {[
-['small','Local shop or small business','Shop, restaurant, salon, clinic · Simple Mode',Store],
+['small','Local shop or small business','Local services, retail, food and wellness',Store],
 ['medium','Growing business','More customers, team and growth tools',TrendingUp],
-['large','Established company','Advanced analytics, marketing and operations',Building2],
+['large','Established company','Search, AI visibility and growth reports',Building2],
 ['agency','Agency','Manage and grow multiple client businesses',BriefcaseBusiness]
 ].map(([id,label,desc,Icon])=><button type="button" key={id} className="ob-v2-option" aria-pressed={businessType===id} onClick={()=>setBusinessType(id)}><Icon size={25}/><span><strong>{label}</strong><small>{desc}</small></span><i>{businessType===id&&<Check size={15}/>}</i></button>)}
 </div>
@@ -309,7 +309,7 @@ className={index <= step ? 'completed' : ''}
 </div>
 <h2>Choose your language</h2>
 <div className="ob-v2-goals" role="group" aria-label="Preferred language">{[['en','English'],['hi','हिन्दी'],['hinglish','Hinglish']].map(([id,label])=><button key={id} type="button" aria-pressed={language===id} onClick={()=>setLanguage(id)}>{label}</button>)}</div>
-<div className="ob-v2-note"><CheckCircle2 size={21}/><span><strong>{simple?'Simple Mode · 3 steps':'Advanced Mode · 5 steps'}</strong><small>{simple?'No AI configuration needed. Start selling, getting enquiries and promoting your shop.':'Full business profile, AI configuration and growth tools.'}</small></span></div>
+<div className="ob-v2-note"><CheckCircle2 size={21}/><span><strong>{simple?'3 steps to get started':'5 steps to get started'}</strong><small>{simple?'No AI configuration needed. Start selling, getting enquiries and promoting your shop.':'Full business profile, AI configuration and growth tools.'}</small></span></div>
 </div>
 )}
 

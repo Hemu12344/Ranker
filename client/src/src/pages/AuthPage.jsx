@@ -1,3 +1,4 @@
+import {shopForRegistration,forgetRegistration} from '../../studio/shopEntry.mjs'
 import SingleLogin from './SingleLogin'
 import ShopPreview from '../../simple/ShopPreview'
 import {emptyDraft} from '../../simple/draft.mjs'
@@ -9,7 +10,7 @@ import {readChoice,publicRollout} from '../../simple/startChoice.mjs'
 import {Wordmark} from '../components/BusinessPreview'
 import {registrationDestination,entryLink} from '../../simple/entryDraft.mjs'
 import { useSite } from '../../siteState'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import AuthFeedback from '../../AuthFeedback'
 import { authFeedback, formatWait } from '../../authFeedback.mjs'
 import { useCooldown } from '../../useCooldown'
@@ -24,7 +25,7 @@ import { useAuth } from '../context/authState'
 export default function AuthPage() {
 const {content,dualSignup,loginMethods}=useSite()
 const unified=publicRollout(import.meta.env.VITE_UNIFIED_LOGIN)
-const {search}=useLocation()
+const {search,state}=useLocation()
 const assisted=publicRollout(import.meta.env.VITE_ASSISTED_SIGNUP)
 const mobilePilot=!dualSignup&&assisted&&import.meta.env.VITE_MOBILE_SIGNUP_PILOT==='true'
 const requestedLanguage=new URLSearchParams(search).get('lang')
@@ -32,8 +33,10 @@ const language=['hi','hinglish','en'].includes(requestedLanguage)?requestedLangu
   /^hi/i.test(navigator.language)?'hi':'en'
 const choice=readChoice(search)||(assisted?{intent:'local',language}:null)
 const guide=conversation(language)
-const [path,setPath]=useState('ask')
-const [shop,setShop]=useState(()=>emptyDraft(language))
+const [handoff]=useState(()=>assisted&&!content.pauseSignup&&choice?.intent==='local'&&new URLSearchParams(search).get('mode')==='register'&&shopForRegistration(state?.shopRef,language))
+useEffect(()=>{forgetRegistration()},[])
+const [path,setPath]=useState(handoff?(mobilePilot?'mobile':'professional'):'ask')
+const [shop,setShop]=useState(()=>handoff||emptyDraft(language))
 const draft={...shop,language}
 const preview=path==='professional'&&choice?.intent==='local'&&shop.step==='review'?draft:null
 function updateShop(changes){

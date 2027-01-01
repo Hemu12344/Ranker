@@ -397,9 +397,8 @@ with sync_playwright() as p:
     assert changed.value.status==200
     assert api("/orders")[0]["status"]=="confirmed"
     owner.goto(base+"/dashboard")
-    with owner.expect_response(lambda r: r.url.endswith("/api/experience") and r.request.method == "PATCH") as selected:
-        owner.get_by_label("Dashboard mode").select_option("simple")
-    assert selected.value.ok
+    expect(owner.get_by_label("Dashboard mode")).to_have_count(0)
+    expect(owner.locator(".ga-start input")).to_be_visible()
     owner.get_by_role("link",name="Check my reach",exact=True).click()
     expect(owner.get_by_text("Published details · 4 / 5")).to_be_visible()
     expect(owner.get_by_text("Add opening hours to your page.")).to_be_visible()

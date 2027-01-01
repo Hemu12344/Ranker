@@ -65,7 +65,8 @@ function Builder({b,path,page,set}){
  const simple=experienceMode==='simple'
  const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
- const direct=page.websiteTier==='advanced' && ['products','orders'].includes(tool)
+ const websiteOnly=tool==='editor'
+ const direct=page.websiteTier==='advanced' && ['products','orders','offers','overview'].includes(tool)
  const [tab,setTab]=useState(direct?'orders':'design'),[device,setDevice]=useState('desktop')
  const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
  const [list,type]=useState(()=>p.catalogue.join('\n'))
@@ -133,10 +134,10 @@ function Builder({b,path,page,set}){
  if(reviewing)return <OwnerReview Site={Site} language={language} page={page} busy={busy} note={note}
    address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
    close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
- if(localBuilder&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop history={history}
+ if(localBuilder&&tool!=='setup'&&!websiteOnly&&!direct&&!manual&&page.live&&tool!=='catalogue')return <PublishedShop history={history}
    reviewDraft={history&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+ if(localBuilder&&tool!=='setup'&&!websiteOnly&&!direct&&!manual&&(!page.live||tool==='catalogue'&&page.draft)) return <SiteAssistant studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
@@ -154,9 +155,9 @@ function Builder({b,path,page,set}){
    </div>}
   </section>
   {localBuilder&&manual&&tab==='orders'&&!direct&&<button type="button" className="pb-primary" onClick={()=>{setManual(false);setTab('design')}}>{labels(language).viewWebsite}</button>}
-  <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+  <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(!websiteOnly&&page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
-  {page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:localBuilder?'products':undefined}/><BookingManager path={path}/></>}
+  {!websiteOnly&&page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:localBuilder?'products':undefined}/><BookingManager path={path}/></>}
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
     <div className="gvrow">
@@ -165,7 +166,7 @@ function Builder({b,path,page,set}){
      <small>Last 30 page edits until you save or publish.</small>
     </div>
     <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
-    {!simple&&<PremiumEditor studio p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
+    {!simple&&<PremiumEditor websiteOnly={websiteOnly} studio p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
     {!p.website?.enabled&&<><h2>Choose a page style</h2><Layouts p={p} edit={edit}/></>}
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
     <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>
@@ -173,14 +174,14 @@ function Builder({b,path,page,set}){
     <label>Business name<input value={p.name} maxLength={200} onChange={e=>edit({name:e.target.value})}/></label>
     <label>Public location<input value={p.location} maxLength={150} onChange={e=>edit({location:e.target.value})}/></label>
     <label>About the business<textarea rows={4} value={p.about} maxLength={700} onChange={e=>edit({about:e.target.value})}/></label>
-    <label>Products & services · one per line ({p.catalogue.length}/20)<textarea rows={5} value={list} onChange={e=>{type(e.target.value);edit(pricedList(p,e.target.value))}}/></label>
-    <Prices p={p} edit={edit}/>
+    <label>{websiteOnly?'Services':'Products & services'} · one per line ({p.catalogue.length}/20)<textarea rows={5} value={list} onChange={e=>{type(e.target.value);edit(pricedList(p,e.target.value))}}/></label>
+    {!websiteOnly&&<Prices p={p} edit={edit}/>}
     <label>Opening hours<input maxLength={160} value={p.hours} onChange={e=>edit({hours:e.target.value})}/></label>
     <PhoneField label="Public WhatsApp (optional)" defaultCountry={b.country} value={p.whatsapp} onChange={whatsapp=>edit({whatsapp})}/>
     <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
     <details className="pb-extra-details"><summary>Photos, logo, reviews & location</summary><SiteExtras {...{p,edit,lock}}/></details>
-    {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
-    {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
+    {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor websiteOnly={websiteOnly} studio={websiteOnly} p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
+    {!websiteOnly&&page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
     {checks}{verification}
     {!verification&&page.needsRegistration&&<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>}
     <div className="pb-row"><button onClick={()=>save('draft')}>Save draft</button><button className="pb-primary" disabled={Boolean(verification)||page.needsRegistration||localShop&&dirty} onClick={()=>save('publish')}>{localShop?labels(language).continuePage:page.live?'Publish changes':'Publish page'} <ArrowUpRight size={15}/></button></div>
