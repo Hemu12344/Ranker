@@ -36,6 +36,7 @@ with sync_playwright() as p:
     row=page.locator(".cc-products article").filter(has_text="Stoneware cups")
     row.locator(".cc-like").click()
     row.locator(".cc-card").click()
+    assert page.locator(".cc-dialog .cc-main").evaluate("el=>getComputedStyle(el).backgroundColor")=="rgb(42, 33, 28)"
     page.locator(".cc-dialog .cc-main").click()
     expect(page.locator(".cc-line")).to_contain_text("Stoneware cups")
     page.locator(".cc-dialog .cc-main").click()

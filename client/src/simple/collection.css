@@ -58,7 +58,7 @@ body:has(.cc-dialog[open]){overflow:hidden}
 .cc-options{gap:9px;flex-wrap:wrap}
 .cc-dialog .cc-options button{padding:8px 15px;border:1px solid var(--cc-rule)}
 .cc-dialog .cc-options button[aria-pressed=true]{border-color:var(--cc-ink)}
-.cc-dialog .cc-main{margin:20px 0 8px;width:100%;background:#2a211c;color:white;min-height:52px;gap:18px;font-weight:600}
+.cc .cc-dialog .cc-main{margin:20px 0 8px;width:100%;background:#2a211c;color:white;min-height:52px;gap:18px;font-weight:600}
 .cc-dialog .cc-more{width:100%}
 .cc-dialog .cc-links :is(a,button){width:100%;justify-content:space-between;min-height:55px;border-bottom:1px solid var(--cc-rule)}
 .cc-dialog input[type=search]{display:block;width:100%;min-height:52px;background:transparent;color:inherit;padding:10px 0;border-radius:0;border:0;border-bottom:1px solid var(--cc-ink);font-size:20px;margin:20px 0}
