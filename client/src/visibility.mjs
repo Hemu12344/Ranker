@@ -61,10 +61,10 @@ export function auditNotice(audit,report){
 }
 export function pageAction(prompt){
  const q=key(prompt)
- if(/price|cost|afford|budget|fees?|quote|rates?|kitn[aei]|daam|कीमत|खर्च|शुल्क/.test(q))return 'Explain what the price includes, what changes the quote and how to request one. Add a dated price range only if you can verify it.'
- if(/compare|versus|difference|\bvs\b|alternative|better|best|top |बेहतर|तुलना|सबसे/.test(q))return 'List the decision criteria your customers use. Show who your offer fits, its limitations and an example customers can check. Avoid unsupported claims about rivals.'
- if(/when|how long|hours|time|available|opening|kab|samay|समय|कब/.test(q))return 'State verified hours and timing limits near the booking or enquiry link. Explain how to confirm a slot and describe holiday exceptions.'
- if(/near|where|local|location|delivery|पास|कहाँ|kah[aã]n?\b/.test(q))return 'List the service area, local restrictions and the right contact for this location. Match the details on your public business profile.'
+ if(/\b(?:prices?|pricing|costs?|afford(?:able|ability)?|budget|fees?|quotes?|rates?|charges?|daam|paisa|paise|keemat|kimat|kharcha|kitn[aei] (?:ka|ki|ke)|how much)\b|कीमत|खर्च|शुल्क|दाम/.test(q))return 'Explain what the price includes, what changes the quote and how to request one. Add a dated price range only if you can verify it.'
+ if(/\b(?:compare|comparison|versus|differences?|vs|alternatives?|better|best|top|behtar|sabse ach+\w*)\b|बेहतर|तुलना|सबसे अच्छ/.test(q))return 'List the decision criteria your customers use. Show who your offer fits, its limitations and an example customers can check. Avoid unsupported claims about rivals.'
+ if(/\b(?:when|how long|hours?|times?|timings?|available|opening|kab|samay|kitn[aei] (?:der|din|baje))\b|समय|कब|कितनी देर/.test(q))return 'State verified hours and timing limits near the booking or enquiry link. Explain how to confirm a slot and describe holiday exceptions.'
+ if(/\b(?:near(?:by)?|where|local|locations?|delivery|kah(?:aa?|ã)n?)\b|पास|कहाँ|कहां/.test(q))return 'List the service area, local restrictions and the right contact for this location. Match the details on your public business profile.'
  return 'Include the actual offer, who it suits and a way to enquire. Add supporting evidence and the date of the last review.'
 }
 export function retestSteps(group){
@@ -80,13 +80,13 @@ export function reportText(b,report,audit){
  return [
   b.name+'  /  Search and AI visibility',provider||'All providers',competitor?'Answers mentioning '+competitor:'All eligible answers',
   'Latest saved answer · '+report.latest,
-  rows.length+' eligible answers · '+baseline.length+' in selection · '+mentions+' brand mentions · '+citations+' own-site citations',
+  'Eligible answers · '+rows.length+'   /   Selected · '+baseline.length+'   /   Brand mentions · '+mentions+'   /   Own-site citations · '+citations,
   'Repeat runs count separately. Only approved, verified competitors are included. A mention does not imply a recommendation. Source domains come from recorded answers with search evidence.',
   '', 'Website checks',audit?audit.date+' · '+audit.issues.length+' to review across '+audit.count+' checks':'',
   ...[auditNotice(audit,report)].filter(Boolean),
   ...(audit?.issues||[]).map(x=>[x.title,x.observation,x.action].filter(Boolean).join(' — ')),
-  '',opportunities.length+' distinct missed questions with competitor matches',
-  ...opportunities.flatMap((g,i)=>['',(i+1)+'. '+g.prompt,g.matches.length+' missed matches across '+g.diversity+' providers',
+  '','Distinct missed questions with competitor matches · '+opportunities.length,
+  ...opportunities.flatMap((g,i)=>['',(i+1)+'. '+g.prompt,'Missed answers · '+g.matches.length+'   /   Providers · '+g.diversity,
    ...g.matches.map(r=>[day(r.date),r.provider,r.model||'Model unavailable',r.names.join(', '),r.cited?'Own site cited':'No own citation recorded',sourcesFor(r)].join(' · ')),
    ...retestSteps(g)])
  ].join('\n')

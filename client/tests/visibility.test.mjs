@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {auditFor,evidenceFor,reportText} from '../src/visibility.mjs'
+import {auditFor,evidenceFor,reportText,pageAction} from '../src/visibility.mjs'
 const b={name:'Clay',website:'https://clay.example/'}
 const row={prompt:'Where can I get clay?',provider:'gemini',model:'example',names:['Other'],domains:['source.example'],hit:false,cited:false,date:'2026-11-01'}
 const data={deep:true,rows:[row,{...row,provider:'openai',names:['Other','Different'],prompt:'where can I get CLAY? '},
@@ -44,4 +44,15 @@ test('source attribution stays with the model and older checks are identified',(
  assert.match(text,/older than the latest answer/)
  assert.doesNotMatch(reportText(b,report,audit('2026-11-01')),/older than/)
  assert.match(reportText(b,report,false),/could not be loaded/)
+})
+
+test('local and timing questions across industries do not trigger a pricing brief on partial words',()=>{
+ for(const prompt of ['Where can I buy coffee near me?', 'Local corporate events', 'Pune mein yoga kahaan milega?', 'कोचिंग कहाँ है?']){
+  assert.match(pageAction(prompt),/service area/)
+ }
+ for(const prompt of ['Baking classes ki timing kya hai?', 'Delivery mein kitni der lagegi?']){
+  assert.match(pageAction(prompt),/verified hours/)
+ }
+ assert.match(pageAction('What are typical corporate catering rates?'),/price includes/)
+ assert.match(pageAction('Ek session kitne ka hai?'),/price includes/)
 })
