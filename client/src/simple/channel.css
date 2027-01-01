@@ -12,3 +12,5 @@
 .lc-sample>div{padding:0 18px}
 .lc-sample>div b{display:block;padding:14px 0;border-bottom:1px solid var(--gs-border);text-align:start;font-size:1rem}
 .lc-sample .fw-link{margin:auto}
+.fw-start .lc-choice+.fw-speak{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#5136b4;color:#fff;min-height:52px;max-width:100%;padding:12px 20px;border:0;border-radius:18px;font:inherit;font-weight:650;cursor:pointer}
+.fw-start .lc-choice+.fw-speak[aria-pressed=true]{background:#973838}
