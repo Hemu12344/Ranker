@@ -64,9 +64,20 @@ try {
     businesses[intent]=business.id
     await Workspace.updateOne({_id:workspaceId},{$set:{
       plan:intent==='team'?'agency':'growth',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)}})
-    if(intent==='web')await mongoose.model('WebsiteAudit').create({workspaceId,businessId:business.id,
-      requestedUrl:business.website,url:business.website,httpStatus:200,auditedAt:new Date(Date.now()-10000),
-      checks:[{key:'title',status:'needs_attention',title:'Page title',action:'Use a descriptive title on your homepage.'}]})
+    if(intent==='web'){
+      const page={workspaceId,businessId:business.id,requestedUrl:business.website,url:business.website,httpStatus:200,elapsedMs:120}
+      const checks=[
+        {key:'title',title:'Page title',action:'Use a descriptive title on your homepage.',observation:'Missing title'},
+        {key:'description',title:'Meta description',action:'Write a short page summary.',observation:'No description found'},
+        {key:'https',title:'Secure connection',observation:'HTTPS available'},
+        {key:'canonical',title:'Canonical URL',observation:'One canonical URL'}
+      ]
+      for(const before of [true,false])await mongoose.model('WebsiteAudit').create({...page,
+        auditedAt:new Date(Date.now()-(before?172800000:10000)),
+        checks:checks.map((c,i)=>({...c,status:(before?[1,3]:[0,1]).includes(i)?'needs_attention':'passed',
+          ...(before&&i===0?{observation:'Title present'}:before&&i===3?{observation:'Missing canonical'}:{})}))})
+      process.env.AUDIT_MOVEMENT_WORKSPACES=ids.web
+    }
     else for(const city of ['Agra','Delhi'])await Business.create({workspaceId,name:'Other client '+city,category:'Gallery',city})
   }
   const {Presence}=await import('../src/routes/presence.js')

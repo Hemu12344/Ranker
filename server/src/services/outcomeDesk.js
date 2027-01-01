@@ -9,7 +9,7 @@ import {Lead} from '../routes/leads.js'
 import Business from '../models/Business.js'
 import WebsiteAudit from '../models/WebsiteAudit.js'
 import PlatformAudit from '../models/PlatformAudit.js'
-import {compareProgress} from './growthProgress.js'
+import {auditMovement,comparableAudits} from './auditMovement.js'
 import {runSEOProfileAudit} from './seoIntelligence.services.js'
 
 export const deskEnabled=req=>enrolled(req.workspaceId,process.env.OUTCOME_DESK_WORKSPACES)&&
@@ -51,6 +51,11 @@ export async function leadCounts(workspaceId,ids,range,session){
     return {current,previous,won}
   }
 }
+async function snapshotHistory(scope,b,enabled){
+  const [a,previous]=await WebsiteAudit.find({...scope,requestedUrl:b.website})
+    .select(viewFields).sort({auditedAt:-1,_id:-1}).limit(enabled?2:1).lean()
+  return [a,enabled&&a?auditMovement(a,previous):null]
+}
 function snapshot(a){
   return a&&{id:a._id,at:a.auditedAt,ok:a.httpStatus===200,
     checks:buildSEOActionPlan(a.checks).slice(0,3).map(({key,title,priority,observation,recommendation})=>({
@@ -66,9 +71,9 @@ async function progress(scope,review,audit){
   if(!base||!check||!audit||base.requestedUrl!==audit.requestedUrl)return {...state,status:'changed'}
   if(String(base._id)===String(audit._id))return state
   try{
-    const impact=compareProgress('website',base,audit,review.at)
+    const eligible=comparableAudits(base,audit,review.at)
     const after=audit.checks.filter(c=>c.key===review.key)
-    if(impact.eligible&&after.length===1&&['passed','needs_attention'].includes(after[0].status))
+    if(eligible&&base.checks.filter(c=>c.key===review.key).length===1&&after.length===1&&['passed','needs_attention'].includes(after[0].status))
       return {...state,status:after[0].status==='passed'?'verified':'open'}
   }catch{ /* different page, invalid time or overlapping measurement */ }
   return {...state,status:'changed'}
@@ -88,15 +93,15 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
     const scope={workspaceId:req.workspaceId,businessId:b._id}
     const allowed=hasTool(req.workspace,'website_audit')&&!!b.website
     const range=periods()
-    const [counts,{board},audit,review]=await Promise.all([
+    const [counts,{board},[audit,changes],review]=await Promise.all([
       leadCounts(req.workspaceId,[b._id],range),visibility(req,b),
-      allowed?latest(scope,b):null,allowed?Review.findById(reviewId(scope)).lean():null,
+      allowed?snapshotHistory(scope,b,enrolled(req.workspaceId,process.env.AUDIT_MOVEMENT_WORKSPACES)):[],allowed?Review.findById(reviewId(scope)).lean():null,
     ])
     const profile=runSEOProfileAudit(b)
     const answers=board.providers.reduce((n,p)=>n+p.total,0)
     const hits=board.providers.reduce((n,p)=>n+p.hits,0)
     res.json({range,leads:counts(b._id),allowed,revision:review?.revision||0,
-      profile:profile.summary,answers,hits,audit:snapshot(audit),review:await progress(scope,review,audit)})
+      profile:profile.summary,answers,hits,audit:changes?{...snapshot(audit),...changes}:snapshot(audit),review:await progress(scope,review,audit)})
   })
   router.post(path,deskOnly,owner,paid,async(req,res)=>{
     const input=command.safeParse(req.body)
@@ -115,7 +120,7 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
         const current=await latest(scope,business,session)
         if(proposal&&!['title','h1','description'].includes(key))return false
         if(!current||current.httpStatus!==200||String(current._id)!==baseline||
-          !current.checks.some(c=>c.key===key&&c.status==='needs_attention'))return false
+          current.checks.filter(c=>c.key===key).length!==1||!current.checks.some(c=>c.key===key&&c.status==='needs_attention'))return false
       }else if(!prior?.active)return false
       await Review.updateOne({_id},{$set:{...scope,active,revision:revision+1,actor:req.user._id,at:new Date(),
         ...(active?{baseline,key,proposal:proposal||''}:{})}},{session,upsert:true})
