@@ -114,6 +114,40 @@ try {
   process.env.AGENCY_STUDIO_WORKSPACES=ids.team
   const branches=await Business.find({workspaceId:ids.team}).sort({_id:1})
   const at=n=>new Date(Date.now()-86400000*n)
+  const web={workspaceId:ids.web,businessId:businesses.web}
+  const craft='craftjournal.example.com',site='ceramics.example.com'
+  await mongoose.model('Competitor').create({...web,name:'Blue Clay',normalizedName:'blue clay',status:'approved'})
+  for(const before of [true,false]){
+    const prompts=['Where can I find handmade cups in Jaipur?','Which local stores sell stoneware?','Who makes custom pottery?']
+    const results=prompts.map((prompt,n)=>{
+      const domain=(before?n===1:n===0)?site:craft
+      const provider=n===1?'gemini':'openai'
+      return {prompt,provider,status:'completed',model:'sample',evidenceType:'search_grounded',
+        rawResponse:'Private fixture answer',geoAnalysis:{mentionStatus:n===0?'mentioned':'not_mentioned'},
+        competitorDetails:n===1?[{name:'Blue Clay',verified:true}]:[],
+        sources:[{url:'https://'+domain+'/articles?secret=hidden',sourceType:provider==='gemini'?'provider_grounding':'provider_citation'}]}
+    })
+    await mongoose.model('Scan').create({...web,status:'completed',createdAt:at(before?10:3),completedAt:at(before?9:2),results})
+  }
+  const desk=session=>fetch('http://127.0.0.1:'+server.address().port+'/api/tools/outcomes/'+businesses.web,
+    {headers:{Authorization:'Bearer '+session}})
+  process.env.CITATION_MOVEMENT_WORKSPACES=''
+  assert.equal((await (await desk(sessions.web)).json()).citations,undefined)
+  process.env.CITATION_MOVEMENT_WORKSPACES=ids.web
+  assert.equal((await desk(sessions.team)).status,404)
+  const insights=await desk(sessions.web)
+  assert.equal(insights.status,200)
+  assert.equal(insights.headers.get('cache-control'),'no-store')
+  const payload=await insights.json()
+  assert.equal(payload.audit.movement.matched,4)
+  assert.equal(payload.citations.grounded,3)
+  assert.doesNotMatch(JSON.stringify(payload),/Private fixture answer|secret=hidden/)
+  await Workspace.updateOne({_id:ids.web},{$set:{plan:'starter'}})
+  const lower=await (await desk(sessions.web)).json()
+  assert.equal(lower.citations.compare,false)
+  assert.ok(lower.citations.rows.every(row=>row.change===null))
+  await Workspace.updateOne({_id:ids.web},{$set:{plan:'growth'}})
+  console.log('PASS: workspace and subscription boundaries, source minimisation and audit comparisons')
   for(const [i,b] of branches.entries()){
     const scope={workspaceId:b.workspaceId,businessId:b.id}
     const leads=Array.from({length:[14,9,11][i]},(_,n)=>({...scope,source:'Website',name:'Private contact',

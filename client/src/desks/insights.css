@@ -19,3 +19,15 @@
 @container(max-width:420px){.gi-panel{padding-inline:10px}.gi-panel article{padding:12px}}
 .gd-growth .gi-panel>summary>span:first-child{display:inline-flex;align-items:center;gap:7px;color:inherit;font:inherit;margin:0}
 .gd-growth .gi-panel article p{margin:6px 0}
+.gi-sources article strong{display:block;margin-top:7px}
+.gi-sources .gi-row{margin-block:14px}
+.gi-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(275px,100%),1fr));gap:6px}
+.gi-panel .gi-bars button{display:grid;grid-template-columns:minmax(0,1fr) 25% 3ch;gap:6px;width:100%;align-items:center;overflow-wrap:anywhere}
+.gi-bars progress{width:100%;height:9px;accent-color:#6447cb}
+.gi-bars button[aria-pressed=true] progress{accent-color:white}
+.gi-bars progress{appearance:none;border:0;border-radius:20px;overflow:hidden;background:#9186c03d}
+.gi-bars progress::-webkit-progress-bar{background:transparent}
+.gi-bars progress::-webkit-progress-value{background:currentColor;border-radius:20px}
+.gi-bars progress::-moz-progress-bar{background:currentColor;border-radius:20px}
+.gi-bars button progress{color:#6c50ce}
+.gi-bars button[aria-pressed=true] progress{color:white;background:#ffffff38}

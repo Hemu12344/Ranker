@@ -1,3 +1,4 @@
+import CitationPanel from './desks/CitationPanel'
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
 import {RefreshCw,ArrowUpRight} from 'lucide-react'
@@ -13,7 +14,7 @@ function download(b,rows){
   setTimeout(()=>URL.revokeObjectURL(a.href),3000)
 }
 
-export default function GeoBoard({b}){
+export default function GeoBoard({b,t}){
   const [version,refresh]=useState(0)
   const [data,set]=useState(null)
   const [error,fail]=useState('')
@@ -26,10 +27,10 @@ export default function GeoBoard({b}){
   },[b._id,version])
   function reload(){fail('');set(null);refresh(n=>n+1)}
   if(error)return <section className="gh-panel gh-between"><p role="alert">{error}</p><button onClick={reload}>Retry</button></section>
-  return data?<Results b={b} data={data} reload={reload}/>:<p role="status">Checking saved answers…</p>
+  return data?<Results t={t} b={b} data={data} reload={reload}/>:<p role="status">Checking saved answers…</p>
 }
 
-function Results({b,data,reload}){
+function Results({b,data,reload,t}){
   const [provider,pick]=useState('')
   const [rival,choose]=useState('')
   const [mode,filter]=useState('all')
@@ -63,6 +64,7 @@ function Results({b,data,reload}){
       <p>Latest {data.scans} completed scans · one count per eligible answer, including repeat runs. This measures mentions, not market share.</p>
       <p>Excluded across all providers · {ex.branded} branded · {ex.uncertain} uncertain · {ex.invalid} mock, failed or incomplete.</p>
     </section>
+    {data.citations&&<div className="gd-desk gd-growth"><CitationPanel report={data.citations} t={t}/></div>}
     {!data.deep?<section className="gh-panel"><h2>Explore missed questions</h2><p>Starter and above include competitor matches, source domains and downloadable action briefs.</p><Link to="/dashboard/subscription">Compare plans →</Link></section>:<>
       <section className="gh-panel">
         <div className="gh-between"><h2>Competitor mentions</h2><Link to="/dashboard/intelligence">Research workspace →</Link></div>

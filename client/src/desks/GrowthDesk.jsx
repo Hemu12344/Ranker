@@ -1,3 +1,4 @@
+import CitationPanel from './CitationPanel'
 import AuditMovement from './AuditMovement'
 import {useRef,useState} from 'react'
 import {Link} from 'react-router-dom'
@@ -64,6 +65,7 @@ export default function GrowthDesk({b,lang,owner}){
       focus.current.focus({preventScroll:true})
       focus.current.scrollIntoView({block:'center'})
     }}/>}
+    {data.citations&&<CitationPanel report={data.citations} t={t}/>}
     <div className="gd-work" tabIndex={-1} ref={focus}>
       <small>{review?status[review.status]:t('Next step','अगला कदम','Agla step')}</small>
       {check&&!review&&!audit.movement&&audit.checks.length>1&&<div className="gd-choice">

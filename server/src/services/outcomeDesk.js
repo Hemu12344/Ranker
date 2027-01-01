@@ -101,7 +101,8 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
     const answers=board.providers.reduce((n,p)=>n+p.total,0)
     const hits=board.providers.reduce((n,p)=>n+p.hits,0)
     res.json({range,leads:counts(b._id),allowed,revision:review?.revision||0,
-      profile:profile.summary,answers,hits,audit:changes?{...snapshot(audit),...changes}:snapshot(audit),review:await progress(scope,review,audit)})
+      profile:profile.summary,answers,hits,...(board.citations?{citations:board.citations}:{}),
+      audit:changes?{...snapshot(audit),...changes}:snapshot(audit),review:await progress(scope,review,audit)})
   })
   router.post(path,deskOnly,owner,paid,async(req,res)=>{
     const input=command.safeParse(req.body)
