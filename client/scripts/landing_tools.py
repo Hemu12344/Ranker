@@ -77,6 +77,16 @@ def verify_landing_tools(browser, base, capture):
     expect(p.locator(".gb-free-design .ap-use")).to_have_count(3)
     p.locator(".gb-free-design .ap-use").first.click()
     expect(p.locator(".gb-free-design .ds-cta button")).to_have_text("Check dates")
+    # The mobile close control must stay outside the scrollable design options.
+    original=p.viewport_size
+    p.set_viewport_size({"width":320,"height":720})
+    p.locator(".gb-sheet").evaluate("el=>el.scrollTop=el.scrollHeight")
+    assert p.locator(".gb-close-tool").evaluate("""el=>{
+        const button=el.getBoundingClientRect(), panel=document.querySelector('.gb-sheet')
+        return button.top>=0 && button.bottom<=panel.getBoundingClientRect().top+1
+            && panel.scrollTop>0 && panel.scrollWidth<=panel.clientWidth+1
+    }""")
+    p.set_viewport_size(original)
     p.locator(".gb-free-design .ds-cta button").click()
     expect(p.locator(".gb-questions")).to_be_visible()
     p.locator(".gb-free-design .gb-select-work button").last.click()

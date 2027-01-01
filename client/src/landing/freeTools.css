@@ -23,10 +23,11 @@ html[data-theme=dark] :is(.gb-try,.gb-sheet) [role=alert] {color:#ff9ba7}
 html:has(.gb-workbench[open]) {overflow:hidden}
 .gb-public .gb-workbench {position:fixed;inset:0;display:block;width:min(570px,94vw);margin:auto;max-height:92dvh;padding:0;border:1px solid var(--edge);background:var(--card);color:var(--navy);border-radius:24px;overscroll-behavior:contain;box-shadow:0 32px 100px #01102c42;overflow-y:auto}
 .gb-workbench::backdrop {background:#0719369e;backdrop-filter:blur(5px)}
-.gb-sheet {padding:clamp(19px,4vw,30px);display:grid;gap:15px;grid-template-columns:minmax(0,1fr);text-align:left}
-.gb-workbench .gb-close-tool {position:absolute;right:9px;top:9px;width:42px;height:42px;justify-content:center;border-radius:50%;background:var(--soft)}
+.gb-tool-heading {display:flex;align-items:flex-start;gap:8px;padding:clamp(19px,4vw,30px) clamp(19px,4vw,30px) 0;text-align:left}
+.gb-sheet {padding:15px clamp(19px,4vw,30px) clamp(19px,4vw,30px);display:grid;gap:15px;grid-template-columns:minmax(0,1fr);text-align:left}
+.gb-workbench .gb-close-tool {order:1;flex:none;margin-left:auto;width:42px;height:42px;justify-content:center;border-radius:50%;background:var(--soft)}
 .gb-workbench .gb-close-tool:hover {background:var(--hover)}
-.gb-sheet h2 {font-size:clamp(24px,4vw,33px);padding-right:29px;letter-spacing:-.04em;margin:0;text-align:left}
+#gb-free-heading {font-size:clamp(24px,4vw,33px);min-width:0;overflow-wrap:anywhere;letter-spacing:-.04em;margin:0;text-align:left}
 .gb-sheet p,.gb-public .gb-sheet p {font-size:14px;line-height:1.48;letter-spacing:normal;margin:0}
 .gb-sheet canvas {width:100%;height:auto;box-shadow:0 0 0 1px var(--edge);border-radius:14px}
 .gb-sheet label {display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:650;min-width:0}
@@ -75,9 +76,14 @@ html:has(.gb-workbench[open]) {overflow:hidden}
   .gb-compare>div {grid-template-columns:1fr auto;gap:3px 8px}
   .gb-compare>div progress {grid-area:2 / 1 / 3 / 3}
   .gb-compare {gap:12px}
-  .gb-workbench .gb-close-tool {position:sticky;top:0;float:right;right:auto;margin-left:auto;grid-area:1/1;z-index:1}
-  .gb-sheet h2 {grid-area:1/1;font-size:22px;padding-right:46px}
-  .gb-sheet {gap:12px;padding:16px}
+  .gb-tool-heading {padding:16px 16px 0}
+  #gb-free-heading {font-size:21px}
+  .gb-sheet {gap:12px;padding:12px 16px 16px}
+}
+@media(max-width:530px) and (min-height:440px) {
+  .gb-public .gb-workbench[open] {display:flex;flex-direction:column}
+  .gb-tool-heading {flex:none;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--edge)}
+  .gb-sheet {overflow-y:auto;min-height:0;overscroll-behavior:contain}
 }
 @media(max-width:365px){
   .gb-try button svg {display:none}
@@ -91,7 +97,7 @@ html:has(.gb-workbench[open]) {overflow:hidden}
 html[data-theme=dark] .gb-ribbon[data-manual=true] strong {color:#9fe3c4}
 .gb-scene:not([data-intent=local]) .gb-ribbon {margin-top:-13px}
 .gb-try button:disabled {cursor:wait;opacity:.72}
-.gb-workbench .gb-sheet h2 {line-height:1.22}
+.gb-workbench .gb-tool-heading h2 {line-height:1.22}
 .gb-start .gb-workbench .gb-sheet p {margin:0}
 @media(max-width:540px){
   .gb-ribbon {font-size:12px;padding:0 0 0 9px;gap:6px}

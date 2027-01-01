@@ -164,9 +164,11 @@ export default function Workbench({intent,t,value,close,cta}){
   },[])
   return <dialog className="gb-workbench" data-designs={design} aria-labelledby="gb-free-heading" ref={dialog}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}}>
-    <div className="gb-sheet">
+    <div className="gb-tool-heading">
       <button type="button" className="gb-close-tool" onClick={close} aria-label={t(['Close','बंद करें','Band karein'])}><X size={21}/></button>
       <h2 id="gb-free-heading">{design?t(['Design your business page','अपने काम का पेज बनाएँ','Apne kaam ka page banayein']):t(labels.title)}</h2>
+    </div>
+    <div className="gb-sheet">
       {available&&<div className="gb-select-work">
        <button type="button" aria-pressed={!design} onClick={()=>show(false)}>{t(['Cover image','कवर फ़ोटो','Cover photo'])}</button>
        <button type="button" aria-pressed={design} onClick={()=>show(true)}>{t(['Try three designs','तीन डिज़ाइन देखें','Teen designs dekhein'])}</button>
