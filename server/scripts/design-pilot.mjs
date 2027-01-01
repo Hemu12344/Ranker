@@ -111,7 +111,7 @@ export async function testDesigns(api,server){
       samples.push({token:createToken(u,w.id),business:b.id,tier})
     }
     await request(api).post('/api/presence/manage/'+business.id+'/products').set('Authorization',auth).send({
-      sku:'GIFTS',name:'Gift hamper',category:'Gifts',priceMinor:90000,stock:2,active:true}).expect(201)
+      sku:'GIFTS',name:'Gift hamper',category:'Gifts',description:'Two glazed bowls and a serving platter',priceMinor:90000,stock:2,active:true}).expect(201)
     await request(api).post('/api/presence/manage/'+business.id+'/products').set('Authorization',auth).send({
       sku:'CUPS',name:'Stoneware cups',category:'Tableware',description:'Set of two',priceMinor:65000,stock:5,active:true}).expect(201)
     const pilot=spawn('python',['scripts/design-pilot.py'],{stdio:['pipe','inherit','inherit']})
