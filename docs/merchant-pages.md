@@ -165,3 +165,13 @@ With LOCAL_FIRST_WEBSITE and local catalogue access enabled, LOCAL_START_CHOICE_
 - Disable the workspace list to stop offering the choice. Keep readers for saved preferences. The choice never enables paid commerce. Store growth recommendations, connected Google Business Profile observations and verified custom domain launches are separate work.
 
 The API fixture checks disabled enrollment, explicit approval, private store creation, replay without duplicates, and catalogue isolation. Browser coverage includes Hindi speech, ambiguous choices, return after reload and switching back to a website before saving. Speech and identity providers in this fixture are simulated.
+
+## Local store • selected items for a customer
+
+The store pilot adds an optional step between an approved public catalogue and a buyer enquiry. Set `LOCAL_SELECTION_WORKSPACES` to specific enrolled workspace IDs on the API after review. Default off. This also covers active trial stores. No data migration, checkout, account creation, message delivery or provider call is involved.
+
+1. Only a store owner managing a visible list can use the picker. Choose up to eight different items, with 1–99 units per item. Review the line totals, then explicitly copy the public link and decide where to send it. Unknown prices suppress the total. The link allows browsing the full public store.
+2. The fragment contains the existing public slug and approved version plus indexes and quantities. Anyone can edit it. It has no authentication or pricing authority. The buyer sees current public names and prices, can dismiss the suggestion or change quantities, and must separately request contact. The API revalidates consent, quantities and the published version. No stock is reserved.
+3. A different store, republished list or malformed selection drops the entire suggestion. Disabling the flag restores ordinary catalogue links. Hiding a store rotates its slug. Previously copied public text cannot be recalled. A local copy is not an audited share or evidence of delivery. Existing owner publish and withdrawal audits remain in force.
+
+Validation covers malformed inputs, cross-store and outdated versions, quantity limits, missing prices, translations, the workspace allowlist, and the existing API checks for duplicate enquiries and publication races. The pilot success criterion is at least four of five shop owners independently preparing a two-item link within 60 seconds. Every buyer must distinguish an enquiry from a paid order. Field testing remains open.

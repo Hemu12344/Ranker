@@ -6,6 +6,8 @@ import {ArrowRight,CheckCircle2,Camera,MapPin,Minus,Plus,Share2,ShoppingBag,Stor
 import api from '../src/services/api'
 import {publicOrigin} from '../publicOrigin.mjs'
 import {scheduleEffect} from '../scheduleEffect'
+import BasketLink from './BasketLink'
+import {unpackSelection,changeSelection,selectionTotal} from './basketLink.mjs'
 import CatalogueCapture from './CatalogueCapture'
 import {businessKind} from './styles.mjs'
 import {labels} from './copy.mjs'
@@ -44,7 +46,10 @@ export function Catalogue({listing,t,counts,adjust,disabled}){
     </div>
   </section>
 }
-function Buyer({data,path}){
+function Buyer({data,path,slug}){
+  const [pick,dismiss]=useState(()=>data.selectionVersion===data.version
+    ?unpackSelection(location.hash,slug,data.version,data.listing.items.length):null)
+  const selectedSum=pick?selectionTotal(data.listing.items,pick):null
   const [language,set]=useState(data.listing.language)
   const t=marketText(language)
   const [counts,update]=useState({})
@@ -56,13 +61,11 @@ function Buyer({data,path}){
     if(data.countViews)api.post(path+'/visit',{id,version:data.version,channel}).catch(()=>{})
   }),[data,path,id,channel])
   const basket=Object.entries(counts).map(([index,quantity])=>({index:Number(index),quantity}))
-  const estimate=basket.every(i=>data.listing.items[i.index].price!==null)
-    ?basket.reduce((n,i)=>n+i.quantity*data.listing.items[i.index].price,0):null
+  const estimate=selectionTotal(data.listing.items,counts)
   const locked=!!status
   function adjust(i,delta){
-    const next={...counts,[i]:(counts[i]||0)+delta}
-    if(!next[i])delete next[i]
-    update(next)
+    dismiss(null)
+    update(previous=>changeSelection(previous,i,delta))
   }
   async function send(event){
     event.preventDefault()
@@ -83,6 +86,22 @@ function Buyer({data,path}){
   }
   return <main className="mk mk-public" lang={language==='hi'?'hi':'en'}><div className="mk-shell">
     <header><Link to="/"><Store/> Growbhaya</Link><Language language={language} set={set}/></header>
+    {pick===false&&<p role="status">{t.oldPick}</p>}
+    {pick&&<section className="mk-picked">
+      <h2>{t.fromLink}</h2>
+      <ul>{Object.entries(pick).map(([i,qty])=>{
+        const item=data.listing.items[i]
+        return <li key={i}>{qty} × {item.name} · {price(item.price==null?null:item.price*qty,t)}</li>
+      })}</ul>
+      {selectedSum!==null&&<strong>{t.estimate} · {displayPrice(selectedSum)}</strong>}
+      <p>{t.noOrder}</p>
+      <div className="mk-actions">
+        <button type="button" className="mk-primary" onClick={()=>{
+          update(pick);dismiss(null);document.getElementById('enquiry')?.focus()
+        }}>{t.usePick}</button>
+        <button type="button" onClick={()=>dismiss(null)}>{t.skipPick}</button>
+      </div>
+    </section>}
     <div className="mk-columns"><Catalogue listing={data.listing} {...{counts,adjust,t}} disabled={locked}/>
       {!locked&&!!basket.length&&data.listing.items.length>5&&<a className="mk-jump" href="#enquiry"><ShoppingBag/>{t.basket} ({basket.length})<ArrowRight/></a>}
       <section id="enquiry" tabIndex={-1} className="mk-panel"><h2><ShoppingBag/>{t.basket}</h2>
@@ -172,6 +191,8 @@ function Merchant({data,path,session,Code,language,previewWebsite,backToSite,web
         {message&&<p role="status">{message}</p>}</div></>}
       <button onClick={()=>save('hide')} disabled={busy}>{t.hide}</button>
     </div>}
+    {visible&&page.selectionVersion&&!busy&&<BasketLink key={slug+':'+page.selectionVersion}
+      listing={page.live} version={page.selectionVersion} {...{slug,url,t,Catalogue}}/>}
     {visible&&previewWebsite&&<div className="mk-panel mk-preview">
       <button disabled={busy} onClick={()=>previewWebsite(websiteList(page.live))}>{t.website}<ArrowRight/></button>
       <p>{t.transfer} {page.live.items.length>20&&t.firstTwenty}</p>
@@ -243,7 +264,7 @@ export default function Market(props){
   if(result?.source!==source||!result.data)return <section role="status" className="mk mk-panel">
     {result?.source!==source?t.loading:result.missing?t.closed:<>{result.stale?t.changed:t.error}<button onClick={reload}>{t.retry}</button></>}
   </section>
-  return props.path?<Merchant {...props} key={source} path={path} data={result.data}/>:<Buyer key={path} path={path} data={result.data}/>
+  return props.path?<Merchant {...props} key={source} path={path} data={result.data}/>:<Buyer key={path} slug={slug} path={path} data={result.data}/>
 }
 
 export function CheckPanel({path,pending,language,session,busy,refresh}){

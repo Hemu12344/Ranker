@@ -4,7 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto'
 import request from 'supertest'
 import mongoose from 'mongoose'
 assert.equal(process.env.NODE_ENV,'test')
-Object.assign(process.env,{JWT_SECRET:randomBytes(40).toString('hex'),LOCAL_MARKET_ENABLED:'true',
+Object.assign(process.env,{LOCAL_SELECTION_WORKSPACES:'',JWT_SECRET:randomBytes(40).toString('hex'),LOCAL_MARKET_ENABLED:'true',
   OTP_ENROLLMENT:'off',STORE_LIVE_CHECKOUT:'false',RANKAI_BILLING_MODE:'test'})
 const {default:api}=await import('../src/app.js')
 const {createToken}=await import('../src/controllers/auth.controller.js')
@@ -49,6 +49,13 @@ try{
   process.env.MARKET_VISITS_ENABLED='true'
   const {listing,version,countViews}=(await read().expect('Cache-Control','no-store').expect(200)).body
   assert.deepEqual(listing,draft)
+  assert.equal((await get().expect(200)).body.selectionVersion,undefined)
+  process.env.LOCAL_SELECTION_WORKSPACES=other.id
+  assert.equal((await read().expect(200)).body.selectionVersion,undefined)
+  process.env.LOCAL_SELECTION_WORKSPACES=workspace.id
+  assert.equal((await get().expect(200)).body.selectionVersion,version)
+  assert.equal((await read().expect(200)).body.selectionVersion,version)
+  process.env.LOCAL_SELECTION_WORKSPACES=''
   const buyer={id:randomUUID(),version,basket:[{index:1,quantity:2}],phone:'+919000000001',name:'Buyer',consent:true}
   assert.equal(countViews,true)
   const {SiteVisit,totals}=await import('../src/routes/siteStats.js')

@@ -7,6 +7,7 @@ import Audit from '../models/PlatformAudit.js'
 import {z} from 'zod'
 import {recordVisit} from './siteStats.js'
 import {Lead} from './leads.js'
+import {enrolled} from '../config/merchantPilot.js'
 import {firstWebsiteAllowed} from '../services/firstWebsite.js'
 import {cataloguePreview,marketPlan,hasMarket,initialListing,change,listing,enquiry,enquiryNotes} from '../services/localMarket.js'
 
@@ -22,7 +23,9 @@ const scope=req=>({_id:req.pageScope.businessId,workspace:req.workspaceId,owner:
 export function ownerCatalogue(req){
   return Market.findOne(scope(req)).select('draft live slug').lean()
 }
-const view=(m,plan)=>({plan,draft:m.draft,revision:m.revision,live:m.live||null,
+const selectionVersion=m=>m.live&&m.version&&enrolled(m.workspace,process.env.LOCAL_SELECTION_WORKSPACES)
+  ?{selectionVersion:m.version}:{}
+const view=(m,plan)=>({...selectionVersion(m),plan,draft:m.draft,revision:m.revision,live:m.live||null,
   visible:Boolean(m.live&&m.live.items.length<=plan.limit),slug:m.live?m.slug:null})
 function owner(req,res,next){
   res.set('Cache-Control','no-store')
@@ -110,7 +113,7 @@ export function registerMarket(router,Presence){
     }catch(error){if(error.code===11000)return stale(res);throw error}
   })
   router.get('/market/:slug',visible,(req,res)=>{
-    res.json({listing:listing.parse(req.market.live),version:req.market.version,...(tracking()?{countViews:true}:{})})
+    res.json({...selectionVersion(req.market),listing:listing.parse(req.market.live),version:req.market.version,...(tracking()?{countViews:true}:{})})
   })
   router.post('/market/:slug/visit',rateLimit({windowMs:60000,limit:30}),visible,async(req,res)=>{
     if(!tracking())return missing(res)
