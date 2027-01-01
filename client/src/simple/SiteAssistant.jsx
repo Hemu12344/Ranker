@@ -1,3 +1,4 @@
+import {marketText} from './marketText.mjs'
 import {firstWords} from './firstWords.mjs'
 import {detectTrade,trades} from './tradeDirections.mjs'
 import {BusinessGoals,OrderOptions} from './BusinessTools'
@@ -24,7 +25,7 @@ import './assistant.css'
 
 const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const offer=studio&&setup.designs
   const words=designWords(language)
@@ -218,6 +219,10 @@ export default function SiteAssistant({launch,done,studio,sandbox,history,manage
       language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}
     <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
+    {openStore&&!choosing&&!live&&!extra.length&&!capturing&&<button type="button" className="gs-add-button gs-open-market"
+     disabled={locked} onClick={openStore}>
+      <Store size={23}/><span>{marketText(language).useStore}<small>{marketText(language).noHosting}</small></span><ChevronRight size={18}/>
+    </button>}
     {!first&&offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} booking={access&&booking} t={{...words,...v}} key={kind+selected+shop+booking+candidate.catalogue.length}/>}
     {!first&&studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>

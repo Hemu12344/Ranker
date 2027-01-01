@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {sameSession} from '../sessionPolicy.mjs'
 import {Link,useParams} from 'react-router-dom'
 import {ArrowRight,CheckCircle2,Camera,MapPin,Minus,Plus,Share2,ShoppingBag,Store,Trash2,
   Coffee,Scissors,Shirt,BookOpen,Wrench,HeartPulse,Dumbbell,ShoppingBasket} from 'lucide-react'
@@ -105,7 +106,7 @@ function Buyer({data,path}){
 
 const inputs=draft=>draft.items.map(item=>({name:item.name,
   amount:item.price===null?'':(item.price/100).toFixed(item.price%100?2:0)}))
-function Merchant({data,path,session,Code,language,previewWebsite}){
+function Merchant({data,path,session,Code,language,previewWebsite,backToSite,websiteRevision}){
   const [page,set]=useState(data)
   const [rows,edit]=useState(()=>inputs(data.draft))
   const [name,rename]=useState(data.draft.name)
@@ -121,6 +122,10 @@ function Merchant({data,path,session,Code,language,previewWebsite}){
   const url=publicOrigin(location.origin)+'/store/'+slug
   const over=rows.length>plan.limit
   const items=rows.map(({name,amount})=>({name:name.trim(),price:paise(amount)}))
+  function leaveStore(){
+    const dirty=name!==draft.name||city!==(draft.city||'')||JSON.stringify(rows)!==JSON.stringify(inputs(draft))
+    if(!dirty||confirm(t.discard))backToSite()
+  }
   function update(index,fields){
     edit(rows.map((r,i)=>i===index?{...r,...fields}:r));warn('')
   }
@@ -139,6 +144,7 @@ function Merchant({data,path,session,Code,language,previewWebsite}){
     try{
       const {data:updated}=await api.put(path,{action,revision:page.revision,
         ...(action==='save'?{draft:{name,city,language,items}}:action==='share'?{approved:true}:{})},{expectedSession:session})
+      if(!sameSession(session,localStorage.getItem('rankai_token')))return
       set(updated)
       if(action!=='hide'){edit(inputs(updated.draft));rename(updated.draft.name);relocate(updated.draft.city)}
       show(action==='save')
@@ -150,6 +156,14 @@ function Merchant({data,path,session,Code,language,previewWebsite}){
   return <section className="mk mk-shell" lang={language==='hi'?'hi':'en'}>
     <header><h1><Store/>{t.title}</h1><span className="mk-badge">{plan.name}{plan.active&&' · '+rows.length+'/'+plan.limit}</span></header>
     <p>{t.summary}</p>
+    {websiteRevision&&<div className="mk-source">
+      {page.existing&&<p role="status">{t.kept}</p>}
+      {page.transfer&&<div role="status"><strong>{t.fromSite}</strong>
+        {page.transfer.omitted>0&&<p>{t.omitted} · {page.transfer.omitted}</p>}
+        {page.transfer.ask>0&&<p>{t.askPrice} · {page.transfer.ask}</p>}
+      </div>}
+      <button type="button" disabled={busy} onClick={leaveStore}>{t.backSite}</button>
+    </div>}
     {plan.active&&<small>{t.until} · {new Date(plan.endsAt).toLocaleDateString(language==='hi'?'hi-IN':'en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'})}</small>}
     {slug&&<div className="mk-link">
       {visible&&<><Code key={url} url={url+'?via=qr'} filename="growbhaya-store.png"/><div><h2><CheckCircle2/>{t.online}</h2>
@@ -215,20 +229,21 @@ function Merchant({data,path,session,Code,language,previewWebsite}){
 export default function Market(props){
   const {slug}=useParams()
   const path=props.path?props.path+'/market':'/presence/market/'+slug
+  const source=props.path&&props.websiteRevision?path+'?websiteRevision='+props.websiteRevision:path
   const [result,receive]=useState(null)
   const session=props.session
   useEffect(()=>scheduleEffect(()=>{
     const controller=new AbortController()
-    api.get(path,{signal:controller.signal,expectedSession:session,timeout:12000})
-      .then(({data})=>{if(!controller.signal.aborted)receive({path,data})})
-      .catch(e=>{if(!controller.signal.aborted)receive({path,missing:e.response?.status===404})})
+    api.get(source,{signal:controller.signal,expectedSession:session,timeout:12000})
+      .then(({data})=>{if(!controller.signal.aborted&&(!session||sameSession(session,localStorage.getItem('rankai_token'))))receive({source,data})})
+      .catch(e=>{if(!controller.signal.aborted)receive({source,missing:e.response?.status===404,stale:e.response?.status===409})})
     return ()=>controller.abort()
-  }),[path,session])
+  }),[source,session])
   const t=marketText(props.language||navigator.language.split('-')[0])
-  if(result?.path!==path||!result.data)return <section role="status" className="mk mk-panel">
-    {result?.path!==path?t.loading:result.missing?t.closed:<>{t.error}<button onClick={reload}>{t.retry}</button></>}
+  if(result?.source!==source||!result.data)return <section role="status" className="mk mk-panel">
+    {result?.source!==source?t.loading:result.missing?t.closed:<>{result.stale?t.changed:t.error}<button onClick={reload}>{t.retry}</button></>}
   </section>
-  return props.path?<Merchant {...props} key={path} path={path} data={result.data}/>:<Buyer key={path} path={path} data={result.data}/>
+  return props.path?<Merchant {...props} key={source} path={path} data={result.data}/>:<Buyer key={path} path={path} data={result.data}/>
 }
 
 export function CheckPanel({path,pending,language,session,busy,refresh}){

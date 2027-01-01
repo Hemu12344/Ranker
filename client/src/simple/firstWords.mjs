@@ -7,6 +7,7 @@ const words={
  say:['Tap to speak','बोलकर बताएँ','Bolkar batao'],
  or:['Or type here','या यहाँ लिखें','Ya yahan likho'],
  start:['Your website will start here. After registration, choose the look you like.','यहीं से आपकी वेबसाइट बनेगी। रजिस्ट्रेशन के बाद पसंद का डिज़ाइन चुनें।','Yahin se website banegi. Registration ke baad apni pasand ka design chuno.'],
+ voicePick:['Say “second design”','बोलें “दूसरा डिज़ाइन”','Bolein “doosra design”'],
  pick:['Which one feels right?','आपको कौन सा पसंद है?','Kaunsa aapko pasand hai?'],
  use:['Choose this','यह चुनें','Ye chuno'],
  first:['Suggested','सुझाव','Sujhaav'],

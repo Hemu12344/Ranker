@@ -235,7 +235,10 @@ async function setupFeatures(req) {
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
   const entry={...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
-  if(!existing&&firstWebsiteAllowed(req))entry.firstWebsite={provider:firstProvider(req)}
+  if(firstWebsiteAllowed(req)){
+    if(!existing)entry.firstWebsite={provider:firstProvider(req)}
+    if(entry.market)entry.siteToStore=true
+  }
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
   const designs=studioOffer(req)
   const writer=websiteDraftProviders()[0]?.provider

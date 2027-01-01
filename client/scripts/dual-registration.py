@@ -13,7 +13,14 @@ def snap(p,name):
     p.evaluate("document.fonts.ready")
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),name
     if shots:
+        viewport=p.viewport_size
+        if name in ('first-builder','first-saved','first-market'):
+            height=p.evaluate("document.documentElement.scrollHeight")
+            p.set_viewport_size({**viewport,'height':max(viewport['height'],height)})
+            p.evaluate("window.scrollTo({top:0,behavior:'instant'})")
         p.screenshot(path=str(Path(shots)/(name+'.png')),full_page=True,animations='disabled')
+        if p.viewport_size!=viewport:
+            p.set_viewport_size(viewport)
 
 def local(route):
     if not route.request.url.startswith(base+'/'):
@@ -151,7 +158,12 @@ with sync_playwright() as pw:
             p.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))')
             snap(p,'first-small')
             selected=choices.nth(1).locator('.ds-cover').get_attribute('data-design')
-            choices.nth(1).click()
+            p.evaluate('''void(window.SpeechRecognition=class{
+                start(){this.onresult({results:[[{transcript:'दूसरा डिज़ाइन',confidence:.97}]]});this.onend()}
+                stop(){} abort(){}
+            })''')
+            p.once('dialog',lambda d:d.accept())
+            p.locator('.fw-voice-choice button').click()
             p.wait_for_url('**/dashboard/presence?start=first')
             expect(p.locator('.fw-preview .ds-cover')).to_have_attribute('data-design',selected)
             p.reload()
@@ -186,9 +198,31 @@ with sync_playwright() as pw:
             assert not draft.get('live') and draft['draft']['studioDesign']==selected
             assert draft['draft']['studioMark']=='landscape'
             assert draft['draft']['catalogue']==['खेतों का ड्रोन सर्वे','मिट्टी की जाँच']
-            expect(p.locator('.gs-add-button')).to_be_visible()
+            expect(p.locator('.gs-add-button:not(.gs-open-market)')).to_be_visible()
             expect(p.locator('.gs-designer .ds-photo')).to_have_count(0)
             snap(p,'first-saved')
+            def try_import(revision):
+                return p.evaluate('''async (url)=> (await fetch(url, {headers: {Authorization: 'Bearer '+localStorage.getItem('rankai_token')}})).status''',
+                                  saved.value.url+'/market?websiteRevision='+str(revision))
+            assert try_import(0)==400
+            assert try_import(draft['revision']+1)==409
+            with p.expect_response(lambda r:'/market?websiteRevision=' in r.url) as market:
+                p.locator('.gs-open-market').click()
+            assert market.value.ok
+            summary=market.value.json()
+            assert summary['revision']==0 and not summary.get('visible') and not summary.get('slug')
+            assert [x['name'] for x in summary['draft']['items']]==draft['draft']['catalogue']
+            expect(p.locator('.mk-ready div')).to_have_count(2)
+            expect(p.locator('.mk-source')).to_contain_text('अभी कुछ भी साझा नहीं हुआ है')
+            snap(p,'first-market')
+            p.locator('.mk-panel fieldset .mk-primary').click()
+            expect(p.locator('.mk-panel .mk-list')).to_be_visible()
+            expect(p.locator('.mk-link')).to_have_count(0)
+            p.locator('.mk-source button').click()
+            expect(p.locator('.gs-open-market')).to_be_visible()
+            p.locator('.gs-open-market').click()
+            expect(p.locator('.mk-source')).to_contain_text('पहले वाली दुकान सुरक्षित है')
+            print('PASS saved site to trial store, no hosting, no link and no overwrite',flush=True)
             print('PASS spoken work, niche activity, three looks, reload, owner review and private draft',flush=True)
         print('PASS',lang,intent,'both codes, automatic continuation and onboarding',flush=True)
         p.evaluate('localStorage.clear()')

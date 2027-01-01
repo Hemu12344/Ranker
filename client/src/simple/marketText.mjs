@@ -1,4 +1,12 @@
 const copy={
+ useStore:['Open my store','मेरी दुकान खोलें','Meri dukaan kholein'],
+ noHosting:['Use your saved items. No hosting purchase needed.','सहेजे सामान से शुरू करें। होस्टिंग ख़रीदने की ज़रूरत नहीं।','Saved list se shuru karein. Hosting khareedna zaroori nahi.'],
+ fromSite:['Your website list is ready to review. Nothing has been shared.','वेबसाइट की सूची जाँचें। अभी कुछ भी साझा नहीं हुआ है।','Website ki list check karein. Abhi kuch share nahi hua.'],
+ kept:['Your existing store was kept. No items were replaced.','पहले वाली दुकान सुरक्षित है। कोई सामान नहीं बदला।','Purani dukaan ki list safe hai. Koi item nahi badla.'],
+ omitted:['Items left out due to length, duplication, privacy or plan limits','लंबाई, दोहराव, गोपनीयता या प्लान की सीमा से छूटी चीज़ें','Length, duplicate, privacy ya plan ki limit se chhoote items'],
+ askPrice:['Items without an exact price','बिना तय दाम के सामान','Bina pakke daam ke items'],
+ discard:['Leave without saving your store edits?','दुकान के बदलाव सहेजे बिना वापस जाएँ?','Dukaan ke changes save kiye bina wapas jaayein?'],
+ backSite:['Back to website','वेबसाइट पर लौटें','Website par lautein'],
  title:['My store','मेरी दुकान','Meri dukaan'],
  summary:['Share a store link and receive enquiries. No domain or hosting purchase needed.','दुकान का लिंक भेजें और ग्राहकों के सवाल पाएँ। डोमेन या होस्टिंग खरीदना ज़रूरी नहीं।','Dukaan ka link share karein aur enquiries paayein. Domain ya hosting kharidne ki zaroorat nahi.'],
  items:['Products & services','सामान और सेवाएँ','Samaan aur services'],

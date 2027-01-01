@@ -7,7 +7,8 @@ import Audit from '../models/PlatformAudit.js'
 import {z} from 'zod'
 import {recordVisit} from './siteStats.js'
 import {Lead} from './leads.js'
-import {marketPlan,hasMarket,initialListing,change,listing,enquiry,enquiryNotes} from '../services/localMarket.js'
+import {firstWebsiteAllowed} from '../services/firstWebsite.js'
+import {cataloguePreview,marketPlan,hasMarket,initialListing,change,listing,enquiry,enquiryNotes} from '../services/localMarket.js'
 
 // One record per business. No backfill or change to a hosted page or billing.
 const {ObjectId,Mixed}=mongoose.Schema.Types
@@ -49,16 +50,29 @@ function storeVisit(m,id,channel,converted=false){
   const visit='store:'+createHash('sha256').update(m.slug+':'+id).digest('hex')
   return recordVisit({workspaceId:m.workspace,businessId:m._id},visit,converted,{marketChannel:channel})
 }
-export function registerMarket(router){
+export function registerMarket(router,Presence){
   // Mounted after the presence owner/admin and active business checks.
   const manage='/manage/:id/market'
   router.get(manage,owner,async(req,res)=>{
+    const from=req.query.websiteRevision
+    if(from!==undefined){
+      if(!firstWebsiteAllowed(req))return missing(res)
+      if(typeof from!=='string'||!/^\d{1,12}$/.test(from)||Number(from)<1)return res.sendStatus(400)
+    }
     const market=await Market.findOne(scope(req)).lean()
     const plan=marketPlan(req.workspace)
-    if(market)return res.json(view(market,plan))
+    if(market)return res.json({...view(market,plan),...(from?{existing:true}:{})})
     const shop=await Business.findOne({_id:req.pageScope.businessId,workspaceId:req.workspaceId,isActive:true})
       .select('name city localOffer').lean()
     if(!shop?.localOffer)return missing(res)
+    if(from){
+      if(!plan.active)return res.status(402).json({code:'PLAN_EXPIRED'})
+      const source=await Presence.findOne({...req.pageScope,revision:Number(from)})
+        .select('draft.name draft.catalogue draft.prices').lean()
+      if(!source?.draft)return stale(res)
+      const {draft,transfer}=cataloguePreview(source.draft,shop,req.workspace.guidedLanguage,plan.limit)
+      return res.json({...view({draft,revision:0},plan),transfer})
+    }
     res.json(view({draft:initialListing(shop,req.workspace.guidedLanguage),revision:0},plan))
   })
   router.put(manage,owner,rateLimit({windowMs:60000,limit:30}),async(req,res)=>{

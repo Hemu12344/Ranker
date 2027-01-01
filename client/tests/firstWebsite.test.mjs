@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {directions,validWork,workFamily,workMark,saveWork,readWork,handoffWork} from '../src/simple/firstWebsite.mjs'
 import {draftKey} from '../src/simple/draft.mjs'
 import {clearPreview,keepPreview} from '../src/simple/shopHandoff.mjs'
+import {spokenDesign} from '../src/simple/studio.mjs'
 import {firstWords} from '../src/simple/firstWords.mjs'
 const user={id:'a'.repeat(24)}
 const workspace={id:'b'.repeat(24),guidedStart:'local'}
@@ -58,4 +59,20 @@ test('provider ranking can reorder existing choices but cannot add links, markup
  assert.deepEqual(directions(work,{family:'__proto__',order:['Modern','Modern','Elegant']}),original)
  assert.deepEqual(directions(work,{order:['Modern','Elegant','script']}),original)
  assert.equal(directions(work,{family:'craft',order}).family,'craft')
+})
+test('spoken ordinals follow the displayed order across reloads without granting consent',()=>{
+ const entry={work,family:'other',mark:'landscape',language:'hi',order:['Modern','Editorial','Elegant']}
+ assert.ok(saveWork(storage,key,{...entry,approved:true}))
+ const restored=readWork(storage,key)
+ assert.deepEqual(restored,entry)
+ const {options}=directions(work,restored)
+ assert.deepEqual(options.map(x=>x.design),entry.order)
+ const pick=words=>spokenDesign(words,options,[0,1,2],0)
+ for(const words of ['दूसरा डिज़ाइन','दो','doosra','second'])assert.equal(options[pick(words)].design,'Editorial')
+ assert.equal(pick('पहला दिखा दो'),0)
+ assert.equal(pick('तीसरा'),2)
+ for(const words of ['दोस्त','chautha','first and second','नहीं दूसरा','save second','pay',''])assert.equal(pick(words),null)
+ assert.ok(saveWork(storage,key,{...entry,order:['Modern','Modern','Elegant']}))
+ assert.deepEqual(readWork(storage,key),{work,language:'hi'})
+ clearPreview(storage)
 })

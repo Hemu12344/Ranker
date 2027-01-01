@@ -104,3 +104,11 @@ Keep the switch off in production until the paired release has passed staging an
 The browser fixture in `server/scripts/dual-registration.mjs` uses an isolated replica set, simulated voice, inbox and SMS, synthetic Google sign-in and a provider double. It checks Hindi multi-service input, layout choice, refresh, correction, a private draft and independent web and team sign-in. The provider test exercises the real setup credit and spend ledgers with synthetic usage. The client and server tests cover workspace binding, expiry, invalid data and four mocked model transports.
 
 Before rollout, verify the exact paired build on isolated staging, real low-end Android devices, real Hindi and Hinglish speech with opt-in volunteers, and an authorized provider with capped spend. Confirm the external verification and hosting gates independently. No live OTP, AI quality, payment, registrar or document verification claim follows from the fixtures.
+
+### From a private layout to a trial store
+
+With local guided signup, the first website flag and Market enabled, an owner can say a layout number in the displayed order or tap it. The order survives a reload in that owner's short-lived tab preview. An uncertain or ambiguous choice asks for another try. No voice choice authorizes a publish, charge or verification. The store action appears on a saved private page with no pending changes.
+
+The review reads the current business and workspace at the requested site revision. It copies item names and exact rupee prices only, uses the business city, reports skipped entries and asks about missing or ambiguous prices. Trial permits five items. It never replaces a saved store. Store save, sharing and hosted site approval remain separate. Disable LOCAL_FIRST_WEBSITE to turn off this entry point without removing any saved stores or sites.
+
+Local checks passed for three signup routes, simulated Hindi voice selection, refresh, a two-service draft, invalid and stale source revisions, private store save, no link and repeat access. The 17 focused browser-independent checks include Indian price grouping, Hindi digits, privacy filters and plan limits. Real speech, delivery and paired staging still need validation.

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {useLocation,useNavigate} from 'react-router-dom'
-import {ArrowRight,Check,Languages,LockKeyhole,PenLine,Sparkles} from 'lucide-react'
+import {ArrowRight,Check,Languages,LockKeyhole,Mic,PenLine,Sparkles,Square} from 'lucide-react'
 import {Wordmark} from '../src/components/BusinessPreview'
 import {Theme} from '../src/Site'
 import {useAuth} from '../src/context/authState'
@@ -14,14 +14,32 @@ import {draftKey} from './draft.mjs'
 import {readWork,saveWork,forgetWork,directions} from './firstWebsite.mjs'
 import FirstReply from './FirstReply'
 import StudioCover,{ShopArt} from './StudioCover'
-import {studioText} from './studio.mjs'
+import useDictation from './useDictation'
+import {spokenDesign,studioText} from './studio.mjs'
 import './shop.css'
 import './firstWebsite.css'
+
+function VoiceChoice({language,session,options,choose}){
+ const [message,update]=useState('')
+ const t=labels(language),v=studioText(language)
+ const {listening,speak}=useDictation({language,session,t,warn:update,
+  write:(words,uncertain)=>{
+   const index=uncertain?null:spokenDesign(words,options,[0,1,2],0)
+   if(index===null||!options[index])return update(v.unclear)
+   choose(options[index])
+  }})
+ return <div className="fw-voice-choice">
+   <button className="fw-link" type="button" aria-pressed={listening} onClick={speak}>
+    {listening?<Square size={18}/>:<Mic size={19}/>}{listening?t.stopMic:firstWords(language).voicePick}
+   </button>
+   <small aria-live="polite">{listening?t.listening:message}</small>
+ </div>
+}
 
 function Choice({look,work,family,mark,t,w,index,choose,disabled}){
  return <button className="fw-choice" onClick={()=>choose(look)} disabled={disabled}>
    <span className="fw-sample ds-cover" data-tone={look.theme} data-design={look.design}>
-    <span className="fw-line" aria-hidden="true"><i/><i/><i/></span>
+    <span className="fw-line"><b>{index+1}</b></span>
     <strong>{work}</strong>
     <span className="ds-visual"><ShopArt mark={mark} kind={family} style={look.design}/></span>
    </span>
@@ -97,7 +115,7 @@ export default function FirstWebsite(){
   }
  }
  function choose(option){
-  if(keep({design:option.design,family,mark})&&pathname!=='/dashboard/presence')
+  if(keep({design:option.design,family,mark,order:options.map(look=>look.design)})&&pathname!=='/dashboard/presence')
    navigate('/dashboard/presence?start=first')
  }
  async function submit(action){
@@ -154,6 +172,7 @@ export default function FirstWebsite(){
       <button className="fw-link" disabled={!!busy||workspace.simpleSetup.credits?.remaining===0} onClick={()=>submit('ai')}>
        <Sparkles size={17}/>{busy?t.loading:w.ai+' · '+providerName(provider)+' · '+w.one}
       </button>}</div>}
+     {!busy&&<VoiceChoice key={language+work+options[0].design} {...{language,session,options,choose}}/>}
      <div className="fw-layouts">{options.map((option,index)=>
       <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose}} disabled={!!busy}/>)}</div>
     </>:<div className="fw-stage">
@@ -164,7 +183,7 @@ export default function FirstWebsite(){
         name:name||work,about:name?work:'',location:city,catalogue:[]}}
         actions={<span>{studioText(language).ask}<ArrowRight size={16}/></span>}/>
       </div>
-      <button className="fw-link" disabled={!!busy} onClick={()=>{change('');keep({})}}>{w.choices}</button>
+      <button className="fw-link" disabled={!!busy} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button>
      </div>
      <div className="fw-card">{field==='review'?<>
        <h2>{w.confirm}</h2>

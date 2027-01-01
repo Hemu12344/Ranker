@@ -195,7 +195,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  res.set('Cache-Control','private, no-store')
  next()
 })
-registerMarket(router)
+registerMarket(router,Presence)
 router.post('/manage/:id/check-rehearsal',roles('owner'),requireActivePlan,simulateCheck)
 registerManagedQuotes(router,Presence,roles,requireActivePlan)
 router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{

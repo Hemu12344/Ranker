@@ -53,3 +53,32 @@ export function enquiryNotes(live,basket){
   return 'Store enquiry · confirm price and availability\n'+basket.map(row=>
     row.quantity+' × '+live.items[row.index].name).join('\n')
 }
+
+// One-way preview only. The shared website and market have separate revisions,
+// approvals, inventory and links. Never infer a price from a range or a unit.
+function fixedPrice(raw){
+ if(typeof raw!=='string')return null
+ const digits=raw.trim().replace(/^₹\s*/u,'').replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+ if(!/^(?:\d{1,7}|\d{1,2}(?:,\d{2}){0,2},\d{3})(?:\.\d{1,2})?$/.test(digits))return null
+ const [whole,fraction='']=digits.replaceAll(',','').split('.')
+ const price=Number(whole)*100+Number(fraction.padEnd(2,'0'))
+ return price>=1&&price<=100000000?price:null
+}
+
+export function cataloguePreview(draft,shop,language,limit){
+ const rows=Array.isArray(draft.catalogue)?draft.catalogue:[]
+ const seen=new Set()
+ const items=[]
+ let omitted=0,ask=0
+ for(const [i,name] of rows.entries()){
+  const parsed=item.safeParse({name,price:fixedPrice(draft.prices?.[i])})
+  const key=parsed.success&&parsed.data.name.normalize('NFKC').toLowerCase().replace(/\s+/gu,' ')
+  if(!key||seen.has(key)||items.length>=limit){omitted++;continue}
+  seen.add(key)
+  items.push(parsed.data)
+  if(parsed.data.price===null)ask++
+ }
+ const validName=label(120).safeParse(draft.name)
+ return {draft:{name:validName.success?validName.data:shop.name,city:shop.city,language:language||'en',items},
+   transfer:{omitted,ask}}
+}

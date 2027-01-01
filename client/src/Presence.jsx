@@ -113,7 +113,7 @@ function Builder({b,path,page,set,session}){
    }
    set({...r.data,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
-   say(localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
+   say(localShop&&localBuilder&&action==='draft'&&!manual&&!direct?'':localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
    return true
   }catch(e){
    if(e.response?.data?.code==='MANAGED_VERIFICATION_REQUIRED')set({...page,verificationPending:e.response.data.pending})
@@ -131,7 +131,9 @@ function Builder({b,path,page,set,session}){
      resetAssistant(n=>n+1);say(labels(language).savedPage)
     }}/>:null
  if(localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
-   return <Market key={b._id} {...{path,language,session,Code}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
+   return <Market key={b._id} {...{path,language,session,Code}}
+     websiteRevision={params.get('from')==='website'&&workspace.simpleSetup.siteToStore&&page.draft?page.revision:undefined}
+     backToSite={()=>{const next=new URLSearchParams(params);next.delete('tool');next.delete('from');navigate(next)}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
      update({...initial(b,page.websiteTier),...values})
      type(values.catalogue.join('\n'))
      const next=new URLSearchParams(params)
@@ -148,7 +150,13 @@ function Builder({b,path,page,set,session}){
    visual={page.studio?.visuals&&page.draft?<PageEditLink language={language} business={b._id}/>:null}
    reviewDraft={(history||page.studio?.visuals)&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant launch={tool==='launch'&&!!b.firstIndustry&&!page.draft} done={visualEdit?()=>{const next=new URLSearchParams(params);next.delete('tool');navigate(next)}:null} studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
+ if(localBuilder&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant
+   openStore={workspace.simpleSetup.siteToStore&&page.draft&&!dirty?()=>{
+    const next=new URLSearchParams(params)
+    next.set('business',b._id);next.set('tool','market');next.set('from','website');navigate(next)
+    window.scrollTo(0,0)
+   }:null}
+   launch={tool==='launch'&&!!b.firstIndustry&&!page.draft} done={visualEdit?()=>{const next=new URLSearchParams(params);next.delete('tool');navigate(next)}:null} studio={page.studio} key={restoreCount} history={history} manage={()=>{setTab('orders');setManual(true)}} quotePilot={page.quotePilot} revision={page.revision} catalogueStart={tool==='catalogue'} live={!!page.live} b={b} language={language} Site={Site} profile={p}
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>

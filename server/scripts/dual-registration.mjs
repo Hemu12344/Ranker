@@ -158,6 +158,10 @@ try{
     assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),1)
     assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'firstDesign','entries.state':'used'}),1)
     assert.equal(await mongoose.model('Business').countDocuments({category:work,firstMark:'landscape',preferredDesign:'Modern'}),1)
+    const store=await mongoose.model('LocalMarket').findOne().lean()
+    assert.equal(store.revision,1)
+    assert.ok(!store.live)
+    assert.equal(await mongoose.model('PlatformAudit').countDocuments({action:'market_share'}),0)
     for(const intent of ['local','web','team']){
       const account=await User.findOne({email:intent+'@example.invalid'})
       assert.ok(account.dualVerification&&account.emailVerified&&account.signupEmailAt&&account.signupMobileAt)
