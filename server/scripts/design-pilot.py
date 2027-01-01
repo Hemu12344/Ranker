@@ -32,6 +32,7 @@ with sync_playwright() as p:
             preview.set_viewport_size({"width":390,"height":950})
             preview.locator(".gs-designer").screenshot(style=".gv-top,.gv-simple-bottom{visibility:hidden!important}",
                 path=os.path.join(os.environ["SCREEN_DIR"],sample["tier"]+".png"))
+        expect(preview.locator(".pc-start")).to_have_count(0)
         preview.close()
     page=browser.new_page(viewport={"width":390,"height":900},reduced_motion="reduce")
     errors=[]
@@ -75,8 +76,46 @@ with sync_playwright() as p:
         expect(run).to_contain_text("ग्राहक बनकर देखें")
         page.locator(".gv-lang").select_option("hinglish")
         expect(run).to_contain_text("Customer bankar dekhein")
+        page.evaluate("""window.SpeechRecognition=class {
+          start(){this.onresult({results:[[{transcript:'Handmade in Jaipur', confidence:.91}]]}); this.onend()}
+          abort(){}
+        }; void 0""")
+        page.locator(".pc-start").click()
+        editor=page.locator("dialog.pc")
+        frame=page.frame_locator(".pc-frame")
+        heading=frame.locator(".ds-cover h1")
+        expect(heading).to_be_visible()
+        initial=heading.inner_text()
+        def press(text):
+            editor.get_by_role("button",name=text,exact=True).click()
+        press("Bolein")
+        expect(heading).to_have_text("Handmade in Jaipur")
+        press("Wapas")
+        expect(heading).to_have_text(initial)
+        press("Dobara")
+        press("Hamari kahani")
+        editor.locator("textarea").fill("Small batches, fired with care.")
+        press("Dikhao Hamare baare mein")
+        expect(frame.locator(".pw-home-about")).to_be_visible()
+        press("Pehle")
+        expect(heading).to_have_text(initial)
+        expect(editor.locator("footer button")).to_be_disabled()
+        press("Baad mein")
+        press("Phone")
+        assert editor.locator("iframe").bounding_box()["width"]<=390
+        press("Full width")
+        press("Heading")
+        for width in [1280,390,320]:
+            page.set_viewport_size({"width":width,"height":900})
+            expect(heading).to_have_text("Handmade in Jaipur")
+            for area in [editor,editor.locator(".pc-edit"),frame.locator("html")]:
+                assert area.evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(width,area)
+            if os.getenv("SCREEN_DIR"):
+                if width<800:
+                    expect(heading).to_be_in_viewport()
+                page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"editor"+str(width)+".png"),animations="disabled")
         with page.expect_response(lambda r:r.request.method=="PUT" and "/presence/manage/" in r.url) as saved:
-            page.locator(".gs-save").click()
+            press("Private draft save karein")
         assert saved.value.status==201,saved.value.status
         expect(panel).to_have_count(0)
         page.set_viewport_size({"width":390,"height":940})
@@ -86,7 +125,7 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         if os.environ.get("SCREEN_DIR"):
             page.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"orders390.png"),animations="disabled")
-        assert len(dialogs)==2 and not errors,errors
+        assert len(dialogs)==3 and not errors,errors
     except Exception:
         print(page.locator("body").inner_text()[:850],errors)
         raise

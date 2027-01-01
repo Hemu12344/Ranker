@@ -43,6 +43,7 @@ export async function testDesigns(api,server){
     consent:true,styles:['Ocean','Plum','Forest'].map(theme=>({theme,layout:'Classic',design:'Modern'}))}
   const activate=plan=>Workspace.updateOne({_id:id},{$set:{plan,billingMode:'manual',paidEndsAt:new Date(Date.now()+3600000)}})
   process.env.SIMPLE_SETUP_WORKSPACES=id
+  process.env.STORE_EDITOR_WORKSPACES=id
   process.env.AI_SPEND_WORKSPACES=id
   process.env.AI_SPEND_POLICY=JSON.stringify(policy)
   const original=globalThis.fetch
@@ -114,6 +115,9 @@ export async function testDesigns(api,server){
     assert.deepEqual(calls.slice(3).sort(),[...providers].sort())
     const profile=(await request(api).get('/api/presence/manage/'+business.id).set('Authorization',auth).expect(200)).body
     assert.equal(profile.live,undefined)
+    assert.equal(profile.draft.website.headline,'Handmade in Jaipur')
+    assert.equal(profile.draft.about,'Small batches, fired with care.')
+    assert.ok(!profile.draft.website.hiddenSections.includes('About'))
     assert.deepEqual(profile.draft.studioRhythm,{scale:4,space:3,curve:4})
     assert.equal(profile.draft.theme,'Ocean')
     assert.equal((await me()).credits.remaining,54)

@@ -7,7 +7,7 @@ import {shopDocuments} from '../services/shopDocument.js'
 import {reverseTestLaunch} from '../services/managedRehearsal.js'
 import {shopResults} from '../services/shopResults.js'
 import {registerManagedQuotes} from '../services/managedQuote.js'
-import {deliveryUpdatesEnabled,quoteEnabled} from '../config/merchantPilot.js'
+import {deliveryUpdatesEnabled,quoteEnabled,enrolled} from '../config/merchantPilot.js'
 import {buyerUpdate,registerDeliveryUpdates} from '../services/deliveryUpdate.js'
 import {isDeepStrictEqual} from 'node:util'
 import {shopTask} from '../services/shopToday.js'
@@ -227,7 +227,7 @@ router.get('/manage/:id/stats',async(req,res)=>{
  res.json(await (req.query.detail==='1'?detailedTotals:totals)(req.pageScope,days))
 })
 const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?.live,revision:p?.revision||0,websiteTier:websiteTier(workspace),...(quoteEnabled(workspace._id)?{quotePilot:true}:{}),
- ...(process.env.LOCAL_STUDIO_ENABLED!=='false'&&(workspace.guidedStart==='local'||workspace.mobileLocal)?{studio:designAccess(workspace)}:{}),
+ ...(process.env.LOCAL_STUDIO_ENABLED!=='false'&&(workspace.guidedStart==='local'||workspace.mobileLocal)?{studio:{...designAccess(workspace),...(enrolled(workspace._id,process.env.STORE_EDITOR_WORKSPACES)?{editor:true}:{})}}:{}),
  ...(historyEnabled(workspace._id)?{historyPilot:true}:{})})
 registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({

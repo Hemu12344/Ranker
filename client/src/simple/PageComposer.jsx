@@ -1,0 +1,122 @@
+import {useEffect,useRef,useReducer,useState} from 'react'
+import {createPortal} from 'react-dom'
+import {ArrowUp,ArrowDown,Eye,EyeOff,Undo2,Redo2,Smartphone,Monitor,Mic,Square,PanelsTopLeft,X} from 'lucide-react'
+import {limits,isStore,homeRows,visible,arrange,replaceCopy,history} from './pageComposition.mjs'
+import {labels} from './copy.mjs'
+import useDictation from './useDictation'
+import './composer.css'
+
+const words={
+ en:{title:'Edit your preview',draft:'Private draft',headline:'Headline',tagline:'Introduction',about:'Our story',cta:'Contact button',
+  show:'Show',hide:'Hide',up:'Move up',down:'Move down',close:'Close',phone:'Phone',wide:'Full width',original:'Before',after:'After',
+  blocks:'On the homepage',Services:'Offerings',About:'About',FAQ:'Questions',Booking:'Appointments',Gallery:'Photos',Reviews:'Reviews',
+  undo:'Undo',redo:'Redo',leave:'Discard these edits?',save:'Save private draft',listen:'Dictate',retry:'Please try a shorter, clearer phrase.',hint:'Tell your customers what makes you special.',shop:'Products stay first. You decide what follows.'},
+ hi:{title:'वेबसाइट बदलें',draft:'निजी ड्राफ़्ट',headline:'मुख्य शीर्षक',tagline:'परिचय',about:'हमारी कहानी',cta:'संपर्क बटन',
+  show:'दिखाएँ',hide:'छिपाएँ',up:'ऊपर',down:'नीचे',close:'बंद करें',phone:'फ़ोन',wide:'पूरी चौड़ाई',original:'पहले',after:'बाद में',
+  blocks:'पहले पेज पर',Services:'सेवाएँ',About:'हमारे बारे में',FAQ:'सवाल',Booking:'बुकिंग',Gallery:'फ़ोटो',Reviews:'राय',
+  undo:'पिछला बदलाव हटाएँ',redo:'दोबारा करें',leave:'ये बदलाव हटा दें?',save:'निजी ड्राफ़्ट सहेजें',listen:'बोलें',retry:'फिर से छोटे और साफ़ शब्दों में बोलें।',hint:'ग्राहकों को अपनी ख़ासियत बताएँ।',shop:'उत्पाद पहले रहेंगे। आगे का क्रम आप चुनें।'},
+ hinglish:{title:'Website badlein',draft:'Private draft',headline:'Heading',tagline:'Pehchaan',about:'Hamari kahani',cta:'Contact button',
+  show:'Dikhao',hide:'Chhupao',up:'Upar',down:'Neeche',close:'Band karein',phone:'Phone',wide:'Full width',original:'Pehle',after:'Baad mein',
+  blocks:'Pehle page par',Services:'Services',About:'Hamare baare mein',FAQ:'Sawaal',Booking:'Booking',Gallery:'Photos',Reviews:'Reviews',
+  undo:'Wapas',redo:'Dobara',leave:'Ye badlav hata dein?',save:'Private draft save karein',listen:'Bolein',retry:'Thoda chhota aur saaf boliye.',hint:'Customers ko apni khaasiyat batayein.',shop:'Products pehle rahenge. Uske baad aap chunen.'},
+}
+
+// Use the customer renderer in a real viewport. No submitted forms, outbound links or injected HTML.
+function Viewport({Site,page,phone,label,field}){
+ const [root,mount]=useState(null)
+ useEffect(()=>{
+  if(!root)return
+  const frame=root.ownerDocument.defaultView
+  const focus=()=>{
+   const target=root.querySelector(({headline:'.ds-intro h1',tagline:'.ds-intro p',cta:'.ds-cta',about:'.pw-home-about'})[field])||root.querySelector('.ds-intro')
+   if(!target||frame.innerHeight>470)return
+   const top=target.getBoundingClientRect().top
+   frame.scrollBy(0,top-(field==='headline'?52:28))
+  }
+  const timer=setTimeout(focus,80)
+  frame.addEventListener('resize',focus)
+  return ()=>{clearTimeout(timer);frame.removeEventListener('resize',focus)}
+ },[root,page,field])
+ function ready(e){
+  const doc=e.currentTarget.contentDocument
+  for(const sheet of document.querySelectorAll('link[rel=stylesheet],style'))doc.head.append(sheet.cloneNode(true))
+  doc.documentElement.lang=page.studioLanguage==='hi'?'hi':'en'
+  doc.body.className='pb-public'
+  doc.body.style.minWidth='0'
+  doc.addEventListener('click',event=>{if(event.target.closest('a'))event.preventDefault()},true)
+  mount(doc.body.appendChild(doc.createElement('div')))
+ }
+ return <><iframe className="pc-frame" title={label} data-phone={phone} sandbox="allow-same-origin" srcDoc="<!doctype html><html><head></head><body></body></html>" onLoad={ready}/>
+ {root&&createPortal(<Site key={field} p={page}/>,root)}</>
+}
+
+function Composer({candidate,language,session,Site,locked,commit,note,close,w}){
+ const modal=useRef(null)
+ useEffect(()=>{
+  const node=modal.current
+  node.showModal()
+  return ()=>node.close()
+ },[])
+ const [{past,now,future},change]=useReducer(history,{past:[],now:candidate,future:[]})
+ const [phone,narrow]=useState(false),[before,compare]=useState(false)
+ const [field,pick]=useState('headline'),[warning,warn]=useState('')
+ const t=labels(language)
+ function rewrite(value,uncertain,typing){
+  if(uncertain||value.length>limits[field])return warn(w.retry)
+  warn('');change({page:replaceCopy(now,field,value),typing})
+ }
+ const {listening,speak}=useDictation({language,session,t,warn,write:rewrite})
+ const value=(field==='about'?now.about:now.website[field])||''
+ const rows=homeRows(now)
+ const disabled=locked||listening
+ function cancel(){
+  if(!disabled&&(now===candidate||confirm(w.leave)))close()
+ }
+ return <dialog className="pc" ref={modal} aria-label={w.title} onCancel={e=>{e.preventDefault();cancel()}}>
+  <header><strong>{w.draft}</strong>
+   <button type="button" disabled={disabled||before||!past.length} aria-label={w.undo} onClick={()=>change('undo')}><Undo2/></button>
+   <button type="button" disabled={disabled||before||!future.length} aria-label={w.redo} onClick={()=>change('redo')}><Redo2/></button>
+   <button type="button" disabled={disabled} aria-label={w.close} onClick={cancel}><X/></button>
+  </header>
+  <div className="pc-body">
+   <div className="pc-stage">
+    <div className="pc-tools">
+     <button type="button" aria-pressed={!phone} aria-label={w.wide} onClick={()=>narrow(false)}><Monitor/></button>
+     <button type="button" aria-pressed={phone} aria-label={w.phone} onClick={()=>narrow(true)}><Smartphone/></button>
+     <button type="button" disabled={disabled} aria-pressed={before} onClick={()=>compare(true)}>{w.original}</button>
+     <button type="button" disabled={disabled} aria-pressed={!before} onClick={()=>compare(false)}>{w.after}</button>
+    </div>
+    <Viewport field={field} Site={Site} page={before?candidate:now} phone={phone} label={w.title}/>
+   </div>
+   <div className="pc-edit" inert={before||locked}>
+    <div className="pc-fields">{Object.keys(limits).filter(k=>k!=='cta'||(!isStore(now)&&!now.website.booking)).map(key=>
+     <button type="button" disabled={listening} aria-pressed={field===key} key={key} onClick={()=>{warn('');pick(key)}}>{w[key]}</button>)}</div>
+    <textarea disabled={listening} aria-label={w[field]} rows={3} maxLength={limits[field]} placeholder={field==='headline'?now.name:w.hint}
+     value={value} onChange={e=>rewrite(e.target.value,false,field)}/>
+    <div className="pc-record"><button type="button" aria-pressed={listening} onClick={speak}>{listening?<Square/>:<Mic/>}{listening?t.stopMic:w.listen}</button>
+     <small>{value.length} / {limits[field]}</small></div>
+    {warning&&<p role="status">{warning}</p>}
+    {rows.length>0&&<><h3>{w.blocks}</h3>{isStore(now)&&<p>{w.shop}</p>}
+     {rows.map((k,i)=>{
+       const show=visible(now,k)
+       return <div className="pc-row" key={k}>
+        <button type="button" aria-label={(show?w.hide:w.show)+' '+w[k]} aria-pressed={show}
+         onClick={()=>change({page:arrange(now,k)})}>{show?<Eye/>:<EyeOff/>}{w[k]}</button>
+        {[-1,1].map(step=><button type="button" key={step} aria-label={(step===1?w.down:w.up)+' '+w[k]} disabled={!rows[i+step]}
+         onClick={()=>change({page:arrange(now,k,rows[i+step])})}>{step===1?<ArrowDown/>:<ArrowUp/>}</button>)}
+       </div>
+     })}</>}
+   </div>
+  </div>
+  <footer>{note&&<small role="status">{note}</small>}
+   <button type="button" disabled={disabled||before||now===candidate} onClick={async()=>{if(await commit(now))close()}}>{locked?t.loading:w.save}</button>
+  </footer>
+ </dialog>
+}
+
+export default function PageComposer(props){
+ const [open,set]=useState(false)
+ const w=words[props.language]||words.en
+ return <><button className="pc-start" type="button" disabled={props.locked} onClick={()=>set(true)}><PanelsTopLeft size={18}/>{w.title}</button>
+  {open&&<Composer {...props} close={()=>set(false)} w={w}/>}</>
+}

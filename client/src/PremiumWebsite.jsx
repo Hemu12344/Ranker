@@ -1,3 +1,4 @@
+import {sections} from './simple/pageComposition.mjs'
 import StudioCover from './simple/StudioCover'
 import {studioText} from './simple/studio.mjs'
 import IndustryMark from './simple/IndustryMark'
@@ -20,7 +21,6 @@ const industryPresets = [
  {name:'Professional Services',design:'Editorial',theme:'Ocean',cta:'Discuss your requirements',intro:'Explore our services and tell us how we can help.'}
 ]
 
-const sections=['Services','Booking','About','Gallery','Reviews','FAQ']
 function SectionOrder({config,update}){
  const order=config.sectionOrder||sections
  const hidden=config.hiddenSections||[]

@@ -2,6 +2,7 @@ import {Direction,DesignCredit,CustomerRun} from './DesignStudio'
 import {designWords,withRhythm} from './designStudio.mjs'
 import {prepareImage} from '../siteTools.mjs'
 import {sameSession} from '../sessionPolicy.mjs'
+import PageComposer from './PageComposer'
 import DesignVoice from './DesignVoice'
 import {ShopArt} from './StudioCover'
 import {studioProfile,studioText} from './studio.mjs'
@@ -111,9 +112,9 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     }catch{setFailed(true)}
     finally{await refreshBalance()}
   }
-  async function approve(){
+  async function approve(page){
     if(!confirm(t.chooseSave))return
-    if(await save('draft',candidate)){attach('');choose(false);resetPicks();resetList()}
+    if(await save('draft',page)){attach('');choose(false);resetPicks();resetList();return true}
   }
   return <section className="gs-designer" lang={language==='hi'?'hi':'en'}>
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
@@ -181,9 +182,10 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
     {offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} t={words} key={kind+selected+shop+candidate.catalogue.length}/>}
+    {studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer key={revision} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
     <div className="gs-approval">
-      {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={approve}>{busy?t.loading:t.approvePage}</button>:
+      {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:
         <>
           <button type="button" disabled={locked} onClick={()=>choose(true)}>{t.chooseLook}</button>
           {!live&&canShop&&shop&&<StoreStart business={b._id} names={profile.catalogue} {...{manage,session,t}} disabled={locked}/>}
