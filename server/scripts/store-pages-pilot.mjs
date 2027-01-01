@@ -11,7 +11,8 @@ export async function checkPages({api,server,profile,auth,other,id,business,acti
  assert.equal(server.address().address,'127.0.0.1')
  const path='/api/presence/manage/'+business.id
  const url='/api/presence/public/'+profile.slug
- const draft=profile.draft,revision=profile.revision
+ const draft=structuredClone(profile.draft)
+ let revision=profile.revision
  const save=body=>request(api).put(path).set('Authorization',auth).send({revision,profile:draft,...body})
  const get=()=>request(api).get(path+'/store-preview').set('Authorization',auth)
  const snapshot=(await get().expect(200)).body
@@ -23,6 +24,16 @@ export async function checkPages({api,server,profile,auth,other,id,business,acti
  await request(api).put(path).set('Authorization','Bearer '+other).send({action:'draft',revision,profile:draft}).expect(404)
  await request(api).get(url).expect(404)
  await save({action:'publish'}).expect(409)
+ draft.website.collection='editorial'
+ process.env.STORE_COLLECTION_WORKSPACES=''
+ await save({action:'draft'}).expect(402)
+ process.env.STORE_COLLECTION_WORKSPACES=id
+ await save({action:'draft',profile:{...draft,website:{...draft.website,collection:'other'}}}).expect(400)
+ const collectionSnapshot=await request(api).get(path+'/store-preview?collection=1').set('Authorization',auth).expect(200)
+ assert.doesNotMatch(JSON.stringify(collectionSnapshot.body),/"(?:keyId|stock|workspaceId|buyer|secret)":/i)
+ await request(api).get(path+'/store-preview?collection=1').set('Authorization','Bearer '+other).expect(404)
+ await save({action:'draft'}).expect(200)
+ revision++
  const publish={action:'publish',ownerApproved:true}
  const denied=await save(publish).expect(409)
  assert.equal(denied.body.code,'MANAGED_VERIFICATION_REQUIRED')

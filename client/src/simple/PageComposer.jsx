@@ -85,7 +85,7 @@ function Composer({access,business,candidate,language,session,Site,locked,commit
  const editorRef=useRef(null)
  const [expanded,expand]=useState(false)
  const commerce=!!limit&&isStore(now)
- const preview=usePreviewShop(commerce?business:null,session)
+ const preview=usePreviewShop(commerce?business:null,session,!!now.website.collection)
  const t=labels(language),pt=pageWords(language)
  const pages=now.website.pages||[],current=pages.find(p=>p.slug===selection.slug)
  const error=pages.find(invalidPage)

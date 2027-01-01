@@ -52,3 +52,6 @@
  .mc-home .mc-share a:first-child{padding-inline:9px}
 }
 .mc-home .gs-results small{display:block;margin-top:5px}
+.mc-home[data-commerce=true] .mc-hero{background:linear-gradient(115deg,#222337,#343958);--honey:#f3dfbb}
+.mc-home[data-commerce=true] .mc-illustration{display:none}
+.mc-home[data-commerce=true] .mc-hero{padding-right:clamp(18px,2.4cqw,28px)}

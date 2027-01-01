@@ -21,7 +21,7 @@ function Language({language,set}){
   </select>
 }
 const icons={food:Coffee,retail:ShoppingBasket,beauty:Scissors,fashion:Shirt,learn:BookOpen,service:Wrench,care:HeartPulse,fitness:Dumbbell}
-function Catalogue({listing,t,counts,adjust,disabled}){
+export function Catalogue({listing,t,counts,adjust,disabled}){
   const [filter,setFilter]=useState('')
   const kind=businessKind([listing.name,...listing.items.map(i=>i.name)].join(' '))
   const Icon=icons[kind]||Store

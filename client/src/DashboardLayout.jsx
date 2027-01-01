@@ -48,7 +48,7 @@ function visible(id,role){
  if(['growth','marketing','content','leads'].includes(id))return ['owner','admin','agency_manager'].includes(role)
  return true
 }
-function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language,setup}){
+function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language,setup,plan}){
  const [businesses,setBusinesses]=useState(null),[error,setError]=useState(false),[attempt,retry]=useState(0)
  useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)setBusinesses(Array.isArray(r.data.data)?r.data.data:[])}).catch(()=>{if(live)setError(true)});return()=>{live=false}},[attempt])
  const selected=businesses?.find(b=>String(b._id)===String(businessId))||businesses?.[0]
@@ -72,7 +72,7 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language
  <div className="gv-simple-hero"><div><span className="gv-simple-kicker"><Store size={17}/> {selected?.name||'My business'}</span><h1>Welcome, {name.split(' ')[0]}.</h1><p>Everything you need to run and grow your business, in one place.</p></div>
  {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>}
  {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions pilot={setup.merchantHome} language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
- {setup?<ShopActions language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders} market={setup.market} guided={!!selected.localOffer&&role==='owner'}/>:<>
+ {setup?<ShopActions language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders} pilot={setup.merchantHome} plan={plan} market={setup.market} guided={!!selected.localOffer&&role==='owner'}/>:<>
  {next&&<div className="gv-simple-next"><div><small>YOUR NEXT STEP</small><h2>{tr(next[1])}</h2><p>{next[2]}</p></div><Link className="primary-button" to={link(next[0])}>Get started <ArrowRight size={18}/></Link></div>}
  <h2>What would you like to do?</h2><div className="gv-simple-actions">{actions.map(([id,title,description,Icon])=><Link className="surface-card gv-simple-action" key={id} to={link(id)}><span><Icon size={24}/></span><div><strong>{tr(title)}</strong><small>{description}</small></div><ChevronRight size={19}/></Link>)}</div>
  </>}
@@ -243,7 +243,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
    {!blocked&&id==='settings'&&access&&role==='owner'&&<AccessRequest language={lang} access={access}/>}
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
-   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}
+   {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome plan={workspace?.plan} key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}
   </div>
  {mode==='simple'&&<nav className="gv-simple-bottom" aria-label="Quick navigation">{quick.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined}><Icon size={21}/><span>{name}</span></Link>)}</nav>}
  </main>

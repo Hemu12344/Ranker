@@ -24,3 +24,18 @@ test('trial and access limits remove inapplicable actions and links',()=>{
   assert.equal(shopAction(home,()=>false),'')
   assert.deepEqual(shopLinks(home,page=>page==='leads'),[['customers','leads']])
 })
+
+test('an existing website takes priority over a new optional catalogue on every plan',()=>{
+ const state={catalogue:{status:'new'},site:'new'}
+ assert.equal(shopAction({...state,plan:'Trial'},all),'new')
+ for(const plan of ['Starter','Growth','Max','Enterprise']){
+  assert.equal(shopAction({...state,plan},all),'buildSite')
+  assert.equal(shopAction({...state,plan,site:'draft'},all),'resumeSite')
+  assert.equal(shopAction({...state,plan,site:'live'},all),'liveSite')
+ }
+ const shop={...state,site:'draft',store:true,commerce:true,activeItems:0}
+ assert.equal(shopAction(shop,all),'stock')
+ assert.equal(shopAction({...shop,orders:2},all),'orders')
+ assert.equal(shopAction({...shop,activeItems:1},all),'resumeSite')
+ assert.equal(shopAction(shop,()=>false),'')
+})

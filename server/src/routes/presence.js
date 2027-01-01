@@ -36,7 +36,7 @@ import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
 import {studioMark,shopIndustry,visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
 import {storePages,pageLimit} from '../services/storePages.js'
-import { websiteTier, premiumError, designAccess } from '../services/premiumWebsite.js'
+import { websiteTier, premiumError, designAccess, collectionAccess } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
 import StoreProduct from '../models/StoreProduct.js'
 import StoreOrder from '../models/StoreOrder.js'
@@ -72,6 +72,7 @@ const photo=z.string().max(215000).refine(value=>{
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
 const premium=z.object({
+ collection:z.literal('editorial').optional(),
  visual:visualSchema.optional(),fulfillment:fulfillmentSchema.optional(),
  pages:storePages.optional(),
  finish:z.enum(['signature','showcase']).optional(),
@@ -208,7 +209,7 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
    const commerce=websiteTier(req.workspace)==='advanced'
    const now=Date.now()
    const [market,page,day,week]=await Promise.all([
-     ownerCatalogue(req),Presence.findOne(scope).select('draft.name live.name').lean(),
+     ownerCatalogue(req),Presence.findOne(scope).select('draft.name live.name draft.website.commerce.mode live.website.commerce.mode').lean(),
      shopResults(scope,commerce,1,now),shopResults(scope,commerce,7,now),
    ])
    const home=await merchantWork(req,market,page,commerce)
@@ -276,6 +277,7 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
+  if(p.website?.collection&&(!req.localShop||!req.dashboardAccess||req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id)))return res.sendStatus(403)
   if(p.website?.visual||p.website?.fulfillment){
    if(!req.localShop||req.workspaceRole!=='owner')return res.sendStatus(403)
    const photo=p.website.visual?.photo
@@ -377,14 +379,16 @@ function pageFilter(scope,before){
 router.get('/manage/:id/store-preview',roles('owner'),storeAllowed,async(req,res)=>{
  if(!req.localShop||!pageLimit(req.workspace))return res.sendStatus(404)
  const scope=req.pageScope
+ const collection=req.query.collection==='1'&&collectionAccess(req.workspace)&&req.dashboardAccess&&
+   String(req.workspace.owner)===String(req.user._id)
  const [products,settings,connection]=await Promise.all([
-  StoreProduct.find({...scope,active:true}).select('name priceMinor category stock variantLabel').sort({_id:-1}).limit(21).lean(),
+  StoreProduct.find({...scope,active:true}).select('name priceMinor category stock variantLabel'+(collection?' variantGroup description photo':'')).sort({_id:-1}).limit(21).lean(),
   StorePricing.findOne(scope).select('cash slots returns delivery.enabled').lean(),
   StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
  ])
  const pricing=checkoutPricing(settings,scope.workspaceId)
  res.set('Cache-Control','no-store').json({
-  products:products.slice(0,20).map(({stock,...p})=>({...p,inStock:stock>0})),more:products.length>20,
+  products:products.slice(0,20).map(({stock,photo,...p},i)=>({...p,inStock:stock>0,...(collection&&i<6&&photo?{photo}:{})})),more:products.length>20,
   cash:!!pricing?.cash?.delivery,pickup:!!pricing?.cash?.pickup,returns:!!pricing?.returns?.enabled,
   gateway:liveConnectionReady(connection),
   deliveryUpdates:deliveryUpdatesEnabled(scope.workspaceId)

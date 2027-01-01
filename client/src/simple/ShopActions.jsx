@@ -11,7 +11,7 @@ import {labels} from './copy.mjs'
 import './shop.css'
 
 const priority={returns:'orders',orderReview:'orders',newLead:'customers',startSite:'website',continueSite:'website',checkReach:'reach'}
-export default function ShopActions({language,business,name,canSee,orders,guided,market,pilot}) {
+export default function ShopActions({language,business,name,canSee,orders,guided,market,pilot,plan}) {
   const t={...labels(language),market:marketText(language).title}
   const [result,set]=useState(null)
   const [version,reload]=useState(0)
@@ -40,7 +40,7 @@ export default function ShopActions({language,business,name,canSee,orders,guided
     ['post','content',PackagePlus],
     ['reviews','reputation',MessagesSquare],
   ].filter(([,page])=>canSee(page)):[['resume','onboarding',Globe2]]
-  const first=tasks.find(([id])=>id===(market&&guided&&['startSite','continueSite'].includes(task)?'market':priority[task]))
+  const first=tasks.find(([id])=>id===(market&&guided&&task==='startSite'&&(!plan||plan==='trial')?'market':priority[task]))
   const others=tasks.filter(item=>item!==first)
   const main=guided?others.filter(([id])=>!['post','grow','reviews'].includes(id)):others
   const more=others.filter(item=>!main.includes(item))

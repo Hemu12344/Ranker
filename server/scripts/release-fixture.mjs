@@ -28,7 +28,7 @@ try {
   // All synthetic owners, stores and buyers share one loopback IP. On a fast
   // runner several journeys can otherwise consume the same 60s API window.
   // Wait only between independent actors, never retry writes or relax limits.
-  async function reserveWindow(journey){
+  async function reserveWindow(journey,minimum=120){
     const read=async()=>{
       const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/site')
       await r.arrayBuffer()
@@ -40,9 +40,9 @@ try {
     }
     const {left,reset}=await read()
     console.log('API requests remaining before',journey,left)
-    if(left>=120)return
+    if(left>=minimum)return
     await wait((reset+1)*1000)
-    assert.ok((await read()).left>=120,'Insufficient API window before '+journey)
+    assert.ok((await read()).left>=minimum,'Insufficient API window before '+journey)
   }
   const request=(value,options)=>{
     const {pathname}=new URL(value)
@@ -127,7 +127,7 @@ try {
   const {testObservations}=await import('./pilot-observations.mjs')
   await testObservations(api,sessions,operator,staff)
   const {testDesigns}=await import('./design-pilot.mjs')
-  await reserveWindow('merchant and shopper')
+  await reserveWindow('merchant and shopper',150)
   await testDesigns(api,server)
   process.env.OUTCOME_DESK_WORKSPACES=process.env.AI_SPEND_WORKSPACES=Object.values(ids).join(',')
   process.env.AI_SPEND_POLICY=JSON.stringify({version:'sample',planTokens:{agency:10000,growth:5000},providerTokens:{gemini:20000},plans:{agency:200,growth:100},providers:{gemini:500},rates:{}})

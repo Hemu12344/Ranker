@@ -1,3 +1,5 @@
+import {Collection} from './simple/Collection'
+import {collectionWords} from './simple/collection.mjs'
 import {Heart,ShoppingBag} from 'lucide-react'
 import ShopperAccount from './ShopperAccount'
 import {useEffect,useRef,useState} from 'react'
@@ -27,7 +29,7 @@ function readWishlist(slug){try{const raw=JSON.parse(localStorage.getItem('growb
 export default function Storefront(props){
  return <StoreSession key={props.slug} {...props}/>
 }
-function StoreSession({onCount,slug,name,visit,section='shop',initialCategory=''}){
+function StoreSession({onCount,collection,slug,name,visit,section='shop',initialCategory=''}){
  const [params]=useSearchParams()
  const detail=params.get('product')
  const [language,setLanguage]=useState(()=>{try{return localStorage.getItem('store-language')||'en'}catch{return 'en'}})
@@ -176,6 +178,12 @@ function StoreSession({onCount,slug,name,visit,section='shop',initialCategory=''
   }catch(e){end();setError(e.response?.data?.message||e.message||'Checkout unavailable.')}
  }
  function next(){writeReference(storageKey,'');setReference('');setOrder(null);setPending(null);setError('')}
+ if(collection&&!reference&&section==='home'&&!detail){
+  const words=collectionWords(collection.profile.studioLanguage)
+  if(!products||error)return error?<div role="alert">{error} <button type="button" onClick={()=>window.location.reload()}>{words.retry}</button></div>:<p role="status">{words.loading}</p>
+  return <Collection {...collection} products={products} cart={cart} change={change} ids={savedIds} toggle={toggleSaved}
+   image={row=>row.hasPhoto?<img src={api.defaults.baseURL+path+'/products/'+encodeURIComponent(row._id)+'/photo'} alt={row.name} loading="lazy"/>:null}/>
+ }
  if(!products&&!reference)return <p role="status">Loading shop…</p>
  if(!products?.length&&!error&&!reference&&section!=='cart'&&section!=='account')return <p>No products are currently available. Contact the business for details.</p>
  return <section data-section={section} className="storefront pilot" aria-label="Shop" id="shop"><div className="store-heading"><div><h2>{section==='cart'?t('Your shopping cart','आपकी टोकरी','Aapka cart'):section==='account'?'My account':t('Shop','दुकान','Dukaan')}</h2><p>{section==='cart'?'Review your items and choose how you receive your order.':[methods.includes('delivery')&&cashOptions.delivery&&'Cash on delivery',methods.includes('pickup')&&cashOptions.pickup&&'Pay at pickup',methods.includes('delivery')&&deliveryPricing&&'Check delivery by PIN'].filter(Boolean).join(' · ')||'Shop directly from the store.'}</p></div><div className="store-actions"><select aria-label="Shopping language" value={language} onChange={e=>{setLanguage(e.target.value);try{localStorage.setItem('store-language',e.target.value)}catch{/* optional */}}}><option value="en">English</option><option value="hi">हिन्दी</option><option value="mix">Hinglish</option></select><Link className="store-link" to={shopUrl}>Shop</Link><Link className="store-link" to={cartUrl}><ShoppingBag size={16} aria-hidden="true"/> Cart ({count})</Link><Link className="store-link" to={trackUrl}>Track order</Link></div></div>

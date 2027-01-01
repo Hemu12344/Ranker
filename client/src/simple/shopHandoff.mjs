@@ -40,6 +40,15 @@ export function readPreview(storage,key,now=Date.now()){
   return null
 }
 
+// Preserve a reviewed registration (including its site choices) ahead of the
+// short "what do you do?" path. The owner must still review and confirm.
+export function resumeRegistration(storage,user,workspace,now=Date.now()){
+  if(user?.workspaceRole!=='owner'||!workspace?.simpleSetup?.first||
+    !workspace.simpleSetup.firstWebsite||workspace.guidedStart!=='local')return null
+  const key=draftKey(user.id||user._id,workspace.id)
+  return key?readPreview(storage,key,now):null
+}
+
 export function clearPreview(storage){
   pendingCover.clear()
   forgetWork(storage)

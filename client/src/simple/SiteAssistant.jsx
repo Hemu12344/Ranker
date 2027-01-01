@@ -1,3 +1,5 @@
+import {usePreviewShop} from './usePreviewShop'
+import {collectionWords,collectionDraft} from './collection.mjs'
 import {marketText} from './marketText.mjs'
 import {firstWords} from './firstWords.mjs'
 import {detectTrade,trades} from './tradeDirections.mjs'
@@ -38,6 +40,8 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
   const access=studio?.visuals
   const priorStore=['manual','online'].includes(profile.website?.commerce?.mode)
   const legacy=priorStore&&!profile.website?.fulfillment
+  const [collection,displayCollection]=useState(profile.website?.collection==='editorial')
+  const ct=collectionWords(language)
   const [method,setMethod]=useState(()=>profile.website?.fulfillment||(legacy?undefined:'arrange'))
   const [advice,review]=useState(null)
   const [blend,toggle]=useState(null)
@@ -57,7 +61,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
   const [shop,setShop]=useState(()=>['manual','online'].includes(profile.website?.commerce?.mode)||Boolean(!stored&&advanced&&profile.website?.enabled&&b.siteChoices?.includes('orders')))
   const [preference,prefer]=useState('any')
   const [finish,setFinish]=useState(()=>profile.website?.finish||studio?.finishes.at(-1)||'classic')
-  const seed=choosing?studioProfile(profile,studio,language,first?'classic':finish,b.siteChoices):profile
+  const seed=choosing?studioProfile(profile,studio,language,finish,b.siteChoices):profile
   const canShop=advanced&&seed.website?.enabled
   const [appointments,setAppointments]=useState(null)
   const booking=appointments??Boolean(seed.website?.booking)
@@ -102,7 +106,9 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
     finally{read(false)}
   }
   const draft=extra.length?appendLabels(designed,extra):designed
-  const candidate=choosing&&!first?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
+  const layout=choosing&&!first?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
+  const candidate=choosing?collectionDraft(layout,collection,shop,studio):layout
+  const storePreview=usePreviewShop(candidate.website?.collection?b._id:null,session,true)
   const resetList=()=>setExtra([])
   const locked=busy||writing||reading||framing
   async function chooseWithAI(){
@@ -162,14 +168,14 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
       </div>
       {access&&canShop&&<>
        <BusinessGoals {...{language,kind,shop,booking}} online={profile.website?.commerce?.mode==='online'}
-        change={(sell,book)=>{setShop(sell);setAppointments(book);resetPicks();setAll(selected>2)}}
+        change={(sell,book)=>{setShop(sell);if(!sell)displayCollection(false);setAppointments(book);resetPicks();setAll(selected>2)}}
         disabled={locked} hint={t.recommend} shopHelp={profile.website?.commerce?.mode==='online'?null:t.shopHelp}/>
        {shop&&<OrderOptions value={method} choose={setMethod} disabled={locked} {...{language,legacy}}/>}
       </>}
       {!access&&canShop&&profile.website?.commerce?.mode!=='online'&&<div className="gs-goal">
         <strong>{t.storeGoal}</strong>
         <div>{[false,true].map(store=><button type="button" key={String(store)} aria-pressed={store===shop}
-          disabled={locked} onClick={()=>{setShop(store);resetPicks();setAll(selected>2)}}>
+          disabled={locked} onClick={()=>{setShop(store);if(!store)displayCollection(false);resetPicks();setAll(selected>2)}}>
           {store===shop&&<Check size={15}/>}{store?t.storeChoice:t.leadChoice}</button>)}</div>
         {shop&&<p>{t.shopHelp}</p>}
       </div>}
@@ -205,6 +211,16 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
         </button>})}
       </div>
     </>}
+    {choosing&&studio?.collection&&canShop&&<div className="gs-goal cc-choose">
+      <strong>{ct.layout}</strong>
+      <div><button type="button" aria-pressed={!collection} disabled={locked}
+       onClick={()=>displayCollection(false)}>{ct.original}</button>
+      <button type="button" aria-pressed={collection} disabled={locked} onClick={()=>{
+        if(!shop){setShop(true);resetPicks()}
+        displayCollection(true)
+      }}>{ct.collection}</button></div>
+      <p>{ct.explain}</p>
+    </div>}
     {choosing&&customCover&&<CoverPhoto {...{language,session,photo}} change={attach} lock={setFraming} disabled={busy||writing}/>}
     {choosing&&!customCover&&studio&&(profile.photos?.length||0)<5&&<div className="ds-photo">
       <input hidden type="file" ref={picker} accept="image/jpeg,image/png,image/webp" onChange={upload}/>
@@ -242,7 +258,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
     </button>}
     {!first&&offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} booking={access&&booking} t={{...words,...v}} key={kind+selected+shop+booking+candidate.catalogue.length}/>}
     {!first&&studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
-    <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
+    <div className="gs-full-site"><Site key={kind+selected} p={candidate} storePreview={storePreview}/></div>
     <div className="gs-approval">
       {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:
         <>

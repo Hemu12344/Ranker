@@ -1,6 +1,7 @@
 import LocalSetup from '../../simple/LocalSetup'
 import {sameSession} from '../../sessionPolicy.mjs'
 import {publicRollout,setupSuggestion} from '../../simple/startChoice.mjs'
+import {resumeRegistration} from '../../simple/shopHandoff.mjs'
 import FirstWebsite from '../../simple/FirstWebsite'
 import GuidedSetup from '../../simple/GuidedSetup'
 import BusinessLookup from './BusinessLookup'
@@ -40,10 +41,15 @@ const steps = [
 'Complete',
 ]
 
+function LocalStart({user,workspace}){
+  const [review]=useState(()=>resumeRegistration(sessionStorage,user,workspace))
+  return review?<GuidedSetup FullSetup={FullSetup} review={review}/>:<FirstWebsite/>
+}
+
 function Onboarding() {
 const {user,workspace}=useAuth()
 if (user?.workspaceRole==='owner' && workspace?.simpleSetup?.first) {
-  if(workspace.simpleSetup.firstWebsite)return <FirstWebsite key={user.id+':'+workspace.id}/>
+  if(workspace.simpleSetup.firstWebsite)return <LocalStart key={(user.id||user._id)+':'+workspace.id} user={user} workspace={workspace}/>
   return <GuidedSetup key={user.id+':'+workspace.id} FullSetup={FullSetup}/>
 }
 const hint=setupSuggestion(window.location.search,user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true')

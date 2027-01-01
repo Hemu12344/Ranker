@@ -48,6 +48,10 @@ export default function MerchantHome({name,business,language,canSee,home,summary
     orders:[t('Orders to confirm','ऑर्डर की पुष्टि बाकी','Orders confirm karein'),'orders',l.orders],
     enquiries:[t('New enquiries','नई पूछताछ','Nayi enquiries'),'customers',l.customers],
     outOfStock:[t('Items out of stock','सामान खत्म','Stock khatam'),'products',t('Update stock','स्टॉक बदलें','Stock update karein')],
+    stock:[t('Add your first product','पहला प्रोडक्ट जोड़ें','Pehla product jodein'),'products',l.products],
+    resumeSite:[t('Your website is saved','आपकी वेबसाइट सहेजी गई है','Website save hai'),'viewWebsite',t('Review draft','ड्राफ़्ट देखें','Draft dekhein')],
+    liveSite:[t('Your website is live','आपकी वेबसाइट चालू है','Website live hai'),'viewWebsite',l.viewWebsite],
+    buildSite:[t('Design your website','अपनी वेबसाइट बनाएँ','Apni website banayein'),'website',l.website],
     new:[t('Open your store','अपनी दुकान खोलें','Apni dukaan kholein'),'market',t('Check my catalogue','मेरी सूची देखें','Meri list dekhein')],
     draft:[t('Your list is private','सूची अभी निजी है','List abhi private hai'),'market',m.preview],
     over:[t('Check your item limit','सामान की सीमा जाँचें','Items ki limit check karein'),'market',m.items],
@@ -65,15 +69,19 @@ export default function MerchantHome({name,business,language,canSee,home,summary
       <span><Icon size={20}/></span><b>{l[key]}</b><ArrowUpRight size={15}/>
     </Link>
   }
-  return <section className="gs-today mc-home" lang={language==='hi'?'hi':'en'}>
-    <header><div><small><Store size={15}/>{t('Shop counter','मेरी दुकान','Meri dukaan')}</small><h1>{name}</h1></div>
+  return <section className="gs-today mc-home" data-commerce={home.commerce} lang={language==='hi'?'hi':'en'}>
+    <header><div><small><Store size={15}/>{home.plan&&home.plan+' · '}{t('Shop counter','मेरी दुकान','Meri dukaan')}</small><h1>{name}</h1></div>
       <button type="button" aria-label={l.refresh} onClick={refresh}><RefreshCw size={18}/></button></header>
     <section className="mc-grid">
       {item&&<article className="mc-hero">
         <Storefront/>
         <small><Sparkles size={15}/>{l.priority}</small>
         <h2>{typeof home[action]==='number'?home[action]+' · ':''}{item[0]}</h2>
-        <p>{action==='shared'?t('Anyone with your link can browse and ask about an item.','लिंक से ग्राहक सामान देख और सवाल पूछ सकते हैं।','Link se customer samaan dekh aur sawaal pooch sakte hain.'):
+        <p>{action==='stock'?t('Set a price and stock before accepting orders.','ऑर्डर लेने से पहले दाम और स्टॉक तय करें।','Order se pehle daam aur stock set karein.'):
+          action==='resumeSite'?t('Continue from your private draft.','निजी ड्राफ़्ट से आगे बढ़ें।','Private draft se aage badhein.'):
+          action==='liveSite'?t('Review the customer experience before changing anything.','बदलाव से पहले ग्राहक की तरह देखें।','Badlaav se pehle customer ki tarah dekhein.'):
+          action==='buildSite'?t('Use your saved business details.','अपनी सहेजी जानकारी से शुरू करें।','Saved details se shuru karein.'):
+          action==='shared'?t('Anyone with your link can browse and ask about an item.','लिंक से ग्राहक सामान देख और सवाल पूछ सकते हैं।','Link se customer samaan dekh aur sawaal pooch sakte hain.'):
           action==='changes'?t('Customers still see the last approved list.','ग्राहक अभी पिछली मंज़ूर सूची देखते हैं।','Customer ko abhi pichhli approved list dikhti hai.'):
           action==='over'?c.limit+' '+m.items:action==='new'||action==='draft'?m.summary:
           action==='outOfStock'?t('Check quantities before accepting orders.','ऑर्डर लेने से पहले मात्रा जाँचें।','Order lene se pehle quantity check karein.'):
@@ -81,7 +89,12 @@ export default function MerchantHome({name,business,language,canSee,home,summary
           t('Open and review before confirming.','पुष्टि से पहले खोलकर जाँचें।','Confirm karne se pehle check karein.')}</p>
         <Link to={open(item[1])+(action==='enquiries'?'&filter=New':'')}>{item[2]}<ArrowRight size={17}/></Link>
       </article>}
-      {canSee('presence')&&<article className="mc-store">
+      {canSee('presence')&&home.commerce&&home.store&&c.status==='new'?<article className="mc-store">
+        <div><ShoppingBag size={19}/><b>{l.products}</b><small data-live={home.site==='live'}>{home.site==='live'?m.online:l.privateSite}</small></div>
+        <strong>{home.activeItems} <span>{t('active items','सक्रिय आइटम','active items')}</span></strong>
+        <p>{home.outOfStock} · {work.outOfStock[0]}</p>
+        <Link className="mc-text" to={open('products')}>{work.outOfStock[2]}<ArrowUpRight size={14}/></Link>
+      </article>:canSee('presence')&&<article className="mc-store">
         <div><ShoppingBasket size={19}/><b>{t('Catalogue','सामान की सूची','Samaan ki list')}</b>
           <small data-live={Boolean(url)}>{url?t('Open','खुली है','Open'):t('Private','निजी','Private')}</small></div>
         <strong>{url?c.liveCount:c.draftCount||c.suggestedCount} / {c.limit} <span>{m.items}</span></strong>

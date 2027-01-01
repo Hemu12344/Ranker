@@ -1,3 +1,5 @@
+import {Collection} from './simple/Collection'
+import {collectionWords} from './simple/collection.mjs'
 import {customerAction,visualVars,visualWords} from './simple/businessStudio.mjs'
 import {PreviewShop} from './simple/PreviewShop'
 import StorePage from './simple/StorePage'
@@ -107,10 +109,10 @@ function PageNavigation({pages,extra,go,page,labelFor,language}){
  </>
 }
 
-export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,tracking,booking,editor}){
+export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,tracking,booking,editor,storePreview}){
  const c={services:[],faq:[],...p.website}
  const [savedCount,setCartCount]=useState(0)
- const demo=editor?.preview
+ const demo=editor?.preview||(c.collection?storePreview:null)
  const cartCount=demo?Object.values(demo.basket).reduce((sum,n)=>sum+n,0):savedCount
  const [preview,setPreview]=useState('home')
  const extra=c.pages||[]
@@ -160,6 +162,15 @@ About: (p.about&&<section className="pw-section pw-home-about"><div><h2>{c.about
 Gallery: (c.gallery&&p.photos?.length>0&&<section className="pw-section"><div className="pw-section-head"><h2>Gallery</h2>{go('gallery',<>View gallery <ArrowUpRight size={16}/></>)}</div><div className="pw-gallery pw-gallery-home">{p.photos.slice(0,3).map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>),
 Reviews: (!!p.reviews?.length&&<section className="pw-section pw-quotes"><h2>Customer testimonials</h2><div className="pw-service-grid">{p.reviews.map((r,i)=><blockquote key={i}><span aria-hidden="true">“</span>{r.quote}<footer>{r.author}</footer></blockquote>)}</div></section>),
 FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked questions</h2><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>),
+ }
+ if(page==='home'&&shop&&c.collection==='editorial'&&!unavailable){
+   const display={profile:p,go,pages:pages.map(([id,label])=>[id,labelFor(id,label)])}
+   if(slug)return cloneElement(shop,{onCount:setCartCount,collection:display})
+   const words=collectionWords(p.studioLanguage)
+   if(demo?.snapshot===null)return <p role="status">{words.loading}</p>
+   if(demo?.snapshot===false)return <button type="button" onClick={demo.reload}>{words.retry}</button>
+   return <Collection {...display} preview products={demo?.snapshot.products||[]} more={demo?.snapshot.more}
+     cart={demo?.basket||{}} change={demo?.adjust}/>
  }
  if(unavailable)return <article className="pw"><section className="pw-section"><h1>{pageWords(p.studioLanguage).missing}</h1>{go('home',p.name)}</section></article>
  return <article className="pw" data-visual={adaptive} style={visualVars(c.visual)} data-layout={c.shopLayout||'grocery'} data-tone={p.theme} data-design={c.design} data-site-kind={shop?'commerce':booking?'booking':'services'}>

@@ -3,7 +3,14 @@ export function shopAction(home,canSee){
   if(home.commerce&&home.orders&&canSee('presence'))return 'orders'
   if(home.enquiries&&canSee('leads'))return 'enquiries'
   if(home.commerce&&home.outOfStock&&canSee('presence'))return 'outOfStock'
-  return canSee('presence')?home.catalogue.status:''
+  if(!canSee('presence'))return ''
+  if(home.catalogue.status==='new'){
+    if(home.store&&home.commerce&&home.activeItems===0)return 'stock'
+    if(home.site==='draft')return 'resumeSite'
+    if(home.site==='live')return 'liveSite'
+    if(home.plan&&home.plan!=='Trial')return 'buildSite'
+  }
+  return home.catalogue.status
 }
 export function shopLinks(home,canSee){
   const options=[

@@ -145,3 +145,13 @@ Focused results on Node 24 include 3 client checks and 2 server checks. The 390 
 #### Manual preview contrast
 
 Reopening a studio draft in the manual editor exposed a button reset that removed the background from the main contact action. This was reproduced with a synthetic paid salon at 390 px. The preview reset now excludes cover actions. The browser regression test checks that the contact action has an opaque background and at least 4.5 to 1 text contrast after reopening the saved page. It failed before the CSS correction and passed on the rebuilt preview.
+
+## Editorial storefront and first return
+
+A local owner with a reviewed registration in the current tab resumes the existing review and explicitly confirms it. A short work-only registration still opens the design chooser. With no catalogue yet, an existing site or its stock comes before the optional catalogue prompt. Returns, orders and leads keep priority. Trial keeps its catalogue and enquiry path.
+
+Max (agency) and Enterprise owners can choose the editorial layout in an eligible local shop with manual or online checkout. Enrol only the matching workspace ID in STORE_COLLECTION_WORKSPACES alongside the simple setup, editor and store pages flags. Empty by default. Changing a subscription never publishes a design. Other business categories can continue to use the existing enquiry or booking pages.
+
+The private rehearsal uses up to 20 active items with photos on the first six positions. Public collection pages use the existing inventory, favourites and shared bag. Customer checkout, payment, verification and owner publication gates remain in place. There is no data migration. To roll back, review and publish Standard before removing enrolment. Removing enrolment alone prevents new editorial writes and leaves the last public version readable.
+
+Local checks covered scoped registration, owner review, other-workspace denial, trial and paid restrictions, filtered inventory, saved items, cart continuity, simulated payment callbacks, refunds, private edits and unpublishing. The paired browser test waits for API capacity between journeys with the normal server limit. The MĀHI sample uses the catalogue and collection components with fictional inventory. Its local order state and editor controls are for rehearsal only. The private sample cannot verify an AWS deployment, production SMS, real payment settlement or a merchant domain.
