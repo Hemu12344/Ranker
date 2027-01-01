@@ -18,6 +18,8 @@ import {appendLabels,pageLimit} from './catalogue.mjs'
 import {Amphora,ListPlus,ChevronRight,Undo2} from 'lucide-react'
 import api from '../src/services/api'
 import {useEffect,useRef,useState} from 'react'
+import CopyReview from './CopyReview'
+import {applySuggestions} from './copyReview.mjs'
 import CoverPhoto from './CoverPhoto'
 import {coverWords} from './coverWords.mjs'
 import {pendingCover} from './coverPhoto.mjs'
@@ -83,7 +85,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
   const [reading,read]=useState(false)
   const [photoError,photoWarning]=useState(false)
   const wording=studioText(language)
-  const preview=choosing?withCopy(base,copy,advanced):base
+  const preview=!choosing?base:copy?.approvedRows?applySuggestions(base,copy.approvedRows,advanced):withCopy(base,copy,advanced)
   const guided=quickEnquiry&&!stored&&!live&&!revision&&!preview.website?.enabled
   const designed=choosing&&(studio||guided)?{...preview,studioDesign:options[selected].design,
     ...(guided?{studioEnquiry:'quick',studioLanguage:language}:{}),
@@ -211,11 +213,16 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
       </button>
       <small role="status">{photoError?wording.photoError:wording.photoHint}</small>
     </div>}
+    {choosing&&setup.copyReview&&base.website?.enabled&&!needsChoice&&<CopyReview
+     key={JSON.stringify([b._id,kind,selected,shop,language,setup.websiteAI])}
+     {...{b,language,advanced,session,locked}} p={base} provider={setup.websiteAI} lock={setWriting}
+     credits={balance} refresh={refreshBalance} undoable apply={approvedRows=>setCopy({approvedRows})}
+     undo={copy?()=>setCopy(null):null}/>}
     {choosing&&!first&&<div className="gs-approval">
       {options.length>3&&<button type="button" disabled={locked} onClick={()=>setAll(!all)}>{all?t.shortlist:t.allStyles}</button>}
       {balance&&(offer||setup.websiteAI||setup.designAI)&&<small>{t.credits} {balance.remaining} / {balance.limit}</small>}
       {!offer&&setup.designAI&&!picks&&<button type="button" disabled={locked||!balance?.remaining} onClick={chooseWithAI}>{writing?t.loading:t.rankStyles}</button>}
-      {setup.websiteAI&&base.website?.enabled&&(copy?<><p>{t.reviewCopy}</p><button type="button" onClick={()=>setCopy(null)} disabled={locked}>{t.skipCopy}</button></>:
+      {!setup.copyReview&&setup.websiteAI&&base.website?.enabled&&(copy?<><p>{t.reviewCopy}</p><button type="button" onClick={()=>setCopy(null)} disabled={locked}>{t.skipCopy}</button></>:
         <button type="button" disabled={locked||!balance?.remaining} onClick={generate}>{writing?t.loading:t.makeCopy}</button>)}
       {failed&&<p role="alert">{t.unavailableCopy}</p>}
     </div>}

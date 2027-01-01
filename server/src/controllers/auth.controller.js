@@ -6,6 +6,7 @@ import {activeWorkspace,loginMethods,mobileAccount} from '../services/loginIdent
 import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
+import {reviewAvailable,reviewPilot} from '../services/copyReview.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
@@ -243,9 +244,12 @@ async function setupFeatures(req) {
   }
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
   const designs=studioOffer(req)
-  const writer=websiteDraftProviders()[0]?.provider
+  const writerConfig=websiteDraftProviders()[0]
+  const copyReview=reviewPilot(req.workspaceId)
+  const writer=(!copyReview||reviewAvailable(req,writerConfig))?writerConfig?.provider:undefined
   return {simpleSetup:{
     ...entry,
+    ...(copyReview?{copyReview:true}:{}),
     credits:await shopBalance(req.workspace),
     websiteAI:websiteTier(req.workspace)!=='basic'&&(!designs||designs.providers.includes(writer))?writer:undefined,
     designs,

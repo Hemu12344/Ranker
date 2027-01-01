@@ -9,6 +9,7 @@ import {spawn} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import express from 'express'
+import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import nodemailer from 'nodemailer'
 import request from 'supertest'
@@ -169,6 +170,56 @@ try{
       assert.equal(await mongoose.model('PlatformAudit').countDocuments({actor:account._id,action:'signup_mobile_verified'}),1)
     }
     console.log('PASS independent possession checks and audit for three journeys')
+
+    // Reuse the actual verified local account. Simulate a paid plan and
+    // intercept the SDK transport. Do not touch a real provider or payment.
+    transport.mock.restore()
+    const business=await mongoose.model('Business').findOne({category:work}).lean()
+    const {workspaceId,name,category,city,localOffer}=business
+    const writerToken=async intent=>{
+      const u=await User.findOne({email:intent+'@example.invalid'})
+      return 'Bearer '+jwt.sign({userId:String(u._id),workspaceId:String(u.memberships[0].workspace),
+        tokenVersion:u.tokenVersion||0},process.env.JWT_SECRET,{expiresIn:'5m'})
+    }
+    const auth=await writerToken('local'),other=await writerToken('web')
+    const path='/api/growth/'+business._id+'/website-draft'
+    const post=(body,token=auth)=>request(api).post(path).set('Authorization',token).send(body)
+    const base={language:'Hindi',style:'Modern',requirements:'सरल भाषा'}
+    const review={provider:'gemini',consent:true,facts:{name,category,city,localOffer}}
+    const body={...base,review}
+    const writer=mock.method(globalThis,'fetch',async(url,options)=>{
+      assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
+      assert.ok(options.body.includes(work)&&options.body.includes(name)&&options.body.includes(base.requirements))
+      assert.doesNotMatch(options.body,/private-marker|example.invalid|data:image|base64|9000000020/u)
+      const text=JSON.stringify({headline:name,tagline:work,cta:'पूछें',aboutTitle:'हमारे बारे में'})
+      return Response.json({usageMetadata:{promptTokenCount:300,candidatesTokenCount:50,totalTokenCount:350},
+        candidates:[{content:{role:'model',parts:[{text}]},finishReason:'STOP'}]})
+    })
+    await post(body).expect(403)
+    await mongoose.model('Workspace').updateOne({_id:workspaceId},{$set:{plan:'starter',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)}})
+    await mongoose.model('Business').updateOne({_id:business._id},{$set:{description:'private-marker'}})
+    policy.plans.starter=10000
+    policy.planTokens.starter=16000
+    policy.providerTokens.gemini=24000
+    Object.assign(process.env,{AI_SPEND_POLICY:JSON.stringify(policy),GEMINI_MODEL:'fixture',SHOP_COPY_REVIEW_WORKSPACES:String(workspaceId)})
+    const me=await request(api).get('/api/auth/me').set('Authorization',auth).expect(200)
+    assert.equal(me.body.data.workspace.simpleSetup.copyReview,true)
+    assert.equal(me.body.data.workspace.simpleSetup.websiteAI,'gemini')
+    await post(body,other).expect(404)
+    await post(base).expect(409)
+    await post({...base,review:{...review,consent:false}}).expect(400)
+    await post({...base,review:{...review,provider:'openai'}}).expect(409)
+    await post({...base,review:{...review,facts:{...review.facts,city:'Pune'}}}).expect(409)
+    assert.equal(writer.mock.callCount(),0)
+    const generated=await post(body).expect(200)
+    assert.equal(generated.body.data.tagline,work)
+    await post(body).expect(429)
+    assert.equal(writer.mock.callCount(),1)
+    assert.equal(await mongoose.model('AiSpendEntry').countDocuments({workspace:workspaceId,state:'settled',action:'website'}),1)
+    const balance=await request(api).get('/api/experience/simple/credits').set('Authorization',auth).expect(200)
+    assert.equal(balance.body.remaining,8)
+    console.log('PASS verified owner, disclosure, stale source, wrong tenant, duplicate and one priced website draft')
+
   }
 }finally{
   server?.close()

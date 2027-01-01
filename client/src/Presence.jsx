@@ -1,3 +1,5 @@
+import CopyReview from './simple/CopyReview'
+import {applySuggestions} from './simple/copyReview.mjs'
 import EnquiryPreview,{Questions} from './simple/EnquiryPreview'
 import {enquiryGuide} from './simple/enquiryGuide.mjs'
 import StudioCover from './simple/StudioCover'
@@ -80,6 +82,7 @@ function Builder({b,path,page,set,session}){
  const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
  const [list,type]=useState(()=>p.catalogue.join('\n'))
  const [note,say]=useState(''),[busy,lock]=useState(false)
+ const [credits,setCredits]=useState(workspace?.simpleSetup?.credits)
  const [alias,rename]=useState(page.handle||'')
  const url=publicOrigin(location.origin)+'/p/'+(page.handle||page.slug||'')
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
@@ -164,6 +167,14 @@ function Builder({b,path,page,set,session}){
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
+ const reviewedWriter=localShop&&workspace?.simpleSetup?.copyReview?<CopyReview
+    key={JSON.stringify([b._id,language,p.about,p.catalogue,p.website?.design,p.website?.headline,p.website?.tagline,p.website?.cta,p.website?.aboutTitle,p.website?.services,p.website?.faq])}
+    {...{b,p,language,session,lock,credits}} locked={busy} provider={workspace.simpleSetup.websiteAI}
+    advanced={page.websiteTier==='advanced'} apply={rows=>edit(applySuggestions(p,rows,page.websiteTier==='advanced'))}
+    refresh={async()=>{
+      try{setCredits((await api.get('/experience/simple/credits',{expectedSession:session})).data)}
+      catch{setCredits(null)}
+    }}/>:null
  return <div className="pb">
   <section className="gh-panel">
    <div className="gh-between"><h2>{page.live?'Published version':'Private draft'}</h2>
@@ -189,7 +200,7 @@ function Builder({b,path,page,set,session}){
      <small>Last 30 page edits until you save or publish.</small>
     </div>
     <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
-    {!simple&&<PremiumEditor studio p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
+    {!simple&&<PremiumEditor reviewedWriter={reviewedWriter} studio p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/>}
     {!p.website?.enabled&&<><h2>Choose a page style</h2><Layouts p={p} edit={edit}/></>}
     <label>Custom address · /p/<input disabled={!!page.handle} maxLength={48} placeholder="your-business" value={alias} onChange={e=>rename(e.target.value.toLowerCase())}/></label>
     <p>{page.handle?'Address locked. Your original link also works.':'Optional. Reserved only when published, then permanent. Drafts do not reserve or store this field.'}</p>
@@ -203,7 +214,7 @@ function Builder({b,path,page,set,session}){
     <PhoneField label="Public WhatsApp (optional)" defaultCountry={b.country} value={p.whatsapp} onChange={whatsapp=>edit({whatsapp})}/>
     <label>Colour palette<select value={p.theme} onChange={e=>edit({theme:e.target.value})}>{['Ocean','Plum','Forest'].map(x=><option key={x}>{x}</option>)}</select></label>
     <details className="pb-extra-details"><summary>Photos, logo, reviews & location</summary><SiteExtras {...{p,edit,lock}}/></details>
-    {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
+    {simple&&<details className="pb-extra-details"><summary>Premium website design & AI</summary><PremiumEditor reviewedWriter={reviewedWriter} p={p} edit={edit} tier={page.websiteTier||'basic'} b={b} lock={lock}/></details>}
     {page.websiteTier==='advanced'&&<details className="pb-extra-details"><summary>Online orders & owner payment settings</summary><WebsiteCommerceSetup p={p} edit={edit} path={path} published={!!page.live}/></details>}
     {checks}{verification}
     {!verification&&page.needsRegistration&&<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>}

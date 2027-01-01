@@ -41,7 +41,7 @@ function SectionOrder({config,update}){
  <button type="button" aria-label={'Move '+key+' down'} disabled={i===order.length-1} onClick={()=>move(i,1)}>↓</button>
  </div>)}</fieldset>
 }
-export function PremiumEditor({p,edit,tier,b,lock,studio}){
+export function PremiumEditor({p,edit,tier,b,lock,studio,reviewedWriter}){
  const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
@@ -67,7 +67,7 @@ export function PremiumEditor({p,edit,tier,b,lock,studio}){
    {studio&&<SectionOrder config={config} update={update}/>}
    <label>Shop layout<select value={config.shopLayout||'grocery'} onChange={e=>update({shopLayout:e.target.value})}><option value="grocery">Grocery · compact grid</option><option value="fashion">Fashion · portrait gallery</option><option value="menu">Restaurant · menu list</option></select></label>
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
-   <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>
+   {reviewedWriter||<div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>}
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
