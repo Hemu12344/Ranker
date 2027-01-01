@@ -1,3 +1,5 @@
+import FreeDesign from './FreeDesign'
+import {publicRollout} from '../simple/startChoice.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight,Check,Download,Info,LockKeyhole,X} from 'lucide-react'
 import {Link} from 'react-router-dom'
@@ -150,6 +152,8 @@ function TeamTool({value,t}){
 const tools={local:LocalTool,web:WebsiteTool,team:TeamTool}
 
 export default function Workbench({intent,t,value,close,cta}){
+  const [design,show]=useState(false)
+  const available=intent==='local'&&publicRollout(import.meta.env.VITE_PUBLIC_DESIGN_STUDIO)
   const dialog=useRef(null)
   const Tool=tools[intent]
   const labels=toolCopy[intent]
@@ -158,13 +162,22 @@ export default function Workbench({intent,t,value,close,cta}){
     node.showModal()
     return ()=>node.close()
   },[])
-  return <dialog className="gb-workbench" aria-labelledby="gb-free-heading" ref={dialog}
+  return <dialog className="gb-workbench" data-designs={design} aria-labelledby="gb-free-heading" ref={dialog}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}}>
-    <div className="gb-sheet">
+    <div className="gb-tool-heading">
       <button type="button" className="gb-close-tool" onClick={close} aria-label={t(['Close','बंद करें','Band karein'])}><X size={21}/></button>
-      <h2 id="gb-free-heading">{t(labels.title)}</h2>
-      <p>{t(labels.note)}</p>
-      <Tool value={value} t={t}/>
+      <h2 id="gb-free-heading">{design?t(['Design your business page','अपने काम का पेज बनाएँ','Apne kaam ka page banayein']):t(labels.title)}</h2>
+    </div>
+    <div className="gb-sheet">
+      {available&&<div className="gb-select-work">
+       <button type="button" aria-pressed={!design} onClick={()=>show(false)}>{t(['Cover image','कवर फ़ोटो','Cover photo'])}</button>
+       <button type="button" aria-pressed={design} onClick={()=>show(true)}>{t(['Try three designs','तीन डिज़ाइन देखें','Teen designs dekhein'])}</button>
+      </div>}
+      <p>{design?t(['Describe your work to preview layouts. Free samples run in this tab. AI edits require a workspace and approval.',
+       'काम बताकर डिज़ाइन देखें। नमूने इसी टैब में बनेंगे। AI से बदलाव के लिए खाता और मंज़ूरी चाहिए।',
+       'Apna kaam likhein. Free samples isi tab mein banenge. AI edits ke liye account aur approval chahiye.']):t(labels.note)}</p>
+      <div className="gb-old-tool" hidden={design}><Tool value={value} t={t}/></div>
+      {design&&<FreeDesign value={value} t={t} language={cta.choice.language}/>}
       <div className="gb-tool-foot"><LockKeyhole size={15}/>{t(['Only in this browser','सिर्फ़ इसी ब्राउज़र में','Sirf isi browser mein'])}
         <Link to={cta.link}>{cta.label}<ArrowRight size={15}/></Link>
       </div>
