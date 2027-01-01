@@ -1,3 +1,4 @@
+import {designLabels} from './simple/presentation.mjs'
 import {Collection} from './simple/Collection'
 import {collectionWords} from './simple/collection.mjs'
 import {customerAction,visualVars,visualWords} from './simple/businessStudio.mjs'
@@ -138,12 +139,13 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
  const subject=pageWords(p.studioLanguage)[p.industry]
  const catalogueLabel=adaptive&&subject?subject:studio?(p.industry==='food'?studio.menu:studio.items):(wording?.[0]||'Explore our offerings')
  const fallback=c.cta||studio?.ask||wording?.[1]||'Get in touch'
- const primary=adaptive&&studio?customerAction(p,shop,booking,studio,w):shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',fallback]
+ const primary=p.presentation&&!shop&&!booking&&!c.cta?['contact',p.presentation.invitation||designLabels(p.studioLanguage)[p.presentation.intent]]:
+  adaptive&&studio?customerAction(p,shop,booking,studio,w):shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',fallback]
  const action=primary[0]==='contact'?primary[1]:fallback
  const serviceCards=(limit)=>p.catalogue.slice(0,limit).map((name,i)=><article className="pw-service" key={i}><span className="pw-card-icon">{shop?<ShoppingBag size={23}/>:<Store size={23}/>}</span><h3>{name}</h3>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go(shop?'shop':'contact',<>{shop?'Shop products':'Enquire'} <ArrowRight size={16}/></>,{onClick:()=>choose(name)})}</article>)
  function offerings(limit){
-  if(!adaptive||shop)return <div className="pw-service-grid">{serviceCards(limit)}</div>
-  return <div className="bv-list">{p.catalogue.slice(0,limit).map((name,i)=>{
+  if(!adaptive||shop)return <div className="pw-service-grid" data-grid={p.presentation?.grid}>{serviceCards(limit)}</div>
+  return <div className="bv-list" data-grid={p.presentation?.grid}>{p.catalogue.slice(0,limit).map((name,i)=>{
    const description=c.services.find(s=>s.name===name)?.description
    return <article key={i}><div><h3>{name}</h3>{description&&<p>{description}</p>}</div>
     {p.prices?.[i]&&<strong>{p.prices[i]}</strong>}

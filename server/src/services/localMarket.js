@@ -1,3 +1,4 @@
+import {presentation} from './presentation.js'
 import {z} from 'zod'
 import {PLANS,getPlanStatus} from '../config/entitlements.js'
 import {shopLimits} from './shopCredits.js'
@@ -21,6 +22,7 @@ const label=max=>z.string().trim().min(1).max(max).refine(s=>/\p{L}/u.test(s)&&
   !/[<>@\p{Cc}\p{Cf}]|https?:|www\.|(?:\p{N}[\s.-]*){7,}/iu.test(s))
 const item=z.object({name:label(50),price:z.number().int().min(1).max(100000000).nullable()}).strict()
 export const listing=z.object({
+  presentation:presentation.optional(),
   name:label(120),city:label(100),language:z.enum(['en','hi','hinglish']),
   items:z.array(item).min(1).max(100).refine(rows=>new Set(rows.map(r=>r.name.normalize('NFKC')
     .toLowerCase().replace(/\s+/gu,' '))).size===rows.length),

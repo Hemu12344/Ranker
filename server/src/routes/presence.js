@@ -34,6 +34,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
+import {presentation,presentationEnabled} from '../services/presentation.js'
 import {studioMark,shopIndustry,visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
 import {storePages,pageLimit} from '../services/storePages.js'
 import { websiteTier, premiumError, designAccess, collectionAccess } from '../services/premiumWebsite.js'
@@ -87,6 +88,7 @@ const premium=z.object({
  faq:z.array(z.object({question:line(140).min(1),answer:line(400).min(1)}).strict()).max(6)
 }).strict()
 const profile=z.object({
+ presentation:presentation.optional(),
  studioRhythm:rhythm.optional(),
  studioMark:studioMark.optional(),
  studioEnquiry:z.literal('quick').optional(),
@@ -265,6 +267,7 @@ router.put('/manage/:id',async(req,res)=>{
  }else{
   if(!getPlanStatus(req.workspace).allowed)return res.status(402).json({message:'An active plan is required.'})
   if(!p)return invalid()
+  if(p.presentation&&(!req.localShop||req.workspaceRole!=='owner'))return res.sendStatus(403)
   if(p.studioEnquiry){
    if(!req.localShop||req.workspaceRole!=='owner'||!p.studioLanguage)return res.sendStatus(403)
    // Existing drafts and public readers survive rollback. An ordinary edit
@@ -312,9 +315,13 @@ router.put('/manage/:id',async(req,res)=>{
     const history=req.localShop&&action!=='draft'&&req.dashboardAccess&&historyEnabled(req.workspaceId)
     const capacity=req.localShop&&req.dashboardAccess&&action==='draft'&&revision?draftLimit(req.workspace):0
     let version
-    if(capacity||history||(revision&&p?.studioEnquiry)||(req.localShop&&action==='publish')){
+    const frozen=p?.presentation&&!presentationEnabled(req.workspaceId)
+    const preserve=req.localShop&&revision&&action==='draft'&&!p.presentation
+    if(preserve||frozen||capacity||history||(revision&&p?.studioEnquiry)||(req.localShop&&action==='publish')){
      version=revision&&await Presence.findOne({...req.pageScope,...handleGuard,revision})
        .select(history||capacity?'revision draft live':'draft').session(session).lean()
+     if(preserve&&version?.draft?.presentation)p.presentation=version.draft.presentation
+     if(frozen&&!isDeepStrictEqual(version?.draft?.presentation,p.presentation))return null
      if(action==='draft'&&p.studioEnquiry&&version&&version.draft?.studioEnquiry!==p.studioEnquiry)return null
      if(!version||(action==='publish'&&!isDeepStrictEqual(version.draft,p)))return null
     }

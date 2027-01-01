@@ -1,3 +1,5 @@
+import DesignPicker from './DesignPicker'
+import {dress,designLabels} from './presentation.mjs'
 import {usePreviewShop} from './usePreviewShop'
 import {collectionWords,collectionDraft} from './collection.mjs'
 import {marketText} from './marketText.mjs'
@@ -34,6 +36,11 @@ const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:
 
 export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
+  const planner=setup.actionDesign
+  const d=designLabels(language)
+  const [override,setOverride]=useState(()=>!stored&&planner?profile.presentation||b.firstPresentation:null)
+  const [planning,openPlanner]=useState(false)
+  const [recent,remember]=useState(null)
   const offer=studio&&setup.designs
   const words=designWords(language)
   const v=visualWords(language)
@@ -48,6 +55,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
   const needsChoice=Boolean(advice&&blend===null)
   const [requestedTone,requestTone]=useState(null)
   function pick(i,requested){
+    setOverride(null)
     requestTone(requested)
     select(i);setCopy(null)
     if(advice&&blend===null)toggle(true)
@@ -69,6 +77,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
   const options=canShop?shoppingLooks(kind,shop):library(kind,seed.website?.enabled)
   const layoutName=look=>look.shopLayout==='fashion'?t.fashionLayout:look.shopLayout==='menu'?(kind==='food'?t.menuLayout:t.itemList):t.grocery
   function resetPicks(){
+    setOverride(null);openPlanner(false)
     requestTone(null);setPicks(null);setAll(false);setFailed(false);setCopy(null);review(null);toggle(null)
   }
   const [picks,setPicks]=useState(null)
@@ -107,7 +116,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
   }
   const draft=extra.length?appendLabels(designed,extra):designed
   const layout=choosing&&!first?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
-  const candidate=choosing?collectionDraft(layout,collection,shop,studio):layout
+  const candidate=dress(choosing?collectionDraft(layout,collection,shop,studio):layout,override,access)
   const storePreview=usePreviewShop(candidate.website?.collection?b._id:null,session,true)
   const resetList=()=>setExtra([])
   const locked=busy||writing||reading||framing
@@ -154,6 +163,15 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
     {done&&<button type="button" className="gs-edit-site" disabled={locked} onClick={done}>{t.viewWebsite}</button>}
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
     <h2>{first?b.name:choosing?t.chooseLook:t.checkSite}</h2>
+    {planner&&b.localOffer&&!capturing&&<>
+     <button type="button" className="ap-open" disabled={locked} aria-expanded={planning} onClick={()=>openPlanner(!planning)}><Sparkles size={17}/>{d.edit}</button>
+     {planning&&<DesignPicker key={b._id+language} businessId={b._id} work={b.localOffer} current={override||profile.presentation}
+       provider={planner.provider} channel="website" recent={recent} remember={remember} {...{session,language}} disabled={locked} photo={photo||profile.photos?.[0]?.src}
+       onPick={p=>{setOverride(p);openPlanner(false)}} refresh={refreshBalance}/>}
+     {override&&<div className="ap-result" role="status">{d.applied}
+      <button type="button" disabled={locked} onClick={()=>setOverride(null)}>{d.undo}</button>
+     </div>}
+    </>}
     {first&&<div className="gs-approval">
       <button type="button" disabled={locked} onClick={()=>showMore(true)}>{firstWords(language).choices}</button>
     </div>}
@@ -250,9 +268,9 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
     </button>:<p>{t.listFull}</p>}
     {capturing&&designed.catalogue.length<pageLimit&&<CatalogueCapture existing={designed.catalogue} t={t} session={session}
       language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}
-    <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
+    <p>{choosing||override||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
-    {openStore&&!choosing&&!live&&!extra.length&&!capturing&&<button type="button" className="gs-add-button gs-open-market"
+    {openStore&&!choosing&&!override&&!live&&!extra.length&&!capturing&&<button type="button" className="gs-add-button gs-open-market"
      disabled={locked} onClick={openStore}>
       <Store size={23}/><span>{marketText(language).useStore}<small>{marketText(language).noHosting}</small></span><ChevronRight size={18}/>
     </button>}
@@ -260,7 +278,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
     {!first&&studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate} storePreview={storePreview}/></div>
     <div className="gs-approval">
-      {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:
+      {choosing||override||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:
         <>
           <button type="button" disabled={locked} onClick={()=>{setMethod(profile.website?.fulfillment||(legacy?undefined:'arrange'));choose(true)}}>{t.chooseLook}</button>
           {!live&&canShop&&shop&&<StoreStart business={b._id} names={profile.catalogue} {...{manage,session,t}} disabled={locked}/>}
@@ -269,7 +287,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
           {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
       <button type="button" disabled={locked||needsChoice} onClick={()=>edit(candidate)}>{t.changePage}</button>
-      {stored&&!choosing&&!extra.length&&!capturing&&!catalogueStart&&!writing&&history}
+      {stored&&!choosing&&!override&&!extra.length&&!capturing&&!catalogueStart&&!writing&&history}
       {note&&<p role="status">{note}</p>}
     </div>
   </section>

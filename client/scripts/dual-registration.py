@@ -14,7 +14,7 @@ def snap(p,name):
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),name
     if shots:
         viewport=p.viewport_size
-        if name in ('first-builder','first-saved','first-market'):
+        if name in ('first-builder','first-saved','first-market','new-edit','store-review'):
             height=p.evaluate("document.documentElement.scrollHeight")
             p.set_viewport_size({**viewport,'height':max(viewport['height'],height)})
             p.evaluate("window.scrollTo({top:0,behavior:'instant'})")
@@ -68,9 +68,12 @@ def mobile(p,kind,number,intent):
         assert proof not in p.url and proof not in p.evaluate('JSON.stringify([sessionStorage,localStorage])')
         assert not p.evaluate("localStorage.getItem('rankai_token')")
 
+adaptive='--action-design' in sys.argv
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'))
     for idx,(intent,lang,width) in enumerate([('local','hi',360),('web','hinglish',390),('team','en',1280)]):
+        if adaptive and intent!='local':
+            continue
         p=browser.new_page(viewport={'width':width,'height':860},service_workers='block',reduced_motion='reduce')
         p.set_default_timeout(15000)
         p.on('pageerror',lambda e:errors.append(str(e)[:80]))
@@ -147,6 +150,12 @@ with sync_playwright() as pw:
             mobile(p,'member','900000002'+str(idx),intent)
         expect(p.locator('.gs-shell')).to_be_visible()
         snap(p,intent+'-ready')
+        if adaptive:
+            from action_design import check_design
+            check_design(p,snap)
+            assert not errors,errors
+            p.close()
+            break
         if intent=='local':
             for phrase in ['दुकान या वेबसाइट','दुकान','वेबसाइट']:
                 p.evaluate('''void(window.SpeechRecognition=class{

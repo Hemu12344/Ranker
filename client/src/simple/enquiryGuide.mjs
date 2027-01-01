@@ -1,3 +1,4 @@
+import {designLabels} from './presentation.mjs'
 import {customerAction,visualWords} from './businessStudio.mjs'
 import {pageWords} from './storePages.mjs'
 import {studioText} from './studio.mjs'
@@ -48,6 +49,9 @@ export function enquiryGuide(p){
  const t=Object.fromEntries(Object.entries(words).map(([k,line])=>[k,line[i]]))
  const kind=Object.hasOwn(hints,p.industry)?p.industry:'other'
  const studio=studioText(lang)
- const [target,action]=customerAction({...p,industry:kind,website:{}},false,false,studio,visualWords(lang))
- return {...t,title:pageWords(lang)[kind]||studio.items,action,target,questions:hints[kind].map(key=>t[key])}
+ const goal=p.presentation?.intent
+ const questions={bulk:['rates','bulk'],estimate:['quote','time'],visit:['timing','price'],dates:['date','details'],
+   portfolio:['details','quote'],consult:['callback','details'],browse:['available','price']}[goal]||hints[kind]
+ const [target,action]=goal?['contact',p.presentation.invitation||designLabels(lang)[goal]]:customerAction({...p,industry:kind,website:{}},false,false,studio,visualWords(lang))
+ return {...t,title:pageWords(lang)[kind]||studio.items,action,target,questions:questions.map(key=>t[key])}
 }

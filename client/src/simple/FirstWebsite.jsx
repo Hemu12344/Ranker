@@ -1,3 +1,5 @@
+import DesignPicker from './DesignPicker'
+import {dress} from './presentation.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {useLocation,useNavigate} from 'react-router-dom'
 import {ArrowRight,Check,Languages,LockKeyhole,Mic,PenLine,Sparkles,Square} from 'lucide-react'
@@ -55,12 +57,12 @@ function Choice({look,work,family,mark,t,w,index,choose,disabled,photo}){
  </button>
 }
 
-function ShopSample({look,work,family,mark,photo,language,name,city,interactive}){
+function ShopSample({look,work,family,mark,photo,language,name,city,presentation,interactive}){
  const [open,toggle]=useState(false)
  const [item,choose]=useState('')
- const profile=applyLook({studioMark:mark,studioLanguage:language,industry:family,studioDesign:look.design,
+ const profile=dress(applyLook({studioMark:mark,studioLanguage:language,industry:family,studioDesign:look.design,
   ...(photo?{photos:[{src:photo}],studioFrame:'photo'}:{}),
-  name:name||work,about:name?work:'',location:city,catalogue:[]},look,work)
+  name:name||work,about:name?work:'',location:city,catalogue:[]},look,work),presentation)
  const guide=interactive&&enquiryGuide(profile)
  return <div className="fw-preview" aria-live="polite">
    <StudioCover p={profile} actions={guide?<button type="button" aria-expanded={open} onClick={()=>toggle(!open)}>
@@ -87,6 +89,7 @@ export default function FirstWebsite(){
  const [name,setName]=useState('')
  const [city,setCity]=useState('')
  const [proposal,suggest]=useState(null)
+ const [recent,remember]=useState(null)
  const [busy,lock]=useState('')
  const [warning,warn]=useState('')
  const [session]=useState(()=>localStorage.getItem('rankai_token'))
@@ -104,7 +107,9 @@ export default function FirstWebsite(){
  const channelChoice=!!(workspace.simpleSetup.market&&workspace.simpleSetup.firstWebsite.channelChoice)
  const channel=channelChoice?(entry.channel||(look?'website':'')):''
  const store=channel==='store'
- const field=changing||firstStep({work,channelChoice,channel,look,name,city})
+ const planner=workspace.simpleSetup.actionDesign
+ const presentation=planner?entry.presentation:undefined
+ const field=changing||(planner&&work&&store&&!presentation?'design':firstStep({work,channelChoice,channel,look,name,city}))
  const heading=useRef(null)
  useEffect(()=>{
   pendingCover.clear()
@@ -162,7 +167,7 @@ export default function FirstWebsite(){
  }
  function choose(option){
   if(framing||flight.current)return
-  if(keep({design:option.design,family,mark,order:options.map(look=>look.design)})&&pathname!=='/dashboard/presence'){
+  if(keep({presentation:option.presentation,design:option.design,family,mark,order:options.map(look=>look.design)})&&pathname!=='/dashboard/presence'){
    if(photo)pendingCover.offer(key,session,'choice',photo)
    navigate('/dashboard/presence?start=first')
   }
@@ -184,7 +189,7 @@ export default function FirstWebsite(){
     suggest(data.data)
    }else{
     const {data}=await api.post('/experience/simple/confirm',{approved:true,language,name,city,offer:work,
-     category:work,...(channel?{startWith:channel}:{}),
+     category:work,...(presentation?{firstPresentation:presentation}:{}),...(channel?{startWith:channel}:{}),
      ...(!store?{firstIndustry:family,firstMark:mark,preferredDesign:look.design}:{})},config)
     if(!current()||controller.signal.aborted)return warn('expired')
     if(!data.businessId)throw Error()
@@ -222,7 +227,11 @@ export default function FirstWebsite(){
      <div className="fw-summary"><strong dir="auto">{work}</strong>
       <button className="fw-link" disabled={locked} onClick={()=>change('work')}><PenLine size={15}/>{w.change}</button>
      </div>
-     {channelChoice&&<button className="fw-link" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
+     {channelChoice&&<button className="fw-link ap-channel" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
+     {planner?<>{!store&&tools}
+       <DesignPicker key={language+work+channel} initial provider={planner.provider} recent={recent} remember={remember} channel={store?'store':'website'}
+         {...{work,language,session,photo}} disabled={locked} onPick={p=>choose({design:p.design,presentation:p})}/>
+     </>:<>
      {provider&&<div className="fw-ai" aria-live="polite">{proposal?<span>{w.matched.replace('{provider}',providerName(provider))}</span>:
       <button className="fw-link" disabled={locked||workspace.simpleSetup.credits?.remaining===0} onClick={()=>submit('ai')}>
        <Sparkles size={17}/>{busy?t.loading:w.ai+' · '+providerName(provider)+' · '+w.one}
@@ -230,13 +239,14 @@ export default function FirstWebsite(){
      {tools}
      {!locked&&<VoiceChoice key={language+work+options[0].design} {...{language,session,options,choose}}/>}
      <div className="fw-layouts">{options.map((option,index)=>
-      <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose,photo}} disabled={locked}/>)}</div>
+      <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose,photo}} disabled={locked}/>)}</div></>}
     </>:<div className="fw-stage">
      <div className="fw-screen">
       {channelChoice&&<button className="fw-link" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
-      {store?<StoreSample {...{w,work,name,city}} edit={()=>{if(!locked)change('work')}}/>:<>
+      {store?<><StoreSample {...{w,work,name,city,presentation,language}} edit={()=>{if(!locked)change('work')}}/>
+       {planner&&<button className="fw-link" disabled={locked} onClick={()=>{change('');keep({})}}>{w.choices}</button>}</>:<>
       <div className="fw-bar"><Sparkles size={17}/>{w.builder}</div>
-      <ShopSample key={field+language} {...{look,work,family,mark,photo,language,name,city}}
+      <ShopSample key={field+language} {...{look,work,family,mark,photo,language,name,city,presentation}}
         interactive={field==='review'&&workspace.simpleSetup.firstWebsite.quickEnquiry}/>
       {field==='review'&&tools}
       <button className="fw-link" disabled={locked} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button></>}

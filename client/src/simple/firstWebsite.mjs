@@ -1,3 +1,4 @@
+import {validPresentation} from './presentation.mjs'
 import {privateInput} from '../landing/freeTools.mjs'
 import {draftKey} from './draft.mjs'
 import {looks,businessKind} from './styles.mjs'
@@ -27,9 +28,9 @@ export function forgetWork(storage){
 }
 export function saveWork(storage,key,values,now=Date.now()){
  if(!key||!validWork(values?.work))return false
- const {work,family,mark,design,language,order,channel}=values
+ const {work,family,mark,design,language,order,channel,presentation}=values
  try{
-  storage.setItem(slot,JSON.stringify({key,work,family,mark,design,language,order,channel,expires:now+life}))
+  storage.setItem(slot,JSON.stringify({key,work,family,mark,design,language,order,channel,presentation,expires:now+life}))
   return true
  }catch{return false}
 }
@@ -53,6 +54,7 @@ export function readWork(storage,key,now=Date.now()){
     result.order=data.order
    }
    if(result.family==='other'&&marks.includes(data.mark))result.mark=data.mark
+   if(validPresentation(data.presentation)&&result.design===data.presentation.design)result.presentation=data.presentation
    return result
   }
  }catch{ /* Start a new private prompt. */ }

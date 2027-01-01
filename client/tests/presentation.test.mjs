@@ -1,0 +1,61 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {dress,validPresentation,validSet,localChoices,designLabels,fields} from '../src/simple/presentation.mjs'
+import {readWork,saveWork} from '../src/simple/firstWebsite.mjs'
+import {enquiryGuide} from '../src/simple/enquiryGuide.mjs'
+const work='We repair astronomical instruments'
+const choice=localChoices(work,'website')[0]
+test('any line of work gets three editable options, with a different lead for different goals',()=>{
+ for(const [text,goal] of [[work,'estimate'],['We rent astronomical instruments','dates'],['Wholesale optics','bulk'],
+  ['फोटो और पोर्टफोलियो','portfolio'],['जाँच के लिए बुकिंग','visit'],['Raag sikhata hoon','consult']]){
+  const options=localChoices(text,'website')
+  assert.ok(validSet(options))
+  assert.equal(options[0].intent,goal)
+  assert.deepEqual(options,localChoices(text,'website'))
+ }
+ assert.equal(localChoices('Bioacoustic archive','store')[0].intent,'browse')
+ assert.ok(!validSet([choice,choice,choice]))
+ for(const lang of ['en','hi','hinglish']){
+  const t=designLabels(lang)
+  for(const key of Object.keys(fields).filter(k=>k!=='design'))for(const option of fields[key])assert.ok(t[option])
+ }
+})
+test('personalized enquiry text and localized prompts reach the buyer',()=>{
+ const p={studioLanguage:'hi',industry:'other',presentation:{...choice,invitation:'सर्वे का खर्च पूछें'}}
+ assert.equal(enquiryGuide(p).action,p.presentation.invitation)
+ assert.match(enquiryGuide(p).questions[0],/खर्च/)
+ assert.match(enquiryGuide({...p,studioLanguage:'hinglish',presentation:{...choice,intent:'dates'}}).questions[0],/dates/)
+ assert.ok(!validPresentation({...choice,invitation:'Call 800'}))
+ assert.ok(!validPresentation({...choice,invitation:'<img>'}))
+})
+test('draft styling preserves assets, manual copy, private sections, ordering rights and plan controls',()=>{
+ const p={photos:[{src:'local'}],catalogue:['Lens'],prices:['₹500'],website:{enabled:true,cta:'Keep this',hiddenSections:['Gallery'],
+  commerce:{mode:'manual'},visual:{photo:0},booking:false}}
+ const access={scene:['poster'],tone:['pine'],frame:['soft'],font:['clean'],focus:['center'],motion:['still']}
+ const styled=dress(p,{...choice,first:'Gallery',frame:'cut'},access)
+ assert.deepEqual(styled.website.visual,{photo:0,scene:'poster',tone:'pine',frame:'soft',font:'clean',focus:'center',motion:'still'})
+ assert.equal(styled.website.sectionOrder[0],'Gallery')
+ assert.deepEqual(styled.website.hiddenSections,['Gallery'])
+ assert.equal(styled.website.cta,p.website.cta)
+ assert.equal(styled.website.commerce,p.website.commerce)
+ assert.equal(styled.website.booking,false)
+ assert.equal(styled.photos,p.photos)
+ assert.equal(styled.prices,p.prices)
+ assert.equal(p.website.sectionOrder,undefined)
+ const legacy={website:{enabled:true,commerce:{mode:'online'}}}
+ assert.equal(dress(legacy,choice).website.sectionOrder,undefined)
+ assert.equal(dress({},choice).website,undefined)
+ assert.equal(dress(p,{...choice,publish:true}),p)
+})
+test('only the matching workspace and selected design can resume an onboarding preview',()=>{
+ let value
+ const storage={setItem:(_,v)=>{value=v},getItem:()=>value,removeItem:()=>{value=null}}
+ const setup={work,family:'other',design:choice.design,presentation:choice,channel:'store'}
+ assert.ok(saveWork(storage,'first',setup))
+ assert.deepEqual(readWork(storage,'first').presentation,choice)
+ assert.ok(!readWork(storage,'other')?.presentation)
+ for(const presentation of [{...choice,design:'Elegant'},{...choice,price:1}]){
+  saveWork(storage,'first',{...setup,presentation})
+  assert.ok(!readWork(storage,'first').presentation)
+ }
+})

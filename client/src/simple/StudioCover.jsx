@@ -1,3 +1,6 @@
+import {designLabels} from './presentation.mjs'
+import {visualVars} from './businessStudio.mjs'
+import './presentation.css'
 import {trades} from './tradeDirections.mjs'
 import WorkArt from './WorkArt'
 import TradeArt from './TradeArt'
@@ -67,12 +70,12 @@ export default function StudioCover({p,actions}){
  const image=p.photos?.[0]
  const style=c.design||p.studioDesign||({Restaurant:'Editorial',Studio:'Modern',Consultancy:'Elegant'}[p.layout]||'Modern')
  if(c.visual)return <BusinessCover p={p} actions={actions} art={<ShopArt detailed mark={p.studioMark} kind={p.industry} style={style}/>}/>
- return <section className="ds-cover" data-frame={image&&!c.finish?p.studioFrame:undefined} data-rhythm={p.studioRhythm?true:undefined} style={rhythmStyle(p.studioRhythm)} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
+ return <section className="ds-cover" data-frame={image&&!c.finish?p.studioFrame:undefined} data-rhythm={p.studioRhythm?true:undefined} style={{...rhythmStyle(p.studioRhythm),...visualVars(p.presentation)}} data-cut={p.presentation?.frame} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
    <div className="ds-intro">
      {p.location&&<span><MapPin size={14}/>{p.location}</span>}
      <h1>{c.headline||p.name}</h1>
      {(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}
-     <div className="ds-cta">{actions||<a href="#enquire">{t.ask}<ArrowUpRight size={17}/></a>}</div>
+     <div className="ds-cta">{actions||<a href="#enquire">{p.presentation?(p.presentation.invitation||designLabels(p.studioLanguage)[p.presentation.intent]):t.ask}<ArrowUpRight size={17}/></a>}</div>
    </div>
    <div className="ds-visual">{image?<img src={image.src} alt={image.alt||p.name}/>:p.logo?<img className="ds-logo" src={p.logo} alt={p.name}/>:<ShopArt mark={p.studioMark} kind={p.industry} style={style}/>}</div>
    {Boolean(featured)&&<div className="ds-feature">

@@ -1,3 +1,5 @@
+import {visualVars} from './businessStudio.mjs'
+import {designLabels} from './presentation.mjs'
 import {useState} from 'react'
 import {Store,PanelsTopLeft,Mic,Square,ChevronRight,PenLine,MapPin} from 'lucide-react'
 import {spokenChannel} from './channel.mjs'
@@ -30,9 +32,10 @@ export function ChannelChoice({language,session,t,w,work,choose,edit}){
  </>
 }
 
-export function StoreSample({w,name,work,city,edit}){
- return <div className="lc-sample">
+export function StoreSample({w,name,work,city,edit,language,presentation}){
+ return <div className="lc-sample" data-grid={presentation?.grid} style={visualVars(presentation)}>
   <header><Store size={28}/><strong dir="auto">{name||w.store}</strong>{city&&<span><MapPin size={16}/>{city}</span>}</header>
+  {presentation&&<strong>{presentation.invitation||designLabels(language)[presentation.intent]}</strong>}
   <div>{products(work).slice(0,5).map(item=><b key={item} dir="auto">{item}</b>)}</div>
   <button className="fw-link" onClick={edit}><PenLine size={15}/>{w.change}</button>
  </div>

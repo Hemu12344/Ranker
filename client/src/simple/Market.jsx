@@ -1,3 +1,7 @@
+import {designLabels} from './presentation.mjs'
+import {visualVars} from './businessStudio.mjs'
+import DesignPicker from './DesignPicker'
+import './presentation.css'
 import {useEffect,useState} from 'react'
 import {sameSession} from '../sessionPolicy.mjs'
 import {Link,useParams} from 'react-router-dom'
@@ -23,14 +27,16 @@ function Language({language,set}){
   </select>
 }
 const icons={food:Coffee,retail:ShoppingBasket,beauty:Scissors,fashion:Shirt,learn:BookOpen,service:Wrench,care:HeartPulse,fitness:Dumbbell}
-export function Catalogue({listing,t,counts,adjust,disabled}){
+export function Catalogue({listing,t,counts,adjust,disabled,language=listing.language}){
   const [filter,setFilter]=useState('')
   const kind=businessKind([listing.name,...listing.items.map(i=>i.name)].join(' '))
   const Icon=icons[kind]||Store
   const visible=listing.items.map((item,index)=>({...item,index}))
     .filter(row=>row.name.toLowerCase().includes(filter.trim().toLowerCase()))
-  return <section className="mk-list">
-    <div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1><span><MapPin size={15}/>{listing.city}</span></div>
+  const style=listing.presentation
+  return <section className="mk-list" data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
+    <div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1><span><MapPin size={15}/>{listing.city}</span>
+     {style&&<strong>{language===listing.language&&style.invitation||designLabels(language)[style.intent]}</strong>}</div>
     <div className="mk-body"><h2>{t.items}</h2>
       {adjust&&listing.items.length>5&&<label>{t.search}<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>}
       {!visible.length&&<p role="status">{t.empty}</p>}
@@ -102,7 +108,7 @@ function Buyer({data,path,slug}){
         <button type="button" onClick={()=>dismiss(null)}>{t.skipPick}</button>
       </div>
     </section>}
-    <div className="mk-columns"><Catalogue listing={data.listing} {...{counts,adjust,t}} disabled={locked}/>
+    <div className="mk-columns"><Catalogue listing={data.listing} {...{counts,adjust,t,language}} disabled={locked}/>
       {!locked&&!!basket.length&&data.listing.items.length>5&&<a className="mk-jump" href="#enquiry"><ShoppingBag/>{t.basket} ({basket.length})<ArrowRight/></a>}
       <section id="enquiry" tabIndex={-1} className="mk-panel"><h2><ShoppingBag/>{t.basket}</h2>
         {status==='done'?<div className="mk-notice" role="status"><CheckCircle2/>{t.sent}</div>:<>
@@ -113,7 +119,7 @@ function Buyer({data,path,slug}){
             <label>{t.name}<input name="name" required autoComplete="name" maxLength={60} disabled={locked}/></label>
             <label>{t.phone}<input name="mobile" required type="tel" autoComplete="tel" maxLength={18} disabled={locked}/></label>
             <label className="mk-consent"><input name="consent" type="checkbox" required disabled={locked}/>{t.consent}</label>
-            <button type="submit" className="mk-primary" disabled={locked}>{status==='sending'?'…':t.send}<ArrowRight/></button>
+            <button type="submit" className="mk-primary" disabled={locked}>{status==='sending'?'…':data.listing.presentation?designLabels(language)[data.listing.presentation.intent]:t.send}<ArrowRight/></button>
           </form>}
           {error&&<p role="alert">{error}</p>}
           {status==='stale'&&<button onClick={reload}>{t.retry}</button>}
@@ -125,8 +131,12 @@ function Buyer({data,path,slug}){
 
 const inputs=draft=>draft.items.map(item=>({name:item.name,
   amount:item.price===null?'':(item.price/100).toFixed(item.price%100?2:0)}))
-function Merchant({data,path,session,Code,language,previewWebsite,backToSite,websiteRevision}){
+function Merchant({data,path,session,Code,language,business,planner,previewWebsite,backToSite,websiteRevision}){
   const [page,set]=useState(data)
+  const [presentation,apply]=useState(data.draft.presentation)
+  const [planning,openPlanner]=useState(false)
+  const [recent,remember]=useState(null)
+  const d=designLabels(language)
   const [rows,edit]=useState(()=>inputs(data.draft))
   const [name,rename]=useState(data.draft.name)
   const [city,relocate]=useState(data.draft.city||'')
@@ -142,7 +152,7 @@ function Merchant({data,path,session,Code,language,previewWebsite,backToSite,web
   const over=rows.length>plan.limit
   const items=rows.map(({name,amount})=>({name:name.trim(),price:paise(amount)}))
   function leaveStore(){
-    const dirty=name!==draft.name||city!==(draft.city||'')||JSON.stringify(rows)!==JSON.stringify(inputs(draft))
+    const dirty=presentation!==draft.presentation||name!==draft.name||city!==(draft.city||'')||JSON.stringify(rows)!==JSON.stringify(inputs(draft))
     if(!dirty||confirm(t.discard))backToSite()
   }
   function update(index,fields){
@@ -162,10 +172,10 @@ function Merchant({data,path,session,Code,language,previewWebsite,backToSite,web
     lock(true)
     try{
       const {data:updated}=await api.put(path,{action,revision:page.revision,
-        ...(action==='save'?{draft:{name,city,language,items}}:action==='share'?{approved:true}:{})},{expectedSession:session})
+        ...(action==='save'?{draft:{name,city,language,items,...(presentation?{presentation}:{})}}:action==='share'?{approved:true}:{})},{expectedSession:session})
       if(!sameSession(session,localStorage.getItem('rankai_token')))return
       set(updated)
-      if(action!=='hide'){edit(inputs(updated.draft));rename(updated.draft.name);relocate(updated.draft.city)}
+      if(action!=='hide'){openPlanner(false);apply(updated.draft.presentation);edit(inputs(updated.draft));rename(updated.draft.name);relocate(updated.draft.city)}
       show(action==='save')
       if(action==='share'){customize(false);window.scrollTo({top:0,behavior:'instant'})}
     }catch(e){warn(e.response?.status===409?t.changed:e.response?.status===400?t.invalid:
@@ -194,9 +204,18 @@ function Merchant({data,path,session,Code,language,previewWebsite,backToSite,web
     {visible&&page.selectionVersion&&!busy&&<BasketLink key={slug+':'+page.selectionVersion}
       listing={page.live} version={page.selectionVersion} {...{slug,url,t,Catalogue}}/>}
     {visible&&previewWebsite&&<div className="mk-panel mk-preview">
-      <button disabled={busy} onClick={()=>previewWebsite(websiteList(page.live))}>{t.website}<ArrowRight/></button>
+      <button disabled={busy} onClick={()=>previewWebsite({...websiteList(page.live),...(planner&&page.live.presentation?{presentation:page.live.presentation}:{})})}>{t.website}<ArrowRight/></button>
       <p>{t.transfer} {page.live.items.length>20&&t.firstTwenty}</p>
     </div>}
+    {plan.active&&planner&&business?.localOffer&&!review&&!capture&&<>
+      <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{d.edit}</button>
+      {planning&&<DesignPicker key={business._id+language} businessId={business._id} work={business.localOffer} current={presentation}
+        provider={planner.provider} channel="store" recent={recent} remember={remember} {...{session,language}} disabled={busy}
+        onPick={p=>{apply(p);openPlanner(false)}}/>}
+      {presentation!==draft.presentation&&<div className="ap-result" role="status">{d.applied}
+       <button type="button" disabled={busy} onClick={()=>apply(draft.presentation)}>{d.undo}</button>
+      </div>}
+    </>}
     {!plan.active?<><p role="status">{t.expired}</p><Link to="/dashboard/subscription">{t.plans}<ArrowRight/></Link></>:<div className="mk-columns">
       <div className="mk-panel">
         {review?<><h2>{t.preview}</h2><p>{t.confirm}</p>
@@ -204,13 +223,14 @@ function Merchant({data,path,session,Code,language,previewWebsite,backToSite,web
           <div className="mk-actions"><button disabled={busy} onClick={()=>{customize(true);show(false)}}>{t.edit}</button>
             <button className="mk-primary" disabled={busy} onClick={()=>save('share')}>{busy?'…':t.publish}<ArrowRight/></button></div>
         </>:<>
+          {presentation&&<Catalogue listing={{name,city,language,items,presentation}} t={t}/>}
           <h2>{t.items}</h2><p>{t.saved}</p>
           <fieldset disabled={busy}>
             {!editing?<>
-              <div className="mk-ready">
+              {!presentation&&<div className="mk-ready">
                 <strong>{name} · {city}</strong>
                 {items.map((item,i)=><div key={i}><span>{item.name}</span><small>{price(item.price,t)}</small></div>)}
-              </div>
+              </div>}
               <div className="mk-actions"><button className="mk-edit" onClick={()=>customize(true)}>{t.adjust}</button>
                 {rows.length<Math.min(plan.limit,20)&&<button onClick={()=>open(true)}><Camera/>{t.capture}</button>}</div>
             </>:<>

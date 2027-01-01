@@ -7,6 +7,8 @@ import Audit from '../models/PlatformAudit.js'
 import {z} from 'zod'
 import {recordVisit} from './siteStats.js'
 import {Lead} from './leads.js'
+import {presentationEnabled} from '../services/presentation.js'
+import {isDeepStrictEqual} from 'node:util'
 import {enrolled} from '../config/merchantPilot.js'
 import {firstWebsiteAllowed} from '../services/firstWebsite.js'
 import {cataloguePreview,marketPlan,hasMarket,initialListing,change,listing,enquiry,enquiryNotes} from '../services/localMarket.js'
@@ -66,17 +68,20 @@ export function registerMarket(router,Presence){
     const plan=marketPlan(req.workspace)
     if(market)return res.json({...view(market,plan),...(from?{existing:true}:{})})
     const shop=await Business.findOne({_id:req.pageScope.businessId,workspaceId:req.workspaceId,isActive:true})
-      .select('name city localOffer').lean()
+      .select('name city localOffer firstPresentation').lean()
     if(!shop?.localOffer)return missing(res)
     if(from){
       if(!plan.active)return res.status(402).json({code:'PLAN_EXPIRED'})
       const source=await Presence.findOne({...req.pageScope,revision:Number(from)})
-        .select('draft.name draft.catalogue draft.prices').lean()
+        .select('draft.name draft.catalogue draft.prices draft.presentation').lean()
       if(!source?.draft)return stale(res)
       const {draft,transfer}=cataloguePreview(source.draft,shop,req.workspace.guidedLanguage,plan.limit)
+      if(presentationEnabled(req.workspaceId)&&source.draft.presentation)draft.presentation=source.draft.presentation
       return res.json({...view({draft,revision:0},plan),transfer})
     }
-    res.json(view({draft:initialListing(shop,req.workspace.guidedLanguage),revision:0},plan))
+    const draft=initialListing(shop,req.workspace.guidedLanguage)
+    if(presentationEnabled(req.workspaceId)&&shop.firstPresentation)draft.presentation=shop.firstPresentation
+    res.json(view({draft,revision:0},plan))
   })
   router.put(manage,owner,rateLimit({windowMs:60000,limit:30}),async(req,res)=>{
     const parsed=change.safeParse(req.body)
@@ -91,7 +96,12 @@ export function registerMarket(router,Presence){
         const previous=revision?await Market.findOne(filter).session(session).lean():null
         if(revision&&!previous)return null
         let values
-        if(action==='save')values={draft}
+        if(action==='save'){
+          // Keep the current design on saves from pre-pilot clients.
+          const prior=previous?.draft?.presentation
+          if(draft.presentation&&!presentationEnabled(req.workspaceId)&&!isDeepStrictEqual(prior,draft.presentation))return null
+          values={draft:prior&&!draft.presentation?{...draft,presentation:prior}:draft}
+        }
         if(action==='share'){
           if(!previous?.draft||previous.draft.items.length>plan.limit)return null
           values={live:listing.parse(previous.draft),version:revision+1}

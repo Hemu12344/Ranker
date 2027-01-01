@@ -14,6 +14,7 @@ import PublishedShop,{PageEditLink} from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
 import {labels} from './simple/copy.mjs'
 import {draftKey} from './simple/draft.mjs'
+import {designLabels} from './simple/presentation.mjs'
 import SiteAssistant from './simple/SiteAssistant'
 import {useAuth} from './src/context/authState'
 import {publicOrigin} from './publicOrigin.mjs'
@@ -76,7 +77,7 @@ function Builder({b,path,page,set,session}){
  const simple=experienceMode==='simple'
  const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
- const visualEdit=!!(page.studio?.visuals&&tool==='visual'&&page.draft)
+ const visualEdit=!!((page.studio?.visuals||workspace?.simpleSetup?.actionDesign)&&tool==='visual'&&page.draft)
  const direct=page.websiteTier==='advanced' && ['products','orders'].includes(tool)
  const [tab,setTab]=useState(direct?'orders':'design'),[device,setDevice]=useState('desktop')
  const [p,update]=useState(()=>page.draft||initial(b,page.websiteTier))
@@ -137,7 +138,7 @@ function Builder({b,path,page,set,session}){
      resetAssistant(n=>n+1);say(labels(language).savedPage)
     }}/>:null
  if(localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
-   return <Market key={b._id} {...{path,language,session,Code}}
+   return <Market key={b._id} business={b} planner={workspace.simpleSetup?.actionDesign} {...{path,language,session,Code}}
      websiteRevision={params.get('from')==='website'&&workspace.simpleSetup.siteToStore&&page.draft?page.revision:undefined}
      backToSite={()=>{const next=new URLSearchParams(params);next.delete('tool');next.delete('from');navigate(next)}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
      update({...initial(b,page.websiteTier),...values})
@@ -153,8 +154,8 @@ function Builder({b,path,page,set,session}){
    address={publicOrigin(location.origin)+'/p/'+(alias||page.slug)}
    close={()=>{review(false);say('')}} publish={()=>save('publish',page.draft,true)}/>
  if(localBuilder&&!direct&&!manual&&page.live&&!visualEdit&&tool!=='catalogue')return <PublishedShop history={history}
-   visual={page.studio?.visuals&&page.draft?<PageEditLink language={language} business={b._id}/>:null}
-   reviewDraft={(history||page.studio?.visuals)&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
+   visual={(page.studio?.visuals||workspace?.simpleSetup?.actionDesign)&&page.draft?<PageEditLink language={language} business={b._id}/>:null}
+   reviewDraft={(history||page.studio?.visuals||workspace.simpleSetup?.actionDesign)&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
  if(localBuilder&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant
    openStore={workspace.simpleSetup.siteToStore&&page.draft&&!dirty?()=>{
@@ -287,22 +288,23 @@ function Site({p,slug,visit,section,shop,booking,tracking,editor,storePreview}){
  }
  const cover=p.photos?.[0]
  const studio=p.studioLanguage?studioText(p.studioLanguage):null
+ const enquiryLabel=p.presentation&&(p.presentation.invitation||designLabels(p.studioLanguage)[p.presentation.intent])
  const trialAction=guide&&<button type="button" onClick={()=>guide.target==='services'?jump('.wb-catalogue'):askAbout('')}>
    {guide.action}<ArrowUpRight size={17}/></button>
  const title=guide?guide.title:studio?(p.industry==='food'?studio.menu:studio.items):({Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services')
  return <article ref={article} lang={guide?(p.studioLanguage==='hi'?'hi':'en'):undefined} className={'pb-site pb-simple-site'+(studio?' ds-basic':'')} data-tone={p.theme} data-layout={p.layout||'Classic'}>
-  {studio&&!p.whatsapp&&!p.map&&!p.hours?<StudioCover p={p} actions={guide?trialAction:slug?null:<button type="button" disabled>{studio.ask}<ArrowUpRight size={17}/></button>}/>:<>
+  {studio&&!p.whatsapp&&!p.map&&!p.hours?<StudioCover p={p} actions={guide?trialAction:slug?null:<button type="button" disabled>{enquiryLabel||studio.ask}<ArrowUpRight size={17}/></button>}/>:<>
   {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
   <header>
    {p.logo&&<img className="wb-logo" src={p.logo} alt={p.name+' logo'}/>}
    {p.location&&<span><MapPin size={16}/>{p.location}</span>}
    <h1>{p.name}</h1><p>{p.about}</p>
    {p.hours&&<span><Clock size={16}/>{p.hours}</span>}
-   <div className="pb-row">{guide?trialAction:<a href={slug?'#enquire':undefined}>Send enquiry ↓</a>}
+   <div className="pb-row">{guide?trialAction:<a href={slug?'#enquire':undefined}>{enquiryLabel||'Send enquiry'} ↓</a>}
     {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header></>}
-  <section className="wb-catalogue" tabIndex={guide?-1:undefined}><h2>{title}</h2><div className="pb-simple-catalogue">
+  <section className="wb-catalogue" tabIndex={guide?-1:undefined}><h2>{title}</h2><div className="pb-simple-catalogue" data-grid={p.presentation?.grid}>
    {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug&&!guide} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
    {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
   </section>

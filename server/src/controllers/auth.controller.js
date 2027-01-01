@@ -1,3 +1,4 @@
+import {designAccess as actionDesignAccess} from '../services/actionDesign.js'
 import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
 import {merchantHomeEnabled} from '../services/merchantHome.js'
 import {studioOffer} from '../services/designStudio.js'
@@ -236,6 +237,7 @@ async function setupFeatures(req) {
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
   const entry={...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
     if(!existing)entry.firstWebsite={provider:firstProvider(req),...(firstChannelAllowed(req)?{channelChoice:true}:{}),
