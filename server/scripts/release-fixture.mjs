@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {checkRelease} from './check-release.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
+import {setTimeout as wait} from 'node:timers/promises'
 import express from 'express'
 import mongoose from 'mongoose'
 import {randomUUID} from 'node:crypto'
@@ -24,6 +25,25 @@ await mongoose.connect('mongodb://127.0.0.1:27017/verify_'+randomUUID()+'?replic
 const server=app.listen(0,'127.0.0.1')
 try {
   await once(server,'listening')
+  // All synthetic owners, stores and buyers share one loopback IP. On a fast
+  // runner several journeys can otherwise consume the same 60s API window.
+  // Wait only between independent actors, never retry writes or relax limits.
+  async function reserveWindow(journey){
+    const read=async()=>{
+      const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/site')
+      await r.arrayBuffer()
+      const h=r.headers.get('ratelimit')||''
+      const left=Number(/remaining=(\d+)/.exec(h)?.[1])
+      const reset=Number(/reset=(\d+)/.exec(h)?.[1])
+      assert.ok(Number.isInteger(left)&&reset>=0&&reset<=60,'Expected API rate limit headers')
+      return {left,reset}
+    }
+    const {left,reset}=await read()
+    console.log('API requests remaining before',journey,left)
+    if(left>=120)return
+    await wait((reset+1)*1000)
+    assert.ok((await read()).left>=120,'Insufficient API window before '+journey)
+  }
   const request=(value,options)=>{
     const {pathname}=new URL(value)
     assert.ok(['GET','OPTIONS'].includes(options.method||'GET'))
@@ -107,6 +127,7 @@ try {
   const {testObservations}=await import('./pilot-observations.mjs')
   await testObservations(api,sessions,operator,staff)
   const {testDesigns}=await import('./design-pilot.mjs')
+  await reserveWindow('merchant and shopper')
   await testDesigns(api,server)
   process.env.OUTCOME_DESK_WORKSPACES=process.env.AI_SPEND_WORKSPACES=Object.values(ids).join(',')
   process.env.AI_SPEND_POLICY=JSON.stringify({version:'sample',planTokens:{agency:10000,growth:5000},providerTokens:{gemini:20000},plans:{agency:200,growth:100},providers:{gemini:500},rates:{}})
@@ -167,6 +188,7 @@ try {
         prompt:'Private question '+n,evidenceType:n%2?'ai_generated':'search_grounded',rawResponse:n>2?'Indigo Works':'Private answer',
         geoAnalysis:{mentionStatus:n<4-i?'mentioned':'not_mentioned'}}))})
   }
+  await reserveWindow('dashboard and agency')
   const pilot=spawn('python',['scripts/desk-pilot.py'],{stdio:['pipe','inherit','inherit']})
   pilot.stdin.end(JSON.stringify({base:'http://127.0.0.1:'+server.address().port,sessions,businesses}))
   const [result]=await once(pilot,'exit')

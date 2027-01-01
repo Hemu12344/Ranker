@@ -98,7 +98,15 @@ with sync_playwright() as p:
             page.locator(".gd-extras summary").click()
             expect(page.locator(".gd-extras")).to_contain_text("All businesses")
             page.locator(".gd-extras summary").first.click()
-            page.get_by_role("button",name="Close review").click()
+            # Prove both the owner mutation and its follow-up read succeeded.
+            # A failed approval, stale revision or rate limit must fail the test.
+            endpoint=base+"/api/tools/outcomes/"+config["businesses"][intent]
+            with page.expect_response(lambda r:r.url==endpoint and r.request.method=="GET",timeout=15000) as refreshed:
+                with page.expect_response(lambda r:r.url==endpoint and r.request.method=="POST",timeout=15000) as closed:
+                    page.get_by_role("button",name="Close review").click()
+                assert closed.value.status==200,closed.value.status
+            assert refreshed.value.status==200,refreshed.value.status
+            assert not refreshed.value.json().get("review")
             expect(page.get_by_role("button",name="Approve & track")).to_be_visible()
             page.locator(".gd-score a").last.click()
             expect(page.locator(".gi-sources")).to_contain_text("With sources · 3/3")
