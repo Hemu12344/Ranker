@@ -72,6 +72,28 @@ def verify_landing_tools(browser, base, capture):
     p.locator(".gb-swatches button").last.click()
     capture(p,"free-design")
     assert download().startswith(b"\x89PNG")
+    p.locator(".gb-sheet > .gb-select-work button").last.click()
+    p.locator(".gb-free-design input").first.fill("Sound equipment for rent")
+    expect(p.locator(".gb-free-design .ap-use")).to_have_count(3)
+    p.locator(".gb-free-design .ap-use").first.click()
+    expect(p.locator(".gb-free-design .ds-cta button")).to_have_text("Check dates")
+    # The mobile close control must stay outside the scrollable design options.
+    original=p.viewport_size
+    p.set_viewport_size({"width":320,"height":720})
+    p.locator(".gb-sheet").evaluate("el=>el.scrollTop=el.scrollHeight")
+    assert p.locator(".gb-close-tool").evaluate("""el=>{
+        const button=el.getBoundingClientRect(), panel=document.querySelector('.gb-sheet')
+        return button.top>=0 && button.bottom<=panel.getBoundingClientRect().top+1
+            && panel.scrollTop>0 && panel.scrollWidth<=panel.clientWidth+1
+    }""")
+    p.set_viewport_size(original)
+    p.locator(".gb-free-design .ds-cta button").click()
+    expect(p.locator(".gb-questions")).to_be_visible()
+    p.locator(".gb-free-design .gb-select-work button").last.click()
+    p.locator(".gb-free-design .ap-use").last.click()
+    expect(p.locator(".gb-free-design .mk-list")).to_contain_text("Sound equipment for rent")
+    p.locator(".gb-sheet > .gb-select-work button").first.click()
+    expect(p.locator(".gb-workbench input")).to_have_value("Baked in Agra")
     p.keyboard.press("Escape")
     expect(p.locator(".gb-try input")).to_be_focused()
     assert "Asha" not in p.url and not p.evaluate("JSON.stringify(localStorage).includes('Asha Bakery')")
