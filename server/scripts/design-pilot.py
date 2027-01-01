@@ -128,14 +128,20 @@ with sync_playwright() as p:
         expect(editor.locator("footer button")).to_be_disabled()
         press("Baad mein")
         press("Tablet")
-        assert 390<editor.locator("iframe").bounding_box()["width"]<=768
+        viewport=editor.locator("iframe")
+        expect(viewport).to_have_attribute("data-device","tablet")
         expect(editor.locator(".pc-width")).to_have_text("768 px")
+        assert 390<viewport.bounding_box()["width"]<=768
         expect(heading).to_have_text("Handmade in Jaipur")
         if os.getenv("SCREEN_DIR"):
             editor.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"tablet-preview.png"))
         press("Phone")
-        assert editor.locator("iframe").bounding_box()["width"]<=390
+        # Wait for the actual resize, including on runners that don't capture a screenshot.
+        expect(viewport).to_have_attribute("data-device","phone")
+        expect(editor.locator(".pc-width")).to_have_text("390 px")
+        assert 0<viewport.bounding_box()["width"]<=390
         press("Full width")
+        expect(viewport).to_have_attribute("data-device","wide")
         press("Heading")
         for width in [1280,390,320]:
             page.set_viewport_size({"width":width,"height":900})
