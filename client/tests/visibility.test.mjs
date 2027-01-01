@@ -35,3 +35,13 @@ test('improvements match the question rather than a fabricated competitor claim'
  assert.doesNotMatch(text,/\d+%/)
  assert.equal(evidenceFor(data,'openai','Absent').baseline.length,0)
 })
+test('source attribution stays with the model and older checks are identified',()=>{
+ const report=evidenceFor({deep:true,rows:[{...row,domains:['a.example','a.example']},{...row,provider:'openai',domains:[]}]})
+ const audit=date=>auditFor(b,[{url:b.website,auditedAt:date,checks:[]}])
+ const text=reportText(b,report,audit('2026-10-01'))
+ assert.match(text,/gemini · example .*Sources · a\.example\n/)
+ assert.match(text,/openai · example .*No source domains recorded/)
+ assert.match(text,/older than the latest answer/)
+ assert.doesNotMatch(reportText(b,report,audit('2026-11-01')),/older than/)
+ assert.match(reportText(b,report,false),/could not be loaded/)
+})

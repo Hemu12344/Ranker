@@ -73,7 +73,7 @@ function Results({b,data,reload}){
           <b>{x.name}</b><span>{x.total} / {total} answers</span><em>{x.gaps} missed</em>
         </button>)}
       </section>
-      <VisibilityReport key={JSON.stringify([provider,rival])} {...{b,data,provider,rival}}/>
+      <VisibilityReport key={b._id} {...{b,data,provider,rival}}/>
       <section className="gh-panel">
         <div className="gh-between"><h2>Answer explorer · {visible.length}</h2>
           <button disabled={!visible.length} onClick={()=>download(b,visible)}>Download action brief</button></div>

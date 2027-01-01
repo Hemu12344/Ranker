@@ -2,12 +2,11 @@ import {useEffect,useMemo,useState} from 'react'
 import {ArrowUpRight,Download,FileSearch} from 'lucide-react'
 import {Link} from 'react-router-dom'
 import api from './src/services/api'
-import {auditFor,evidenceFor,reportText,retestSteps} from './visibility.mjs'
+import {auditFor,auditNotice,sourcesFor,evidenceFor,reportText,retestSteps} from './visibility.mjs'
 import './visibility.css'
 
 export default function VisibilityReport({b,data,provider,rival}){
  const [audit,set]=useState(undefined)
- const [limit,show]=useState(3)
  const url='/tools/website/'+b._id
  const report=useMemo(()=>evidenceFor(data,provider,rival),[data,provider,rival])
  useEffect(()=>{
@@ -17,7 +16,13 @@ export default function VisibilityReport({b,data,provider,rival}){
   }).catch(()=>{if(!controller.signal.aborted)set(false)})
   return ()=>controller.abort()
  },[b,url])
+ return <ReportBody key={JSON.stringify([provider,rival])} {...{audit,b,data,provider,rival,report}}/>
+}
+
+function ReportBody({audit,b,data,provider,rival,report}){
+ const [limit,show]=useState(3)
  const {opportunities,baseline,mentions,citations,latest}=report
+ const notice=auditNotice(audit,report)
  const target=page=>'/dashboard/'+page+'?business='+encodeURIComponent(b._id)
  function save(){
   const link=document.createElement('a')
@@ -43,6 +48,7 @@ export default function VisibilityReport({b,data,provider,rival}){
    <strong>Website checks</strong>
    {audit===undefined?<span role="status">Loading saved audit…</span>:!audit?<p>{audit===false?'Audit history could not be loaded.':'No saved audit for this website.'}</p>:<>
     <p>{audit.date} · {audit.issues.length} of {audit.count} checks need review</p>
+    {notice&&<p>{notice}</p>}
     {audit.issues.slice(0,2).map(c=><div key={c.key}><b>{c.title}</b><p>{c.action||c.observation}</p></div>)}
    </>}
    <Link to={target('seo')}>Review SEO <ArrowUpRight size={14}/></Link>
@@ -64,6 +70,7 @@ export default function VisibilityReport({b,data,provider,rival}){
       <b>{r.provider} · {r.model||'Model unavailable'}</b>
       <small>{r.date?.slice(0,10)} · {r.hit?'Mentioned':'Missed'} · {r.cited?'Site cited':'No own citation recorded'}</small>
       <span>{r.names.join(', ')||'No approved match'}</span>
+      <small>{sourcesFor(r)}</small>
       {r.scan&&<Link to={'/dashboard/scans/'+encodeURIComponent(r.scan)}>Inspect saved answer <ArrowUpRight size={14}/></Link>}
      </div>)}
     </div>

@@ -49,6 +49,16 @@ export function evidenceFor(data,provider='',competitor=''){
  return {groups,opportunities,rows,latest:day(newest),baseline,mentions:baseline.filter(r=>r.hit).length,
   citations:baseline.filter(r=>r.cited).length,provider,competitor}
 }
+export function sourcesFor(row){
+ const domains=[...new Set(row.domains)]
+ return domains.length?'Sources · '+domains.join(', '):'No source domains recorded'
+}
+export function auditNotice(audit,report){
+ if(audit===false)return 'Audit history could not be loaded.'
+ if(!audit)return 'No matching saved audit available.'
+ return stamp(audit.date)&&stamp(report.latest)>stamp(audit.date)
+  ?'This check is older than the latest answer. Recheck the page before making changes.':''
+}
 export function pageAction(prompt){
  const q=key(prompt)
  if(/price|cost|afford|budget|fees?|quote|rates?|kitn[aei]|daam|कीमत|खर्च|शुल्क/.test(q))return 'Explain what the price includes, what changes the quote and how to request one. Add a dated price range only if you can verify it.'
@@ -72,11 +82,12 @@ export function reportText(b,report,audit){
   'Latest saved answer · '+report.latest,
   rows.length+' eligible answers · '+baseline.length+' in selection · '+mentions+' brand mentions · '+citations+' own-site citations',
   'Repeat runs count separately. Only approved, verified competitors are included. A mention does not imply a recommendation. Source domains come from recorded answers with search evidence.',
-  '', 'Website checks',audit?audit.date+' · '+audit.issues.length+' to review across '+audit.count+' checks':'No matching saved audit available.',
+  '', 'Website checks',audit?audit.date+' · '+audit.issues.length+' to review across '+audit.count+' checks':'',
+  ...[auditNotice(audit,report)].filter(Boolean),
   ...(audit?.issues||[]).map(x=>[x.title,x.observation,x.action].filter(Boolean).join(' — ')),
   '',opportunities.length+' distinct missed questions with competitor matches',
   ...opportunities.flatMap((g,i)=>['',(i+1)+'. '+g.prompt,g.matches.length+' missed matches across '+g.diversity+' providers',
-   ...g.matches.map(r=>[day(r.date),r.provider,r.model||'Model unavailable',r.names.join(', '),r.cited?'Own site cited':'No own citation recorded'].join(' · ')),
+   ...g.matches.map(r=>[day(r.date),r.provider,r.model||'Model unavailable',r.names.join(', '),r.cited?'Own site cited':'No own citation recorded',sourcesFor(r)].join(' · ')),
    ...retestSteps(g)])
  ].join('\n')
 }
