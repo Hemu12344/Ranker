@@ -174,7 +174,7 @@ try{
       planTokens:{trial:10000},providerTokens:{gemini:10000},rates:{'gemini/fixture':{input:10,output:10,fixed:3}}}
     Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_START_CHOICE_WORKSPACES:'*',LOCAL_COVER_PREVIEW:'true',LOCAL_QUICK_ENQUIRY:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
       SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
-    if(designSuite)process.env.LOCAL_ACTION_DESIGN_WORKSPACES='*'
+    if(designSuite)Object.assign(process.env,{LOCAL_ACTION_DESIGN_WORKSPACES:'*',MERCHANT_HOME_WORKSPACES:'*'})
     const transport=mock.method(globalThis,'fetch',async(url,options)=>{
       assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
       assert.ok(options.body.includes(work))

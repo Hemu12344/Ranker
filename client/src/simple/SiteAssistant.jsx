@@ -34,12 +34,12 @@ import './assistant.css'
 
 const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const planner=setup.actionDesign
   const d=designLabels(language)
   const [override,setOverride]=useState(()=>!stored&&planner?profile.presentation||b.firstPresentation:null)
-  const [planning,openPlanner]=useState(false)
+  const [planning,openPlanner]=useState(Boolean(planOpen))
   const [recent,remember]=useState(null)
   const offer=studio&&setup.designs
   const words=designWords(language)
@@ -165,7 +165,7 @@ export default function SiteAssistant({quickEnquiry,coverKey,openStore,launch,do
     <h2>{first?b.name:choosing?t.chooseLook:t.checkSite}</h2>
     {planner&&b.localOffer&&!capturing&&<>
      <button type="button" className="ap-open" disabled={locked} aria-expanded={planning} onClick={()=>openPlanner(!planning)}><Sparkles size={17}/>{d.edit}</button>
-     {planning&&<DesignPicker key={b._id+language} businessId={b._id} work={b.localOffer} current={override||profile.presentation}
+     {planning&&<DesignPicker key={b._id+language} businessId={b._id} name={b.name} work={b.localOffer} current={override||profile.presentation}
        provider={planner.provider} channel="website" recent={recent} remember={remember} {...{session,language}} disabled={locked} photo={photo||profile.photos?.[0]?.src}
        onPick={p=>{setOverride(p);openPlanner(false)}} refresh={refreshBalance}/>}
      {override&&<div className="ap-result" role="status">{d.applied}

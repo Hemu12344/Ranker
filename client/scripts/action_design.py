@@ -65,7 +65,17 @@ def check_design(p, snap):
     brief={'businessId':'f'*24,'language':'hi','channel':'website','provider':'gemini','consent':True}
     headers={'Authorization':'Bearer '+token}
     assert p.request.post(p.url.split('/dashboard')[0]+path,headers=headers,data=brief).status==404
-    p.locator('.ap-open').click()
+    business=approved.value.json()['businessId']
+    p.goto(p.url.split('/dashboard')[0]+'/dashboard?business='+business)
+    expect(p.locator('.od-desk')).to_be_visible()
+    expect(p.locator('.od-sample')).to_contain_text('सर्वे का खर्च पूछें')
+    expect(p.locator('.od-desk a[href*="tool=orders"]')).to_have_count(0)
+    snap(p,'mobile-desk')
+    p.set_viewport_size({'width':1400,'height':980})
+    snap(p,'desktop-desk')
+    p.locator('.od-desk a').first.click()
+    expect(p.locator('.ap-current')).to_be_visible()
+    p.set_viewport_size({'width':390,'height':850})
     p.locator('.ap-brief input').fill('गहरे रंग और मिलने का समय पूछें')
     generate()
     with p.expect_response('**/experience/simple/action-design') as duplicate:

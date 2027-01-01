@@ -1,3 +1,4 @@
+import OwnerDesk from './OwnerDesk'
 import {useState} from 'react'
 import {Link} from 'react-router-dom'
 import {ArrowRight,ArrowUpRight,ChartNoAxesCombined,Camera,ChevronDown,Copy,Globe2,MessageCircle,
@@ -35,7 +36,7 @@ function Storefront(){
   </svg>
 }
 
-export default function MerchantHome({name,business,language,canSee,home,summary,refresh}){
+export default function MerchantHome({name,business,language,canSee,offer,home,summary,refresh}){
   const [notice,say]=useState('')
   const t=languageCopy(language),m=marketText(language),l={...labels(language),market:m.title}
   const c=home.catalogue
@@ -61,6 +62,11 @@ export default function MerchantHome({name,business,language,canSee,home,summary
     shared:[m.online,'market',t('Manage my store','दुकान सँभालें','Dukaan sambhalein')],
   }
   const item=work[action]
+  const desk=Boolean(home.design&&offer&&canSee('presence'))
+  const urgent=['orders','returns','outOfStock','enquiries','stock','over','changes'].includes(action)
+  const tools=['addList','post','grow','reviews']
+  if(desk&&home.design.channel==='website'&&c.status==='new')tools.push('market')
+  if(desk&&!home.store)tools.push('orders','products')
   const url=c.slug&&canSee('presence')?publicOrigin(location.origin)+'/store/'+c.slug:null
   async function copy(){
     try{await navigator.clipboard.writeText(url);say(m.copied)}catch{say(url)}
@@ -72,9 +78,9 @@ export default function MerchantHome({name,business,language,canSee,home,summary
     </Link>
   }
   return <section className="gs-today mc-home" data-commerce={home.commerce} lang={language==='hi'?'hi':'en'}>
-    <header><div><small><Store size={15}/>{home.plan&&home.plan+' · '}{t('Shop counter','मेरी दुकान','Meri dukaan')}</small><h1>{name}</h1></div>
+    <header><div><small><Store size={15}/>{home.plan&&home.plan+' · '}{desk&&home.design.channel==='website'?t('My website','मेरी वेबसाइट','Meri website'):t('Shop counter','मेरी दुकान','Meri dukaan')}</small><h1>{name}</h1></div>
       <button type="button" aria-label={l.refresh} onClick={refresh}><RefreshCw size={18}/></button></header>
-    <section className="mc-grid">
+    {(!desk||urgent||url)&&<section className="mc-grid">
       {item&&<article className="mc-hero">
         <Storefront/>
         <small><Sparkles size={15}/>{l.priority}</small>
@@ -110,12 +116,13 @@ export default function MerchantHome({name,business,language,canSee,home,summary
           <p>{t('Approve the list to get a link and QR code.','लिंक और QR पाने के लिए सूची मंज़ूर करें।','Link aur QR ke liye list approve karein.')}</p>
           <Link className="mc-text" to={open('market')}>{m.items}<ArrowRight size={14}/></Link></>}
       </article>}
-    </section>
+    </section>}
+    {desk&&<OwnerDesk {...{name,business,language,canSee,home,offer}}/>}
     <h2>{t('Daily work','आज के काम','Aaj ke kaam')}</h2>
-    <nav className="mc-actions" aria-label={l.today}>{links.filter(([id])=>!['addList','post','grow','reviews'].includes(id)).map(link)}</nav>
-    <ShopResults summary={summary} language={language} tracking={c.tracking}/>
+    <nav className="mc-actions" aria-label={l.today}>{links.filter(([id])=>!tools.includes(id)).map(link)}</nav>
+    <ShopResults website={desk&&home.design.channel==='website'} summary={summary} language={language} tracking={c.tracking}/>
     <details><summary>{l.restTools}<ChevronDown size={16}/></summary>
-      <nav className="mc-actions" aria-label={l.restTools}>{links.filter(([id])=>['addList','post','grow','reviews'].includes(id)).map(link)}</nav>
+      <nav className="mc-actions" aria-label={l.restTools}>{links.filter(([id])=>tools.includes(id)).map(link)}</nav>
     </details>
   </section>
 }

@@ -14,7 +14,7 @@ import {designLabels,fields,localChoices,validInvitation,validSet,validPresentat
 import useDictation from './useDictation'
 import './designPicker.css'
 
-function Mini({style,index,work,language,photo,onPick,customize,disabled,website}){
+function Mini({style,index,work,name,language,photo,onPick,customize,disabled,website}){
  const d=designLabels(language)
  const t=labels(language)
  const controls=[...(index===null?['design']:[]),'intent','tone','grid',...(website?['first','frame']:[])]
@@ -29,7 +29,7 @@ function Mini({style,index,work,language,photo,onPick,customize,disabled,website
    <button disabled={disabled||invalid} type="button" className="ap-use" onClick={()=>onPick(style.invitation?{...style,invitation:style.invitation.trim()}:style)}>
      <span className="ap-sample" data-design={style.design} data-shape={style.frame}>
        <span className="ap-main">
-         <strong dir="auto">{work}</strong>
+         <strong dir="auto">{name||work}</strong>
          <span>{style.invitation||d[style.intent]} <ArrowRight size={13}/></span>
        </span>
        <span className="ap-glyph" aria-hidden="true">{photo?<img src={photo} alt=""/>:<ShopArt kind={workFamily(work)} mark={workMark(work)} detailed style={style.design}/>}</span>
@@ -56,7 +56,7 @@ function Mini({style,index,work,language,photo,onPick,customize,disabled,website
  </div>
 }
 
-export default function DesignPicker({language,session,channel,work,businessId,current,provider,initial,disabled,photo,onPick,refresh,recent,remember}){
+export default function DesignPicker({language,session,channel,work,name,businessId,current,provider,initial,disabled,photo,onPick,refresh,recent,remember}){
  const d=designLabels(language),t=labels(language)
  // Only the most recent successful set, in this component's owner session.
  // Going back to compare choices must never trigger another paid request.
@@ -127,12 +127,12 @@ export default function DesignPicker({language,session,channel,work,businessId,c
    </div>}
    <p role="status">{source?source+' · '+d.review:d.manual}</p>
    {current&&<div className="ap-current">
-     <Mini index={null} style={manual} website={channel==='website'} {...{language,photo,work,onPick}}
+     <Mini index={null} style={manual} website={channel==='website'} {...{language,photo,work,name,onPick}}
        disabled={locked||listening} customize={customize}/>
    </div>}
    <div className="ap-options">
      {choices.map((item,index)=><Mini key={item.design} style={item} website={channel==='website'}
-      {...{index,language,photo,work,onPick}} disabled={locked||listening}
+      {...{index,language,photo,work,name,onPick}} disabled={locked||listening}
       customize={next=>setChoices(choices.map((row,i)=>i===index?next:row))}/>)}
    </div>
  </section>

@@ -383,3 +383,5 @@ html[data-theme="dark"] .gb-public .gb-secondary:hover {background:var(--hover)}
   .gb-metric>svg {width:35%}
   .gb-board-title strong {font-size:16px}
 }
+.gb-panel-list .gb-nav-group{grid-column:1/-1;letter-spacing:.02em;font-size:13px;color:var(--muted);margin:5px 11px 0;padding-top:6px;border-top:1px solid var(--edge)}
+.gb-panel-list .gb-nav-group:first-child{border:0;margin-top:0}

@@ -6,7 +6,7 @@ dialog.pc[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 body:has(.pc[open]){overflow:hidden}
 .pc header,.pc footer,.pc-tools,.pc-fields,.pc-row,.pc-record{display:flex;align-items:center;gap:6px}
 .pc header,.pc footer{padding:10px 16px;border-bottom:1px solid var(--edge)}
-.pc header strong,.pc-row button:first-child,.pc-record button,.pc-tools button:nth-child(2){margin-right:auto}
+.pc header strong,.pc-row button:first-child,.pc-record button,.pc-tools .pc-width{margin-right:auto}
 .pc svg{width:17px;height:17px;flex-shrink:0}
 .pc-body{display:grid;grid-template-columns:minmax(0,1fr) 336px;min-height:0}
 .pc-stage{display:grid;grid-template-rows:auto minmax(0,1fr);padding:12px;gap:10px;background:linear-gradient(135deg,#8397c322,#869dc944);min-width:0;min-height:0}
@@ -27,7 +27,7 @@ body:has(.pc[open]){overflow:hidden}
  .pc-edit,.pc header,.pc footer,.pc-stage{padding:8px}
  .pc footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
  .pc-stage{gap:5px}
- .pc-tools button:first-child,.pc-tools button:nth-child(2){display:none}
+ .gv .pc .pc-tools .pc-device,.pc-tools .pc-width{display:none}
  .gv .pc .pc-tools button,.pc footer button{flex:1}
  .pc footer small{flex-basis:100%}
 }
@@ -38,4 +38,9 @@ body:has(.pc[open]){overflow:hidden}
 .pc[data-wide=true] .pc-edit{display:none}
 .gv .pc .pt-new button.pt-auto{flex-basis:100%;background:#174dbb;color:#fff}
 .pt-new small{flex-basis:100%;margin:4px 0;color:inherit}
-@media(max-width:800px){.gv .pc .pc-tools button:nth-child(3){flex:0 0 auto}}
+@media(max-width:800px){.gv .pc .pc-tools button:nth-of-type(4){flex:0 0 auto}}
+
+.pc-frame[data-device=tablet]{max-width:768px}
+.pc-width{font:500 13px/1.4 system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;padding-inline:5px}
+.pc-stage{container-type:inline-size}
+@container(max-width:545px){.pc-tools .pc-width{display:none}.pc-tools{gap:3px;flex-wrap:wrap}}

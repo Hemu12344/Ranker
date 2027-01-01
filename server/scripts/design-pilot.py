@@ -127,6 +127,12 @@ with sync_playwright() as p:
         expect(heading).to_have_text(initial)
         expect(editor.locator("footer button")).to_be_disabled()
         press("Baad mein")
+        press("Tablet")
+        assert 390<editor.locator("iframe").bounding_box()["width"]<=768
+        expect(editor.locator(".pc-width")).to_have_text("768 px")
+        expect(heading).to_have_text("Handmade in Jaipur")
+        if os.getenv("SCREEN_DIR"):
+            editor.screenshot(path=os.path.join(os.environ["SCREEN_DIR"],"tablet-preview.png"))
         press("Phone")
         assert editor.locator("iframe").bounding_box()["width"]<=390
         press("Full width")

@@ -6,14 +6,18 @@ import { Wordmark } from './BusinessPreview'
 import { products, resources, solutions } from './publicPages'
 
 function Panel({name, items, path, demos, audience, language}) {
+  const group=name==='Products'&&demos
+  const labels=language==='hi'?['बनाएँ','ग्राहकों तक पहुँचें','कारोबार बढ़ाएँ']:
+    language==='hinglish'?['Banayein','Customers tak pahunchein','Business badhayein']:['Create','Get discovered','Grow relationships']
   return <div className="gb-panel" id={'menu-'+name}>
     <div className="gb-panel-list">
-      {items.map(({path,icon:Icon,name,summary})=>
+      {items.flatMap(({path,icon:Icon,name,summary},i)=>[
+        group&&i%2===0&&<strong key={'group-'+path} className="gb-nav-group">{labels[i/2]}</strong>,
         <NavLink to={path} key={path}>
           <span><Icon size={20}/></span>
           <div><b>{name}</b><small>{summary}</small></div>
         </NavLink>
-      )}
+      ])}
     </div>
     <Link className="gb-menu-spot" to={path || '/demo'}>
       {demos?<MenuPreview key={audience} {...{name,audience,language}}/>:<img src={name==='Solutions'?'/growth/merchant.webp':'/growth/meadow.webp'} alt=""/>}

@@ -1,15 +1,16 @@
 import {useState} from 'react'
 import {labels} from './copy.mjs'
 
-export default function ShopResults({summary,language,tracking=true}) {
+export default function ShopResults({summary,language,tracking=true,website=false}) {
   const [weekly,select]=useState(false)
   const t=labels(language)
+  const heading=website?({hi:'कारोबार के नतीजे',hinglish:'Business ke results',en:'Business results'}[language]||'Business results'):t.shopResults
   const row=weekly?summary.week:summary.day
   const currency=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:0})
   const fields=[...(tracking||row.views?[[t.shopVisits,row.visits]]:[[t.siteViews,row.visits]]),[row.views?t.onlineEnquiries:t.shopEnquiries,row.enquiries]]
   if(row.orders!==undefined)fields.push([t.shopOrders,row.orders],[t.shopPaid,currency.format(row.netMinor/100)])
-  return <section className="gs-results" aria-label={t.shopResults}>
-    <header><strong>{t.shopResults}</strong><div role="group" aria-label={t.shopPeriod}>
+  return <section className="gs-results" aria-label={heading}>
+    <header><strong>{heading}</strong><div role="group" aria-label={t.shopPeriod}>
       {[t.shopDay,t.shopWeek].map((label,i)=><button key={i} aria-pressed={weekly===!!i} onClick={()=>select(!!i)}>{label}</button>)}
     </div></header>
     <div aria-live="polite">

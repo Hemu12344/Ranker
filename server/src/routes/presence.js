@@ -191,12 +191,13 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 })
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
- const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer startWith').lean()
+ const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer startWith firstPresentation').lean()
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
  req.localShop=Boolean(shop.localOffer)
  req.shopOffer=shop.localOffer
  req.shopStart=shop.startWith
+ req.firstPresentation=shop.firstPresentation
  req.pageScope={workspaceId,businessId}
  res.set('Cache-Control','private, no-store')
  next()
@@ -212,7 +213,7 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
    const commerce=websiteTier(req.workspace)==='advanced'
    const now=Date.now()
    const [market,page,day,week]=await Promise.all([
-     ownerCatalogue(req),Presence.findOne(scope).select('draft.name live.name draft.website.commerce.mode live.website.commerce.mode').lean(),
+     ownerCatalogue(req),Presence.findOne(scope).select('draft.name live.name draft.presentation draft.website.booking live.website.booking draft.website.commerce.mode live.website.commerce.mode').lean(),
      shopResults(scope,commerce,1,now),shopResults(scope,commerce,7,now),
    ])
    const home=await merchantWork(req,market,page,commerce)

@@ -11,7 +11,7 @@ import {labels} from './copy.mjs'
 import './shop.css'
 
 const priority={returns:'orders',orderReview:'orders',newLead:'customers',startSite:'website',continueSite:'website',checkReach:'reach'}
-export default function ShopActions({language,business,name,canSee,orders,guided,market,pilot,plan,startWith}) {
+export default function ShopActions({language,business,name,offer,canSee,orders,guided,market,pilot,plan,startWith}) {
   const t={...labels(language),market:marketText(language).title}
   const [result,set]=useState(null)
   const [version,reload]=useState(0)
@@ -28,7 +28,7 @@ export default function ShopActions({language,business,name,canSee,orders,guided
   const task=guided&&!pending?result.task:null
   if(pilot&&pending&&market)return <section className="gs-today gs-focus" aria-busy="true"><p role="status">{t.loading}</p></section>
   if(task&&result.home&&market&&guided)return <MerchantHome key={business+version}
-    {...{name,business,language,canSee}} home={result.home} summary={result.summary} refresh={()=>reload(v=>v+1)}/>
+    {...{name,business,language,canSee,offer}} home={result.home} summary={result.summary} refresh={()=>reload(v=>v+1)}/>
   const tasks=business?[
     ...(market&&guided?[['market','presence',ShoppingBag]]:[]),
     ['website','presence',Globe2],

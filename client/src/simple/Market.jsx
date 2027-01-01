@@ -35,7 +35,7 @@ export function Catalogue({listing,t,counts,adjust,disabled,language=listing.lan
     .filter(row=>row.name.toLowerCase().includes(filter.trim().toLowerCase()))
   const style=listing.presentation
   return <section className="mk-list" data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
-    <div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1><span><MapPin size={15}/>{listing.city}</span>
+    <div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1>{listing.city&&<span><MapPin size={15}/>{listing.city}</span>}
      {style&&<strong>{language===listing.language&&style.invitation||designLabels(language)[style.intent]}</strong>}</div>
     <div className="mk-body"><h2>{t.items}</h2>
       {adjust&&listing.items.length>5&&<label>{t.search}<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>}
@@ -131,10 +131,10 @@ function Buyer({data,path,slug}){
 
 const inputs=draft=>draft.items.map(item=>({name:item.name,
   amount:item.price===null?'':(item.price/100).toFixed(item.price%100?2:0)}))
-function Merchant({data,path,session,Code,language,business,planner,previewWebsite,backToSite,websiteRevision}){
+function Merchant({data,path,session,Code,language,planOpen,business,planner,previewWebsite,backToSite,websiteRevision}){
   const [page,set]=useState(data)
   const [presentation,apply]=useState(data.draft.presentation)
-  const [planning,openPlanner]=useState(false)
+  const [planning,openPlanner]=useState(Boolean(planOpen))
   const [recent,remember]=useState(null)
   const d=designLabels(language)
   const [rows,edit]=useState(()=>inputs(data.draft))
@@ -209,7 +209,7 @@ function Merchant({data,path,session,Code,language,business,planner,previewWebsi
     </div>}
     {plan.active&&planner&&business?.localOffer&&!review&&!capture&&<>
       <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{d.edit}</button>
-      {planning&&<DesignPicker key={business._id+language} businessId={business._id} work={business.localOffer} current={presentation}
+      {planning&&<DesignPicker key={business._id+language} businessId={business._id} name={name} work={business.localOffer} current={presentation}
         provider={planner.provider} channel="store" recent={recent} remember={remember} {...{session,language}} disabled={busy}
         onPick={p=>{apply(p);openPlanner(false)}}/>}
       {presentation!==draft.presentation&&<div className="ap-result" role="status">{d.applied}

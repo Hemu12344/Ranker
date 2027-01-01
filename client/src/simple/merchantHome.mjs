@@ -22,3 +22,21 @@ export function shopLinks(home,canSee){
   ]
   return options.filter(([,page])=>canSee(page))
 }
+
+// Intent helps order shortcuts. It cannot enable a booking or checkout.
+export function deskActions(home,canSee){
+ if(!home.design||!canSee('presence'))return []
+ const store=home.design.channel==='store'
+ const commerce=home.commerce&&home.store&&!store
+ const customers=['customers','leads']
+ const rows=[['editor','presence',store?'market':'visual']]
+ if(commerce)rows.push(['orders','presence','orders'],['products','presence','products'])
+ else if(store)rows.push(['market','presence','market'],customers)
+ else{
+  if(home.commerce&&home.design.booking)rows.push(['appointments','presence','appointments'])
+  rows.push(customers)
+  if(home.site==='draft')rows.push(['catalogue','presence','catalogue'])
+  rows.push(['website','presence'])
+ }
+ return rows.filter(([,page])=>canSee(page)).slice(0,3)
+}

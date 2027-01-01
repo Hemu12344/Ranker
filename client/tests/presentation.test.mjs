@@ -1,3 +1,4 @@
+import {deskActions} from '../src/simple/merchantHome.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {dress,validPresentation,validSet,localChoices,designLabels,fields} from '../src/simple/presentation.mjs'
@@ -58,4 +59,15 @@ test('only the matching workspace and selected design can resume an onboarding p
   saveWork(storage,'first',{...setup,presentation})
   assert.ok(!readWork(storage,'first').presentation)
  }
+})
+
+test('daily work follows actual commerce and booking settings even when the design suggests another goal',()=>{
+ const home={site:'draft',design:{channel:'website',style:{intent:'visit'}}}
+ const ids=state=>deskActions(state,()=>true).map(row=>row[0])
+ assert.deepEqual(ids(home),['editor','customers','catalogue'])
+ assert.deepEqual(ids({...home,commerce:true,design:{...home.design,booking:true}}),['editor','appointments','customers'])
+ assert.deepEqual(ids({...home,commerce:true,store:true}),['editor','orders','products'])
+ assert.deepEqual(ids({...home,design:{channel:'store'}}),['editor','market','customers'])
+ assert.deepEqual(deskActions(home,()=>false),[])
+ assert.deepEqual(deskActions(home,key=>key!=='leads').map(row=>row[0]),['editor','catalogue','website'])
 })
