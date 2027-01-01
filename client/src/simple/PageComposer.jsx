@@ -1,7 +1,11 @@
 import {useEffect,useRef,useReducer,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {ArrowUp,ArrowDown,Eye,EyeOff,Undo2,Redo2,Smartphone,Monitor,Mic,Square,PanelsTopLeft,X} from 'lucide-react'
+import {ArrowUp,ArrowDown,Eye,EyeOff,Undo2,Redo2,Smartphone,Monitor,Mic,Square,PanelsTopLeft,X,Maximize2,Minimize2} from 'lucide-react'
 import {limits,isStore,homeRows,visible,arrange,replaceCopy,history} from './pageComposition.mjs'
+import {PagePicker,PageTools} from './PageTools'
+import {usePreviewShop} from './usePreviewShop'
+import {ShopCheck} from './PreviewShop'
+import {newPage,pageWords,invalidPage,pageSet} from './storePages.mjs'
 import {labels} from './copy.mjs'
 import useDictation from './useDictation'
 import './composer.css'
@@ -22,12 +26,26 @@ const words={
 }
 
 // Use the customer renderer in a real viewport. No submitted forms, outbound links or injected HTML.
-function Viewport({Site,page,phone,label,field}){
+function Viewport({Site,page,phone,label,field,editor}){
  const [root,mount]=useState(null)
+ const section=editor?.section,index=editor?.index
  useEffect(()=>{
   if(!root)return
   const frame=root.ownerDocument.defaultView
   const focus=()=>{
+   if(section&&section!=='home'&&!section.startsWith('page-')){
+    frame.scrollTo(0,0)
+    return
+   }
+   if(section?.startsWith('page-')){
+    const block=index>=0?root.querySelector('[data-part="'+index+'"]'):null
+    const target=block||root.querySelector('.sp-hero')
+    if(target){
+     const top=target.getBoundingClientRect().top
+     frame.scrollBy(0,top-(frame.innerHeight>470&&!block?110:6))
+    }
+    return
+   }
    const target=root.querySelector(({headline:'.ds-intro h1',tagline:'.ds-intro p',cta:'.ds-cta',about:'.pw-home-about'})[field])||root.querySelector('.ds-intro')
    if(!target||frame.innerHeight>470)return
    const top=target.getBoundingClientRect().top
@@ -36,7 +54,7 @@ function Viewport({Site,page,phone,label,field}){
   const timer=setTimeout(focus,80)
   frame.addEventListener('resize',focus)
   return ()=>{clearTimeout(timer);frame.removeEventListener('resize',focus)}
- },[root,page,field])
+ },[root,page,field,index,section])
  function ready(e){
   const doc=e.currentTarget.contentDocument
   for(const sheet of document.querySelectorAll('link[rel=stylesheet],style'))doc.head.append(sheet.cloneNode(true))
@@ -47,10 +65,10 @@ function Viewport({Site,page,phone,label,field}){
   mount(doc.body.appendChild(doc.createElement('div')))
  }
  return <><iframe className="pc-frame" title={label} data-phone={phone} sandbox="allow-same-origin" srcDoc="<!doctype html><html><head></head><body></body></html>" onLoad={ready}/>
- {root&&createPortal(<Site key={field} p={page}/>,root)}</>
+ {root&&createPortal(<Site key={section||field} editor={editor} p={page}/>,root)}</>
 }
 
-function Composer({candidate,language,session,Site,locked,commit,note,close,w}){
+function Composer({business,candidate,language,session,Site,locked,commit,note,close,w,limit}){
  const modal=useRef(null)
  useEffect(()=>{
   const node=modal.current
@@ -60,7 +78,34 @@ function Composer({candidate,language,session,Site,locked,commit,note,close,w}){
  const [{past,now,future},change]=useReducer(history,{past:[],now:candidate,future:[]})
  const [phone,narrow]=useState(false),[before,compare]=useState(false)
  const [field,pick]=useState('headline'),[warning,warn]=useState('')
- const t=labels(language)
+ const [selection,select]=useState({slug:'home'}),[recording,setRecording]=useState(false)
+ const editorRef=useRef(null)
+ const [expanded,expand]=useState(false)
+ const commerce=!!limit&&isStore(now)
+ const preview=usePreviewShop(commerce?business:null,session)
+ const t=labels(language),pt=pageWords(language)
+ const pages=now.website.pages||[],current=pages.find(p=>p.slug===selection.slug)
+ const error=pages.find(invalidPage)
+ const suggestions=pageSet(now,pt,limit||0)
+ const section=current?.slug||(selection.slug.startsWith('page-')?'home':selection.slug)
+ function navigate(slug){select({slug});editorRef.current.scrollTop=0}
+ function update(items,typing){
+  change({page:{...now,website:{...now.website,pages:items}},typing})
+ }
+ function create(kind){
+  if(pages.length>=limit)return
+  const items=kind==='auto'?suggestions:[newPage(kind,now,pt)]
+  if(items.length){update([...pages,...items]);navigate(items[0].slug)}
+ }
+ function edit(tab,index){
+  expand(false)
+  select({slug:section,tab,index})
+  requestAnimationFrame(()=>{
+   const text=editorRef.current?.querySelector('textarea')
+   text?.focus({preventScroll:true})
+   if(text)editorRef.current.scrollTop=Math.max(0,text.offsetTop-100)
+  })
+ }
  function rewrite(value,uncertain,typing){
   if(uncertain||value.length>limits[field])return warn(w.retry)
   warn('');change({page:replaceCopy(now,field,value),typing})
@@ -68,11 +113,13 @@ function Composer({candidate,language,session,Site,locked,commit,note,close,w}){
  const {listening,speak}=useDictation({language,session,t,warn,write:rewrite})
  const value=(field==='about'?now.about:now.website[field])||''
  const rows=homeRows(now)
- const disabled=locked||listening
+ const disabled=locked||listening||recording
+ const editor=limit?{section:before&&current&&!candidate.website.pages?.some(p=>p.slug===section)?'home':section,
+  navigate,preview:commerce?preview:null,edit:!disabled&&!before?edit:null,index:selection.index}:undefined
  function cancel(){
   if(!disabled&&(now===candidate||confirm(w.leave)))close()
  }
- return <dialog className="pc" ref={modal} aria-label={w.title} onCancel={e=>{e.preventDefault();cancel()}}>
+ return <dialog className="pc" data-wide={expanded} ref={modal} aria-label={w.title} onCancel={e=>{e.preventDefault();cancel()}}>
   <header><strong>{w.draft}</strong>
    <button type="button" disabled={disabled||before||!past.length} aria-label={w.undo} onClick={()=>change('undo')}><Undo2/></button>
    <button type="button" disabled={disabled||before||!future.length} aria-label={w.redo} onClick={()=>change('redo')}><Redo2/></button>
@@ -83,12 +130,17 @@ function Composer({candidate,language,session,Site,locked,commit,note,close,w}){
     <div className="pc-tools">
      <button type="button" aria-pressed={!phone} aria-label={w.wide} onClick={()=>narrow(false)}><Monitor/></button>
      <button type="button" aria-pressed={phone} aria-label={w.phone} onClick={()=>narrow(true)}><Smartphone/></button>
+     <button type="button" disabled={disabled} aria-label={expanded?pt.shrink:pt.wide} onClick={()=>expand(!expanded)}>{expanded?<Minimize2/>:<Maximize2/>}</button>
      <button type="button" disabled={disabled} aria-pressed={before} onClick={()=>compare(true)}>{w.original}</button>
      <button type="button" disabled={disabled} aria-pressed={!before} onClick={()=>compare(false)}>{w.after}</button>
     </div>
-    <Viewport field={field} Site={Site} page={before?candidate:now} phone={phone} label={w.title}/>
+    <div className="pc-preview" inert={before||disabled}><Viewport editor={editor} field={field} Site={Site} page={before?candidate:now} phone={phone} label={w.title}/></div>
    </div>
-   <div className="pc-edit" inert={before||locked}>
+   <div className="pc-edit" ref={editorRef} inert={before||locked}>
+    {!!limit&&<PagePicker {...{pages,current,limit,language,navigate,create,disabled,suggestions}}/>}
+    {commerce&&<ShopCheck session={preview} {...{language,navigate}}/>}
+    {limit&&current?<PageTools key={current.slug} {...{current,now,limit,selection,select,update,language,session,setRecording}} disabled={locked||before}/>:
+     limit&&section!=='home'?<button type="button" onClick={()=>navigate('home')}>{pt.home}</button>:<>
     <div className="pc-fields">{Object.keys(limits).filter(k=>k!=='cta'||(!isStore(now)&&!now.website.booking)).map(key=>
      <button type="button" disabled={listening} aria-pressed={field===key} key={key} onClick={()=>{warn('');pick(key)}}>{w[key]}</button>)}</div>
     <textarea disabled={listening} aria-label={w[field]} rows={3} maxLength={limits[field]} placeholder={field==='headline'?now.name:w.hint}
@@ -106,10 +158,11 @@ function Composer({candidate,language,session,Site,locked,commit,note,close,w}){
          onClick={()=>change({page:arrange(now,k,rows[i+step])})}>{step===1?<ArrowDown/>:<ArrowUp/>}</button>)}
        </div>
      })}</>}
+    </>}
    </div>
   </div>
-  <footer>{note&&<small role="status">{note}</small>}
-   <button type="button" disabled={disabled||before||now===candidate} onClick={async()=>{if(await commit(now))close()}}>{locked?t.loading:w.save}</button>
+  <footer>{error&&<span role="alert">{error.title} · {pt.invalid}</span>}{note&&<small role="status">{note}</small>}
+   <button type="button" disabled={disabled||before||now===candidate||!!error} onClick={async()=>{if(await commit(now))close()}}>{locked?t.loading:w.save}</button>
   </footer>
  </dialog>
 }

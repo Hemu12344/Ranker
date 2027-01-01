@@ -31,3 +31,11 @@ body:has(.pc[open]){overflow:hidden}
  .gv .pc .pc-tools button,.pc footer button{flex:1}
  .pc footer small{flex-basis:100%}
 }
+.pc-preview{display:grid;min-width:0;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.pc-edit{position:relative}
+.pc[data-wide=true]{width:100vw;height:100dvh;border-radius:0}
+.pc[data-wide=true] .pc-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.pc[data-wide=true] .pc-edit{display:none}
+.gv .pc .pt-new button.pt-auto{flex-basis:100%;background:#174dbb;color:#fff}
+.pt-new small{flex-basis:100%;margin:4px 0;color:inherit}
+@media(max-width:800px){.gv .pc .pc-tools button:nth-child(3){flex:0 0 auto}}

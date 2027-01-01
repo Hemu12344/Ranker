@@ -1,0 +1,24 @@
+# Local merchant website builder
+
+This pilot extends the existing visual editor and the same site the buyer visits. The design benchmark is the published [Wix AI website builder](https://www.wix.com/ai-website-builder) and [Hostinger website builder](https://www.hostinger.com/website-builder). Both describe AI-assisted creation and manual design controls. This release targets a specific merchant task. Create a collection from existing business details, rehearse the cart, review the site and approve a version. It does not establish full product parity.
+
+## Owner workflow
+
+1. Choose a design in the existing studio. The provider budget, consent and plan determine whether suggestions from one, two or four configured providers are available. No additional model call is needed to apply the design.
+2. Open the preview editor on a laptop or phone. Use Add a page to choose a collection, story or visit page, or apply the suggested set in one step. Service businesses start with a visit page and can enable appointment requests that the owner confirms. A store prioritizes the collection. Existing pages and billing choices stay untouched.
+3. Tap a heading or text in the preview to edit it by voice or keyboard. Switch layouts, choose an approved photo or the built-in category artwork, reorder blocks by dragging or using the arrows, and try the expanded or phone viewport. Each custom page has its own stable path and search description. Review the menu order and search preview before saving.
+4. When the shop is enabled, the owner can inspect product availability, payment connection, delivery, returns and cash settings. Try a cart with up to 20 recently created active products. The test basket stays inside the editor, uses the displayed price and shows a subtotal only. No phone number, buyer session, checkout request, order, stock change or payment is involved. Refreshing the editor resets this basket.
+5. Save a private draft. Inspect the new and removed addresses before approving publication of the exact saved revision. The existing owner, verification and online checkout requirements still apply. A changed or stale payload cannot be approved.
+6. On a published shop, the first collection section uses the existing live product component with variant, stock, cart and account handling. Other catalogue sections are informational. Payments, tax, discounts, pickup, cash on delivery, slots and returns depend on the merchant's active settings. Delivery tracking shows an expiring approximate area only when shared with permission. Continuous rider GPS is outside this release.
+
+## Rollout and limits
+
+Use exact workspace IDs for the existing local setup and editor flags, then enable `STORE_PAGES_WORKSPACES` for selected local paid owners. The initial maximum extra pages are 1 on Starter, 4 on Growth, 8 on Max and 12 on Enterprise. Each supports up to eight typed blocks. Trial catalogues and existing included website pages are unchanged. These are pilot limits, subject to commercial review. No plan price, billing, subscription or stored record migration is required.
+
+The optional `website.pages` array uses reserved `page-` paths and a closed content schema. Merchant scripts, arbitrary destinations, nested HTML and CSS are not accepted. Photos reference the merchant's own uploaded gallery. Visits to custom pages use a separate analytics bucket. Only a live version supplies public metadata. When the existing shop document pilot is enabled, `/api/presence/public/:slug/document/:section` and the shop sitemap include those addresses. Mapping these documents to production HTML requires the existing paired-build routing rollout on the hosting layer.
+
+Deploy the additive reader before the editing controls. To pause writes, remove the new workspace flag. Keep the readers in place for saved and published versions. Owners can unpublish even while the flag is off. On a downgrade, over-limit drafts cannot overwrite a published version. Do not roll back to a reader that rejects the new field while pages exist. The previous history workflow can restore an eligible copy privately before owner review.
+
+## Verification
+
+The focused tests cover language and category choices, page limits, duplicate addresses, reserved paths, sorting, invalid content, SEO and sitemap output. The synthetic Chromium journey exercises a laptop and phones, section dragging, undo, cart isolation and the public buyer flow through a simulated payment, signed callback, refund and tracking page. The isolated test issuer supplies only expiring boolean verification outcomes. The real merchant approval and production registration requirements remain in place. Use the [pilot release criteria](two-week-pilot.md) for hosted verification and human testing.

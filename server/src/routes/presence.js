@@ -33,6 +33,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
+import {storePages,pageLimit} from '../services/storePages.js'
 import { websiteTier, premiumError, designAccess } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
 import StoreProduct from '../models/StoreProduct.js'
@@ -69,6 +70,7 @@ const photo=z.string().max(215000).refine(value=>{
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
 const premium=z.object({
+ pages:storePages.optional(),
  finish:z.enum(['signature','showcase']).optional(),
  sectionOrder:sectionList.refine(rows=>rows.length===6).optional(),
  hiddenSections:sectionList.optional(),
@@ -109,6 +111,7 @@ function fieldError(issues){
   const path=issue.path.filter(key=>key!=='profile'),[section,key,index]=path
   let message
   if(section==='whatsapp')message='Public WhatsApp: leave blank or enter a valid number with its country code.'
+  else if(section==='website'&&key==='pages')message='Check the page names, addresses and section text before saving.'
   else if(section==='website'&&key==='faq')message=typeof index==='number'?'FAQ '+(index+1)+': complete the question (140 characters) and answer (400 characters), or remove it.':'Add up to 6 FAQs.'
   else if(section==='website'&&key==='services')message=typeof index==='number'?'Service description '+(index+1)+': check the name (150 characters) and description (400 characters).':'Add up to 20 service descriptions.'
   else if(section==='website'&&key==='commerce')message='Store setup: check '+({supportEmail:'the customer support email',delivery:'delivery details',refund:'refund policy',terms:'terms and conditions',privacy:'privacy policy',mode:'payment method'}[index]||'payment settings')+'.'
@@ -147,7 +150,7 @@ router.get('/public/:slug',visible,(req,res)=>{
  if(req.query.include==='store'){
   const advanced=websiteTier(req.listingWorkspace)==='advanced'
   data.storeEnabled=advanced&&storeMode(live.website)!=='enquiry'
-  if(live.industry&&simpleSetupEnabled(workspaceId))data.canonicalShop=handle||slug
+  if((live.industry||live.website?.pages?.length)&&simpleSetupEnabled(workspaceId))data.canonicalShop=handle||slug
   if(live.website?.enabled&&advanced){
    data.trackingEnabled=true
    if(live.website.booking){
@@ -257,6 +260,11 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
+  if(p.website?.pages?.length){
+   if(!req.localShop||req.workspaceRole!=='owner')return res.sendStatus(403)
+   if(p.website.pages.some(page=>page.photo!==undefined&&!p.photos?.[page.photo]))
+     return res.status(400).json({message:'Choose an available cover photo for every page.'})
+  }
   const premiumMessage=premiumError(p.website,websiteTier(req.workspace),req.workspace)
   if(premiumMessage)return res.status(402).json({message:premiumMessage})
   if(action==='publish'&&(!p.about||!p.catalogue.length))return res.status(400).json({message:'Add a description and at least one product or service.'})
@@ -341,6 +349,23 @@ router.get('/manage/:id/catalogue-export',storeAllowed,async(req,res)=>{
 function pageFilter(scope,before){
  return before?{...scope,_id:{$lt:before}}:scope
 }
+// Read-only preview. Never return private payment configuration, buyer data or stock levels.
+router.get('/manage/:id/store-preview',roles('owner'),storeAllowed,async(req,res)=>{
+ if(!req.localShop||!pageLimit(req.workspace))return res.sendStatus(404)
+ const scope=req.pageScope
+ const [products,settings,connection]=await Promise.all([
+  StoreProduct.find({...scope,active:true}).select('name priceMinor stock variantLabel').sort({_id:-1}).limit(21).lean(),
+  StorePricing.findOne(scope).select('cash slots returns delivery.enabled').lean(),
+  StorePaymentConnection.findOne({...scope,mode:'live'}).select('mode keyId verifiedAt webhookId enabledAt').lean()
+ ])
+ const pricing=checkoutPricing(settings,scope.workspaceId)
+ res.set('Cache-Control','no-store').json({
+  products:products.slice(0,20).map(({stock,...p})=>({...p,inStock:stock>0})),more:products.length>20,
+  cash:!!pricing?.cash?.delivery,pickup:!!pricing?.cash?.pickup,returns:!!pricing?.returns?.enabled,
+  gateway:liveConnectionReady(connection),
+  deliveryUpdates:deliveryUpdatesEnabled(scope.workspaceId)
+ })
+})
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
  if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
  const rows=await StoreProduct.find(pageFilter(req.pageScope,req.query.before)).select('-photo').sort({_id:-1}).limit(201).lean()

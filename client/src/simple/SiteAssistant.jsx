@@ -40,6 +40,9 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
   const [finish,setFinish]=useState(()=>profile.website?.finish||studio?.finishes.at(-1)||'classic')
   const seed=choosing?studioProfile(profile,studio,language,finish,b.siteChoices):profile
   const canShop=advanced&&seed.website?.enabled
+  const [appointments,setAppointments]=useState(null)
+  const booking=appointments??Boolean(seed.website?.booking)
+  const configured=canShop&&appointments!==null?{...seed,website:{...seed.website,booking}}:seed
   const options=canShop?shoppingLooks(kind,shop):library(kind,seed.website?.enabled)
   const layoutName=look=>look.shopLayout==='fashion'?t.fashionLayout:look.shopLayout==='menu'?(kind==='food'?t.menuLayout:t.itemList):t.grocery
   function resetPicks(){
@@ -52,7 +55,7 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
   const [writing,setWriting]=useState(false)
   const [failed,setFailed]=useState(false)
   const [balance,setBalance]=useState(setup.credits)
-  const base=choosing?applyLook(manualStore({...seed,industry:kind},shop,advanced),options[selected],b.localOffer):profile
+  const base=choosing?applyLook(manualStore({...configured,industry:kind},shop,advanced),options[selected],b.localOffer):profile
   const [capturing,capture]=useState(catalogueStart)
   const [extra,setExtra]=useState([])
   const picker=useRef(null)
@@ -135,6 +138,13 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
           {store===shop&&<Check size={15}/>}{store?t.storeChoice:t.leadChoice}</button>)}</div>
         {shop&&<p>{t.shopHelp}</p>}
       </div>}
+      {canShop&&(booking||appointments!==null||['care','beauty','fitness','service','learn'].includes(kind))&&<div className="gs-goal gs-appointments">
+        <strong>{t.bookingGoal}</strong>
+        <div>{[false,true].map(value=><button type="button" key={String(value)} aria-pressed={value===booking}
+          disabled={locked} onClick={()=>setAppointments(value)}>
+          {booking===value&&<Check size={15}/>}{value?t.bookingYes:t.bookingNo}</button>)}</div>
+        {booking&&<p>{t.bookingHelp}</p>}
+      </div>}
       {(offer||setup.designAI)&&<label className="gs-preference">{t.styleChoice}
         <select value={preference} disabled={locked} onChange={e=>{prefer(e.target.value);resetPicks();setAll(selected>2)}}>
           <option value="any">{t.flexible}</option>
@@ -182,7 +192,7 @@ export default function SiteAssistant({studio,sandbox,history,manage,quotePilot,
     <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
     {offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} t={words} key={kind+selected+shop+candidate.catalogue.length}/>}
-    {studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer key={revision} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
+    {studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
     <div className="gs-approval">
       {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:

@@ -1,3 +1,4 @@
+import {checkPages} from './store-pages-pilot.mjs'
 // Called only after the local release fixture. No provider traffic or credentials.
 import {checkMerchantHome} from './merchant-home.mjs'
 import assert from 'node:assert/strict'
@@ -44,6 +45,7 @@ export async function testDesigns(api,server){
   const activate=plan=>Workspace.updateOne({_id:id},{$set:{plan,billingMode:'manual',paidEndsAt:new Date(Date.now()+3600000)}})
   process.env.SIMPLE_SETUP_WORKSPACES=id
   process.env.STORE_EDITOR_WORKSPACES=id
+  process.env.STORE_PAGES_WORKSPACES=id
   process.env.AI_SPEND_WORKSPACES=id
   process.env.AI_SPEND_POLICY=JSON.stringify(policy)
   const original=globalThis.fetch
@@ -108,6 +110,8 @@ export async function testDesigns(api,server){
       for(const key of ['SIMPLE_SETUP_WORKSPACES','AI_SPEND_WORKSPACES','DESIGN_STUDIO_WORKSPACES'])process.env[key]+=','+w.id
       samples.push({token:createToken(u,w.id),business:b.id,tier})
     }
+    await request(api).post('/api/presence/manage/'+business.id+'/products').set('Authorization',auth).send({
+      sku:'CUPS',name:'Stoneware cups',description:'Set of two',priceMinor:65000,stock:5,active:true}).expect(201)
     const pilot=spawn('python',['scripts/design-pilot.py'],{stdio:['pipe','inherit','inherit']})
     pilot.stdin.end(JSON.stringify({base:'http://127.0.0.1:'+server.address().port,token,business:business.id,samples}))
     const [exit]=await once(pilot,'exit')
@@ -116,6 +120,9 @@ export async function testDesigns(api,server){
     const profile=(await request(api).get('/api/presence/manage/'+business.id).set('Authorization',auth).expect(200)).body
     assert.equal(profile.live,undefined)
     assert.equal(profile.draft.website.headline,'Handmade in Jaipur')
+    assert.equal(profile.draft.website.pages.length,2)
+    assert.equal(profile.draft.website.pages[0].title,'Everyday stoneware')
+    assert.deepEqual(profile.draft.website.pages[0].blocks.map(b=>b.kind),['visit','catalogue','question'])
     assert.equal(profile.draft.about,'Small batches, fired with care.')
     assert.ok(!profile.draft.website.hiddenSections.includes('About'))
     assert.deepEqual(profile.draft.studioRhythm,{scale:4,space:3,curve:4})
@@ -124,6 +131,7 @@ export async function testDesigns(api,server){
     const spend=mongoose.model('AiSpendEntry')
     assert.equal(await spend.countDocuments({workspace:id,action:'storeDesign',state:'settled'}),6)
     assert.equal(await spend.countDocuments({workspace:id,action:'storeDesign',state:'held'}),1)
+    await checkPages({api,server,profile,auth,other:samples[0].token,id,business,activate})
     await activate('starter')
     await post({...input,providers}).expect(409)
     assert.equal(calls.length,7)

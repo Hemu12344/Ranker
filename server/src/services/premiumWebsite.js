@@ -1,3 +1,4 @@
+import {pageLimit} from './storePages.js'
 import { paidActive } from '../config/entitlements.js'
 export const websiteTier = (workspace, now = new Date(), env = process.env) => {
   if (!paidActive(workspace, now, env)) return 'basic'
@@ -10,9 +11,12 @@ export function designAccess(workspace,now=new Date(),env=process.env) {
   const finishes=['classic']
   if(['agency','enterprise'].includes(plan))finishes.push('signature')
   if(plan==='enterprise')finishes.push('showcase')
-  return {plan,finishes}
+  const pages=pageLimit(workspace,env)
+  return {plan,finishes,...(pages?{pages}:{})}
 }
 export function premiumError(website, tier, workspace) {
+  if(website?.pages?.length&&(!website.enabled||website.pages.length>pageLimit(workspace)))
+    return 'Extra pages are unavailable or exceed your plan. Your saved and published versions are unchanged.'
   if(website?.finish&&(!website.enabled||!designAccess(workspace).finishes.includes(website.finish)))
     return 'Select an available website style for your plan. Your published version is unchanged.'
   if (!website?.enabled) return null
