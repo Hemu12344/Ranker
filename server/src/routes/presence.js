@@ -191,7 +191,9 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 })
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
- const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer startWith firstPresentation').lean()
+ const designSummary=req.path==='/today'&&req.query.summary==='1'&&merchantHomeEnabled(req)&&presentationEnabled(workspaceId)
+ const fields=designSummary?'localOffer startWith firstPresentation':'localOffer startWith'
+ const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select(fields).lean()
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
  req.localShop=Boolean(shop.localOffer)
