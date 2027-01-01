@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {recommendVisual,visualWords,customerAction,designDraft,recommendedGoal,voiceTone,visualVars} from '../src/simple/businessStudio.mjs'
 import {businessKind} from '../src/simple/styles.mjs'
+import {detectTrade,trades} from '../src/simple/tradeDirections.mjs'
+import {labels} from '../src/simple/copy.mjs'
+import {pageWords,newPage} from '../src/simple/storePages.mjs'
+import {library} from '../src/simple/styles.mjs'
 const access={scene:['spread','poster','showroom'],tone:['pine','lake','bloom','spice','night','violet'],
  font:['book','clean','display'],frame:['soft','arch','round','cut'],motion:['still','rise']}
 const profile={industry:'beauty',name:'Noor',location:'Delhi',catalogue:['Hair spa'],theme:'Ocean',website:{enabled:true,commerce:{mode:'enquiry'}}}
@@ -55,5 +59,22 @@ test('language and enabled tasks select the correct customer action',()=>{
   assert.deepEqual(go('beauty',true,true),['shop','Store'])
   assert.deepEqual(go('service'),['contact',w.quote])
   assert.deepEqual(go('learn'),['contact',w.admission])
+ }
+})
+
+test('extended trades have separate templates, translated tasks and relevant catalogue pages',()=>{
+ const samples={stay:'होटल',property:'Real estate',supplier:'Wholesale',events:'Wedding planner',portfolio:'Photographer',
+  software:'SaaS',community:'NGO',travel:'Travel agency',vehicle:'गैरेज',professional:'Law firm'}
+ assert.deepEqual(Object.keys(samples).sort(),Object.keys(trades).sort())
+ assert.equal(detectTrade('Unknown business'),undefined)
+ for(const [industry,words] of Object.entries(samples)){
+  assert.equal(detectTrade(words),industry)
+  assert.equal(library(industry,true).length,9)
+  const p={...profile,industry}
+  for(const [index,locale] of ['en','hi','hinglish'].entries()){
+   assert.equal(labels(locale)[industry],trades[industry].title[index])
+   assert.equal(newPage('catalogue',p,pageWords(locale)).title,trades[industry].subject[index])
+   assert.deepEqual(customerAction(p,false,false,{},visualWords(locale)),['contact',trades[industry].action[index]])
+  }
  }
 })

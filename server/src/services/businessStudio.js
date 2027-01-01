@@ -4,6 +4,8 @@ import {pageLimit} from './storePages.js'
 
 // The client and the design providers receive the same closed list. Only the
 // workspace's current entitlement authorizes a write, including a restore.
+export const shopIndustry=z.enum(['retail','craft','beauty','food','care','learn','fitness','fashion','service','other',
+ 'stay','property','supplier','events','portfolio','software','community','travel','vehicle','professional'])
 const choices={
  scene:['spread','poster','showroom'],
  tone:['sand','bloom','pine','lake','spice','night','violet'],

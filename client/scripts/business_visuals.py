@@ -19,13 +19,21 @@ def check_visuals(browser,base):
          ["Kesar mangoes","Basmati rice","Mustard oil"],"Visit the store","shop"),
         ("learn","Aaroh Academy","Delhi","Find your next lesson.","Explore small group classes for maths and science.",
          ["Maths","Physics","Biology"],"Ask about a course","contact"),
+        ("property","Dvara Homes","Pune","Find room to grow.","Explore homes and arrange a viewing with our team.",
+         ["Courtyard home","Studio apartment","Garden flat"],"Request a viewing","contact"),
+        ("stay","Lake House","Nainital","Slow mornings by the lake.","Ask our hosts about rooms for your travel dates.",
+         ["Valley view","Family suite","Lake room"],"Ask about dates","contact"),
+        ("supplier","Sutra Textiles","Surat","Fabrics by the roll.","Choose a fabric and ask for wholesale pricing.",
+         ["Cotton","Silk","Linen"],"Ask for bulk pricing","contact"),
+        ("software","Ledger Desk","Indore","Make space for work.","Get a guided walkthrough for your team.",
+         ["Billing","Projects","Time tracking"],"Request a demo","contact"),
         ("fashion","Raag","Udaipur","Draped in colour.","Discover the festive collection and find your size.",
          ["Silk saree","Cotton kurta","Dupatta"],"Visit the store","shop"),
     ]
     # Use the same local layout defaults that the merchant sees.
     styles=json.loads(subprocess.check_output(["node","--input-type=module","-e","""
         import {recommendVisual} from './src/simple/businessStudio.mjs'
-        const access={scene:['spread','poster','showroom'],tone:['sand','bloom','pine','lake','spice','night'],
+        const access={scene:['spread','poster','showroom'],tone:['sand','bloom','pine','lake','spice','night','violet'],
           frame:['soft','arch','round','cut'],font:['book','clean','display'],motion:['still']}
         console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([industry,name,location,,,catalogue])=>
           recommendVisual({industry,name,location,catalogue},access))))

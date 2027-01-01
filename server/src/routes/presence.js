@@ -2,7 +2,8 @@ import {rhythm} from '../services/designStudio.js'
 import {merchantHomeEnabled,merchantWork} from '../services/merchantHome.js'
 import {registerMarket,ownerCatalogue} from './localMarket.js'
 import {managedScope,pendingChecks,rejectLaunch,rehearsalAvailable,simulateCheck} from '../services/managedVerification.js'
-import {registerShopHistory,historyEnabled,archiveOutgoing} from '../services/shopHistory.js'
+import {draftLimit} from '../services/siteStorage.js'
+import {registerShopHistory,historyEnabled,archiveOutgoing,archiveDraft} from '../services/shopHistory.js'
 import {shopDocuments} from '../services/shopDocument.js'
 import {reverseTestLaunch} from '../services/managedRehearsal.js'
 import {shopResults} from '../services/shopResults.js'
@@ -33,7 +34,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
-import {visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
+import {shopIndustry,visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
 import {storePages,pageLimit} from '../services/storePages.js'
 import { websiteTier, premiumError, designAccess } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
@@ -88,7 +89,7 @@ const profile=z.object({
  studioRhythm:rhythm.optional(),
  studioDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
  studioLanguage:z.enum(['hi','hinglish','en']).optional(),
- industry:z.enum(['retail','craft','beauty','food','care','learn','fitness','fashion','service','other']).optional(),
+ industry:shopIndustry.optional(),
  website:premium.optional(),
  layout:z.enum(['Classic','Restaurant','Studio','Consultancy']).optional(),
  logo:z.union([photo,z.literal('')]).optional(),
@@ -190,6 +191,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  req.localShop=Boolean(shop.localOffer)
  req.shopOffer=shop.localOffer
  req.pageScope={workspaceId,businessId}
+ res.set('Cache-Control','private, no-store')
  next()
 })
 registerMarket(router)
@@ -293,21 +295,23 @@ router.put('/manage/:id',async(req,res)=>{
     // Never publish a new or modified payload in the approval request. A changed
     // draft needs a new review even if the same owner is using a second tab.
     const history=req.localShop&&action!=='draft'&&req.dashboardAccess&&historyEnabled(req.workspaceId)
+    const capacity=req.localShop&&req.dashboardAccess&&action==='draft'&&revision?draftLimit(req.workspace):0
     let version
-    if(history||(req.localShop&&action==='publish')){
+    if(capacity||history||(req.localShop&&action==='publish')){
      version=revision&&await Presence.findOne({...req.pageScope,...handleGuard,revision})
-       .select(history?'revision draft live':'draft').session(session).lean()
+       .select(history||capacity?'revision draft live':'draft').session(session).lean()
      if(!version||(action==='publish'&&!isDeepStrictEqual(version.draft,p)))return null
     }
     const saved=!revision
       ?(await Presence.create([{...req.pageScope,...values,slug:randomBytes(12).toString('hex'),revision:1}],{session}))[0]
       :await Presence.findOneAndUpdate({...req.pageScope,...handleGuard,revision},{$set:values,$inc:{revision:1},...(req.localShop?{$unset:{launchQuote:1}}:{})},{returnDocument:'after',session})
     if(!saved)return null
+    const backup=capacity?await archiveDraft(req,version,p,capacity,session):null
     if(history)await archiveOutgoing(req,version,values.live,session)
     if(req.localShop&&revision&&process.env.NODE_ENV!=='production')await reverseTestLaunch(req,session,revision)
     await PlatformAudit.create([{actor:req.user._id,workspace:req.workspaceId,action:'local_website_'+action,
       reason:'Merchant website decision',before:{revision},after:{businessId:req.pageScope.businessId,
-        revision:saved.revision,public:Boolean(saved.live),...(req.localShop&&action==='publish'?{ownerApproved:true,approvedRevision:revision}:{})}}],{session})
+        revision:saved.revision,public:Boolean(saved.live),...(backup?{backup}:{}),...(req.localShop&&action==='publish'?{ownerApproved:true,approvedRevision:revision}:{})}}],{session})
     return saved
    })
    if(page)return res.status(revision?200:201).json(view(page,req.workspace))

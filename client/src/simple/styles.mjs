@@ -1,3 +1,4 @@
+import {tradeFields} from './tradeDirections.mjs'
 // Existing site layouts, ordered by merchant type and the owner's style choice.
 // The category never supplies prices, promises or invented merchandise.
 const rules=[
@@ -17,6 +18,7 @@ export function businessKind(text){
   return (matches.find(([kind])=>kind!=='retail')||matches[0])?.[0]||'other'
 }
 const variants={
+  ...tradeFields('look'),
   craft:['Studio','Forest','Elegant','fashion'],
   retail:['Classic','Forest','Modern','grocery'],
   food:['Restaurant','Plum','Editorial','menu'],

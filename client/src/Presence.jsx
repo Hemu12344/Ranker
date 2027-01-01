@@ -4,6 +4,7 @@ import Market,{CheckPanel} from './simple/Market'
 import {conversation} from './simple/entryConversation.mjs'
 import {ShieldCheck} from 'lucide-react'
 import ShopHistory from './simple/ShopHistory'
+import {sameSession} from './sessionPolicy.mjs'
 import {applyPublicationInfo} from './simple/shopMetadata.mjs'
 import PublishedShop,{PageEditLink} from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
@@ -33,13 +34,18 @@ function initial(b,tier){
   ...(tier&&tier!=='basic'?{website:{enabled:true,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:tier==='advanced'&&Boolean(b.siteChoices?.includes('gallery')),booking:tier==='advanced'&&Boolean(b.siteChoices?.includes('booking')),services:[],faq:[]}}:{}),
   catalogue:[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(x=>x.slice(0,150))}
 }
-function usePage(path){
+function usePage(path,session){
  const [page,set]=useState(null)
  useEffect(()=>{
-  let active=true
-  api.get(path).then(r=>{if(active)set(r.data)}).catch(()=>{if(active)set(false)})
-  return ()=>{active=false}
- },[path])
+  const controller=new AbortController()
+  const changed=()=>session!==undefined&&!sameSession(session,localStorage.getItem('rankai_token'))
+  const invalidate=()=>{if(changed()){controller.abort();set(false)}}
+  if(session!==undefined)window.addEventListener('storage',invalidate)
+  api.get(path,{expectedSession:session,signal:controller.signal}).then(r=>{
+   if(!controller.signal.aborted)set(changed()?false:r.data)
+  }).catch(()=>{if(!controller.signal.aborted)set(false)})
+  return ()=>{window.removeEventListener('storage',invalidate);controller.abort()}
+ },[path,session])
  return [page,set]
 }
 export default function Presence({b}){
@@ -47,11 +53,12 @@ export default function Presence({b}){
 }
 function BusinessPresence({b}){
  const path='/presence/manage/'+b._id
- const [page,set]=usePage(path)
+ const [session]=useState(()=>localStorage.getItem('rankai_token'))
+ const [page,set]=usePage(path,session)
  if(!page)return <p>{page===false?'Unable to load this page. Reload to try again.':'Opening your page…'}</p>
- return <Builder key={b._id} {...{b,path,page,set}}/>
+ return <Builder key={b._id} {...{b,path,page,set,session}}/>
 }
-function Builder({b,path,page,set}){
+function Builder({b,path,page,set,session}){
  const {experienceMode,language}=useOutletContext()||{}
  const {user,workspace}=useAuth()
  const verification=page.verificationPending?.length
@@ -61,7 +68,6 @@ function Builder({b,path,page,set}){
  const [manual,setManual]=useState(false)
  const [reviewing,review]=useState(false)
  const localShop=Boolean(b.localOffer)
- const [session]=useState(()=>localStorage.getItem('rankai_token'))
  const simple=experienceMode==='simple'
  const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
@@ -99,6 +105,7 @@ function Builder({b,path,page,set}){
   lock(true);say('')
   try{
    const r=await api.put(path,{action,...(action==='publish'&&localShop&&approved?{ownerApproved:true}:{}),...(action==='publish'&&alias?{handle:alias}:{}),revision:page.revision,...(action==='unpublish'?{}:{profile})},{expectedSession:session})
+   if(!sameSession(session,localStorage.getItem('rankai_token'))){set(false);return false}
    review(false)
    if(localShop&&action==='publish'){
      setManual(false)

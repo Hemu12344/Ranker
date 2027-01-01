@@ -1,5 +1,7 @@
+import {tradeFields} from './tradeDirections.mjs'
 // UI copy is local. Switching language never sends business details to a provider.
 const words = {
+  ...tradeFields('title'),
   localQuestions:['Three quick questions','बस तीन सवाल','Bas teen sawaal'],
   moreSetup:['Google Maps or full setup','Google Maps या पूरा फ़ॉर्म','Google Maps ya poora form'],
   differentSetup:['Change business type or goal','व्यवसाय का प्रकार या लक्ष्य बदलें','Business type ya goal badlein'],
@@ -8,6 +10,16 @@ const words = {
   retryPreferences:['Save preferences','पसंद सेव करें','Preferences save karein'],
   checkSave:['We could not verify the save. Check your dashboard before starting again.','सेव होने की पुष्टि नहीं हुई। फिर से शुरू करने से पहले अपना डैशबोर्ड देखें।','Save confirm nahi hua. Dobara shuru karne se pehle dashboard check karein.'],
   fixDetails:['Check the details and try again.','जानकारी जाँचें और फिर से कोशिश करें।','Details check karke dobara try karein.'],
+  siteStorage:['Site storage','वेबसाइट स्टोरेज','Site storage'],
+  privateSite:['Draft','ड्राफ़्ट','Draft'],
+  publishedSite:['Published','प्रकाशित','Published'],
+  siteCopies:['History','पुरानी कॉपियाँ','Purani copies'],
+  capacity:['{count} of {limit} earlier drafts saved. Copies expire after {days} days.','{limit} में से {count} पुराने ड्राफ़्ट सहेजे हैं। हर कॉपी {days} दिन में हटती है।','{limit} mein se {count} purane drafts saved hain. Har copy {days} din mein hat jaati hai.'],
+  pausedCopies:['Earlier copies are safe. New copies pause until usage drops to the current plan limit.','पुरानी कॉपियाँ सुरक्षित हैं। उपयोग प्लान की सीमा तक घटने पर नई कॉपियाँ फिर सहेजी जाएँगी।','Purani copies safe hain. Plan ki limit tak aane par nayi copies phir save hongi.'],
+  storageScope:['Estimated site data only. Orders, payments and inventory are separate.','सिर्फ़ वेबसाइट के डेटा का अनुमान। ऑर्डर, भुगतान और स्टॉक अलग हैं।','Sirf site data ka estimate. Orders, payments aur stock alag hain.'],
+  exportCopy:['Download saved draft','सहेजा हुआ ड्राफ़्ट डाउनलोड करें','Saved draft download karein'],
+  exportAsk:['Download a private JSON copy of the last saved website? It includes site photos and contact details. Keep the file secure.','सहेजी गई वेबसाइट की निजी JSON कॉपी डाउनलोड करें? इसमें फ़ोटो और संपर्क विवरण हैं। फ़ाइल सुरक्षित रखें।','Saved website ki private JSON copy download karein? Isme photos aur contact details hain. File safe rakhein.'],
+  exportError:['Download unavailable. Try again in a minute.','डाउनलोड नहीं हुआ। एक मिनट बाद फिर कोशिश करें।','Download nahi hua. Ek minute baad phir try karein.'],
   historyTitle:['Older versions','पुराने वर्शन','Purane versions'],
   historyPolicy:['We keep the last 3 versions for up to 30 days after you replace or hide a page.','पेज बदलने या छिपाने के बाद हम पिछले 3 वर्शन 30 दिनों तक रखते हैं।','Page badalne ya chhupane ke baad aakhri 3 versions 30 din tak milenge.'],
   historyEmpty:['No older versions saved yet.','अभी कोई पुराना वर्शन नहीं है।','Abhi koi purana version nahi hai.'],

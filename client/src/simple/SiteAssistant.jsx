@@ -1,3 +1,4 @@
+import {detectTrade,trades} from './tradeDirections.mjs'
 import {BusinessGoals,OrderOptions} from './BusinessTools'
 import {designDraft,visualWords,visualVars,recommendVisual} from './businessStudio.mjs'
 import {Direction,DesignCredit,CustomerRun} from './DesignStudio'
@@ -20,7 +21,7 @@ import {labels} from './copy.mjs'
 import {applyLook,businessKind,library,withCopy,manualStore,shoppingLooks} from './styles.mjs'
 import './assistant.css'
 
-const icons={craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
+const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
 export default function SiteAssistant({done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
@@ -40,7 +41,7 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
     select(i);setCopy(null)
     if(advice&&blend===null)toggle(true)
   }
-  const [kind,setKind]=useState(()=>profile.industry||businessKind(b.category+' '+b.localOffer))
+  const [kind,setKind]=useState(()=>profile.industry||(access&&detectTrade(b.category+' '+b.localOffer))||businessKind(b.category+' '+b.localOffer))
   const [selected,select]=useState(()=>stored?0:Math.max(0,library(kind,false).findIndex(look=>look.design===b.preferredDesign)))
   const [choosing,choose]=useState(!stored)
   const Icon=icons[kind]
@@ -138,7 +139,7 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
       <div className="gs-industry"><Icon size={18}/><strong>{t[kind]}</strong>
         <label>{t.looks}<ChevronDown size={15}/><select aria-label={t.looks} value={kind} disabled={locked}
           onChange={e=>{setKind(e.target.value);select(0);resetPicks()}}>
-          {Object.keys(icons).map(k=><option key={k} value={k}>{t[k]}</option>)}
+          {Object.keys(icons).filter(k=>access||k===kind||!trades[k]).map(k=><option key={k} value={k}>{t[k]}</option>)}
         </select></label>
       </div>
       {access&&canShop&&<>

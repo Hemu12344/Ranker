@@ -1,4 +1,6 @@
+import {trades,tradeFields} from './tradeDirections.mjs'
 const labels={
+ ...tradeFields('subject'),
  showFirst:['Show this category first','पहले यह श्रेणी दिखाएँ','Pehle yeh category dikhayein'],
  allItems:['All products','सभी उत्पाद','Saare products'],
  noMatch:['This category is missing from the preview. Check Products before publishing.','यह श्रेणी झलक में नहीं है। प्रकाशित करने से पहले उत्पाद जाँचें।','Preview mein yeh category nahi hai. Publish se pehle products dekhein.'],
@@ -50,7 +52,7 @@ export const palettes=['clay','ink','leaf']
 export const kinds=['story','catalogue','question','visit']
 const compact=(s,n)=>String(s||'').replace(/[<>\u0000-\u001f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n).replace(/[\ud800-\udbff]$/,'')
 const offer=p=>p.catalogue.join(' · ')||p.name
-const subject=(p,t)=>t[p.industry]&&['beauty','food','learn','fitness','craft','fashion','retail','service','care'].includes(p.industry)?t[p.industry]:t.catalogue
+const subject=(p,t)=>t[p.industry]&&(trades[p.industry]||['beauty','food','learn','fitness','craft','fashion','retail','service','care'].includes(p.industry))?t[p.industry]:t.catalogue
 
 export function makeBlock(kind,p,t){
  if(kind==='story')return {kind,heading:t.story,body:compact(p.about||offer(p),480)}
@@ -96,7 +98,7 @@ export function invalidPage(page){
 export function pageSet(p,t,limit){
  const current=p.website.pages||[]
  const wantsOrders=['manual','online'].includes(p.website.commerce?.mode)
- const service=['care','beauty','service','learn','fitness'].includes(p.industry)
+ const service=trades[p.industry]?.visit||['care','beauty','service','learn','fitness'].includes(p.industry)
  const plan=service&&!wantsOrders?['visit','catalogue','story']:['catalogue','story','visit']
  return plan.filter(kind=>!current.some(page=>page.slug==='page-'+kind))
   .slice(0,Math.max(0,limit-current.length)).map(kind=>newPage(kind,p,t))

@@ -1,3 +1,5 @@
+import {trades} from './tradeDirections.mjs'
+import TradeArt from './TradeArt'
 import BusinessArt from './BusinessArt'
 import BusinessCover from './BusinessCover'
 import Ceramics from './Ceramics'
@@ -12,6 +14,7 @@ const marks={learn:GraduationCap,beauty:Scissors,care:HeartPulse,fitness:Sun,ser
 // Original illustrations are decorative. A real cover photo or logo supplied
 // by the merchant always takes precedence over the category artwork.
 export function ShopArt({kind,style,detailed}){
+ if(detailed&&trades[kind])return <TradeArt kind={kind}/>
  if(detailed&&['beauty','fitness','learn','care','service'].includes(kind))return <BusinessArt kind={kind}/>
  if(kind==='craft')return <Ceramics style={style}/>
  const Mark=marks[kind]||Store

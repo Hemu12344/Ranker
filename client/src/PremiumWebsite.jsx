@@ -135,8 +135,9 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
  const w=visualWords(p.studioLanguage)
  const subject=pageWords(p.studioLanguage)[p.industry]
  const catalogueLabel=adaptive&&subject?subject:studio?(p.industry==='food'?studio.menu:studio.items):(wording?.[0]||'Explore our offerings')
- const action=c.cta||studio?.ask||wording?.[1]||'Get in touch'
- const primary=adaptive&&studio?customerAction(p,shop,booking,studio,w):shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',action]
+ const fallback=c.cta||studio?.ask||wording?.[1]||'Get in touch'
+ const primary=adaptive&&studio?customerAction(p,shop,booking,studio,w):shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',fallback]
+ const action=primary[0]==='contact'?primary[1]:fallback
  const serviceCards=(limit)=>p.catalogue.slice(0,limit).map((name,i)=><article className="pw-service" key={i}><span className="pw-card-icon">{shop?<ShoppingBag size={23}/>:<Store size={23}/>}</span><h3>{name}</h3>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go(shop?'shop':'contact',<>{shop?'Shop products':'Enquire'} <ArrowRight size={16}/></>,{onClick:()=>choose(name)})}</article>)
  function offerings(limit){
   if(!adaptive||shop)return <div className="pw-service-grid">{serviceCards(limit)}</div>

@@ -1,3 +1,4 @@
+import {shopIndustry} from './businessStudio.js'
 import {budgeted} from './aiSpend.js'
 import {meteredDraft} from './shopCredits.js'
 import {z} from 'zod'
@@ -93,7 +94,7 @@ export async function shopBrief(req,res){
 }
 
 export const designInput=z.object({businessId:z.string().regex(/^[a-f0-9]{24}$/),consent:z.literal(true),
-  provider:message.shape.provider,kind:z.enum(['retail','craft','beauty','food','care','learn','fitness','fashion','service','other']),
+  provider:message.shape.provider,kind:shopIndustry,
   preference:z.enum(['Modern','Elegant','Editorial','any']).optional(),goal:z.enum(['shop','enquiry']).optional(),
   styles:z.array(z.object({shopLayout:z.enum(['grocery','menu','fashion']).optional(),layout:z.enum(['Classic','Studio','Restaurant','Consultancy']),
     theme:z.enum(['Ocean','Plum','Forest']),design:z.enum(['Modern','Editorial','Elegant'])}).strict()).min(3).max(9)

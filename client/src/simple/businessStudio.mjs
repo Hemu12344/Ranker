@@ -1,8 +1,10 @@
+import {tradeFields,trades} from './tradeDirections.mjs'
 import {isStore} from './pageComposition.mjs'
 
 // Palette and layout defaults are local to the preview. The name and town
 // never leave the browser when asking the design providers to compare looks.
 const recipes={
+ ...tradeFields('recipe'),
  retail:['pine','spread','clean','soft'],craft:['sand','spread','book','arch'],
  food:['spice','spread','display','round'],fashion:['night','showroom','display','cut'],
  beauty:['bloom','poster','book','arch'],care:['lake','spread','clean','round'],
@@ -60,6 +62,7 @@ export function visualVars(v){
   '--vs-focus':v.focus}
 }
 const text={
+ ...tradeFields('action'),
  visuals:['Visual style','वेबसाइट का रूप','Visual style'],recommended:['Use category design','व्यवसाय के अनुसार सजाएँ','Business wala design'],
  scene:['Layout','लेआउट','Layout'],spread:['Split','दो हिस्से','Split'],poster:['Poster','पोस्टर','Poster'],showroom:['Gallery','गैलरी','Gallery'],
  violet:['Violet','बैंगनी','Baingani'],
@@ -94,13 +97,13 @@ export function visualWords(language){
  return Object.fromEntries(Object.entries(text).map(([k,values])=>[k,values[i]]))
 }
 export function recommendedGoal(kind){
- if(['beauty','care','fitness'].includes(kind))return 'appointments'
+ if(trades[kind]?.visit||['beauty','care','fitness'].includes(kind))return 'appointments'
  if(['retail','craft','fashion'].includes(kind))return 'orders'
  return 'enquiries'
 }
 export function customerAction(p,shop,booking,t,w){
  if(shop)return ['shop',p.industry==='food'?w.foodOrder:t.shop]
  if(booking)return ['book',w.appointment]
- const ask=p.website.cta||({learn:w.admission,fitness:w.join,service:w.quote})[p.industry]||t.ask
+ const ask=p.website.cta||(trades[p.industry]&&w[p.industry])||({learn:w.admission,fitness:w.join,service:w.quote})[p.industry]||t.ask
  return p.industry==='food'&&p.catalogue.length?['services',w.menu]:['contact',ask]
 }
