@@ -554,8 +554,12 @@ with sync_playwright() as p:
         page.goto(BASE + "/dashboard")
         page.wait_for_timeout(800)
         expect(page.locator(".gv-top")).to_be_visible()
-        for mode in ("simple","advanced"):
-            page.locator('select[aria-label="Dashboard mode"]').select_option(mode)
+        for mode,customer in (("simple","small"),("advanced","medium")):
+            page.evaluate("customer=>localStorage.setItem('growbhaya-experience:fixture:shop',JSON.stringify({businessType:customer}))",customer)
+            page.reload()
+            expect(page.locator('.gv-top')).to_be_visible()
+            expect(page.locator('select[aria-label="Dashboard mode"]')).to_have_count(0)
+            expect(page.locator('.gv-simple-home')).to_have_count(1 if mode=='simple' else 0)
             page.wait_for_timeout(350)
             no_overflow(page)
             for element in page.locator(".gv-top > *").all():
@@ -564,6 +568,6 @@ with sync_playwright() as p:
             page.get_by_label("Open menu",exact=True).click(timeout=5000)
             expect(page.locator(".gv-side")).to_be_visible()
             page.get_by_label("Close menu",exact=True).click(timeout=5000)
-        print(f"PASS {width}px landing, workspace, simple and advanced navigation")
+        print(f"PASS {width}px landing, workspace, merchant and growth navigation")
         page.close()
     browser.close()

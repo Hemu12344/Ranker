@@ -1,3 +1,5 @@
+import {dashboardFor} from './studio/workspace.mjs'
+import HomeAgent from './studio/HomeAgent'
 import {ShoppingBag,Package} from 'lucide-react'
 import AccessRequest from './simple/AccessRequest'
 import {labels} from './simple/copy.mjs'
@@ -57,7 +59,7 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language
  const copy=labels(language)
  const link=id=>businessLink(id,selected?._id)
  const actions=[
- ['presence','My website','Create your website, share its link and manage orders.',Globe2],
+ ['presence','My website','Edit your website, share its link and get enquiries.',Globe2],
  ['leads','My customers','Respond to new enquiries and follow up.',MessageCircle],
  ['content','Create a post','Make an offer or a promotional post.',Megaphone],
  ['growth','Get more customers','Find the next steps to grow locally.',TrendingUp],
@@ -112,8 +114,8 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  const [plan,update]=useState(null)
  const access=workspace?.advancedAccess
  const locked=access ? access.status!=='approved' : Boolean(workspace?.simpleSetup?.first)
- const [preferredMode,setMode]=useState(()=>readExperiencePreference(user,workspace).mode || (workspace?.simpleSetup?.first?'simple':'advanced'))
- const mode=locked?'simple':preferredMode
+ const [businessType,setType]=useState(()=>readExperiencePreference(user,workspace).businessType)
+ const mode=dashboardFor(workspace,user,businessType)
  useEffect(()=>{
    if (!['approved','pending'].includes(access?.status)) return
    const reload=()=>{if(document.visibilityState==='visible')void refreshUser()}
@@ -128,7 +130,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  useEffect(()=>{
   let live=true
   fetchExperiencePreference(user,workspace).then(p=>{
-   if(live&&!preferenceEdited.current){if(p.mode)setMode(p.mode);if(p.language)setLang(p.language);if(p.goal)setGoal(p.goal)}
+   if(live&&!preferenceEdited.current){if(p.businessType)setType(p.businessType);if(p.language)setLang(p.language);if(p.goal)setGoal(p.goal)}
   }).catch(()=>{})
   return()=>{live=false}
  },[user,workspace])
@@ -136,18 +138,6 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   preferenceEdited.current=true
   setPreferenceNote('')
   saveExperiencePreference(user,workspace,changes).catch(()=>setPreferenceNote('Preference saved on this device only.'))
- }
- const changeMode=async value=>{
-   if (locked) return
-   if (!access) {setMode(value);persist({mode:value});return}
-   try {
-     const {data}=await api.patch('/experience',{mode:value})
-     setMode(data.data.mode)
-     setPreferenceNote('')
-   } catch {
-     setPreferenceNote(labels(lang).requestFailed)
-     await refreshUser()
-   }
  }
  const changeLanguage=value=>{setLang(value);persist({language:value})}
  const tr=label=>lang==='hinglish'?(hinglish[label]||label):lang==='hi'?(simpleHindi[label]||translate(label,lang)):label
@@ -174,16 +164,24 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   return ()=>{live=false}
  },[workspace?.id,workspace?.plan,role,billing])
  const unlocked=plan?.subscriptionStatus==='active'?plan.tools||[]:[]
+ const focusedWebsite=id==='presence'&&tool==='editor'
  const groups=(mode==='simple'?simpleSections:sections).map(([name,Icon,links])=>{
   const pages=links.filter(([key,,feature])=>canSee(key)&&(!feature||unlocked.includes(feature))).map(([key,label,feature])=>({
-   id:key,group:name,label:mode==='simple'||feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
-   to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature||businessId?'?'+new URLSearchParams({...(feature?{tool:feature}:{}),...(businessId?{business:businessId}:{})}).toString():''),
+   id:key,group:name,label:focusedWebsite&&key==='presence'?'Website editor':mode==='simple'||feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
+   to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature||businessId?'?'+new URLSearchParams({...(focusedWebsite&&key==='presence'?{tool:'editor'}:feature?{tool:feature}:{}),...(businessId?{business:businessId}:{})}).toString():''),
    active:id===key&&(feature?feature===tool:!(key==='tools'&&tool==='website_audit'&&unlocked.includes(tool)))
   }))
   return {name:tr(name),Icon,pages:pages.map(p=>({...p,label:tr(p.label),group:tr(p.group)})),active:pages.some(p=>p.active)}
  }).filter(g=>g.pages.length)
  const current=groups.find(g=>g.active)
  const items=groups.flatMap(g=>g.pages)
+ // Keep eligible tools discoverable even when the main menu is short.
+ if(mode==='simple'&&!locked)for(const [group,,pages] of sections){
+   for(const [key,label,feature] of pages){
+     if(!canSee(key)||feature&&!unlocked.includes(feature)||items.some(p=>p.id===key&&!feature))continue
+     items.push({id:feature||key,label:tr(label),group:tr(group),to:businessLink(key,businessId,feature)})
+   }
+ }
  if(canSee('tools'))for(const [key,label] of Object.entries(extras)){
   if(unlocked.includes(key))items.push({id:key,label:tr(label),group:tr('Growth tools'),to:'/dashboard/tools?tool='+key})
  }
@@ -193,10 +191,10 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  const shopLabels=labels(lang)
  const quick=mode==='simple'&&access&&workspace?.simpleSetup&&role==='owner'&&businessId?[
    ['overview',null,LayoutDashboard,shopLabels.navHome],
-   ...(workspace.simpleSetup.orders?[
+   ...(!focusedWebsite&&workspace.simpleSetup.orders?[
      ['presence','orders',ShoppingBag,shopLabels.navOrders],
      ['presence','products',Package,shopLabels.navItems]
-   ]:[['presence',null,Globe2,shopLabels.navWeb],['reach',null,TrendingUp,shopLabels.navReach]]),
+   ]:[['presence',focusedWebsite?'editor':null,Globe2,shopLabels.navWeb],['reach',null,TrendingUp,shopLabels.navReach]]),
    ['leads',null,Users,shopLabels.navPeople]
  ].filter(([page])=>canSee(page==='reach'?'scans':page)).map(([page,section,Icon,name])=>({
    name,Icon,pages:[{to:businessLink(page,businessId,section)}],active:id===page&&(!section||section===tool)
@@ -225,7 +223,6 @@ function DashboardSession({user,workspace,logout,refreshUser}){
    <div className="gv-work">{workspace?.brandPhoto&&<img src={workspace.brandPhoto} alt="" style={{width:28,height:28,borderRadius:8,objectFit:'cover',float:'left',marginRight:8}}/>}<WorkspaceSwitcher/><strong>{workspace?.name||'My Workspace'}</strong></div>
    <button className="gv-search" aria-label="Find a feature" onClick={()=>find(true)}><Search size={17}/><span>{tr('Find a feature')}</span><kbd>Ctrl K</kbd></button>
    <select className="gv-lang" aria-label="Navigation and help language" value={lang} onChange={e=>changeLanguage(e.target.value)} title="Navigation and guide language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select>
-   {!locked&&<select className="gv-lang" aria-label="Dashboard mode" value={mode} onChange={e=>changeMode(e.target.value)}><option value="simple">Simple Mode</option><option value="advanced">Advanced Mode</option></select>}
    {simpleGuide&&help}
    <Theme/>
    {canSee('notifications')&&<Link to="/dashboard/notifications" aria-label="Notification settings"><Bell size={18}/></Link>}
@@ -233,6 +230,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
    {!blocked&&id==='settings'&&access&&role==='owner'&&<AccessRequest language={lang} access={access}/>}
+   {!blocked&&id==='overview'&&canSee('presence')&&<HomeAgent language={lang} t={a=>a[lang==='hi'?1:lang==='hinglish'?2:0]} dashboard/>}
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
    {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}

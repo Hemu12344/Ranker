@@ -68,7 +68,7 @@ function Gallery({models,index,select,use,t}){
  </>
 }
 
-export default function StoreThemes({name,work,t,language,back,close}){
+export default function StoreThemes({name,work,t,language,back,close,onContinue}){
  const [collection,pick]=useState(()=>collectionFor(work,name))
  const [index,select]=useState(0)
  const [screen,view]=useState('gallery')
@@ -136,7 +136,7 @@ export default function StoreThemes({name,work,t,language,back,close}){
    <button type="button" onClick={close} aria-label={t(['Close','बंद करें','Band karein'])}><X size={21}/></button>
   </div>
   {gallery?<div className="sg-samples">
-    <span>{t(['Sample photos','नमूना फ़ोटो','Sample photos'])}</span>
+    {onContinue&&<span>2 / 3 ·</span>}<span>{t(['Sample photos','नमूना फ़ोटो','Sample photos'])}</span>
     <label><span>{t(collection.title)}</span><ChevronDown size={15}/>
       <select aria-label={t(['Photo category','फ़ोटो की श्रेणी','Photo category'])} value={id}
         onChange={e=>pick(collections.find(c=>c.id===e.target.value))}>
@@ -155,8 +155,8 @@ export default function StoreThemes({name,work,t,language,back,close}){
      </div>}
     </div>}
   {!edit&&<div className="sg-footer">
-   <button type="button" className="sg-primary" onClick={gallery?()=>view('preview'):previous}>
-    {gallery?t(['Use this theme','यह थीम चुनें','Yeh theme chunein']):enquiry?t(['Back to store','दुकान पर वापस','Dukaan par lautein']):t(['Compare themes','थीम फिर देखें','Themes phir dekhein'])}
+   <button type="button" className="sg-primary" onClick={gallery?()=>view('preview'):onContinue&&!enquiry?()=>onContinue({...current,category:t(collection.title)}):previous}>
+    {gallery?t(['Use this theme','यह थीम चुनें','Yeh theme chunein']):enquiry?t(['Back to store','दुकान पर वापस','Dukaan par lautein']):onContinue?t(['Review store','दुकान जाँचें','Dukaan check karein']):t(['Compare themes','थीम फिर देखें','Themes phir dekhein'])}
    </button>
    {!enquiry&&<button type="button" className="sg-edit" onClick={()=>view('edit')}><SlidersHorizontal size={17}/>{t(['Customise theme','थीम बदलें','Theme badlein'])}</button>}
   </div>}

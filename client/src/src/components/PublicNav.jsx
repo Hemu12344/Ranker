@@ -26,7 +26,12 @@ function Panel({name, items, path, demos, audience, language}) {
   </div>
 }
 
-export default function PublicNav({content,link,trial,signed,Theme,previewOnly,demos,audience,language}) {
+export default function PublicNav({content,link,welcome,trial,signed,Theme,previewOnly,demos,audience,language}) {
+  const opening=useRef(null)
+  const t=options=>options[language==='hi'?1:language==='hinglish'?2:0]
+  const firstLanguage=new URLSearchParams(window.location.search).get('lang')
+  const lang=['en','hi','hinglish'].includes(firstLanguage)?firstLanguage:language
+
   const [mobile,setMobile] = useState(false)
   const [active,setActive] = useState('')
   const header = useRef(null)
@@ -88,7 +93,14 @@ export default function PublicNav({content,link,trial,signed,Theme,previewOnly,d
       </nav>
       <div className="gb-actions" onMouseEnter={()=>setActive('')}>
         {trial&&<Link to="/login">Sign in</Link>}
-        <Link className="gb-primary" to={link}>{previewOnly?'Demo':signed?'Dashboard':trial?'Get started':'Sign in'}<ArrowRight size={16}/></Link>
+        {welcome&&trial?<><button type="button" className="gb-primary" aria-haspopup="dialog" onClick={()=>opening.current.showModal()}>{t(['Get started','शुरू करें','Shuru karein'])}<ArrowRight size={16}/></button>
+          <dialog className="gf-choose" ref={opening} aria-labelledby="gf-choice-title">
+           <button type="button" onClick={()=>opening.current.close()} aria-label="Close"><X size={18}/></button>
+           <h2 id="gf-choice-title">{t(['What would you like to build?','आप क्या बनाना चाहेंगे?','Aap kya banana chahte hain?'])}</h2>
+           <Link to={'/start-store?lang='+lang}>{t(['Online store','ऑनलाइन दुकान','Online store'])}<ArrowRight size={18}/></Link>
+           <Link to={'/studio?agent=1&lang='+lang}>{t(['Website','वेबसाइट','Website'])}<ArrowRight size={18}/></Link>
+           <Link to={'/?start=web&lang='+lang}>{t(['Grow an existing site','वेबसाइट की ग्रोथ','Website grow karein'])}<ArrowRight size={18}/></Link>
+          </dialog></>:<Link className="gb-primary" to={link}>{previewOnly?'Demo':signed?'Dashboard':trial?'Get started':'Sign in'}<ArrowRight size={16}/></Link>}
         <button className="dv-menu" ref={toggle} aria-label={mobile?'Close menu':'Menu'} aria-controls="dv-nav" aria-expanded={mobile}
           onClick={()=>{setActive(''); setMobile(!mobile)}}>
           {mobile?<X/>:<Menu/>}

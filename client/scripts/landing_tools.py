@@ -138,6 +138,9 @@ def verify_landing_tools(browser, base, capture):
     heading=p.locator(".gb-role-heading")
     expect(heading).to_have_attribute("data-role","intro")
     p.evaluate("document.fonts.ready")
+    expect(p.locator(".gf-pair a")).to_have_count(2)
+    expect(p.locator(".ga-start input").first).to_be_visible()
+    heading.evaluate("el=>el.scrollIntoView({behavior:'instant',block:'center'})")
     field_y=p.locator(".gb-try").bounding_box()["y"]
     for role in ("model","human"):
         expect(heading).to_have_attribute("data-role",role,timeout=8000)
