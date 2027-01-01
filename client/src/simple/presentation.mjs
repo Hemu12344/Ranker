@@ -21,9 +21,10 @@ export const validSet=rows=>Array.isArray(rows)&&rows.length===3&&rows.every(val
 // whitelist. The owner can correct any choice. No booking or sale is enabled.
 const indicators=[
  ['bulk',/wholesale|supplier|bulk|thok|थोक|सप्ला/i],
- ['dates',/rental|rent\b|availability|dates?|kiraye|किरा|तारीख/i],
- ['visit',/appointment|booking|visit|milna|मिलना|मुलाकात|बुकिंग/i],
- ['estimate',/estimate|quotation|repair|quote|custom|survey|marammat|मरम्मत|सर्वे|खर्च/i],
+ // "different", "updates" and "किराना" are not requests for rental dates.
+ ['dates',/\b(?:rent(?:als?|ing|ed|s)?|availability|dates?|kira(?:y[ae]|e))\b|किरा(?:य|ए)|तारीख/i],
+ ['visit',/\b(?:appointments?|bookings?|visit(?:s|ing)?|milna)\b|मिलना|मुलाकात|बुकिंग/i],
+ ['estimate',/\b(?:estimates?|quotations?|repair(?:s|ing)?|quotes?|custom(?:i[sz](?:e[ds]?|ation|ing))?|surveys?|marammat)\b|मरम्मत|सर्वे|खर्च/i],
  ['portfolio',/portfolio|gallery|design|artist|photo|kaam dikha|डिज़ाइन|फोटो|डिजाइन/i],
  ['browse',/products?|sell|order|becht|bikri|बेच|सामान|बिक्री/i]
 ]

@@ -21,6 +21,19 @@ test('any line of work gets three editable options, with a different lead for di
   for(const key of Object.keys(fields).filter(k=>k!=='design'))for(const option of fields[key])assert.ok(t[option])
  }
 })
+test('offline suggestions distinguish ordinary words from booking, rental and quote requests',()=>{
+ for(const work of ['किराना का सामान बेचता हूं','किराना स्टोर']){
+  assert.equal(localChoices(work,'store')[0].intent,'browse')
+ }
+ for(const work of ['I teach different forms of music','Updates for parents','Customer success training','Current accounts','Bookkeeping for visitors']){
+  assert.equal(localChoices(work,'website')[0].intent,'consult')
+ }
+ for(const work of ['Tent rentals','Renting a studio','Kiraye par telescope','किराए पर घर','स्कूटर किराये पर','किराया']){
+  assert.equal(localChoices(work,'website')[0].intent,'dates')
+ }
+ assert.equal(localChoices('Customised glassware','website')[0].intent,'estimate')
+ assert.equal(localChoices('Clinic appointments','website')[0].intent,'visit')
+})
 test('personalized enquiry text and localized prompts reach the buyer',()=>{
  const p={studioLanguage:'hi',industry:'other',presentation:{...choice,invitation:'सर्वे का खर्च पूछें'}}
  assert.equal(enquiryGuide(p).action,p.presentation.invitation)
