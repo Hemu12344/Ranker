@@ -8,7 +8,8 @@ export function shopAction(home,canSee){
     if(home.store&&home.commerce&&home.activeItems===0)return 'stock'
     if(home.site==='draft')return 'resumeSite'
     if(home.site==='live')return 'liveSite'
-    if(home.plan&&home.plan!=='Trial')return 'buildSite'
+    if(home.startWith==='store')return 'new'
+    if(home.startWith==='website'||home.plan&&home.plan!=='Trial')return 'buildSite'
   }
   return home.catalogue.status
 }

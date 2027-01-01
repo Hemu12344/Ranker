@@ -1,3 +1,5 @@
+import {enrolled} from '../config/merchantPilot.js'
+import {hasMarket} from './localMarket.js'
 import {z} from 'zod'
 import {setupAllowed} from '../config/guidedRegistration.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
@@ -12,6 +14,9 @@ export const firstWebsiteEnabled=()=>process.env.LOCAL_FIRST_WEBSITE==='true'&&
  process.env.GUIDED_REGISTRATION!=='false'&&process.env.LOCAL_STUDIO_ENABLED!=='false'
 export function firstWebsiteAllowed(req){
  return firstWebsiteEnabled()&&req.workspace?.guidedStart==='local'&&!!req.dashboardAccess&&setupAllowed(req)
+}
+export function firstChannelAllowed(req){
+ return firstWebsiteAllowed(req)&&hasMarket(req.workspace)&&enrolled(req.workspaceId,process.env.LOCAL_START_CHOICE_WORKSPACES)
 }
 export function firstProvider(req){
  const c=briefProvider()

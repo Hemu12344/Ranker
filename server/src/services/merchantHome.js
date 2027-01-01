@@ -34,6 +34,6 @@ export async function merchantWork(req,market,page,commerce){
     commerce?StoreProduct.countDocuments({...scope,active:true}):0,
   ])
   const store=commerce&&[page?.draft,page?.live].some(p=>['manual','online'].includes(p?.website?.commerce?.mode))
-  return {commerce,plan:marketPlan(req.workspace).name,store,...(commerce?{activeItems}:{}),catalogue:catalogueStatus(market,req.workspace,req.shopOffer),enquiries,returns,orders,outOfStock,
+  return {commerce,...(req.shopStart?{startWith:req.shopStart}:{}),plan:marketPlan(req.workspace).name,store,...(commerce?{activeItems}:{}),catalogue:catalogueStatus(market,req.workspace,req.shopOffer),enquiries,returns,orders,outOfStock,
     site:page?.live?.name?'live':page?.draft?.name?'draft':'new'}
 }

@@ -116,6 +116,26 @@ try{
     await get('auth/workspaces',completed.body.data.token).expect(200)
     console.log('PASS delivery gates, proof race, expiry, invite and deferred checks, workspace binding and session rotation')
 
+    await post('account/verify',{},owner.token).expect(200)
+    const localToken=(await post('account/otp',{code:email},owner.token).expect(200)).body.token
+    const shop={startWith:'store',approved:true,language:'hi',name:'Sample Shop',city:'Agra',offer:'Mangoes and apples',category:'Mangoes and apples'}
+    const createShop=values=>post('experience/simple/confirm',{...shop,...values},localToken)
+    Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_START_CHOICE_WORKSPACES:'',MERCHANT_HOME_WORKSPACES:'*'})
+    await createShop({}).expect(403)
+    process.env.LOCAL_START_CHOICE_WORKSPACES=String(owner.workspace.id)
+    await createShop({approved:false}).expect(400)
+    await createShop({preferredDesign:'Modern'}).expect(400)
+    const created=(await createShop({}).expect(201)).body.businessId
+    assert.equal((await createShop({}).expect(200)).body.businessId,created)
+    const path='presence/manage/'+created
+    const listing=(await get(path+'/market',localToken).expect(200)).body
+    assert.deepEqual(listing.draft.items.map(i=>i.name),['Mangoes','apples'])
+    assert.ok(!listing.live&&!listing.slug)
+    assert.equal(await mongoose.model('Business').countDocuments({workspaceId:owner.workspace.id,startWith:'store'}),1)
+    assert.equal(await mongoose.model('PlatformAudit').countDocuments({workspace:owner.workspace.id,action:'confirm_first_shop'}),1)
+    assert.equal((await get(path+'/today?summary=1',localToken).expect(200)).body.home.startWith,'store')
+    console.log('PASS local store choice, consent, replay, same-business catalogue and no publication')
+
     // Production default while India SMS registration is pending.
     process.env.OTP_ENROLLMENT='off'
     const nonce=(await post('auth/google/challenge').expect(200)).body.nonce
@@ -132,7 +152,7 @@ try{
     // Exercise the actual reservations and provider schema with no network calls.
     const policy={version:'fixture',plans:{trial:10000},providers:{gemini:10000},
       planTokens:{trial:10000},providerTokens:{gemini:10000},rates:{'gemini/fixture':{input:10,output:10,fixed:3}}}
-    Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_COVER_PREVIEW:'true',LOCAL_QUICK_ENQUIRY:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
+    Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_START_CHOICE_WORKSPACES:'*',LOCAL_COVER_PREVIEW:'true',LOCAL_QUICK_ENQUIRY:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
       SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
     const transport=mock.method(globalThis,'fetch',async(url,options)=>{
       assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
@@ -158,7 +178,7 @@ try{
     assert.equal(transport.mock.callCount(),1)
     assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),1)
     assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'firstDesign','entries.state':'used'}),1)
-    assert.equal(await mongoose.model('Business').countDocuments({category:work,firstMark:'landscape',preferredDesign:'Modern'}),1)
+    assert.equal(await mongoose.model('Business').countDocuments({category:work,firstMark:'landscape',preferredDesign:'Modern',startWith:'website'}),1)
     const store=await mongoose.model('LocalMarket').findOne().lean()
     assert.equal(store.revision,1)
     assert.ok(!store.live)

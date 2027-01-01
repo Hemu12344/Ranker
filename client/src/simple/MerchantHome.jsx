@@ -52,7 +52,9 @@ export default function MerchantHome({name,business,language,canSee,home,summary
     resumeSite:[t('Your website is saved','आपकी वेबसाइट सहेजी गई है','Website save hai'),'viewWebsite',t('Review draft','ड्राफ़्ट देखें','Draft dekhein')],
     liveSite:[t('Your website is live','आपकी वेबसाइट चालू है','Website live hai'),'viewWebsite',l.viewWebsite],
     buildSite:[t('Design your website','अपनी वेबसाइट बनाएँ','Apni website banayein'),'website',l.website],
-    new:[t('Open your store','अपनी दुकान खोलें','Apni dukaan kholein'),'market',t('Check my catalogue','मेरी सूची देखें','Meri list dekhein')],
+    new:home.startWith==='store'?[t('Set up your store','अपनी दुकान तैयार करें','Dukaan taiyaar karo'),'market',
+      c.suggestedCount?t('Review products and prices','सामान और दाम जाँचें','Samaan aur daam check karo'):
+      t('Add a product or service','सामान या सेवा जोड़ें','Product ya service jodo')]:[t('Open your store','अपनी दुकान खोलें','Apni dukaan kholein'),'market',t('Check my catalogue','मेरी सूची देखें','Meri list dekhein')],
     draft:[t('Your list is private','सूची अभी निजी है','List abhi private hai'),'market',m.preview],
     over:[t('Check your item limit','सामान की सीमा जाँचें','Items ki limit check karein'),'market',m.items],
     changes:[t('Review your changes','बदलाव जाँचें','Changes check karein'),'market',m.preview],

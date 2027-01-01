@@ -148,6 +148,22 @@ with sync_playwright() as pw:
         expect(p.locator('.gs-shell')).to_be_visible()
         snap(p,intent+'-ready')
         if intent=='local':
+            for phrase in ['दुकान या वेबसाइट','दुकान','वेबसाइट']:
+                p.evaluate('''void(window.SpeechRecognition=class{
+                    start(){this.onresult({results:[[{transcript:window.spokenPath,confidence:.97}]]});this.onend()}
+                    stop(){} abort(){}
+                })''')
+                p.evaluate('text=>{window.spokenPath=text}',phrase)
+                expect(p.locator('.lc-choice button')).to_have_count(2)
+                p.once('dialog',lambda d:d.accept())
+                p.locator('.lc-choice + .fw-speak').click()
+                if phrase=='दुकान':
+                    expect(p.locator('.lc-sample')).to_be_visible()
+                    expect(p.locator('[data-prompt=name]')).to_be_visible()
+                    p.reload()
+                    expect(p.locator('.lc-sample')).to_be_visible()
+                    snap(p,'shop-or-website')
+                    p.locator('.fw-screen > .fw-link').first.click()
             choices=p.locator('.fw-layouts button')
             expect(choices).to_have_count(3)
             expect(p.locator('.fw-summary strong')).to_have_text(work)

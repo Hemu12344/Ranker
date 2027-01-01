@@ -1,4 +1,4 @@
-import {firstWebsiteAllowed,activity} from './firstWebsite.js'
+import {firstChannelAllowed,firstWebsiteAllowed,activity} from './firstWebsite.js'
 import {studioMark,shopIndustry} from './businessStudio.js'
 import {privateNumber} from './shopBrief.js'
 import {enrollLocalOwner} from './dashboardAccess.js'
@@ -19,6 +19,7 @@ export const confirmation = z.object({
   offer: text(180),
   category: text(180),
   about: text(500).optional(),
+  startWith:z.enum(['store','website']).optional(),
   firstMark:studioMark.optional(),
   firstIndustry:shopIndustry.optional(),
   preferredDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
@@ -26,7 +27,7 @@ export const confirmation = z.object({
     .refine(picks=>new Set(picks).size===picks.length).optional(),
 }).strict()
 
-export const businessConfirmation=confirmation.omit({firstMark:true,firstIndustry:true,offer:true,siteChoices:true,preferredDesign:true}).extend({
+export const businessConfirmation=confirmation.omit({startWith:true,firstMark:true,firstIndustry:true,offer:true,siteChoices:true,preferredDesign:true}).extend({
   intent:z.enum(['web','team']),
   website:z.string().transform(homepage).refine(Boolean).optional(),
   country:text(80),
@@ -51,7 +52,10 @@ export function confirmFirstShop(Preference, adaptive=false) {
     const parsed = (adaptive?businessConfirmation:confirmation).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({code:'INVALID_SETUP'})
     const {name,city,offer,category,language,about,intent,website,country,siteChoices,preferredDesign} = parsed.data
-    const {firstIndustry,firstMark}=parsed.data
+    const {firstIndustry,firstMark,startWith}=parsed.data
+    if(startWith&&!firstChannelAllowed(req))return res.sendStatus(403)
+    if(startWith&&(category!==offer||about||siteChoices||!activity.safeParse(offer).success||
+      (startWith==='store'?Boolean(firstIndustry||preferredDesign||firstMark):!firstIndustry)))return res.sendStatus(400)
     if(firstMark&&firstIndustry!=='other')return res.sendStatus(400)
     if(firstIndustry&&(!firstWebsiteAllowed(req)||!preferredDesign||!activity.safeParse(offer).success||category!==offer||
       siteChoices?.length||about))return res.sendStatus(400)
@@ -72,11 +76,11 @@ export function confirmFirstShop(Preference, adaptive=false) {
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
         if (!adaptive && !((req.workspace?.mobileLocal||req.workspace?.guidedStart==='local') && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
         const profile=adaptive ? {country,website:website||'',description:about||''} :
-          {country:'India',localOffer:offer,description:about || offer,...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
+          {country:'India',localOffer:offer,description:about || offer,...(startWith?{startWith}:{}),...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
         await Business.create([{_id:businessId,workspaceId,name,city,category,...profile}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:adaptive?'confirm_first_'+intent:'confirm_first_shop',
-          reason:'Owner confirmed private business profile',after:{businessId}}],{session})
+          reason:'Owner confirmed private business profile',after:{businessId,...(startWith?{startWith}:{})}}],{session})
         return businessId
       })
       if (!id) return replay()

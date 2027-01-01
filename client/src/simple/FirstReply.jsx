@@ -22,7 +22,7 @@ export default function FirstReply({language,field='work',done,session,initial='
   write:(spoken,uncertain)=>{
    const next=[answer.trim(),spoken].filter(Boolean).join(field==='work'?', ':' ')
    set(next)
-   if(!uncertain&&!answer.trim())enter(next)
+   if(!uncertain&&(!answer.trim()||field==='work'))enter(next)
   }})
  const question=field==='work'?w.work:w['ask_'+field]
  // Only speak the built-in question. Never send a merchant's answer to TTS.

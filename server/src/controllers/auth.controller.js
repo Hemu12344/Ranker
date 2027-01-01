@@ -1,4 +1,4 @@
-import {firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
+import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
 import {merchantHomeEnabled} from '../services/merchantHome.js'
 import {studioOffer} from '../services/designStudio.js'
 import {hasMarket} from '../services/localMarket.js'
@@ -238,7 +238,7 @@ async function setupFeatures(req) {
   const entry={...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
-    if(!existing)entry.firstWebsite={provider:firstProvider(req),
+    if(!existing)entry.firstWebsite={provider:firstProvider(req),...(firstChannelAllowed(req)?{channelChoice:true}:{}),
       ...(process.env.LOCAL_QUICK_ENQUIRY==='true'&&websiteTier(req.workspace)==='basic'?{quickEnquiry:true}:{})}
     if(entry.market)entry.siteToStore=true
   }

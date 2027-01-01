@@ -155,3 +155,13 @@ Max (agency) and Enterprise owners can choose the editorial layout in an eligibl
 The private rehearsal uses up to 20 active items with photos on the first six positions. Public collection pages use the existing inventory, favourites and shared bag. Customer checkout, payment, verification and owner publication gates remain in place. There is no data migration. To roll back, review and publish Standard before removing enrolment. Removing enrolment alone prevents new editorial writes and leaves the last public version readable.
 
 Local checks covered scoped registration, owner review, other-workspace denial, trial and paid restrictions, filtered inventory, saved items, cart continuity, simulated payment callbacks, refunds, private edits and unpublishing. The paired browser test waits for API capacity between journeys with the normal server limit. The MĀHI sample uses the catalogue and collection components with fictional inventory. Its local order state and editor controls are for rehearsal only. The private sample cannot verify an AWS deployment, production SMS, real payment settlement or a merchant domain.
+
+## First mobile destination
+
+With LOCAL_FIRST_WEBSITE and local catalogue access enabled, LOCAL_START_CHOICE_WORKSPACES opts a local owner into a mobile choice after describing the work. The optional Business.startWith field stores the first destination on the existing workspace transaction and receipt. Old registrations without a destination remain valid. No subscription, domain, sharing or hosting permission is inferred.
+
+- Store opens the private catalogue for item and price review. Sharing the Growbhaya link or QR requires a separate action. The existing list can later seed a website draft without overwriting an existing site.
+- Website keeps the design chooser and separate owner review. No domain is purchased. A voice answer can move to the next question. Unclear results, mixed destinations and approvals require a deliberate choice.
+- Disable the workspace list to stop offering the choice. Keep readers for saved preferences. The choice never enables paid commerce. Store growth recommendations, connected Google Business Profile observations and verified custom domain launches are separate work.
+
+The API fixture checks disabled enrollment, explicit approval, private store creation, replay without duplicates, and catalogue isolation. Browser coverage includes Hindi speech, ambiguous choices, return after reload and switching back to a website before saving. Speech and identity providers in this fixture are simulated.

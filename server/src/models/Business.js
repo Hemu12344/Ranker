@@ -36,6 +36,7 @@ trim: true,
 },
 
 firstMark:{type:String,enum:studioMark.options},
+startWith:{type:String,enum:['store','website']},
 firstIndustry:{type:String,enum:shopIndustry.options},
 preferredDesign:{type:String,enum:['Modern','Editorial','Elegant']},
 siteChoices:{type:[{type:String,enum:['items','gallery','booking','orders']}],default:undefined},

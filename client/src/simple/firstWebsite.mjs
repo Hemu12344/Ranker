@@ -27,9 +27,9 @@ export function forgetWork(storage){
 }
 export function saveWork(storage,key,values,now=Date.now()){
  if(!key||!validWork(values?.work))return false
- const {work,family,mark,design,language,order}=values
+ const {work,family,mark,design,language,order,channel}=values
  try{
-  storage.setItem(slot,JSON.stringify({key,work,family,mark,design,language,order,expires:now+life}))
+  storage.setItem(slot,JSON.stringify({key,work,family,mark,design,language,order,channel,expires:now+life}))
   return true
  }catch{return false}
 }
@@ -44,6 +44,7 @@ export function readWork(storage,key,now=Date.now()){
   const data=JSON.parse(storage.getItem(slot))
   if(key&&data?.key===key&&Number.isFinite(data.expires)&&data.expires>now&&data.expires<=now+life&&validWork(data.work)){
    const result={work:data.work}
+   if(['store','website'].includes(data.channel))result.channel=data.channel
    if(['hi','hinglish','en'].includes(data.language))result.language=data.language
    if(known.has(data.family)&&looks(data.family).some(x=>x.design===data.design))Object.assign(result,{family:data.family,design:data.design})
    if(known.has(data.family)&&Array.isArray(data.order)&&data.order.length===3&&

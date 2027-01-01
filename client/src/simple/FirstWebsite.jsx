@@ -11,6 +11,8 @@ import {labels} from './copy.mjs'
 import {firstWords} from './firstWords.mjs'
 import {providerName} from './designStudio.mjs'
 import {draftKey} from './draft.mjs'
+import {ChannelChoice,StoreSample} from './ChannelChoice'
+import {firstStep} from './channel.mjs'
 import {readWork,saveWork,forgetWork,directions} from './firstWebsite.mjs'
 import {applyLook} from './styles.mjs'
 import {enquiryGuide} from './enquiryGuide.mjs'
@@ -99,7 +101,10 @@ export default function FirstWebsite(){
  const t=labels(language),w=firstWords(language)
  const {family,mark,options}=directions(work,proposal||entry)
  const look=options.find(option=>option.design===entry.design)
- const field=changing||(!work?'work':!look?'design':!name?'name':!city?'city':'review')
+ const channelChoice=!!(workspace.simpleSetup.market&&workspace.simpleSetup.firstWebsite.channelChoice)
+ const channel=channelChoice?(entry.channel||(look?'website':'')):''
+ const store=channel==='store'
+ const field=changing||firstStep({work,channelChoice,channel,look,name,city})
  const heading=useRef(null)
  useEffect(()=>{
   pendingCover.clear()
@@ -124,7 +129,7 @@ export default function FirstWebsite(){
  },[field])
  function keep(values){
   if(!current())return warn('expired')
-  const data={language,work,...values}
+  const data={language,work,...(channel?{channel}:{}),...values}
   setEntry(data)
   warn('')
   return saveWork(sessionStorage,key,data)
@@ -145,6 +150,15 @@ export default function FirstWebsite(){
    setCity(text)
    change('')
   }
+ }
+ function selectChannel(value){
+  if(flight.current||framing||!current())return
+  if(value!==channel){
+   setPhoto('')
+   suggest(null)
+  }
+  keep(value===channel?{...entry,language,work,channel:value}:{channel:value})
+  change('')
  }
  function choose(option){
   if(framing||flight.current)return
@@ -170,14 +184,15 @@ export default function FirstWebsite(){
     suggest(data.data)
    }else{
     const {data}=await api.post('/experience/simple/confirm',{approved:true,language,name,city,offer:work,
-     category:work,firstIndustry:family,firstMark:mark,preferredDesign:look.design},config)
+     category:work,...(channel?{startWith:channel}:{}),
+     ...(!store?{firstIndustry:family,firstMark:mark,preferredDesign:look.design}:{})},config)
     if(!current()||controller.signal.aborted)return warn('expired')
     if(!data.businessId)throw Error()
     if(!data.replayed)rememberPreference(user,workspace,{mode:'simple',language,goal:'sales',businessType:'small'})
     forgetWork(sessionStorage)
-    if(photo)pendingCover.offer(key,session,data.businessId,photo)
+    if(!store&&photo)pendingCover.offer(key,session,data.businessId,photo)
     localStorage.removeItem('rankai_onboarding_pending')
-    navigate('/dashboard/presence?business='+encodeURIComponent(data.businessId)+'&tool=launch',{replace:true})
+    navigate('/dashboard/presence?business='+encodeURIComponent(data.businessId)+(store?'&tool=market':'&tool=launch'),{replace:true})
     void refreshUser()
    }
   }catch(err){
@@ -201,11 +216,13 @@ export default function FirstWebsite(){
    {field==='work'?<div className="fw-card">
      <FirstReply key="work" {...{language,session}} done={reply} initial={work}/>
      {work&&<button className="fw-link" onClick={()=>change('')}>{t.back}</button>}
-    </div>:field==='design'?<>
+    </div>:field==='channel'?<ChannelChoice key={language} {...{language,session,t,w,work}}
+      choose={selectChannel} edit={()=>change('work')}/>:field==='design'?<>
      <h1>{w.pick}</h1>
      <div className="fw-summary"><strong dir="auto">{work}</strong>
       <button className="fw-link" disabled={locked} onClick={()=>change('work')}><PenLine size={15}/>{w.change}</button>
      </div>
+     {channelChoice&&<button className="fw-link" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
      {provider&&<div className="fw-ai" aria-live="polite">{proposal?<span>{w.matched.replace('{provider}',providerName(provider))}</span>:
       <button className="fw-link" disabled={locked||workspace.simpleSetup.credits?.remaining===0} onClick={()=>submit('ai')}>
        <Sparkles size={17}/>{busy?t.loading:w.ai+' · '+providerName(provider)+' · '+w.one}
@@ -216,16 +233,18 @@ export default function FirstWebsite(){
       <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose,photo}} disabled={locked}/>)}</div>
     </>:<div className="fw-stage">
      <div className="fw-screen">
+      {channelChoice&&<button className="fw-link" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
+      {store?<StoreSample {...{w,work,name,city}} edit={()=>{if(!locked)change('work')}}/>:<>
       <div className="fw-bar"><Sparkles size={17}/>{w.builder}</div>
       <ShopSample key={field+language} {...{look,work,family,mark,photo,language,name,city}}
         interactive={field==='review'&&workspace.simpleSetup.firstWebsite.quickEnquiry}/>
       {field==='review'&&tools}
-      <button className="fw-link" disabled={locked} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button>
+      <button className="fw-link" disabled={locked} onClick={()=>{change('');keep({family,mark,order:options.map(look=>look.design)})}}>{w.choices}</button></>}
      </div>
      <div className="fw-card">{field==='review'?<>
        <h2>{w.confirm}</h2>
-       <p>{w.hold}</p>
-       <button className="fw-main" disabled={locked} onClick={()=>submit('save')}><Check size={20}/>{busy?t.loading:t.confirm}</button>
+       <p>{store?w.storeHold:w.hold}</p>
+       <button className="fw-main" disabled={locked} onClick={()=>submit('save')}><Check size={20}/>{busy?t.loading:store?w.storeNext:t.confirm}</button>
        <button className="fw-link" disabled={locked} onClick={()=>change('name')}>{w.changeName}</button>
       </>:<FirstReply key={field} initial={field==='name'?name:city} {...{field,language,session}} done={reply}/>}</div>
     </div>}

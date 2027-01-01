@@ -189,11 +189,12 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 })
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
- const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer').lean()
+ const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select('localOffer startWith').lean()
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
  req.localShop=Boolean(shop.localOffer)
  req.shopOffer=shop.localOffer
+ req.shopStart=shop.startWith
  req.pageScope={workspaceId,businessId}
  res.set('Cache-Control','private, no-store')
  next()
