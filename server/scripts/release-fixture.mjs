@@ -93,6 +93,8 @@ try {
   const operator=await User.create({name:'Operator',email:'team-owner@example.invalid',emailVerified:true,
     platformRole:'super_admin',password:randomUUID(),memberships:[{workspace:staff.id,role:'owner',status:'active'}]})
   sessions.owner=createToken(operator,staff.id)
+  const {testObservations}=await import('./pilot-observations.mjs')
+  await testObservations(api,sessions,operator,staff)
   const {testDesigns}=await import('./design-pilot.mjs')
   await testDesigns(api,server)
   process.env.OUTCOME_DESK_WORKSPACES=process.env.AI_SPEND_WORKSPACES=Object.values(ids).join(',')
@@ -129,3 +131,8 @@ try {
   await mongoose.connection.dropDatabase()
   await mongoose.disconnect()
 }
+
+// Boot the staging-only middleware in its own process. Use a second Vite
+// output directory to leave the subsequent signup and order tests intact.
+const staging=spawn(process.execPath,['scripts/staging-rehearsal.mjs'],{stdio:'inherit'})
+assert.equal((await once(staging,'exit'))[0],0)

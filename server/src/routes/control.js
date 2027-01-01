@@ -1,3 +1,5 @@
+import {registerPilot} from './pilotObservation.js'
+import {pilotContext} from '../services/pilotObservation.js'
 import {phoneOptions} from '../services/phoneDelivery.js'
 import {loginMethods} from '../services/loginIdentity.js'
 import {enrollment} from '../services/registrationChecks.js'
@@ -37,7 +39,8 @@ control.get('/site',async(req,res)=>{
  const {content,revision}=await read()
  res.set('Cache-Control','no-store').json({content,revision,dualSignup:enrollment(),phoneOptions:phoneOptions(req),loginMethods:loginMethods(req),plans:PLANS,mock:process.env.NODE_ENV!=='production'&&process.env.ALLOW_MOCK_PROVIDER==='true'})
 })
-control.use(['/platform/metrics','/platform/site','/platform/customers','/platform/payments'],auth,role('super_admin'),(req,res,next)=>{res.set('Cache-Control','no-store');next()})
+control.use(['/platform/pilot','/platform/metrics','/platform/site','/platform/customers','/platform/payments'],auth,role('super_admin'),(req,res,next)=>{res.set('Cache-Control','no-store');next()})
+registerPilot(control)
 control.put('/platform/site',async(req,res)=>{
  const parsed=settings.safeParse(req.body?.content)
  const revision=req.body?.revision
@@ -63,7 +66,7 @@ control.get('/platform/metrics',async(req,res)=>{
  Audit.find().select('action actor workspace reason createdAt').populate('actor','email').sort({createdAt:-1}).limit(25).lean(),
  Order.aggregate([{$match:{mode:'live',status:'paid',paidAt:{$gte:since}}},{$group:{_id:{$dateToString:{date:'$paidAt',format:'%Y-%m-%d',timezone:'Asia/Kolkata'}},rupees:{$sum:{$divide:['$amount',100]}}}}])
  ])
- res.json({...(process.env.AI_SPEND_WORKSPACES?{aiSpend:await spendStatus()}:{}),operations:operatorOverview(),users,spaces,paid:orders[0]?.total||0,count:orders[0]?.count||0,signups,activity,audit,receipts,billing:billingEnabled()?process.env.RANKAI_BILLING_MODE:'disabled'})
+ res.json({...(process.env.AI_SPEND_WORKSPACES?{aiSpend:await spendStatus()}:{}),operations:operatorOverview(),...(pilotContext(req.workspaceId)?{pilot:true}:{}),users,spaces,paid:orders[0]?.total||0,count:orders[0]?.count||0,signups,activity,audit,receipts,billing:billingEnabled()?process.env.RANKAI_BILLING_MODE:'disabled'})
 })
 control.get(['/platform/customers','/platform/payments'],async(req,res)=>{
  const customers=req.path.toLowerCase().includes('customers')
