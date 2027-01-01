@@ -159,6 +159,49 @@ try{
  assert.equal((await StoreProduct.findById(remaining._id)).stock,1)
  assert.equal((await StoreOrder.findById(order._id)).paymentStatus,'refunded')
  console.log('PASS: pausing new orders preserves stock and prior refund history')
+ // Synthetic transport. Only the loopback API runs. No real keys or charge.
+ const testStudio=await fixture('studio-fixture')
+ const studioPath=base+'/api/growth/'+testStudio.businessId+'/studio-agent'
+ const callStudio=(actor,input)=>fetch(studioPath,{headers:{Authorization:'Bearer '+actor,'Content-Type':'application/json'},
+  ...(input?{method:'POST',body:JSON.stringify(input)}:{})})
+ const payload={name:'Kiln',language:'hi',task:'product',context:'Handmade',provider:'gemini',consent:true,items:['Mugs'],instruction:'Describe the finish'}
+ const transport=globalThis.fetch
+ let attempts=0
+ process.env.GEMINI_API_KEY='fixture'
+ process.env.GEMINI_MODEL='fixture'
+ process.env.OPENAI_API_KEY='fixture'
+ process.env.OPENAI_MODEL='fixture'
+ const simulated=mock.method(globalThis,'fetch',async(url,options)=>{
+  if(url===studioPath)return transport(url,options)
+  assert.match(url,/^https:\/\/generativelanguage\.googleapis\.com\//)
+  attempts++
+  const text=attempts===2?'invalid':JSON.stringify({description:'Handmade mugs'})
+  return Response.json({candidates:[{content:{parts:[{text}]}}]})
+ })
+ try{
+  const {owner,viewer,admin,workspaceId}=testStudio
+  assert.equal((await callStudio(owner,{...payload,consent:false})).status,400)
+  assert.equal((await callStudio(viewer,payload)).status,403)
+  assert.equal((await callStudio(admin,payload)).status,403)
+  assert.equal((await callStudio(b.owner,payload)).status,404)
+  await Workspace.updateOne({_id:workspaceId},{$set:{plan:'starter'}})
+  assert.equal((await callStudio(owner,payload)).status,403)
+  await Workspace.updateOne({_id:workspaceId},{$set:{plan:'growth'}})
+  assert.equal(attempts,0)
+  const before=await (await callStudio(owner)).json()
+  assert.ok(before.providers.includes('gemini')&&before.tasks.includes('product'))
+  const pair=await Promise.all([callStudio(owner,payload),callStudio(owner,payload)])
+  assert.deepEqual(pair.map(r=>r.status).sort(),[200,429])
+  assert.equal((await pair.find(r=>r.ok).json()).data.description,'Handmade mugs')
+  assert.equal((await callStudio(owner,{...payload,instruction:'Change the tone'})).status,502)
+  const after=await (await callStudio(owner)).json()
+  assert.equal(attempts,2)
+  assert.equal(after.daily.remaining,before.daily.remaining-2)
+  assert.equal(after.monthly.remaining,before.monthly.remaining-1)
+  assert.equal(await mongoose.model('Presence').countDocuments({workspaceId}),0)
+  assert.equal(await StoreProduct.countDocuments({workspaceId}),0)
+  console.log('PASS: studio scope, consent, plan, quota, concurrent duplicates and provider failure rollback')
+ }finally{simulated.mock.restore()}
 }finally{
  await new Promise(resolve=>server.close(resolve))
  await mongoose.connection.dropDatabase()

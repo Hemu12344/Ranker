@@ -34,6 +34,7 @@ p{line-height:1.55;font-size:clamp(16px,1.9vw,22px);max-width:660px}
 section{padding:7% 5.5%;border-top:1px solid color-mix(in srgb,var(--ink) 17%,transparent)}
 #work>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(195px,100%),1fr));gap:14px}
 article{padding:22px 8px 23px 0;border-top:1px solid currentColor;font-size:clamp(20px,2.35vw,35px);line-height:1.15;letter-spacing:-.03em}
+article p{font:400 16px/1.5 system-ui;letter-spacing:normal}
 article small{font:12px/1.5 monospace;display:block;margin-bottom:16px;opacity:.7}
 #gallery>div{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
 #gallery img{height:36vw;min-height:174px}
@@ -71,8 +72,12 @@ export function documentFor(site,media){
  const names=sectionNames(site.lang)
  const nav=site.order.filter(k=>k in names)
  const photo=i=>'<img alt="" src="'+esc(media[i])+'">'
+ const detail=text=>{
+  const value=site.services?.find(v=>v.name===text)?.description
+  return value?'<p>'+esc(value)+'</p>':''
+ }
  const sections={
-  work:'<h2>'+names.work+'</h2><div>'+site.items.map((text,i)=>'<article><small>'+String(i+1).padStart(2,'0')+'</small>'+esc(text)+'</article>').join('')+'</div>',
+  work:'<h2>'+names.work+'</h2><div>'+site.items.map((text,i)=>'<article><small>'+String(i+1).padStart(2,'0')+'</small>'+esc(text)+detail(text)+'</article>').join('')+'</div>',
   about:'<h2>'+esc(site.aboutTitle)+'</h2><p>'+esc(site.about)+'</p>',
   gallery:'<h2>'+names.gallery+'</h2><div>'+photo(1)+photo(2)+'</div>',
   faq:'<h2>'+names.faq+'</h2>'+site.faq.map(f=>'<details><summary>'+esc(f.question)+'</summary><p>'+esc(f.answer)+'</p></details>').join(''),

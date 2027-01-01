@@ -2,13 +2,14 @@ import {useEffect,useMemo,useRef,useState} from 'react'
 import {Link,useSearchParams} from 'react-router-dom'
 import {ArrowLeft,ArrowRight,ArrowUp,Check,ChevronDown,Cloud,Eye,FilePlus2,Layers,Monitor,Palette,Redo2,Smartphone,Sparkles,Text,Undo2,X} from 'lucide-react'
 import {guestCanvas,clearGuestCanvas,clearBrief,peekBrief} from './entry.mjs'
-import {acceptable,directions,editPlan,picture,plan,samples,words} from './planner.mjs'
+import {acceptable,directions,picture,plan,samples,words} from './planner.mjs'
 import {documentFor,images,downloadSite,validEmail} from './site.mjs'
 import {Design,Sections,TextFields} from './Controls'
 import Account from './Access'
 import {token,useAccess} from './useAccess'
 import {premium} from './workspace.mjs'
 import Writer from './Writer'
+import {localIntent,localEdit} from './coauthor.mjs'
 import './studio.css'
 
 function Intro({t,create,cancel,lang,openExisting}){
@@ -46,12 +47,14 @@ function Intro({t,create,cancel,lang,openExisting}){
  </main>
 }
 
-function Agent({site,t,command,message,apply,start}){
+function Agent({site,t,command,message,apply,start,access}){
+ const [request,ask]=useState('')
  const [input,write]=useState('')
  function send(e){
   e.preventDefault()
   if(!input.trim())return
-  command(input.trim())
+  if(command(input.trim())===false&&acceptable(input))ask(input.trim())
+  else ask('')
   write('')
  }
  return <>
@@ -67,7 +70,7 @@ function Agent({site,t,command,message,apply,start}){
    {[['Dark theme','डार्क थीम','Dark theme'],['Gallery first','गैलरी पहले','Gallery pehle'],['Modern layout','मॉडर्न लेआउट','Modern layout']].map(line=>
     <button key={line[0]} type="button" onClick={()=>command(t(line))}>{t(line)}</button>)}
   </div>
-  <Writer {...{site,t,apply}}/>
+  <Writer key={request} intent={localIntent(request)} {...{site,t,apply,access,request}}/>
   <button className="gbsx-light" onClick={start}><FilePlus2 size={17}/>{t(['New website','नई वेबसाइट','Nayi website'])}</button>
  </>
 }
@@ -95,7 +98,7 @@ export default function Studio(){
  const [view,focus]=useState(false)
  const [compact,phone]=useState(false)
  const [panel,choose]=useState(()=>carried||params.get('account')==='1'?'account':window.matchMedia('(max-width: 780px)').matches?'':'agent')
- const access=useAccess(panel==='account'&&!start)
+ const access=useAccess((panel==='account'||panel==='agent')&&!start)
  const [history,set]=useState(()=>({past:[],site:carried||initial(lang,arrival),future:[]}))
  const {site,past,future}=history
  const [msg,say]=useState('')
@@ -129,10 +132,12 @@ export default function Studio(){
   say('');warn('');success(false)
  }
  function command(input){
-  const next=acceptable(input)&&editPlan(site,input)
-  if(!next)return say(t(['Try “green”, “modern”, “add about”, “hide gallery” or “Headline: Your words”. You can also change Content directly.',
-   '“हरा रंग”, “परिचय जोड़ें”, “गैलरी हटाएँ” या “शीर्षक: आपके शब्द” लिखें। सामग्री सीधे भी बदल सकते हैं।',
-   '“Green”, “modern”, “about jodo”, “gallery hatao” ya “Headline: Aapke words” try karo. Content mein seedha edit bhi kar sakte ho.']))
+  const next=acceptable(input)&&localEdit(site,input)
+  if(!next){
+   say(!acceptable(input)?t(['Leave out private details and links.','लिंक व निजी जानकारी हटाएँ।','Private details aur links hataayein.']):
+    t(['No change yet. Try a writing suggestion below or use “Headline: Your words”.','अभी बदलाव नहीं हुआ। नीचे सुझाव चुनें या “शीर्षक: आपके शब्द” लिखें।','Abhi change nahi hua. Neeche suggestion chunein ya “Headline: Aapke words” likhein.']))
+   return false
+  }
   commit(next)
   say(t(['Applied','बदल दिया','Badal diya'])+' · '+input)
  }
@@ -191,7 +196,7 @@ export default function Studio(){
       <button aria-label={t(['Close panel','बंद करें','Band karein'])} onClick={()=>choose('')}><ChevronDown size={18}/></button></div>
      <div className="gbsx-fields" ref={fields}>
       {panel==='account'&&<Account key={access.pick} {...{access,t,site,saving,download,onSaved}} apply={create}/>}
-      {panel==='agent'&&<Agent site={site} t={t} command={command} start={()=>show(true)} apply={create} message={msg}/>}
+      {panel==='agent'&&<Agent access={access} site={site} t={t} command={command} start={()=>show(true)} apply={create} message={msg}/>}
       {panel==='text'&&<TextFields {...{site,edit,t}}/>}
       {panel==='design'&&<Design {...{site,edit,t}}/>}
       {panel==='sections'&&<Sections {...{site,edit,t}}/>}

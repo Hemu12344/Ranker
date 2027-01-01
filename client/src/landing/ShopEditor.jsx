@@ -1,4 +1,5 @@
-import {ImagePlus,Plus,Trash2,Undo2} from 'lucide-react'
+import {tuneShop} from '../studio/shopEntry.mjs'
+import {Sparkles,ImagePlus,Plus,Trash2,Undo2} from 'lucide-react'
 import {useState} from 'react'
 import {designLabels,fields} from '../simple/presentation.mjs'
 import {photo,validShop} from './storeThemes.mjs'
@@ -28,10 +29,32 @@ export default function ShopEditor({model,t,language,makePhoto,done}){
  const d=designLabels(language)
  const update=change=>set(old=>({...old,...change}))
  const editItem=(i,change)=>set(old=>({...old,items:old.items.map((it,n)=>i===n?{...it,...change}:it)}))
+ const [command,write]=useState('')
+ const [feedback,say]=useState('')
+ const [undo,remember]=useState(null)
+ function run(text){
+  const patch=tuneShop(draft,text,language)
+  if(!patch)return say(t(['Try “dark grid” or use an exact item name and price.','“डार्क ग्रिड” या सामान का सही नाम और कीमत लिखें।','Dark grid ya exact naam aur price try karein.']))
+  remember({before:draft,after:{...draft,...patch}})
+  set({...draft,...patch});write('')
+  say(t(['Preview updated. Check the changes below.','प्रीव्यू बदल गया। नीचे जाँचें।','Preview update hua. Neeche check karein.']))
+ }
  const ok=validShop(draft)
  return <form className="sg-editor" autoComplete="off" onSubmit={e=>{e.preventDefault();if(ok)done(draft)}}>
   <div className="sg-mini"><StoreFront model={draft} t={t}/></div>
   <div className="sg-fields">
+   <details className="sg-assist">
+    <summary><Sparkles size={16}/>Growbhaya Agent</summary>
+    <p>{t(['Edit this preview for free. Try an item and its price.','यह प्रीव्यू मुफ्त बदलें। सामान और कीमत लिखें।','Preview free mein edit karein. Naam aur price likhein.'])}</p>
+    <input maxLength={180} placeholder={draft.items[0]?.title+' = 450'} aria-label="Store Agent" value={command}
+     onChange={e=>{write(e.target.value);say('')}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();run(command)}}}/>
+    <div>
+     {['Dark grid','Green list',t(['New headline','नया शीर्षक','Nayi headline'])].map(v=><button type="button" key={v} onClick={()=>run(v)}>{v}</button>)}
+     {command.trim()&&<button type="button" onClick={()=>run(command)}>{t(['Apply','बदलें','Badlein'])}</button>}
+    </div>
+    {feedback&&<small role="status">{feedback}</small>}
+    {undo&&JSON.stringify(draft)===JSON.stringify(undo.after)&&<button type="button" onClick={()=>{set(undo.before);remember(null);say('')}}><Undo2 size={16}/>Undo</button>}
+   </details>
    <label>{t(['Store name','दुकान का नाम','Dukaan ka naam'])}
     <input maxLength={60} value={draft.name} onChange={e=>update({name:e.target.value})}/></label>
    <label>{t(['Headline','शीर्षक','Headline'])}

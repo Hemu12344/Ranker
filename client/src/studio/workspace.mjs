@@ -1,3 +1,4 @@
+import {displayValue} from './coauthor.mjs'
 import {plan} from './planner.mjs'
 
 export const canManage=user=>['owner','admin'].includes(user?.workspaceRole)
@@ -17,18 +18,21 @@ export function readDraft(b,page,lang){
  const copy=current?.website
  const brief=[b.category,b.city,b.description].filter(Boolean).join(' · ')||b.name
  const base=plan(brief,b.name,lang)
- if(!current)return {...base,source:b._id,version:page.revision}
+ if(!current){
+  const items=[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(v=>v.slice(0,150))
+  return {...base,source:b._id,version:page.revision,...(items.length?{items}:{})}
+ }
  return {...base,source:b._id,version:page.revision,name:current.name,about:current.about,
   headline:copy?.headline??current.name,intro:copy?.tagline??current.about,action:copy?.cta??base.action,
   aboutTitle:copy?.aboutTitle??base.aboutTitle,layout:copy?.design||base.layout,
   palette:{Ocean:'Ocean',Forest:'Moss',Plum:'Rose'}[current.theme]||base.palette,
-  items:current.catalogue,faq:copy?.faq||[],
+  items:current.catalogue,faq:copy?.faq||[],services:copy?.services||[],
   order:[...(current.about?['about']:[]),...(current.catalogue.length?['work']:[]),...(copy?.faq?.length?['faq']:[]),'contact']}
 }
 
-// Only reviewed copy is transferred. The hosted theme, settings, media,
+// Only reviewed fields are transferred. Settings, media,
 // catalogue, checkout, bookings, contact details and prices stay intact.
-export function draftChange(b,page,site){
+export function draftChange(b,page,site,options={}){
  if(!premium(page)||!b?._id||!Number.isInteger(page.revision)||page.revision<0)return null
  if(site.source&&(site.source!==b._id||site.version!==undefined&&site.version!==page.revision))return null
  const was=page.draft||page.live||{name:b.name,location:b.city||'',hours:'',whatsapp:'',theme:'Ocean',about:'',
@@ -43,7 +47,35 @@ export function draftChange(b,page,site){
   if(from!==to)diff.push({field,from,to})
   if(key!=='about')patch[key]=to
  }
- return {diff,body:{action:'draft',revision:page.revision,profile:{...was,about:site.about.trim(),website:patch}}}
+ let theme=was.theme
+ const record=(field,from,to)=>{
+  if(displayValue(from)!==displayValue(to))diff.push({field,from:displayValue(from),to:displayValue(to)})
+ }
+ if(options.visual){
+  if(!['Modern','Elegant','Editorial'].includes(site.layout))return null
+  patch.design=site.layout
+  record('layout',website.design,patch.design)
+  theme={Moss:'Forest',Ocean:'Ocean',Rose:'Plum'}[site.palette]||theme
+  record('palette',was.theme,theme)
+ }
+ if(page.websiteTier==='advanced'&&options.faq){
+  if(!site.faq.length||site.faq.length>6||site.faq.some(f=>!f.question.trim()||!f.answer.trim()||f.question.length>140||f.answer.length>400))return null
+  patch.faq=site.faq.map(({question,answer})=>({question,answer}))
+  record('faq',website.faq,patch.faq)
+ }
+ if(page.websiteTier==='advanced'&&options.services){
+  const allowed=site.services?.filter(s=>was.catalogue.includes(s.name)&&site.items.includes(s.name)&&s.description.trim())||[]
+  if(allowed.some(s=>s.description.length>400))return null
+  patch.services=[...(website.services||[])]
+  for(const {name,description} of allowed){
+   const index=patch.services.findIndex(v=>v.name===name)
+   if(index===-1)patch.services.push({name,description})
+   else patch.services[index]={name,description}
+  }
+  if(patch.services.length>20)return null
+  record('services',website.services,patch.services)
+ }
+ return {diff,body:{action:'draft',revision:page.revision,profile:{...was,theme,about:site.about.trim(),website:patch}}}
 }
 
 // This is a navigation preference only. The server checks every permission.

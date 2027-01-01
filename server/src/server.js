@@ -1,3 +1,5 @@
+import {checkWriters} from './services/studioStatus.js'
+import {websiteDraftProviders} from './services/growthAdvisor.js'
 import {pilotStaging} from './config/pilotStaging.js'
 import SetupBudget from './models/SetupBudget.js'
 import {Buyer} from './services/storeBuyer.js'
@@ -143,6 +145,7 @@ console.log(`Grovaya API running on port ${PORT}`)
 console.log(`Environment: ${process.env.NODE_ENV}`)
 console.log('Background scan worker: ready')
 void reportCheckoutStatus()
+void checkWriters(websiteDraftProviders())
 })
 } catch (error) {
 console.error('Application startup failed:', error.message)

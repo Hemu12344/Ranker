@@ -42,9 +42,12 @@ export function TextFields({site,edit,t}){
   })}
   {site.email&&!validEmail(site.email)&&<small role="alert">{t(['Check your email.','ईमेल जाँचें।','Email check karein.'])}</small>}
   <label>{sectionNames(site.lang).work}
-   <textarea value={site.items.join('\n')} rows={5} maxLength={750} onChange={e=>edit({items:e.target.value.split('\n').slice(0,12)},'items')}/>
+   <textarea value={site.items.join('\n')} rows={5} maxLength={3020} onChange={e=>edit({items:e.target.value.split('\n').slice(0,20)},'items')}/>
    <small>{t(['One item per line','हर लाइन में एक','Ek line mein ek item'])}</small>
   </label>
+  {site.services?.map((row,i)=>site.items.includes(row.name)&&<label key={row.name}>{row.name}
+   <textarea rows={3} maxLength={400} value={row.description} onChange={e=>edit({services:site.services.map((s,n)=>n===i?{...s,description:e.target.value}:s)},'service'+i)}/>
+  </label>)}
   {site.faq.map(({question,answer},i)=><fieldset key={i}>
    <label>{t(['Question','सवाल','Sawaal'])} {i+1}<input value={question} maxLength={140} onChange={e=>edit({faq:site.faq.map((q,n)=>i===n?{...q,question:e.target.value}:q)},'q'+i)}/></label>
    <label>{t(['Answer','जवाब','Jawaab'])}<textarea value={answer} maxLength={400} onChange={e=>edit({faq:site.faq.map((q,n)=>i===n?{...q,answer:e.target.value}:q)},'a'+i)}/></label>
