@@ -127,6 +127,20 @@ try{
     console.log('PASS email OTP on new Google account with live SMS disabled')
   }else{
     api.locals.sendDualCode=fakeSMS
+    const work='खेतों का ड्रोन सर्वे और मिट्टी की जाँच'
+    // Exercise the actual reservations and provider schema with no network calls.
+    const policy={version:'fixture',plans:{trial:10000},providers:{gemini:10000},
+      planTokens:{trial:10000},providerTokens:{gemini:10000},rates:{'gemini/fixture':{input:10,output:10,fixed:3}}}
+    Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
+      SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
+    const transport=mock.method(globalThis,'fetch',async(url,options)=>{
+      assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
+      assert.ok(options.body.includes(work))
+      assert.doesNotMatch(options.body,/Owner|example.invalid|धरती साथी|जयपुर|9000000020/u)
+      const text=JSON.stringify({family:'other',mark:'landscape',order:['Elegant','Modern','Editorial']})
+      return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:211,candidatesTokenCount:23},
+        candidates:[{content:{parts:[{text}]}}]})}
+    })
     process.env.GOOGLE_CLIENT_ID='browser'
     const site=express()
     site.get('/fixture/email',(_req,res)=>res.json({code:email}))
@@ -140,6 +154,10 @@ try{
     const script=fileURLToPath(new URL('../../client/scripts/dual-registration.py',import.meta.url))
     const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port],{stdio:'inherit'})
     assert.equal((await once(child,'exit'))[0],0)
+    assert.equal(transport.mock.callCount(),1)
+    assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),1)
+    assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'firstDesign','entries.state':'used'}),1)
+    assert.equal(await mongoose.model('Business').countDocuments({category:work,firstMark:'landscape',preferredDesign:'Modern'}),1)
     for(const intent of ['local','web','team']){
       const account=await User.findOne({email:intent+'@example.invalid'})
       assert.ok(account.dualVerification&&account.emailVerified&&account.signupEmailAt&&account.signupMobileAt)

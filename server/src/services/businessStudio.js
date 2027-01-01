@@ -6,6 +6,7 @@ import {pageLimit} from './storePages.js'
 // workspace's current entitlement authorizes a write, including a restore.
 export const shopIndustry=z.enum(['retail','craft','beauty','food','care','learn','fitness','fashion','service','other',
  'stay','property','supplier','events','portfolio','software','community','travel','vehicle','professional'])
+export const studioMark=z.enum(['landscape','making','sound','signature'])
 const choices={
  scene:['spread','poster','showroom'],
  tone:['sand','bloom','pine','lake','spice','night','violet'],

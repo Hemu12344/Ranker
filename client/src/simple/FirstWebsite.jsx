@@ -1,0 +1,178 @@
+import {useEffect,useRef,useState} from 'react'
+import {useLocation,useNavigate} from 'react-router-dom'
+import {ArrowRight,Check,Languages,LockKeyhole,PenLine,Sparkles} from 'lucide-react'
+import {Wordmark} from '../src/components/BusinessPreview'
+import {Theme} from '../src/Site'
+import {useAuth} from '../src/context/authState'
+import {rememberPreference} from '../src/services/experience'
+import api from '../src/services/api'
+import {sameSession} from '../sessionPolicy.mjs'
+import {labels} from './copy.mjs'
+import {firstWords} from './firstWords.mjs'
+import {providerName} from './designStudio.mjs'
+import {draftKey} from './draft.mjs'
+import {readWork,saveWork,forgetWork,directions} from './firstWebsite.mjs'
+import FirstReply from './FirstReply'
+import StudioCover,{ShopArt} from './StudioCover'
+import {studioText} from './studio.mjs'
+import './shop.css'
+import './firstWebsite.css'
+
+function Choice({look,work,family,mark,t,w,index,choose,disabled}){
+ return <button className="fw-choice" onClick={()=>choose(look)} disabled={disabled}>
+   <span className="fw-sample ds-cover" data-tone={look.theme} data-design={look.design}>
+    <span className="fw-line" aria-hidden="true"><i/><i/><i/></span>
+    <strong>{work}</strong>
+    <span className="ds-visual"><ShopArt mark={mark} kind={family} style={look.design}/></span>
+   </span>
+   <span className="fw-footer"><span>{index===0&&<small><Sparkles size={14}/>{w.first}</small>}{t[look.design]}</span>
+    <b>{w.use}<ArrowRight size={17}/></b></span>
+ </button>
+}
+
+export default function FirstWebsite(){
+ const {workspace,user,refreshUser}=useAuth()
+ const key=draftKey(user.id||user._id,workspace.id)
+ const [entry,setEntry]=useState(()=>readWork(sessionStorage,key))
+ const [language,setLanguage]=useState(entry.language||workspace.guidedLanguage||'en')
+ const [work,setWork]=useState(entry.work||'')
+ const [changing,change]=useState('')
+ const [expired,expire]=useState(false)
+ const [name,setName]=useState('')
+ const [city,setCity]=useState('')
+ const [proposal,suggest]=useState(null)
+ const [busy,lock]=useState('')
+ const [warning,warn]=useState('')
+ const [session]=useState(()=>localStorage.getItem('rankai_token'))
+ const current=()=>sameSession(session,localStorage.getItem('rankai_token'))
+ const flight=useRef(null)
+ const navigate=useNavigate()
+ const {pathname}=useLocation()
+ const {provider}=workspace.simpleSetup.firstWebsite
+ const t=labels(language),w=firstWords(language)
+ const {family,mark,options}=directions(work,proposal||entry)
+ const look=options.find(option=>option.design===entry.design)
+ const field=changing||(!work?'work':!look?'design':!name?'name':!city?'city':'review')
+ const heading=useRef(null)
+ useEffect(()=>{
+  const check=()=>{
+   if(sameSession(session,localStorage.getItem('rankai_token')))return
+   flight.current?.abort()
+   forgetWork(sessionStorage)
+   expire(true)
+  }
+  window.addEventListener('storage',check)
+  window.addEventListener('pageshow',check)
+  return ()=>{
+   flight.current?.abort()
+   window.removeEventListener('storage',check)
+   window.removeEventListener('pageshow',check)
+  }
+ },[session])
+ useEffect(()=>{
+  heading.current?.focus({preventScroll:true})
+  window.scrollTo(0,0)
+ },[field])
+ function keep(values){
+  if(!current())return warn('expired')
+  const data={language,work,...values}
+  setEntry(data)
+  warn('')
+  return saveWork(sessionStorage,key,data)
+ }
+ function reply(text){
+  if(!current())return warn('expired')
+  warn('')
+  if(field==='work'){
+   setWork(text)
+   suggest(null)
+   change('')
+   keep({work:text})
+  }else if(field==='name'){
+   setName(text)
+   change(changing?'city':'')
+  }else{
+   setCity(text)
+   change('')
+  }
+ }
+ function choose(option){
+  if(keep({design:option.design,family,mark})&&pathname!=='/dashboard/presence')
+   navigate('/dashboard/presence?start=first')
+ }
+ async function submit(action){
+  if(flight.current)return
+  if(!current())return warn('expired')
+  if(action==='ai'&&!window.confirm(w.consent.replace('{provider}',providerName(provider))))return
+  const controller=new AbortController()
+  flight.current=controller
+  const config={expectedSession:session,signal:controller.signal}
+  lock(action)
+  warn('')
+  try{
+   if(action==='ai'){
+    const {data}=await api.post('/experience/simple/first-design',{work,provider,consent:true},config)
+    if(!current()||controller.signal.aborted)return warn('expired')
+    if(!data.data?.family)throw Error()
+    suggest(data.data)
+   }else{
+    const {data}=await api.post('/experience/simple/confirm',{approved:true,language,name,city,offer:work,
+     category:work,firstIndustry:family,firstMark:mark,preferredDesign:look.design},config)
+    if(!current()||controller.signal.aborted)return warn('expired')
+    if(!data.businessId)throw Error()
+    if(!data.replayed)rememberPreference(user,workspace,{mode:'simple',language,goal:'sales',businessType:'small'})
+    forgetWork(sessionStorage)
+    localStorage.removeItem('rankai_onboarding_pending')
+    navigate('/dashboard/presence?business='+encodeURIComponent(data.businessId)+'&tool=launch',{replace:true})
+    void refreshUser()
+   }
+  }catch(err){
+   if(!controller.signal.aborted)warn(!current()?'expired':action==='ai'?'fallback':err.response?.status===409?'existing':'failed')
+  }finally{
+   flight.current=null
+   lock('')
+  }
+ }
+ if(expired)return <main className="gs-shell fw-shell"><p role="alert">{t.expired}</p></main>
+ return <main className="gs-shell fw-shell" lang={language==='hi'?'hi':'en'}>
+  <header><Wordmark/><div className="gs-choices"><label className="gs-language"><Languages size={17}/>
+   <select aria-label={t.language} value={language} disabled={!!busy} onChange={e=>setLanguage(e.target.value)}>
+    <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option>
+   </select></label><Theme/></div></header>
+  <section className="fw-start" ref={heading} tabIndex={-1} aria-busy={!!busy}>
+   <div className="fw-status"><LockKeyhole size={15}/>{w.private}</div>
+   {warning&&<p role="alert">{w[warning]||t[warning]} {warning==='existing'&&<button onClick={()=>void refreshUser()}>{w.reload}</button>}</p>}
+   {field==='work'?<div className="fw-card">
+     <FirstReply key="work" {...{language,session}} done={reply} initial={work}/>
+     {work&&<button className="fw-link" onClick={()=>change('')}>{t.back}</button>}
+    </div>:field==='design'?<>
+     <h1>{w.pick}</h1>
+     <div className="fw-summary"><strong dir="auto">{work}</strong>
+      <button className="fw-link" disabled={!!busy} onClick={()=>change('work')}><PenLine size={15}/>{w.change}</button>
+     </div>
+     {provider&&<div className="fw-ai" aria-live="polite">{proposal?<span>{w.matched.replace('{provider}',providerName(provider))}</span>:
+      <button className="fw-link" disabled={!!busy||workspace.simpleSetup.credits?.remaining===0} onClick={()=>submit('ai')}>
+       <Sparkles size={17}/>{busy?t.loading:w.ai+' · '+providerName(provider)+' · '+w.one}
+      </button>}</div>}
+     <div className="fw-layouts">{options.map((option,index)=>
+      <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose}} disabled={!!busy}/>)}</div>
+    </>:<div className="fw-stage">
+     <div className="fw-screen">
+      <div className="fw-bar"><Sparkles size={17}/>{w.builder}</div>
+      <div className="fw-preview" aria-live="polite">
+       <StudioCover p={{studioMark:mark,studioLanguage:language,industry:family,theme:look.theme,studioDesign:look.design,
+        name:name||work,about:name?work:'',location:city,catalogue:[]}}
+        actions={<span>{studioText(language).ask}<ArrowRight size={16}/></span>}/>
+      </div>
+      <button className="fw-link" disabled={!!busy} onClick={()=>{change('');keep({})}}>{w.choices}</button>
+     </div>
+     <div className="fw-card">{field==='review'?<>
+       <h2>{w.confirm}</h2>
+       <p>{w.hold}</p>
+       <button className="fw-main" disabled={!!busy} onClick={()=>submit('save')}><Check size={20}/>{busy?t.loading:t.confirm}</button>
+       <button className="fw-link" disabled={!!busy} onClick={()=>change('name')}>{w.changeName}</button>
+      </>:<FirstReply key={field} initial={field==='name'?name:city} {...{field,language,session}} done={reply}/>}</div>
+    </div>}
+  </section>
+ </main>
+}

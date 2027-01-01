@@ -1,4 +1,5 @@
 import {trades} from './tradeDirections.mjs'
+import WorkArt from './WorkArt'
 import TradeArt from './TradeArt'
 import BusinessArt from './BusinessArt'
 import BusinessCover from './BusinessCover'
@@ -13,8 +14,9 @@ import {rhythmStyle} from './designStudio.mjs'
 const marks={learn:GraduationCap,beauty:Scissors,care:HeartPulse,fitness:Sun,service:Wrench}
 // Original illustrations are decorative. A real cover photo or logo supplied
 // by the merchant always takes precedence over the category artwork.
-export function ShopArt({kind,style,detailed}){
- if(detailed&&trades[kind])return <TradeArt kind={kind}/>
+export function ShopArt({kind,style,detailed,mark}){
+ if(kind==='other'&&mark)return <WorkArt mark={mark} style={style}/>
+ if(trades[kind])return <TradeArt kind={kind}/>
  if(detailed&&['beauty','fitness','learn','care','service'].includes(kind))return <BusinessArt kind={kind}/>
  if(kind==='craft')return <Ceramics style={style}/>
  const Mark=marks[kind]||Store
@@ -64,7 +66,7 @@ export default function StudioCover({p,actions}){
  const i=index%Math.max(1,p.catalogue.length)
  const image=p.photos?.[0]
  const style=c.design||p.studioDesign||({Restaurant:'Editorial',Studio:'Modern',Consultancy:'Elegant'}[p.layout]||'Modern')
- if(c.visual)return <BusinessCover p={p} actions={actions} art={<ShopArt detailed kind={p.industry} style={style}/>}/>
+ if(c.visual)return <BusinessCover p={p} actions={actions} art={<ShopArt detailed mark={p.studioMark} kind={p.industry} style={style}/>}/>
  return <section className="ds-cover" data-rhythm={p.studioRhythm?true:undefined} style={rhythmStyle(p.studioRhythm)} data-design={style} data-tone={p.theme} data-finish={c.finish||'classic'}>
    <div className="ds-intro">
      {p.location&&<span><MapPin size={14}/>{p.location}</span>}
@@ -72,7 +74,7 @@ export default function StudioCover({p,actions}){
      {(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}
      <div className="ds-cta">{actions||<a href="#enquire">{t.ask}<ArrowUpRight size={17}/></a>}</div>
    </div>
-   <div className="ds-visual">{image?<img src={image.src} alt={image.alt||p.name}/>:p.logo?<img className="ds-logo" src={p.logo} alt={p.name}/>:<ShopArt kind={p.industry} style={style}/>}</div>
+   <div className="ds-visual">{image?<img src={image.src} alt={image.alt||p.name}/>:p.logo?<img className="ds-logo" src={p.logo} alt={p.name}/>:<ShopArt mark={p.studioMark} kind={p.industry} style={style}/>}</div>
    {Boolean(featured)&&<div className="ds-feature">
      <button type="button" aria-label="Previous" onClick={()=>select((i+p.catalogue.length-1)%p.catalogue.length)}><ArrowLeft/></button>
      <div aria-live="polite"><small>{String(i+1).padStart(2,'0')} / {p.catalogue.length}</small>

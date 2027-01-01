@@ -1,3 +1,4 @@
+import {handoffWork,forgetWork} from './firstWebsite.mjs'
 import {draftKey,emptyDraft,readDraft,validDetails} from './draft.mjs'
 import {validChoice} from './startChoice.mjs'
 import {privateInput} from '../landing/freeTools.mjs'
@@ -11,6 +12,7 @@ const validId=value=>typeof value==='string'&&/^[a-f0-9]{24}$/.test(value)
 export function keepPreview(storage,payload,preview,now=Date.now()){
   try {
     clearPreview(storage)
+    if(preview?.firstWork)return handoffWork(storage,payload,preview)
     const user=payload?.user?.id, workspace=payload?.workspace
     if(!preview||payload.created===false||workspace?.guidedStart!=='local'||
       !validId(user)||!validId(workspace.id)||!validChoice('local',preview.language))return false
@@ -38,5 +40,6 @@ export function readPreview(storage,key,now=Date.now()){
 }
 
 export function clearPreview(storage){
+  forgetWork(storage)
   try{storage.removeItem(slot)}catch{ /* Storage may be unavailable in private browsing. */ }
 }

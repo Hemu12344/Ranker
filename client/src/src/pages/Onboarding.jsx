@@ -1,6 +1,7 @@
 import LocalSetup from '../../simple/LocalSetup'
 import {sameSession} from '../../sessionPolicy.mjs'
 import {publicRollout,setupSuggestion} from '../../simple/startChoice.mjs'
+import FirstWebsite from '../../simple/FirstWebsite'
 import GuidedSetup from '../../simple/GuidedSetup'
 import BusinessLookup from './BusinessLookup'
 import { mockOnly, defaultProviders } from '../../siteState'
@@ -42,6 +43,7 @@ const steps = [
 function Onboarding() {
 const {user,workspace}=useAuth()
 if (user?.workspaceRole==='owner' && workspace?.simpleSetup?.first) {
+  if(workspace.simpleSetup.firstWebsite)return <FirstWebsite key={user.id+':'+workspace.id}/>
   return <GuidedSetup key={user.id+':'+workspace.id} FullSetup={FullSetup}/>
 }
 const hint=setupSuggestion(window.location.search,user?.workspaceRole==='owner'&&localStorage.getItem('rankai_onboarding_pending')==='true')

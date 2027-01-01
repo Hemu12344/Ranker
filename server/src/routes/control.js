@@ -1,3 +1,4 @@
+import {firstWebsiteEnabled} from '../services/firstWebsite.js'
 import {registerPilot} from './pilotObservation.js'
 import {pilotContext} from '../services/pilotObservation.js'
 import {phoneOptions} from '../services/phoneDelivery.js'
@@ -37,7 +38,7 @@ async function read(){
 export const control=Router()
 control.get('/site',async(req,res)=>{
  const {content,revision}=await read()
- res.set('Cache-Control','no-store').json({content,revision,dualSignup:enrollment(),phoneOptions:phoneOptions(req),loginMethods:loginMethods(req),plans:PLANS,mock:process.env.NODE_ENV!=='production'&&process.env.ALLOW_MOCK_PROVIDER==='true'})
+ res.set('Cache-Control','no-store').json({content,revision,dualSignup:enrollment(),...(firstWebsiteEnabled()?{firstWebsite:true}:{}),phoneOptions:phoneOptions(req),loginMethods:loginMethods(req),plans:PLANS,mock:process.env.NODE_ENV!=='production'&&process.env.ALLOW_MOCK_PROVIDER==='true'})
 })
 control.use(['/platform/pilot','/platform/metrics','/platform/site','/platform/customers','/platform/payments'],auth,role('super_admin'),(req,res,next)=>{res.set('Cache-Control','no-store');next()})
 registerPilot(control)

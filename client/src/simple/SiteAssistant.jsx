@@ -1,3 +1,4 @@
+import {firstWords} from './firstWords.mjs'
 import {detectTrade,trades} from './tradeDirections.mjs'
 import {BusinessGoals,OrderOptions} from './BusinessTools'
 import {designDraft,visualWords,visualVars,recommendVisual} from './businessStudio.mjs'
@@ -23,7 +24,7 @@ import './assistant.css'
 
 const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const offer=studio&&setup.designs
   const words=designWords(language)
@@ -41,14 +42,16 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
     select(i);setCopy(null)
     if(advice&&blend===null)toggle(true)
   }
-  const [kind,setKind]=useState(()=>profile.industry||(access&&detectTrade(b.category+' '+b.localOffer))||businessKind(b.category+' '+b.localOffer))
+  const [kind,setKind]=useState(()=>profile.industry||b.firstIndustry||(access&&detectTrade(b.category+' '+b.localOffer))||businessKind(b.category+' '+b.localOffer))
   const [selected,select]=useState(()=>stored?0:Math.max(0,library(kind,false).findIndex(look=>look.design===b.preferredDesign)))
   const [choosing,choose]=useState(!stored)
+  const [more,showMore]=useState(false)
+  const first=launch&&choosing&&!more
   const Icon=icons[kind]
   const [shop,setShop]=useState(()=>['manual','online'].includes(profile.website?.commerce?.mode)||Boolean(!stored&&advanced&&profile.website?.enabled&&b.siteChoices?.includes('orders')))
   const [preference,prefer]=useState('any')
   const [finish,setFinish]=useState(()=>profile.website?.finish||studio?.finishes.at(-1)||'classic')
-  const seed=choosing?studioProfile(profile,studio,language,finish,b.siteChoices):profile
+  const seed=choosing?studioProfile(profile,studio,language,first?'classic':finish,b.siteChoices):profile
   const canShop=advanced&&seed.website?.enabled
   const [appointments,setAppointments]=useState(null)
   const booking=appointments??Boolean(seed.website?.booking)
@@ -65,7 +68,7 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
   const [writing,setWriting]=useState(false)
   const [failed,setFailed]=useState(false)
   const [balance,setBalance]=useState(setup.credits)
-  const base=choosing?applyLook(manualStore({...configured,industry:kind},shop,advanced),options[selected],b.localOffer):profile
+  const base=choosing?applyLook(manualStore({...configured,industry:kind,...(b.firstMark&&kind==='other'?{studioMark:b.firstMark}:{})},shop,advanced),options[selected],b.localOffer):profile
   const [capturing,capture]=useState(catalogueStart)
   const [extra,setExtra]=useState([])
   const picker=useRef(null)
@@ -88,7 +91,7 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
     finally{read(false)}
   }
   const draft=extra.length?appendLabels(designed,extra):designed
-  const candidate=choosing?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
+  const candidate=choosing&&!first?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
   const resetList=()=>setExtra([])
   const locked=busy||writing||reading
   async function chooseWithAI(){
@@ -132,8 +135,11 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
   return <section className="gs-designer" lang={language==='hi'?'hi':'en'}>
     {done&&<button type="button" className="gs-edit-site" disabled={locked} onClick={done}>{t.viewWebsite}</button>}
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
-    <h2>{choosing?t.chooseLook:t.checkSite}</h2>
-    {choosing&&<>
+    <h2>{first?b.name:choosing?t.chooseLook:t.checkSite}</h2>
+    {first&&<div className="gs-approval">
+      <button type="button" disabled={locked} onClick={()=>showMore(true)}>{firstWords(language).choices}</button>
+    </div>}
+    {choosing&&!first&&<>
       {studio&&<DesignVoice key={kind+shop+language} {...{studio,language,session,options,visible,selected,finish,setFinish}} disabled={locked}
         currentTone={candidate.website?.visual?.tone} choose={(i,tone)=>{pick(i,tone);if(!visible.includes(i))setAll(true)}}/>}
       <div className="gs-industry"><Icon size={18}/><strong>{t[kind]}</strong>
@@ -177,7 +183,7 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
           return <button type="button" key={look.theme+look.design} aria-pressed={!needsChoice&&i===selected} disabled={locked}
           onClick={()=>pick(i)}>
           {studio?<span className="gs-mini ds-designed" data-scene={visual?.scene} style={visualVars(visual)} data-layout={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
-            {(offer||visual)&&designed.photos?.[0]?<img src={designed.photos[0].src} alt=""/>:<ShopArt detailed={!!visual} kind={kind} style={look.design}/>}<span>{b.name}</span><small>{b.city}</small></span>:
+            {(offer||visual)&&designed.photos?.[0]?<img src={designed.photos[0].src} alt=""/>:<ShopArt detailed={!!visual} mark={designed.studioMark} kind={kind} style={look.design}/>}<span>{b.name}</span><small>{b.city}</small></span>:
           <span className="gs-mini" data-shop={shop?look.shopLayout:undefined} data-style={look.design} data-ink={look.theme}>
             <span><Icon size={18}/>{b.name}</span><small>{b.city}</small>
             <span aria-hidden="true"><i/><i/><i/></span>
@@ -194,7 +200,7 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
       </button>
       <small role="status">{photoError?wording.photoError:wording.photoHint}</small>
     </div>}
-    {choosing&&<div className="gs-approval">
+    {choosing&&!first&&<div className="gs-approval">
       {options.length>3&&<button type="button" disabled={locked} onClick={()=>setAll(!all)}>{all?t.shortlist:t.allStyles}</button>}
       {balance&&(offer||setup.websiteAI||setup.designAI)&&<small>{t.credits} {balance.remaining} / {balance.limit}</small>}
       {!offer&&setup.designAI&&!picks&&<button type="button" disabled={locked||!balance?.remaining} onClick={chooseWithAI}>{writing?t.loading:t.rankStyles}</button>}
@@ -212,8 +218,8 @@ export default function SiteAssistant({done,studio,sandbox,history,manage,quoteP
       language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}
     <p>{choosing||extra.length?t.siteSafety:t.savedPage}</p>
     {!choosing&&studio&&<p>{studioText(language)[studio.plan]}</p>}
-    {offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} booking={access&&booking} t={{...words,...v}} key={kind+selected+shop+booking+candidate.catalogue.length}/>}
-    {studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
+    {!first&&offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} booking={access&&booking} t={{...words,...v}} key={kind+selected+shop+booking+candidate.catalogue.length}/>}
+    {!first&&studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate}/></div>
     <div className="gs-approval">
       {choosing||extra.length?<button type="button" disabled={locked||needsChoice} className="gs-save" onClick={()=>approve(candidate)}>{busy?t.loading:t.approvePage}</button>:

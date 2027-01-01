@@ -84,7 +84,22 @@ with sync_playwright() as pw:
         else:
             p.locator('.gb-path').nth(idx).click()
         if intent=='local':
+            expect(p.locator('[data-prompt=work] textarea')).to_be_visible()
+            expect(p.locator('form, input[type=tel]')).to_have_count(0)
+            snap(p,'first-question')
+            if p.locator('.fw-listen').count():
+                p.evaluate('''void (window.speechSynthesis.speak=utterance=>{window.readOut=utterance.text})''')
+                p.locator('.fw-listen').click()
+                assert p.evaluate('window.readOut')=='आप क्या काम करते हैं?'
+            work='खेतों का ड्रोन सर्वे और मिट्टी की जाँच'
+            p.evaluate("""text=>{window.SpeechRecognition=class {
+              start(){this.onresult({results:[[{transcript:text,confidence:.97}]]});this.onend()}
+              stop(){} abort(){}
+            }}""",work)
+            p.once('dialog',lambda d:d.accept())
+            p.locator('.fw-speak').click()
             mobile(p,'first','९०००००००२०',intent)
+            assert work not in p.evaluate('JSON.stringify([sessionStorage,localStorage,location.href])')
         expect(p.locator('.ga-google button').first).to_be_visible()
         snap(p,intent+'-account')
         if intent=='local':
@@ -109,6 +124,72 @@ with sync_playwright() as pw:
             mobile(p,'member','900000002'+str(idx),intent)
         expect(p.locator('.gs-shell')).to_be_visible()
         snap(p,intent+'-ready')
+        if intent=='local':
+            choices=p.locator('.fw-layouts button')
+            expect(choices).to_have_count(3)
+            expect(p.locator('.fw-summary strong')).to_have_text(work)
+            expect(choices.first.locator('.ds-cover')).to_have_attribute('data-design','Editorial')
+            expect(p.locator('.fw-ai button')).to_be_visible()
+            p.once('dialog',lambda d:d.dismiss())
+            p.locator('.fw-ai button').click()
+            expect(choices.first.locator('.ds-cover')).to_have_attribute('data-design','Editorial')
+            p.once('dialog',lambda d:d.accept())
+            p.route('**/experience/simple/first-design',lambda route:route.fulfill(status=503,body='unavailable'),times=1)
+            p.locator('.fw-ai button').click()
+            expect(p.locator('.fw-start [role=alert]')).to_be_visible()
+            expect(choices.first).to_be_enabled()
+            p.once('dialog',lambda d:d.accept())
+            with p.expect_response('**/experience/simple/first-design') as matched:
+                p.locator('.fw-ai button').click()
+            assert matched.value.ok,matched.value.status
+            expect(choices.first.locator('.ds-cover')).to_have_attribute('data-design','Elegant')
+            expect(choices.first.locator('.ds-art')).to_have_attribute('data-mark','landscape')
+            snap(p,'first-layouts')
+            p.set_viewport_size({'width':1280,'height':850})
+            snap(p,'first-desktop')
+            p.set_viewport_size({'width':320,'height':800})
+            p.evaluate('new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))')
+            snap(p,'first-small')
+            selected=choices.nth(1).locator('.ds-cover').get_attribute('data-design')
+            choices.nth(1).click()
+            p.wait_for_url('**/dashboard/presence?start=first')
+            expect(p.locator('.fw-preview .ds-cover')).to_have_attribute('data-design',selected)
+            p.reload()
+            expect(p.locator('.fw-preview .ds-cover')).to_have_attribute('data-design',selected)
+            for field,answer in [('name','धरती साथी'),('city','जयपुर')]:
+                p.locator('[data-prompt='+field+'] textarea').fill(answer)
+                p.locator('.fw-question .fw-main').click()
+                expect(p.locator('.fw-preview')).to_contain_text(answer)
+                snap(p,'first-'+field)
+            p.locator('.fw-card .fw-link').click()
+            expect(p.locator('[data-prompt=name] textarea')).to_have_value('धरती साथी')
+            p.locator('.fw-question .fw-main').click()
+            expect(p.locator('[data-prompt=city] textarea')).to_have_value('जयपुर')
+            p.locator('.fw-question .fw-main').click()
+            p.set_viewport_size({'width':1280,'height':850})
+            snap(p,'first-private')
+            p.set_viewport_size({'width':390,'height':850})
+            with p.expect_response('**/experience/simple/confirm') as approved:
+                p.locator('.fw-card .fw-main').click()
+            assert approved.value.ok,approved.value.status
+            expect(p.locator('.gs-designer')).to_be_visible()
+            expect(p.locator('.gs-full-site .ds-cover')).to_have_attribute('data-design',selected)
+            expect(p.locator('.gs-full-site')).to_contain_text(work)
+            expect(p.locator('.gs-industry')).to_have_count(0)
+            assert work not in p.evaluate('JSON.stringify(sessionStorage)')
+            snap(p,'first-builder')
+            p.once('dialog',lambda d:d.accept())
+            with p.expect_response(lambda r:'/api/presence/manage/' in r.url and r.request.method=='PUT') as saved:
+                p.locator('.gs-designer .gs-save').click()
+            assert saved.value.ok,saved.value.status
+            draft=saved.value.json()
+            assert not draft.get('live') and draft['draft']['studioDesign']==selected
+            assert draft['draft']['studioMark']=='landscape'
+            assert draft['draft']['catalogue']==['खेतों का ड्रोन सर्वे','मिट्टी की जाँच']
+            expect(p.locator('.gs-add-button')).to_be_visible()
+            expect(p.locator('.gs-designer .ds-photo')).to_have_count(0)
+            snap(p,'first-saved')
+            print('PASS spoken work, niche activity, three looks, reload, owner review and private draft',flush=True)
         print('PASS',lang,intent,'both codes, automatic continuation and onboarding',flush=True)
         p.evaluate('localStorage.clear()')
         p.goto(base+'/login?start='+intent+'&lang='+lang)

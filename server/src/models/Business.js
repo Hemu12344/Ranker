@@ -1,3 +1,4 @@
+import {studioMark,shopIndustry} from '../services/businessStudio.js'
 import mongoose from 'mongoose'
 
 const businessSchema = new mongoose.Schema(
@@ -34,6 +35,8 @@ required: true,
 trim: true,
 },
 
+firstMark:{type:String,enum:studioMark.options},
+firstIndustry:{type:String,enum:shopIndustry.options},
 preferredDesign:{type:String,enum:['Modern','Editorial','Elegant']},
 siteChoices:{type:[{type:String,enum:['items','gallery','booking','orders']}],default:undefined},
 localOffer: {type:String,trim:true,maxlength:180},

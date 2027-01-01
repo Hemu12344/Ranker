@@ -34,7 +34,7 @@ import roles from '../middleware/requireWorkspaceRole.js'
 import Business from '../models/Business.js'
 import Workspace from '../models/workspace.js'
 import {getPlanStatus} from '../config/entitlements.js'
-import {shopIndustry,visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
+import {studioMark,shopIndustry,visualSchema,fulfillmentSchema,fulfillmentMethods} from '../services/businessStudio.js'
 import {storePages,pageLimit} from '../services/storePages.js'
 import { websiteTier, premiumError, designAccess } from '../services/premiumWebsite.js'
 import {Lead} from './leads.js'
@@ -87,6 +87,7 @@ const premium=z.object({
 }).strict()
 const profile=z.object({
  studioRhythm:rhythm.optional(),
+ studioMark:studioMark.optional(),
  studioDesign:z.enum(['Modern','Editorial','Elegant']).optional(),
  studioLanguage:z.enum(['hi','hinglish','en']).optional(),
  industry:shopIndustry.optional(),
