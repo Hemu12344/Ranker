@@ -1,3 +1,4 @@
+import StoreThemes from './StoreThemes'
 import FreeDesign from './FreeDesign'
 import {publicRollout} from '../simple/startChoice.mjs'
 import {useEffect,useRef,useState} from 'react'
@@ -151,8 +152,10 @@ function TeamTool({value,t}){
 
 const tools={local:LocalTool,web:WebsiteTool,team:TeamTool}
 
-export default function Workbench({intent,t,value,close,cta}){
+export default function Workbench({intent,t,value,close,cta,themes}){
   const [design,show]=useState(false)
+  const [shop,openShop]=useState(themes?{work:''}:null)
+  const back=()=>themes?close():openShop(null)
   const available=intent==='local'&&publicRollout(import.meta.env.VITE_PUBLIC_DESIGN_STUDIO)
   const dialog=useRef(null)
   const Tool=tools[intent]
@@ -160,11 +163,13 @@ export default function Workbench({intent,t,value,close,cta}){
   useEffect(()=>{
     const node=dialog.current
     node.showModal()
+    node.querySelector('#sg-title')?.focus({preventScroll:true})
     return ()=>node.close()
   },[])
-  return <dialog className="gb-workbench" data-designs={design} aria-labelledby="gb-free-heading" ref={dialog}
+  return <dialog className="gb-workbench" data-designs={design} data-store={!!shop} aria-labelledby={shop?'sg-title':'gb-free-heading'} ref={dialog}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}}>
-    <div className="gb-tool-heading">
+    {shop&&<StoreThemes {...{t,close,back}} name={value} work={shop.work} language={cta.choice.language}/>}
+    {!themes&&<><div className="gb-tool-heading">
       <button type="button" className="gb-close-tool" onClick={close} aria-label={t(['Close','बंद करें','Band karein'])}><X size={21}/></button>
       <h2 id="gb-free-heading">{design?t(['Design your business page','अपने काम का पेज बनाएँ','Apne kaam ka page banayein']):t(labels.title)}</h2>
     </div>
@@ -177,10 +182,10 @@ export default function Workbench({intent,t,value,close,cta}){
        'काम बताकर डिज़ाइन देखें। नमूने इसी टैब में बनेंगे। AI से बदलाव के लिए खाता और मंज़ूरी चाहिए।',
        'Apna kaam likhein. Free samples isi tab mein banenge. AI edits ke liye account aur approval chahiye.']):t(labels.note)}</p>
       <div className="gb-old-tool" hidden={design}><Tool value={value} t={t}/></div>
-      {design&&<FreeDesign value={value} t={t} language={cta.choice.language}/>}
+      {design&&<FreeDesign openShop={openShop} value={value} t={t} language={cta.choice.language}/>}
       <div className="gb-tool-foot"><LockKeyhole size={15}/>{t(['Only in this browser','सिर्फ़ इसी ब्राउज़र में','Sirf isi browser mein'])}
         <Link to={cta.link}>{cta.label}<ArrowRight size={15}/></Link>
       </div>
-    </div>
+    </div></>}
   </dialog>
 }

@@ -146,3 +146,6 @@ html[data-theme=dark] .gb-ribbon[data-manual=true] strong {color:#9fe3c4}
  .gb-sample-page[data-design] .gb-design-stage{grid-template-columns:minmax(0,1fr);gap:16px;text-align:center}
  .gb-sample-page .gb-sample-art{order:-1;justify-self:center;width:min(52%,180px)}
 }
+.gb-public .gb-browse-store{min-height:44px;padding:4px 0;margin:5px 0 0;font-size:15px;font-weight:650;color:var(--blue);gap:7px}
+.gb-public .gb-browse-store:hover{text-decoration:underline;text-underline-offset:4px}
+.gb-free-design .gb-select-work button:disabled{opacity:.55;cursor:not-allowed}
