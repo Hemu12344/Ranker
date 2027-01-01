@@ -389,7 +389,7 @@ with sync_playwright() as p:
     owner.get_by_label("Product name",exact=True).fill("Stoneware mug")
     owner.get_by_role("button",name="Help write description",exact=True).click()
     owner.locator(".gc-options button").first.click()
-    description=owner.get_by_label("Description",exact=True).first
+    description=owner.locator('textarea[name="productDescription"]')
     expect(description).to_have_value("")
     owner.locator(".gc-review .gc-use").click()
     assert "Stoneware mug" in description.input_value()
