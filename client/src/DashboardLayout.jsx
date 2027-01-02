@@ -1,3 +1,6 @@
+import TrialStatus from './v2/TrialStatus'
+import {Wordmark} from './src/components/BusinessPreview'
+import OrderInbox from './v2/OrderInbox'
 import {dashboardFor} from './studio/workspace.mjs'
 import HomeAgent from './studio/HomeAgent'
 import {marketText} from './simple/marketText.mjs'
@@ -74,7 +77,8 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language
  <div className="gv-simple-hero"><div><span className="gv-simple-kicker"><Store size={17}/> {selected?.name||'My business'}</span><h1>Welcome, {name.split(' ')[0]}.</h1><p>Everything you need to run and grow your business, in one place.</p></div>
  {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>}
  {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions pilot={setup.merchantHome} language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
- {setup?<ShopActions offer={selected.localOffer} language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders&&selected.entryChannel!=='website'} pilot={setup.merchantHome&&selected.entryChannel!=='website'} startWith={selected.entryChannel||selected.startWith} plan={plan} market={setup.market&&selected.entryChannel!=='website'} guided={!!selected.localOffer&&role==='owner'}/>:<>
+ {setup?.orders&&selected.entryChannel!=='website'&&canSee('presence')&&<OrderInbox key={selected._id} path={'/presence/manage/'+selected._id}/>}
+ {setup?<ShopActions offer={selected.localOffer} language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders&&selected.entryChannel!=='website'} pilot={setup.merchantHome&&selected.entryChannel!=='website'} websiteOnly={selected.entryChannel==='website'} startWith={selected.entryChannel||selected.startWith} plan={plan} market={setup.market&&selected.entryChannel!=='website'} guided={!!selected.localOffer&&role==='owner'}/>:<>
  {next&&<div className="gv-simple-next"><div><small>YOUR NEXT STEP</small><h2>{tr(next[1])}</h2><p>{next[2]}</p></div><Link className="primary-button" to={link(next[0])}>Get started <ArrowRight size={18}/></Link></div>}
  <h2>What would you like to do?</h2><div className="gv-simple-actions">{actions.map(([id,title,description,Icon])=><Link className="surface-card gv-simple-action" key={id} to={link(id)}><span><Icon size={24}/></span><div><strong>{tr(title)}</strong><small>{description}</small></div><ChevronRight size={19}/></Link>)}</div>
  </>}
@@ -216,10 +220,10 @@ function DashboardSession({user,workspace,logout,refreshUser}){
    name,Icon,pages:[{to:businessLink(page,businessId,section)}],active:id===page&&(!section||section===tool)
  })):groups
  const help=!blocked&&<GrovayaGuide key={lang} lang={lang==='hinglish'?'en':lang} items={items}/>
- return <div className="app-shell gv" data-home={home}>
+ return <div className="app-shell gv" data-home={home} data-v2={Boolean(workspace?.access)}>
  {open&&<button className="gv-mask" aria-label="Dismiss navigation" onClick={()=>show(false)}/>}
  <aside className={'gv-side'+(open?' gv-open':'')} aria-label="Workspace menu">
-  <div className="gv-row"><Link className="gv-brand" to="/"><span><TrendingUp size={23}/></span>Growbhaya</Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>
+  <div className="gv-row"><Link className="gv-brand" to="/"><Wordmark/></Link><button className="gv-mobile" onClick={()=>show(false)} aria-label="Close menu"><X/></button></div>
   <small className="gv-section">{tr('Workspace')}</small>
   <nav aria-label="Main navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined} onClick={()=>show(false)}><Icon size={18}/>{name}{active&&<ChevronRight size={15}/>}</Link>)}</nav>
   <div className="gv-bottom">
@@ -246,7 +250,8 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
    {!blocked&&id==='settings'&&access&&role==='owner'&&<AccessRequest language={lang} access={access}/>}
-   {!blocked&&!professional&&id==='overview'&&canSee('presence')&&<HomeAgent language={lang} t={a=>a[lang==='hi'?1:lang==='hinglish'?2:0]} dashboard/>}
+   {!blocked&&audience&&id==='overview'&&role==='owner'&&<TrialStatus workspace={workspace} lang={lang} billing={canSee('subscription')}/>}
+   {!blocked&&!professional&&id==='overview'&&canSee('presence')&&<HomeAgent websiteOnly={focusedWebsite} language={lang} t={a=>a[lang==='hi'?1:lang==='hinglish'?2:0]} dashboard/>}
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
    {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome plan={workspace?.plan} key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}

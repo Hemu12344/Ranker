@@ -1,3 +1,4 @@
+import OrderInbox from './v2/OrderInbox'
 import {ProductAgent} from './studio/Compose'
 import OrderOperations from './OrderOperations'
 import {packingList} from './merchantTasks.mjs'
@@ -114,7 +115,7 @@ export default function StoreManager({path,initialView='overview'}){
   finally{setBusy(false)}
  }
  const packing=packingList(orders)
- return <section className="gh-panel storefront"><h2>Store management</h2><p>Choose what you want to do today.</p><div className="store-owner-nav" role="group" aria-label="Store management sections">{[['overview','Overview'],['products','Products'],['orders','Orders'],['offers','Offers & delivery']].map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}{id==='orders'&&orders.filter(o=>o.status==='pending'&&!o.testOrder).length>0?' ('+orders.filter(o=>o.status==='pending'&&!o.testOrder).length+')':''}</button>)}</div><div hidden={view!=='overview'}> {insights?.today&&<section className="pilot-today">
+ return <section className="gh-panel storefront"><h2>Store management</h2><OrderInbox path={path} key={path} onChange={reload}/><p>Choose what you want to do today.</p><div className="store-owner-nav" role="group" aria-label="Store management sections">{[['overview','Overview'],['products','Products'],['orders','Orders'],['offers','Offers & delivery']].map(([id,label])=><button key={id} type="button" aria-pressed={view===id} onClick={()=>setView(id)}>{label}{id==='orders'&&orders.filter(o=>o.status==='pending'&&!o.testOrder).length>0?' ('+orders.filter(o=>o.status==='pending'&&!o.testOrder).length+')':''}</button>)}</div><div hidden={view!=='overview'}> {insights?.today&&<section className="pilot-today">
   <small>Today’s orders · India time</small><h3>{money(insights.today.paidMinor)} net paid</h3>
   <p>{insights.today.orders} orders placed since midnight. Excludes test orders.</p>
   <div className="store-actions">{[['pending','Accept orders'],['confirmed','Pack & dispatch'],['unpaid','Collect payment'],['courier','Reconcile COD'],['returns','Review returns']].map(([filter,label])=><button key={filter} onClick={()=>{setOrderFilter(filter);setOrderQuery('');setView('orders')}}>{label}</button>)}</div>

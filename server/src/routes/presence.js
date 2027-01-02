@@ -193,9 +193,10 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
  const designSummary=req.path==='/today'&&req.query.summary==='1'&&merchantHomeEnabled(req)&&presentationEnabled(workspaceId)
  const fields=designSummary?'localOffer startWith firstPresentation':'localOffer startWith'
- const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select(fields).lean()
+ const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select(req.path==='/order-inbox'?fields+' name':fields).lean()
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
+ req.shopName=shop.name
  req.localShop=Boolean(shop.localOffer)
  req.shopOffer=shop.localOffer
  req.shopStart=shop.startWith
@@ -458,6 +459,18 @@ router.patch('/manage/:id/products/:productId',storeAllowed,async(req,res)=>{
  })
  if(!product)return res.status(409).json({message:'Inventory changed. Refresh before editing this product.'})
  res.json({data:product})
+})
+router.get('/manage/:id/order-inbox',storeAllowed,async(req,res)=>{
+ const rows=await StoreOrder.find({...req.pageScope,status:'pending',testOrder:{$ne:true},paymentMode:{$ne:'test'},
+  'returnRequest.status':{$ne:'requested'},paymentStatus:{$ne:'refunded'},
+  $or:[{paymentMode:{$ne:'live'}},{paymentStatus:'paid',refundedMinor:0}]})
+  .select('reference status items.name items.quantity totalMinor paymentStatus paymentMode cash deliveryProgress refundedMinor')
+  .sort({_id:-1}).limit(20).lean()
+ const orders=rows.filter(o=>canTransitionOrder(o,'confirmed')).map(o=>({
+  _id:o._id,reference:o.reference,items:o.items,totalMinor:o.totalMinor,paymentStatus:o.paymentStatus,
+  canDecline:canTransitionOrder(o,'cancelled')
+ }))
+ res.json({name:req.shopName,orders})
 })
 router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
  if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
