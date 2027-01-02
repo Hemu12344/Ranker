@@ -230,6 +230,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   <nav aria-label="Main navigation">{groups.map(({name,Icon,pages,active})=><Link key={name} to={pages[0].to} aria-current={active?'location':undefined} onClick={()=>show(false)}><Icon size={18}/>{name}{active&&<ChevronRight size={15}/>}</Link>)}</nav>
   <div className="gv-bottom">
    {admin&&<Link to="/owner"><ShieldCheck size={17}/>{tr('Control centre')}</Link>}
+   {['owner','member'].includes(role)&&!focusedWork&&['growth','agency','enterprise'].includes(workspace?.plan)&&<Link to="/dashboard/operations" onClick={()=>show(false)}><Globe2 size={17}/>{focusedWebsite?'Domain settings':'Business operations'}</Link>}
    {canSee('subscription')&&<Link className="gv-plan" to="/dashboard/subscription" onClick={()=>show(false)}>
     <div className="gv-row"><b>{plan?.plans?.[plan.plan]?.name||workspace?.plan||'Workspace'} plan</b><ArrowUpRight size={16}/></div>
     <small>{plan?.subscriptionStatus==='active'&&plan.usage?.scansRemaining!=null?plan.usage.scansRemaining+' scans left this month':'View plans and usage'}</small>

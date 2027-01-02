@@ -1,3 +1,4 @@
+import {notifyOwner,optIn} from '../services/orderAlerts.js'
 import {registerWholesale,wholesaleEnabled} from '../services/wholesale.js'
 import {rhythm} from '../services/designStudio.js'
 import {merchantHomeEnabled,merchantWork} from '../services/merchantHome.js'
@@ -552,10 +553,10 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(req.get('X-Store-Session')&&!buyer)return res.status(400).json({message:'Session expired. Sign in again or choose guest checkout.'})
  const {cash,slot,joinRewards,pointsUsed}=parsed.data
  const requestHash=orderRequestHash({joinRewards,pointsUsed,cash,slot,name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
- const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
+ const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash +alertCode').lean()
  function reply(order,status=200){
   if(String(order.buyerId||'')!==String(buyer?._id||'')||order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
-  return res.status(status).json({data:publicOrder(order)})
+  return res.status(status).json({data:{...publicOrder(order),...optIn(order)}})
  }
  const prior=await existing()
  if(prior)return reply(prior)
@@ -598,10 +599,11 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,seller:pricing?.seller,cash,slot,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,alertCode:randomBytes(12).toString('hex'),seller:pricing?.seller,cash,slot,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
+  void notifyOwner(order).catch(()=>{})
   return reply(order,201)
  }catch(e){
   if(e.message==='STORE_STOCK')return res.status(409).json({code:'STORE_STOCK',message:'A product is unavailable or has insufficient stock.'})
@@ -615,9 +617,9 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
 router.post('/public/:slug/orders/status',rateLimit({windowMs:60000,limit:12}),visible,publicStore,async(req,res)=>{
  const parsed=z.object({reference:visit}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
- const order=await StoreOrder.findOne({...req.storeScope,...await buyerOrderFilter(req,res),...parsed.data}).lean()
+ const order=await StoreOrder.findOne({...req.storeScope,...await buyerOrderFilter(req,res),...parsed.data}).select('+alertCode').lean()
  if(!order)return res.status(404).json({message:'Order not found yet. Do not place another order until the business confirms.'})
- res.json({data:publicOrder(order)})
+ res.json({data:{...publicOrder(order),...optIn(order)}})
 })
 // Verify the original phone as well as the unguessable order reference.
 const trackingInput=z.object({reference:visit,phone}).strict()

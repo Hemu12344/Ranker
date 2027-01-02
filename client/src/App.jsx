@@ -25,6 +25,7 @@ import { searchIndexPolicy } from './searchIndex.mjs'
 import { useSite, mockOnly, defaultProviders } from './siteState'
 const Owner=lazy(()=>import('./Owner'))
 const Reach=lazy(()=>import('./simple/Reach'))
+const Operations=lazy(()=>import('./v2/Operations'))
 const DashboardLayout=lazy(()=>import('./DashboardLayout'))
 import { useEffect, useState, lazy, Suspense } from 'react'
 
@@ -873,6 +874,7 @@ isAuthenticated ? (
 <Route path="/onboarding" element={!pendingLocal&&workspace?.advancedAccess&&workspace.advancedAccess.status!=='approved'?<Navigate replace to="/dashboard"/>:<Onboarding/>}/>
 <Route path="/dashboard" element={buildingFirst&&pending?<Onboarding/>:pending?(<Navigate to="/onboarding" replace/>):(<DashboardLayout key={workspace?.id} />)}>
 <Route index element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home />} />
+<Route path="operations" element={<Operations/>}/>
 <Route path="reach" element={['owner','admin','agency_manager'].includes(user?.workspaceRole)?<Reach/>:<Navigate to="/dashboard" replace/>}/>
 <Route path="seo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="seo"/>}/>
 <Route path="geo" element={user?.workspaceRole==='client_viewer'?<Navigate to="/dashboard/reports" replace/>:<Home mode="geo"/>}/>
