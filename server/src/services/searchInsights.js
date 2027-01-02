@@ -20,6 +20,8 @@ export const searchTerm=z.object({term:word,...metrics}).strict().refine(r=>r.im
 export const reportData=z.object({
  days:duration,end:day,dates:z.array(searchDay).min(1).max(56),queries:z.array(searchTerm).max(20)
 }).strict().refine(x=>{
+ // Zod can run object refinements even if the date field has already failed.
+ if(!day.safeParse(x.end).success)return false
  const min=shift(x.end,1-2*x.days)
  return new Set(x.dates.map(r=>r.date)).size===x.dates.length&&x.dates.every(r=>r.date>=min&&r.date<=x.end)&&
   new Set(x.queries.map(q=>normalize(q.term))).size===x.queries.length
@@ -29,7 +31,7 @@ export const shift=(date,n)=>dateKey(Date.parse(date)+n*DAY)
 export function sitePrefix(raw){
  try{
   const u=new URL(raw)
-  if(!/^https?:$/.test(u.protocol)||u.username||u.password||u.port||u.hash||u.search||
+  if(/[?#]/.test(raw)||!/^https?:$/.test(u.protocol)||u.username||u.password||u.port||u.hash||u.search||
    !/^([a-z0-9-]+\.)+[a-z]{2,63}$/.test(u.hostname)||u.hostname.endsWith('.local')||
    /%2f|%5c/i.test(u.pathname)||u.href.length>500)return null
   if(!u.pathname.endsWith('/'))u.pathname+='/'

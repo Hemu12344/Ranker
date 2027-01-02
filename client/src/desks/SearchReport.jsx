@@ -88,7 +88,7 @@ export function FollowUp({history,t}){
    <p>{t('Approved','मंज़ूर','Approved')} · {new Date(h.approvedAt).toLocaleDateString('en-IN',{timeZone:'America/Los_Angeles'})}</p>
    {h.verifiedAt&&<p>{t('Rechecked','दोबारा जाँचा','Rechecked')} · {new Date(h.verifiedAt).toLocaleDateString('en-IN',{timeZone:'America/Los_Angeles'})}</p>}
    {h.impact?.comparable?<div className="gs-impact">{[h.impact.before,h.impact.after].map(p=><div key={p.start}><small>{period(p)} · PT</small><strong>{count(p.totals.clicks)} {t('clicks','क्लिक','clicks')}</strong><small>{count(p.totals.impressions)} {t('impressions','इंप्रेशन','impressions')}</small></div>)}</div>:
-    h.verifiedAt&&<p>{t('Select a Growth report covering both periods.','दोनों अवधियों वाली Growth रिपोर्ट चुनें।','Dono periods ki Growth report chunein.')}</p>}
+    h.verifiedAt&&<p>{t('A 28-day Growth report must cover both weeks.','दोनों हफ्तों वाली 28 दिन की Growth रिपोर्ट चुनें।','Dono weeks ki 28-day Growth report chunein.')}</p>}
   </div>)}
  </section>
 }

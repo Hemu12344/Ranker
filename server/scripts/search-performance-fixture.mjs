@@ -13,6 +13,9 @@ import Business from '../src/models/Business.js'
 import WebsiteAudit from '../src/models/WebsiteAudit.js'
 import {createToken} from '../src/controllers/auth.controller.js'
 import {shift,pacificDay} from '../src/services/searchInsights.js'
+import {analyzeSEOContent} from '../src/services/seoContent.js'
+import {inspectHTML} from '../src/services/websiteAudit.js'
+import {verifyProposal} from '../src/services/outcomeDesk.js'
 import {readScope} from '../src/services/searchConsole.js'
 
 assert.equal(process.env.NODE_ENV,'test')
@@ -51,9 +54,16 @@ try{
  assert.equal((await read()).report,null)
  const dates=Array.from({length:56},(_,i)=>({date:shift(end,i-55),clicks:8+i%5+Math.floor(i/7),impressions:200+i*3,position:12-i/10}))
  const data={days:28,dates,end,queries:[]}
- const audit=(days,title)=>WebsiteAudit.create({...scope,url:property,requestedUrl:property,httpStatus:200,elapsedMs:10,
-  auditVersion:2,auditedAt:at(days),content:{title},checks:[{key:'title',title:'Page title',status:title?'passed':'needs_attention',
-  observation:title||'No title detected',action:'Write a clear title.'}]})
+ const audit=(days,title)=>{
+  const html='<html><head><title>'+title+'</title><meta name="description" content="Paper &amp; ink"></head><body><h1>Handmade <em>stationery</em></h1></body></html>'
+  const content=analyzeSEOContent(html)
+  assert.equal(verifyProposal({content},'description','Paper & ink'),'verified')
+  assert.equal(verifyProposal({content},'h1','Handmade   stationery'),'verified')
+  assert.equal(verifyProposal({content},'h1','Other stationery'),'different')
+  const checks=inspectHTML(html,{},property).filter(c=>['title','description','h1'].includes(c.key))
+  return WebsiteAudit.create({...scope,url:property,requestedUrl:property,httpStatus:200,elapsedMs:10,
+   auditVersion:2,auditedAt:at(days),content,checks})
+ }
  const baseline=await audit(23,'')
  const proposal='Handmade stationery in Jaipur'
  await owner('post',review,{action:'track',revision:0,approved:true,baseline:baseline.id,key:'title',proposal}).expect(200)
@@ -77,6 +87,7 @@ try{
  await post('import',0,{approved:false,data}).expect(400)
  await post('import',0,{data}).expect(200)
  await post('import',0,{data}).expect(409)
+ await post('import',1,{data:{...data,end:'invalid'}}).expect(400)
  const before=await read()
  assert.equal(before.history[0].impact.comparable,true)
  assert.equal(before.rivals.matched,3)

@@ -41,7 +41,7 @@ test('CTR and position use impression weights, independent of sampled queries',(
 test('reject duplicate days and queries, extra fields, unsafe terms, impossible metrics and invalid ranges',()=>{
  const q={clicks:5,impressions:10,term:'art store',position:6}
  assert.ok(reportData.safeParse(data).success)
- for(const malformed of [{days:7},{dates:[dates[0],dates[0]]},{dates:[{...dates[0],clicks:11}]},
+ for(const malformed of [{end:'not-a-date'},{end:''},{days:7},{dates:[dates[0],dates[0]]},{dates:[{...dates[0],clicks:11}]},
   {queries:[q,{...q,term:'Art   Store'}]},{dates:[{...dates[0],date:'2026-02-30'}]},{token:'x'}]){
   assert.equal(reportData.safeParse({...data,...malformed}).success,false)
  }
@@ -94,4 +94,21 @@ test('Google provider fails closed on broader scope, permission, unconfigured an
   },env),scope===readScope?/Property unavailable/:/consent scope/)
   assert.equal(requests,scope===readScope?2:1)
  }
+})
+test('daily-only Google consent sends no query request and stores no terms',async()=>{
+ const workspaceId='c'.repeat(24),property='https://site.example.org/'
+ const env={SEARCH_CONSOLE_WORKSPACES:workspaceId,SEARCH_CONSOLE_ORIGIN:'https://example.org',SEARCH_CONSOLE_CLIENT_ID:'sample.apps.googleusercontent.com',SEARCH_CONSOLE_CLIENT_SECRET:'sample'}
+ let n=0
+ const result=await googleSearch({workspaceId,property,code:'sample',days:7,end},async(url,opts)=>{
+  n++
+  if(n===1)return {ok:true,json:async()=>({access_token:'sample',token_type:'Bearer',scope:readScope})}
+  if(n===2)return {ok:true,json:async()=>({permissionLevel:'siteRestrictedUser',siteUrl:property})}
+  const body=JSON.parse(opts.body)
+  assert.deepEqual(body.dimensions,['date'])
+  assert.equal(body.startDate,'2026-03-27')
+  return {ok:true,json:async()=>({rows:[{keys:[end],clicks:1,impressions:2,position:1}]})}
+ },env)
+ assert.equal(n,3)
+ assert.deepEqual(result.queries,[])
+ assert.equal(result.dates.length,1)
 })
