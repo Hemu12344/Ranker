@@ -1,5 +1,6 @@
 """Real checkout in a mobile browser. Owner confirmation uses a separate browser session. Mail delivery is simulated."""
 import base64
+import hashlib
 import json
 import os
 import re
@@ -380,7 +381,10 @@ with sync_playwright() as p:
         export_copy.click()
     bundle=json.loads(info.value.path().read_text())
     assert bundle["format"]=="growbhaya.website" and bundle["profile"]["name"]=="Asha Kirana"
-    assert set(bundle)=={"version","format","revision","exportedAt","profile"}
+    assert set(bundle)=={"version","format","revision","exportedAt","profile","manifest"}
+    payload={key:bundle[key] for key in ("format","version","revision","profile")}
+    canonical=signup.evaluate("value=>JSON.stringify(value)",payload).encode("utf-8")
+    assert bundle["manifest"]=={"bytes":len(canonical),"sha256":hashlib.sha256(canonical).hexdigest()}
     print("PASS: mobile storage view, cancellation and scoped draft export")
     published=copies.locator(".gc-photo[data-kind=public]")
     expect(published).to_have_count(1)
