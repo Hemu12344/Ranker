@@ -1,6 +1,7 @@
 import {ArrowUpRight} from 'lucide-react'
 import {useState} from 'react'
 import {brandTokens,imagePath} from './artDirection.mjs'
+import {BrandMark} from './BrandMark'
 import './artCover.css'
 
 // The same cover renders in the picker, private draft and customer view.
@@ -15,7 +16,7 @@ export default function ArtCover({direction,name:label,city,description,logo,pho
  const textOnly=store&&style.cover==='statement'
  return <Frame className={'at-frame '+(store?'gb-mast':'ds-cover')} data-cover={style.cover} data-cut={style.frame}
    data-design={style.design} data-shape={style.frame} data-mini={mini} style={brandTokens(direction)}>
-   <span className="at-stage" data-format={direction.composition} data-font={direction.face}>
+   <span className="at-stage" data-format={direction.composition} data-font={direction.face} data-button={direction.button}>
     <span className="at-photo" aria-hidden="true">
      {src&&src!==broken?<img decoding="async" alt="" src={src} onError={()=>fail(src)}/>:
      <svg viewBox="0 0 440 510" preserveAspectRatio="xMidYMid slice">
@@ -27,7 +28,7 @@ export default function ArtCover({direction,name:label,city,description,logo,pho
      </svg>}
     </span>
     <span className="at-copy">
-     {logo?<img className="at-logo" alt="" src={logo}/>:mono&&<span aria-hidden="true" className="at-initial">{Array.from(name.trim())[0]}</span>}
+     {logo?<img className="at-logo" alt="" src={logo}/>:direction.mark&&direction.mark!=='none'?<BrandMark mark={direction.mark}/>:mono&&<span aria-hidden="true" className="at-initial">{Array.from(name.trim())[0]}</span>}
      {city&&<span className="at-location" dir="auto">{city}</span>}
      <Heading dir="auto" className="at-name" data-length={name.length>47?'long':name.length>19?'medium':'short'} data-heavy={textOnly}>{name}</Heading>
      {description&&description!==name&&<span className="at-description" dir="auto">{description}</span>}

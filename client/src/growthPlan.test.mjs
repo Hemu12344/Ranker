@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {plan,report} from './growthPlan.mjs'
-import {runSEOProfileAudit} from '../../Server/src/services/seoIntelligence.services.js'
+import {runSEOProfileAudit} from '../../server/src/services/seoIntelligence.services.js'
 const b={name:'Demo',city:'Mathura',category:'Restaurant',products:['Thali']}
 const a=runSEOProfileAudit(b)
 test('seven tasks tailored to business',()=>{assert.equal(plan(b,a).length,7);assert.match(plan(b,a)[3],/Thali in Mathura/)})

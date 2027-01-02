@@ -1,3 +1,4 @@
+import {registerBaskets} from './savedBaskets.js'
 import {walletFor} from './storeWallet.js'
 import {StorePricing,completedOrders,rewardsFor} from './storePricing.js'
 import mongoose from 'mongoose'
@@ -85,6 +86,7 @@ export function registerBuyerRoutes(router,{visible,publicStore,rateLimit}){
     if(!req.buyer)return res.status(403).json({message:'Please sign in again.'})
     next()
   })
+  registerBaskets(router,base+'/cart',rateLimit({windowMs:60000,limit:40}))
   router.get(base,async(req,res)=>{
     const orders=await StoreOrder.find({...req.storeScope,buyerId:req.buyer._id,testOrder:{$ne:true}})
       .sort({createdAt:-1}).limit(50).select('reference status totalMinor createdAt items.productId items.quantity items.name items.variantLabel').lean()

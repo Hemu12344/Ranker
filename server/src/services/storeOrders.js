@@ -12,6 +12,7 @@ export function testCheckoutEnabled(env=process.env){
 }
 export function canTransitionOrder(order,target){
  if(order.status===target)return true
+ if(order.parcel&&(order.parcel.lock||order.parcel.review||order.parcel.step!=='ready'||target==='cancelled'||(target==='fulfilled'&&order.deliveryProgress==='preparing')))return false
  if(order.refundPending)return false
  if(order.testOrder)return false
  if(order.cash && (target==='fulfilled'||(target==='cancelled'&&['dispatched','outForDelivery'].includes(order.deliveryProgress))))return false
@@ -25,6 +26,7 @@ export function canTransitionOrder(order,target){
 }
 
 export function nextDeliveryProgress(order,target){
+ if(order.parcel&&(order.parcel.lock||order.parcel.review||order.parcel.step!=='ready'))return false
  if(order.refundPending||order.testOrder||order.status!=='confirmed')return false
  if(order.paymentMode==='live'&&(order.paymentStatus!=='paid'||(order.refundedMinor||0)>0))return false
  const current=order.deliveryProgress||'preparing'

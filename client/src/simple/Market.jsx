@@ -40,7 +40,7 @@ export function Catalogue({listing,t,counts,adjust,disabled,language=listing.lan
     .filter(row=>row.name.toLowerCase().includes(filter.trim().toLowerCase()))
   const heading=useRef(null)
   const style=listing.presentation
-  return <section className="mk-list" data-art={style?.direction?.composition} data-cover={style?.cover} data-spacing={style?.spacing} data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
+  return <section className="mk-list" data-rhythm={!listing.canvas?style?.direction?.display:undefined} data-art={style?.direction?.composition} data-cover={style?.cover} data-spacing={style?.spacing} data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
     {listing.canvas?<CoverStage design={listing.canvas} go={text=><button type="button" className="gc-link" onClick={()=>heading.current?.focus()}>{text}</button>}/>:style?.cover||style?.direction?<StoreCover style={language===listing.language?style:{...style,invitation:undefined}} language={language}
       onBrowse={adjust?()=>heading.current?.focus():undefined} name={listing.name} city={listing.city} items={listing.items.map(i=>i.name)}/>:<div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1>{listing.city&&<span><MapPin size={15}/>{listing.city}</span>}
      {style&&<strong>{language===listing.language&&style.invitation||designLabels(language)[style.intent]}</strong>}</div>}

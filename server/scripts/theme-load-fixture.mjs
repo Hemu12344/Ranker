@@ -1,7 +1,8 @@
 // Local defensive capacity test. Fake model, disposable test-only replica set,
 // 100 distinct account sessions over loopback. No external HTTP or billing.
 import assert from 'node:assert/strict'
-import {randomBytes} from 'node:crypto'
+import {DesignJob,processDesign,startDesignWorker,stopDesignWorker} from '../src/services/designJobs.js'
+import {randomBytes,randomUUID} from 'node:crypto'
 import {request} from 'node:http'
 import {once} from 'node:events'
 import {setTimeout as sleep} from 'node:timers/promises'
@@ -28,6 +29,8 @@ const original=globalThis.fetch
 const server=api.listen(0,'127.0.0.1')
 await once(server,'listening')
 const count=100
+const bg=process.argv.includes('--background')
+if(bg)Object.assign(env,{AI_THEME_JOBS:'true',AI_THEME_JOB_KEY:key()})
 let active=0,peak=0,total=0,queued=0
 const offers=['Ceramic studio','Minimal jewellery','Tailoring','Music academy','Architecture','Yoga classes','Wedding planner','Design consultancy']
 const answers=sampleThemes(['Elegant','Modern','Editorial'].map((design,i)=>({
@@ -51,10 +54,10 @@ globalThis.fetch=async(url,opts)=>{
    candidates:[{content:{parts:[{text:JSON.stringify({choices})}]}}]})}
  }finally{active--}
 }
-function send(i,token,body){
+function send(i,token,body,path='action-design'){
  return new Promise((resolve,reject)=>{
   const req=request({host:'127.0.0.1',port:server.address().port,localAddress:'127.0.0.'+(i+2),
-   path:'/api/experience/simple/action-design',method:'POST',
+   path:'/api/experience/simple/'+path,method:'POST',
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+token}},response=>{
     let text=''
     response.on('data',chunk=>{text+=chunk})
@@ -81,7 +84,61 @@ try{
  await Promise.all(Object.values(mongoose.models).map(m=>m.init()))
  const elapsed=[]
  const start=performance.now()
+ const keyList=list.map(()=>randomUUID())
+ function job(i){
+  const a=list[i],channel=i%2?'website':'store'
+  const query={work:offers[i%offers.length]+' project '+i,channel,language:'en',...(channel==='store'?{products:[]}:{})}
+  const token=createToken(a.user,a.workspaceId)
+  const input={...query,approval:{...publicChoice(modelChoices(a,i%2?'theme':'store')[0]),consent:true}}
+  return {token,input,query,submit:(payload=input)=>send(i,token,payload,'design-inbox/'+keyList[i]),
+   read:(q=query)=>send(i,token,q,'design-inbox')}
+ }
+ if(bg){
+  const one=job(0)
+  assert.equal((await one.submit()).status,202)
+  assert.equal((await one.submit()).status,200)
+  assert.equal((await one.submit({...one.input,change:'Different work'})).status,409)
+  assert.deepEqual((await job(1).read(one.query)).result.jobs,[])
+  assert.equal((await job(1).submit()).status,202)
+  assert.equal((await DesignJob.countDocuments()),2)
+  assert(!JSON.stringify(await DesignJob.find().lean()).includes(offers[0]))
+  await User.updateOne({_id:list[1].user._id},{$inc:{tokenVersion:1}})
+  await Promise.all([processDesign(),processDesign(),processDesign()])
+  assert.equal(total,1)
+  assert.equal((await DesignJob.findById(keyList[1])).state,'review')
+  await User.updateOne({_id:list[1].user._id},{$inc:{tokenVersion:-1}})
+  keyList[1]=randomUUID()
+  const stale=randomUUID()
+  // Simulate a terminated process after dispatch, before saving the answer.
+  await DesignJob.create({_id:stale,state:'running',lease:randomUUID(),active:stale,due:new Date(0)})
+  await startDesignWorker()
+  for(let retry=0;retry<40&&(await DesignJob.findById(stale)).state==='running';retry++)await sleep(100)
+  const interrupted=await DesignJob.findById(stale)
+  assert.equal(interrupted.state,'review')
+  assert(!interrupted.active&&!interrupted.lease)
+  assert.equal(total,1)
+  console.log('PASS abandoned provider request held for manual review without rebilling')
+ }
  const tasks=list.map(async(account,i)=>{
+  if(bg){
+   const task=job(i)
+   const submitted=await task.submit()
+   assert.equal(submitted.status,i===0?200:202)
+   if(i!==0)queued++
+   let entry
+   for(let attempt=0;attempt<65;attempt++){
+    await sleep(1150+i*4)
+    const reply=await task.read()
+    assert.equal(reply.status,200)
+    entry=reply.result.jobs.find(x=>x.id===keyList[i])
+    if(!['waiting','running'].includes(entry?.state))break
+   }
+   assert.equal(entry.state,'ready')
+   assert.equal(entry.data.choices.length,6)
+   assert.ok(entry.data.choices.every((x,k)=>x.direction.paper===colour(i*6+k)))
+   elapsed.push(performance.now()-start)
+   return
+  }
   const token=createToken(account.user,account.workspaceId)
   const channel=i%2?'website':'store'
   const choice=modelChoices(account,i%2?'theme':'store')[0]
@@ -103,6 +160,11 @@ try{
   elapsed.push(performance.now()-start)
  })
  const runs=await Promise.allSettled(tasks)
+ if(bg){
+  await stopDesignWorker()
+  assert.equal((await job(0).submit()).result.state,'ready')
+  console.log('PASS encrypted owner inbox, re-open, consent version, duplicate and cross-account job controls')
+ }
  const failures=runs.filter(x=>x.status==='rejected')
  if(failures.length)console.log('Failures',failures.length,failures[0].reason.message)
  assert.equal(failures.length,0)
@@ -141,6 +203,7 @@ try{
  assert.ok(!JSON.stringify(doc).includes('Ceramics'))
  console.log('PASS isolated tickets, replay, changed request, single claim, provider rate limit and queue privacy')
 }finally{
+ await stopDesignWorker()
  globalThis.fetch=original
  server.close()
  await mongoose.connection.dropDatabase()

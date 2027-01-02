@@ -1,3 +1,4 @@
+import {startDesignWorker,stopDesignWorker} from './services/designJobs.js'
 import {checkWriters} from './services/studioStatus.js'
 import {websiteDraftProviders} from './services/growthAdvisor.js'
 import {pilotStaging} from './config/pilotStaging.js'
@@ -75,7 +76,7 @@ httpServer.close((error) => error ? reject(error) : resolve())
 httpServer.closeIdleConnections?.()
 }) : Promise.resolve()
 
-await Promise.all([closeHttp, stopGrowthMonitoring()])
+await Promise.all([closeHttp, stopGrowthMonitoring(),stopDesignWorker()])
 await stopAgenda()
 await mongoose.disconnect()
 clearTimeout(deadline)
@@ -140,6 +141,7 @@ await initializeAgenda()
 registerScanJob()
 
 registerCrawlerJob()
+await startDesignWorker()
 startGrowthMonitoring()
 
 httpServer = app.listen(PORT, () => {

@@ -49,6 +49,10 @@ const schema=new mongoose.Schema({
  pointsEarned:{type:Number,immutable:true},
  cash:{type:Boolean,immutable:true},
  slot:{type:String,immutable:true},
+ parcelCancellation:{type:new mongoose.Schema({remoteId:Number,actor:mongoose.Schema.Types.ObjectId,at:Date},{_id:false}),default:undefined},
+ parcel:{type:new mongoose.Schema({remoteId:Number,shipmentId:Number,lock:String,review:Boolean,
+  actor:mongoose.Schema.Types.ObjectId,at:Date,action:String,step:{type:String,enum:['created','assigned','pickup','ready']}
+ },{_id:false}),default:undefined},
  shipment:{type:new mongoose.Schema({carrier:String,awb:String,url:String,assignedTo:String},{_id:false}),default:undefined},
  remittance:{type:String,enum:['pending','discrepancy','settled']},
  operations:{type:[new mongoose.Schema({

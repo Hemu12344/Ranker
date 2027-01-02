@@ -87,3 +87,14 @@
 .ap-panel .at-batches button,.ap-panel .at-next{padding:9px 16px;border:1px solid #ccd8d3;border-radius:30px;background:#fff;color:#19362b;display:flex;gap:8px;align-items:center}
 .ap-panel .at-batches button[aria-pressed=true],.ap-panel button.at-next{background:#173c33;color:white}
 .ap-panel .at-next{margin:20px auto 0}
+.at-dialog .at-settings .at-save-mark{background:#edf4ef;color:#19382d;margin-top:-12px}
+.at-flow>div{display:flex;align-items:center;gap:4px;border-bottom:1px solid #e6eae6}
+.at-flow span{flex:1;font-size:14px}
+.at-flow button{padding:10px;min-width:42px}
+.at-tools button{padding:9px;min-width:38px}
+@media(max-width:370px){.at-tools{gap:3px}.at-tools .at-switch button{width:42px}}
+.at-inbox>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px;background:#eef5eb;color:#163526;margin-bottom:7px;border-radius:12px;font-size:14px}
+.at-inbox>div>div{flex:1 1 160px}
+.at-inbox small{display:block}
+.ap-panel .at-inbox button{display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border-radius:12px;background:#173c33;color:#fff}
+.ap-panel .at-inbox>button{background:none;color:inherit;font-size:13px}

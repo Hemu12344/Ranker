@@ -1,7 +1,9 @@
 import {useEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
-import {ArrowUpRight,Check,Monitor,Smartphone,Undo2,X} from 'lucide-react'
-import {brandTokens,compositions,crops,faces,imagePath,pictures} from './artDirection.mjs'
+import {ArrowDown,ArrowUp,ArrowUpRight,Check,Download,Monitor,Redo2,Smartphone,Undo2,X} from 'lucide-react'
+import {saveMark} from "./exportMark.mjs"
+import {sections} from './pageComposition.mjs'
+import {marks,buttons,displays,brandTokens,compositions,crops,faces,imagePath,pictures} from './artDirection.mjs'
 import {designLabels} from './presentation.mjs'
 import ArtCover from './ArtCover'
 import './artDesk.css'
@@ -20,7 +22,14 @@ export default function ArtDesk({style,work,name,city,language,photo,items,websi
  const d=designLabels(language)
  const [mobile,device]=useState(()=>window.innerWidth<760)
  const [history,remember]=useState([style.direction])
+ const [future,ahead]=useState([])
  const direction=history.at(-1)
+ const order=[...new Set([...(direction.sequence||[]),style.first,...sections])].filter(k=>sections.includes(k))
+ function move(i,step){
+  const next=[...order]
+  next.splice(i+step,0,...next.splice(i,1))
+  update('sequence',next)
+ }
  const dialog=useRef(null)
  useEffect(()=>{
   const element=dialog.current
@@ -30,6 +39,7 @@ export default function ArtDesk({style,work,name,city,language,photo,items,websi
   return ()=>{element.close();document.body.style.overflow=overflow}
  },[])
  function update(field,value){
+  ahead([])
   remember(stack=>stack.at(-1)[field]===value?stack:[...stack.slice(-29),{...stack.at(-1),[field]:value}])
  }
  const props={direction,update,t}
@@ -44,7 +54,8 @@ export default function ArtDesk({style,work,name,city,language,photo,items,websi
       <button type="button" aria-label={t('phone')} aria-pressed={mobile} onClick={()=>device(true)}><Smartphone size={18}/></button>
       <button type="button" aria-label={t('wide')} aria-pressed={desktop} onClick={()=>device(false)}><Monitor size={18}/></button>
      </div>
-     <button type="button" disabled={history.length===1} aria-label={t('undo')} onClick={()=>remember(history.slice(0,-1))}><Undo2 size={18}/></button>
+     <button type="button" disabled={history.length===1} aria-label={t('undo')} onClick={()=>{ahead([direction,...future]);remember(history.slice(0,-1))}}><Undo2 size={18}/></button>
+     <button type="button" disabled={!future.length} aria-label={t('redo')} onClick={()=>{remember([...history,future[0]]);ahead(future.slice(1))}}><Redo2 size={18}/></button>
     </div>
     <div className="at-canvas" data-device={mobile?'phone':'desktop'}>
      <div className="at-sheet" style={brandTokens(direction)}>
@@ -52,7 +63,7 @@ export default function ArtDesk({style,work,name,city,language,photo,items,websi
        <ArtCover name={name||work} description={website&&name?work:''} {...{direction,city,style,photo}} store={!website} action={action}>
         <span>{action}<ArrowUpRight size={16}/></span>
        </ArtCover>
-       {!!items.length&&<section className="at-teaser">
+       {!!items.length&&<section className="at-teaser" data-rhythm={direction.display}>
         <strong>{t(website?'services':'items')}</strong>
         <div data-grid={style.grid}>{items.slice(0,4).map((item,i)=><span key={i} dir="auto">{item}</span>)}</div>
        </section>}
@@ -60,7 +71,17 @@ export default function ArtDesk({style,work,name,city,language,photo,items,websi
     </div>
     <div className="at-settings">
      <Options {...props} field="composition" label="layout" options={compositions}/>
-     <Options {...props} field="face" label="type" options={faces}/>
+     <Options {...props} field="mark" label="mark" options={marks}/>
+     {direction.mark&&direction.mark!=='none'&&<button type="button" className="at-save-mark" onClick={()=>saveMark(direction,dialog.current.querySelector('.at-emblem'))}><Download size={17}/>{t('export')}</button>}
+     <Options {...props} field="button" label="button" options={buttons}/>
+     <Options {...props} field="display" label="display" options={displays}/>
+     {website&&<fieldset className="at-flow"><legend>{t('order')}</legend>
+      {order.map((key,i)=><div key={key}><span>{i+1} · {d[key]}</span>
+       <button type="button" aria-label={t('up')+' '+d[key]} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={16}/></button>
+       <button type="button" aria-label={t('down')+' '+d[key]} disabled={i===order.length-1} onClick={()=>move(i,1)}><ArrowDown size={16}/></button></div>)}
+      <p>{t('available')}</p>
+     </fieldset>}
+     <Options {...props} field="face"  label="type" options={faces}/>
      <fieldset><legend>{t('paper')}</legend>
       <div className="at-chips">{swatches.map(color=><button type="button" key={color} style={{backgroundColor:color}} aria-label={color}
        aria-pressed={color===direction.paper} onClick={()=>update('paper',color)}/>)}
@@ -81,7 +102,7 @@ export default function ArtDesk({style,work,name,city,language,photo,items,websi
     </div>
     <div className="at-apply">
      <button type="button" onClick={close}>{t('close')}</button>
-     <button type="button" disabled={disabled} onClick={()=>{onChoose({...style,direction});close()}}>{t('choose')} <Check size={17}/></button>
+     <button type="button" disabled={disabled} onClick={()=>{onChoose({...style,direction,...(website&&direction.sequence?{first:order[0]}:{})});close()}}>{t('choose')} <Check size={17}/></button>
     </div>
    </div>
  </dialog>,document.body)

@@ -6,11 +6,11 @@ import './layoutBuild.css'
 
 // The API validates the complete batch of layouts together. This wireframe uses only local
 // data while we wait. The result cards reveal the validated designs separately.
-export default function LayoutBuild({language,name,work='',items=[],store=false,queue=0}){
+export default function LayoutBuild({language,name,work='',items=[],store=false,queue=0,background=false}){
  const index=['hi','Hindi'].includes(language)?1:['hinglish','Hinglish'].includes(language)?2:0
  const label=(store?['Designing your store','आपकी दुकान की डिज़ाइन बन रही है','Aapka store design ho raha hai']:
   ['Designing your website','आपकी वेबसाइट बन रही है','Aapki website ban rahi hai'])[index]
- const status=queue?['Queue position '+queue+' · Keep this tab open','कतार में नंबर '+queue+' · यह टैब खुला रखें','Queue mein number '+queue+' · Tab khula rakhein'][index]:['Building a preview','झलक बन रही है','Preview ban raha hai'][index]
+ const status=background?['You can close this tab and come back','टैब बंद करके बाद में यहाँ लौट सकते हैं','Tab band karke baad mein yahan aa sakte hain'][index]:queue?['Queue position '+queue+' · Keep this tab open','कतार में नंबर '+queue+' · यह टैब खुला रखें','Queue mein number '+queue+' · Tab khula rakhein'][index]:['Building a preview','झलक बन रही है','Preview ban raha hai'][index]
  const frame=useReveal(true)
  return <div className="gb-build" ref={frame} role="status" aria-live="polite">
   <div className="gb-build-title"><Sparkles size={20}/>{label}</div>

@@ -4,6 +4,7 @@ import {nearbyEnabled} from '../services/nearby.js'
 import {newTerms} from '../services/verifiedTrial.js'
 import {trialWriter} from '../services/trialWriter.js'
 import {customerAccess} from '../services/customerAccess.js'
+import {jobsEnabled} from '../services/designJobs.js'
 import {designAccess as actionDesignAccess,storeDesigner} from '../services/actionDesign.js'
 import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
 import {merchantHomeEnabled} from '../services/merchantHome.js'
@@ -247,14 +248,15 @@ async function setupFeatures(req) {
   const channel=existing&&req.workspace.guidedStart==='local'?(await Business.findOne({_id:existing._id,workspaceId:req.workspaceId}).select('entryChannel').lean())?.entryChannel:undefined
   const websiteOnly=channel==='website'
   const entry={orders:!websiteOnly&&websiteTier(req.workspace)==='advanced',...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(!websiteOnly&&merchantHomeEnabled(req)?{merchantHome:true}:{}),...(!websiteOnly&&hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  const themeChoice=x=>({...publicChoice(x),...(jobsEnabled()?{background:true}:{})})
   if(actionDesignAccess(req)){
     const available=modelChoices(req,websiteThemeScope(req))
-    entry.actionDesign=available===null?{provider:firstProvider(req)}:{websiteOptions:available.map(publicChoice),
+    entry.actionDesign=available===null?{provider:firstProvider(req)}:{websiteOptions:available.map(themeChoice),
       ...(bundledStage(process.env)?{samplePreview:true}:{})}
   }
   const trialSite=channel==='website'&&trialSiteOptions(req)[0]
   if(trialSite)entry.trialSite=publicChoice(trialSite)
-  if(channel!=='work'&&channel!=='website'&&storeDesigner(req))entry.storeDesign={options:(modelChoices(req,'store')||[]).map(publicChoice)}
+  if(channel!=='work'&&channel!=='website'&&storeDesigner(req))entry.storeDesign={options:(modelChoices(req,'store')||[]).map(themeChoice)}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
     if(!existing)entry.firstWebsite={provider:firstProvider(req),...(firstChannelAllowed(req)?{channelChoice:true}:{}),

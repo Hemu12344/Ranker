@@ -59,6 +59,10 @@ export async function providerText({provider,key,model},prompt,request=fetch,act
       url='https://api.openai.com/v1/responses'
       headers.Authorization='Bearer '+key
       payload={model,input:prompt,max_output_tokens:maxOutput,store:false}
+      if(['gpt-6-luna','gpt-6.1-terra','gpt-6.2-sol','gpt-6.3-astra'].includes(model)){
+        payload.reasoning={effort:['gpt-6-luna','gpt-6.1-terra'].includes(model)?'none':'low'}
+        if(['storeDesign','websiteDesign','trialThemeDesign'].includes(action))payload.text={format:{type:'json_object'}}
+      }
       break
     case 'perplexity':
       url='https://api.perplexity.ai/v1/agent'

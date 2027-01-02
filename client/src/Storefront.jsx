@@ -1,3 +1,4 @@
+import SavedBasket from './SavedBasket'
 import {Collection} from './simple/Collection'
 import {collectionWords} from './simple/collection.mjs'
 import {Heart,ShoppingBag} from 'lucide-react'
@@ -39,6 +40,7 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
  const buyerRequest=buyer?{headers:{'X-Store-Session':buyer}}:{}
  const [address,setAddress]=useState('')
  function changeBuyer(token){
+  if(!token)setCart({})
   setJoin(false);setPoints('');setBuyer(token);setAddress('');setOrder(null);setPending(null)
   setCoupon("");setQuote(null)
   try{if(token)sessionStorage.setItem(buyerKey,token);else sessionStorage.removeItem(buyerKey)}catch{/* memory only */}
@@ -193,6 +195,7 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
   setCoupon(code);setQuote(null)
   return 'Code added. Check your total in the cart before ordering.'
  }} path={path} token={buyer} onSession={changeBuyer} onAddress={setAddress}/>}
+ {section==='cart'&&buyer&&!reference&&<SavedBasket key={buyer} path={path} token={buyer} t={t} cart={cart} products={products} disabled={busy||!!pending} restore={next=>{setCart(next);setQuote(null);setCoupon("");setPoints("");setError("")}}/>}
  {section==='cart'&&buyer&&<p>{t('Use this account to check your payment, track delivery or request a return.','भुगतान, डिलीवरी और वापसी के लिए इसी खाते का उपयोग करें।','Payment, delivery aur return ke liye isi account ka use karein.')}</p>}
  {reference&&section!=='account'&&<Link to={'/p/'+encodeURIComponent(slug)+'/account'}>Open buyer account</Link>}
  {error&&<p className="store-notice" role="alert">{error}</p>}

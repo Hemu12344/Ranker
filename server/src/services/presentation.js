@@ -21,13 +21,21 @@ export const storeOptions={
 // Browser and server agree on these local image IDs. A model cannot supply
 // a URL, CSS, HTML, a customer-facing claim or an external font.
 export const artFields={
- composition:['panorama','split','poster','overlap','gallery','masthead'],
+ composition:['panorama','split','poster','overlap','gallery','masthead','orbit','folio','ribbon'],
  face:['serif','italic','sans'],
  image:['graphic','clay','vase','ring','jewel','chain','fashion5','model6','jackets','men','camera','lens','arch','villa','lounge','chair','lamp','bakery','cake','cookies','dining','kitchen','fresh','fruit','serum','beauty','cream','petals','roses','flowers','wedding','study','business','creative','art','hands','trip','summit','resort','yoga','salon','tools','clinic','guitar','headphone','watch','tech','lights'],
  crop:['center','top','bottom','left','right']
 }
+export const refinements={
+ mark:['none','petal','facet','sun','loop'],
+ button:['square','pill','soft'],
+ display:['plain','journal','index','mosaic']
+}
 export const artDirection=z.object({
  ...Object.fromEntries(Object.entries(artFields).map(([name,values])=>[name,z.enum(values)])),
+ ...Object.fromEntries(Object.entries(refinements).map(([k,values])=>[k,z.enum(values).optional()])),
+ sequence:z.array(z.enum(presentationOptions.first)).min(2).max(6)
+  .refine(row=>new Set(row).size===row.length).optional(),
  paper:z.string().regex(/^#[0-9a-fA-F]{6}$/)
 }).strict()
 export const presentation=z.object(Object.fromEntries(

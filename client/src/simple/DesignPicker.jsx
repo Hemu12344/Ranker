@@ -1,3 +1,5 @@
+import {DesignInbox} from './DesignInbox'
+import {jobWords,startJob} from './inbox.mjs'
 import {themeRequest} from './themeQueue.mjs'
 import LayoutBuild from '../v2/LayoutBuild'
 import {useReveal} from '../v2/useReveal'
@@ -28,7 +30,7 @@ export default function DesignPicker({samplePreview,language,session,channel,wor
  const names=items.filter(Boolean)
  const shared=store&&options?[...new Set(names.filter(s=>s.length<=50&&validWork(s)))].slice(0,8):[]
  const context=JSON.stringify(shared)
- // Keep completed batches in this owner session only. Never persist prompts.
+ // Keep client-side batches in memory. The optional encrypted inbox has a 24 hour TTL.
  // Going back to compare choices must never trigger another paid request.
  const previous=recent&&recent.businessId===businessId&&recent.work===work&&recent.channel===channel&&
   recent.language===language&&recent.provider===provider&&recent.context===context?recent:null
@@ -47,7 +49,10 @@ export default function DesignPicker({samplePreview,language,session,channel,wor
  }
  function openSamples(){
   const rows=localChoices(work,channel)
-  showSamples([...rows,...rows].map((row,i)=>({...row,direction:localDirection(work,i)})))
+  showSamples([...rows,...rows].map((row,i)=>({...row,direction:{...localDirection(work,i),
+   composition:['panorama','split','poster','orbit','folio','ribbon'][i],
+   mark:['none','petal','facet','sun','loop','none'][i],display:['plain','journal','index','mosaic','index','plain'][i],
+   button:['soft','pill','square'][i%3]}})))
  }
  function customizeRow(next){
   const rows=choices.map((row,i)=>i===next.index?next.value:row)
@@ -58,12 +63,13 @@ export default function DesignPicker({samplePreview,language,session,channel,wor
  const [busy,lock]=useState(false)
  const [queue,waiting]=useState(0)
  const request=useRef(null)
+ const [watchJob,watch]=useState('')
  const [revision,reveal]=useState(0)
  const results=useReveal(revision)
  useEffect(()=>()=>request.current?.abort(),[])
- const locked=busy||disabled
+ const locked=busy||disabled||!!watchJob
  const {listening,speak}=useDictation({language,session,t,warn,write:(words,uncertain)=>{
-  if(request.current||disabled)return
+  if(request.current||locked)return
   const short=words.toLowerCase().replace(/[.,!?।]/gu,' ').trim()
   const index=spokenDesign(short,choices,choices.map((_,i)=>i),0)
   const pick=/^(?:(?:option|design|number|विकल्प|डिज़ाइन) )?(?:[123456१२३४५६]|one|two|three|four|five|six|first|second|third|fourth|fifth|sixth|pehla|dusra|doosra|teesra|chautha|paanchva|chhatha|चार|पाँच|छह|चौथा|पाँचवाँ|छठा|पहला|दूसरा|तीसरा|एक|दो|तीन)(?: (?:design|one|wala|वाला|डिज़ाइन|डिजाइन))?$/u.test(short)
@@ -71,6 +77,17 @@ export default function DesignPicker({samplePreview,language,session,channel,wor
   if(provider)setChange(words)
   if(uncertain||!provider)warn(studioText(language).unclear)
  }})
+ function restore(job){
+  if(!sameSession(session,localStorage.getItem('rankai_token')))return
+  watch('');waiting(0);onBusy?.(false);lock(false)
+  const rows=job.data?.choices
+  if(!validBatch(rows))return warn(jobWords(language,'review'))
+  const index=sets.findIndex(set=>set.id===job.id)
+  if(index!==-1){showSet(index);return}
+  reveal(i=>i+1);setChange('');warn('')
+  saveBatches([...sets,{id:job.id,rows,source:providerName(job.provider),original:rows.map(row=>row.direction)}],sets.length,'')
+  refresh?.()
+ }
  async function generate(){
   if(request.current||locked||!provider||listening)return
   if(!sameSession(session,localStorage.getItem('rankai_token')))return warn(t.expired)
@@ -80,14 +97,19 @@ export default function DesignPicker({samplePreview,language,session,channel,wor
   const details=shared.length?'\n'+d.products+' · '+shared.join(' · '):''
   const avoid=sets.slice(-3).flatMap(batch=>batch.original)
   const note=avoid.length?'\n'+d.prior:''
-  if(!confirm(d.notice+' '+via+'?\n'+work+details+(text?'\n'+text:'')+(current?.invitation?'\n'+current.invitation:'') +note+'\n'+d.privacy+' · '+d.cost))return
+  if(!confirm(d.notice+' '+via+'?\n'+work+details+(text?'\n'+text:'')+(current?.invitation?'\n'+current.invitation:'') +note+(choice?.background?'\n'+jobWords(language,'notice'):'')+'\n'+d.privacy+' · '+d.cost))return
   const controller=new AbortController()
   request.current=controller
   waiting(0);lock(true);onBusy?.(true);warn('')
   try{
-   const consent=choice?{work,...(store?{products:shared}:{}),approval:{...choice,consent:true}}:{provider,consent:true}
+   const consent=choice?{work,...(store?{products:shared}:{}),approval:{provider:choice.provider,version:choice.version,consent:true}}:{provider,consent:true}
    const payload={channel,language,...consent,...(avoid.length?{avoid}:{}),...(businessId?{businessId}:{work}),
     ...(current?{current}:{}),...(text?{change:text}:{})}
+   if(choice?.background){
+    const id=await startJob(api,payload,controller.signal,session)
+    if(!controller.signal.aborted&&sameSession(session,localStorage.getItem('rankai_token')))watch(id)
+    return
+   }
    const {data}=await themeRequest(body=>api.post('/experience/simple/action-design',body,
     {expectedSession:session,signal:controller.signal,timeout:50000}),payload,controller.signal,waiting)
    if(controller.signal.aborted||!sameSession(session,localStorage.getItem('rankai_token')))return
@@ -125,7 +147,9 @@ export default function DesignPicker({samplePreview,language,session,channel,wor
      <small>{provider?d.privacy:d.unavailable}</small>
      {message&&<p role="alert">{message}</p>}
    </div>}
-   {busy?<LayoutBuild {...{language,name,work,store,queue}} items={names}/>:<>
+   {choice?.background&&<DesignInbox session={session} query={JSON.stringify({channel,language,work,...(businessId?{businessId}:{}),...(store?{products:shared}:{})})}
+     language={language} active={watchJob} watch={watch} onResult={restore} disabled={disabled||busy||listening} shown={sets.map(set=>set.id)}/>}
+   {busy||watchJob?<LayoutBuild background={!!watchJob} {...{language,name,work,store,queue}} items={names}/>:<>
    {samplePreview&&!choices.length&&!provider&&<button type="button" className="ap-manual" disabled={locked} onClick={openSamples}>{d.sample}</button>}
    <p role="status" ref={results} hidden={!choices.length}>{source?source+' · '+d.review:choices.length?artLabels(language)('manual'):''}</p>
    {sets.length>1&&<div className="at-batches">{sets.map((set,index)=><button type="button" key={index} disabled={locked}

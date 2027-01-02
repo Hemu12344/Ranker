@@ -3,12 +3,19 @@
 const studio='arch villa dining flowers wedding study business creative art hands trip summit resort yoga salon tools clinic'.split(' ')
 const shop='clay vase ring jewel chain fashion5 model6 jackets men camera lens lounge chair lamp bakery cake cookies kitchen fresh fruit serum beauty cream petals roses guitar headphone watch tech lights'.split(' ')
 export const pictures=['graphic',...shop,...studio]
-export const compositions=['panorama','split','poster','overlap','gallery','masthead']
+export const compositions=['panorama','split','poster','overlap','gallery','masthead','orbit','folio','ribbon']
 export const faces=['serif','italic','sans']
 export const crops=['center','top','bottom','left','right']
 export const imagePath=id=>studio.includes(id)?'/studio/'+id+'.webp':shop.includes(id)?'/store-themes/'+id+'.webp':null
+export const marks=['none','petal','facet','sun','loop']
+export const buttons=['square','pill','soft']
+export const displays=['plain','journal','index','mosaic']
+const optional={mark:v=>marks.includes(v),button:v=>buttons.includes(v),display:v=>displays.includes(v),
+ sequence:v=>Array.isArray(v)&&v.length>=2&&v.length<=6&&new Set(v).size===v.length&&
+ v.every(k=>['Services','About','Booking','Gallery','FAQ','Reviews'].includes(k))}
+const required=['image','paper','face','crop','composition']
 export const validDirection=d=>!!d&&typeof d.paper==='string'&&/^#[\da-f]{6}$/i.test(d.paper)&&
- Object.keys(d).length===5&&['image','paper','face','crop','composition'].every(k=>Object.hasOwn(d,k))&&
+ required.every(k=>Object.hasOwn(d,k))&&Object.keys(d).every(k=>required.includes(k)||(Object.hasOwn(optional,k)&&optional[k](d[k])))&&
  pictures.includes(d.image)&&faces.includes(d.face)&&crops.includes(d.crop)&&compositions.includes(d.composition)
 
 const families=[

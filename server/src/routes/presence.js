@@ -19,6 +19,7 @@ import {setupAllowed} from '../config/guidedRegistration.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {needsRegistration} from '../services/businessCheck.js'
+import {parcelEnabled,registerParcels} from '../services/parcelDesk.js'
 import {connected,registerCarrier,buyerTrackingAllowed,lookupShipment} from '../services/carrierStatus.js'
 import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
 import {productTax,registerTax} from '../services/storeTax.js'
@@ -393,6 +394,7 @@ registerFulfilment(router,storeAllowed,roles)
 registerDeliveryUpdates(router,storeAllowed,roles)
 registerTax(router,storeAllowed,roles)
 registerCarrier(router,storeAllowed)
+registerParcels(router,storeAllowed,roles('owner'),requireActivePlan)
 router.get('/manage/:id/stock-history',storeAllowed,async(req,res)=>{
  const filter={...req.pageScope}
  if(req.query.before){
@@ -502,7 +504,7 @@ router.get('/manage/:id/order-inbox',storeAllowed,async(req,res)=>{
 router.get('/manage/:id/orders',storeAllowed,async(req,res)=>{
  if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
  const rows=await StoreOrder.find(pageFilter(req.pageScope,req.query.before)).sort({_id:-1}).limit(101).lean()
- res.json({deliveryUpdates:req.workspaceRole==='owner'&&deliveryUpdatesEnabled(req.workspaceId),carrierEnabled:connected(req.pageScope),data:rows.slice(0,100),more:rows.length>100})
+ res.json({deliveryUpdates:req.workspaceRole==='owner'&&deliveryUpdatesEnabled(req.workspaceId),parcelEnabled:req.workspaceRole==='owner'&&parcelEnabled(req.pageScope),carrierEnabled:connected(req.pageScope),data:rows.slice(0,100),more:rows.length>100})
 })
 router.get('/public/:slug/products',visible,async(req,res)=>{
  const {workspaceId,businessId,live}=req.listing

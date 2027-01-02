@@ -2,7 +2,7 @@ import {enterLane} from './themeQueue.js'
 import {z} from 'zod'
 import Business from '../models/Business.js'
 import SetupBudget from '../models/SetupBudget.js'
-import {presentation,themeBatch,repeatsTheme,artDirection,presentationEnabled,presentationOptions,storeOptions,artFields} from './presentation.js'
+import {presentation,themeBatch,repeatsTheme,artDirection,presentationEnabled,presentationOptions,storeOptions,artFields,refinements} from './presentation.js'
 import {firstProvider,firstWebsiteAllowed,activity} from './firstWebsite.js'
 import {briefProvider,providerText} from './shopBrief.js'
 import {meteredDraft} from './shopCredits.js'
@@ -57,7 +57,10 @@ export async function propose(config,brief,transport){
   JSON.stringify(options)+'. '+
   'Add a direction object per choice. Choose every field from '+JSON.stringify(artFields)+
   ' and add paper, a solid background hex colour like #332721. Design a cohesive palette for this specific audience. '+
-  'Use each composition exactly ONCE: panorama (cinematic title overlay), split (side by side), poster (framed print), overlap (floating editorial card), gallery (portrait with art border), masthead (oversized title above wide photo). '+
+  'Choose six DISTINCT compositions from the nine supplied. Pick for this brief, not by list order. Panorama overlays, split divides, poster frames, overlap floats, gallery arches, masthead leads with text, orbit is circular, folio has an inset editorial photo, ribbon uses a wide strip. '+
+  'Inside direction also supply one value for each of '+JSON.stringify(refinements)+'. Mark is an abstract logo. Display sets the rhythm below the cover: journal lines, index numbers, mosaic staggered tiles or plain. '+
+  (store?'Choose reading order and density for comparing the named products. ':
+    'In direction.sequence give a relevant ordered array of two to six different section IDs from the first options, starting with first. Prioritize actual audience needs and vary the page narrative across concepts. Missing content will be skipped. ')+
   'Use considered contrast, whitespace, restrained typography and specific enquiry language. Vary the art direction to serve distinct customer needs. '+
   'When avoid is provided, the owner needs fresh work. For each composition change the font face, image or paper colour compared with every previous occurrence. Changing crop alone is insufficient. '+
   'avoid rows contain [composition,face,image,paper]. Use a relevant decorative image, or graphic for an abstract print when nothing matches. Vary the crop and type treatment. '+
@@ -78,46 +81,56 @@ export async function propose(config,brief,transport){
   throw Error('Incomplete store layouts')
  return result
 }
-export async function actionDesign(req,res){
- res.set('Cache-Control','private, no-store')
+export async function validateTheme(req){
  const store=req.body?.channel==='store'&&(storeDesigner(req)||process.env.AI_PROVIDER_MODE!==undefined||req.workspace?.trialVersion==='verified-v2')
- if(!(store?storeDesigner(req):designAccess(req))||spendWorkspace()!==String(req.workspaceId))return res.sendStatus(404)
+ if(!(store?storeDesigner(req):designAccess(req))||spendWorkspace()!==String(req.workspaceId))return {status:404}
  const website=req.body?.channel==='website'&&(req.body?.approval!==undefined||process.env.AI_PROVIDER_MODE!==undefined||
   req.workspace?.trialVersion==='verified-v2'||enrolled(req.workspaceId,process.env.AI_WEBSITE_WORKSPACES))
  const result=(store?storeRequest:website?siteRequest:designRequest).safeParse(req.body)
- if(!result.success)return res.sendStatus(400)
+ if(!result.success)return {status:400}
  const {channel,language,change,current,businessId,approval,products,avoid}=result.data
  const provider=store||website?approval.provider:result.data.provider
- if(channel==='store'&&!hasMarket(req.workspace))return res.sendStatus(404)
+ if(channel==='store'&&!hasMarket(req.workspace))return {status:404}
  const config=store||website?decideModel(req,approval,()=>null,store?'store':websiteThemeScope(req)):briefProvider()
- if(!config||config.provider!==provider||(!store&&!website&&firstProvider(req)!==provider))return res.sendStatus(409)
+ if(!config||config.provider!==provider||(!store&&!website&&firstProvider(req)!==provider))return {status:409}
  const scope={workspaceId:req.workspaceId}
  let work=result.data.work
  if(businessId){
   const shop=await Business.findOne({...scope,_id:businessId,isActive:true}).select('localOffer entryChannel').lean()
-  if(!shop?.localOffer||(channel==='store'&&shop.entryChannel==='website'))return res.sendStatus(404)
+  if(!shop?.localOffer||(channel==='store'&&shop.entryChannel==='website'))return {status:404}
   const parsed=text.safeParse(shop.localOffer)
-  if(!parsed.success)return res.sendStatus(400)
-  if((store||website)&&work!==parsed.data)return res.sendStatus(409)
+  if(!parsed.success)return {status:400}
+  if((store||website)&&work!==parsed.data)return {status:409}
   work=parsed.data
- }else if(await Business.exists(scope))return res.sendStatus(409)
+ }else if(await Business.exists(scope))return {status:409}
  const brief={work,language,channel,current,change,...(avoid?{avoid}:{}),...(store?{products}:{})}
+
+ return {status:200,config,provider,businessId,brief,input:result.data}
+}
+// Shared claim, spend and release paths for synchronous and resumable requests.
+export async function runTheme(req,{config,provider,businessId,brief},ticket,claim){
  let lane,cooldown
  try{
   lane=await enterLane({workspace:String(req.workspaceId),actor:String(req.user._id),provider,version:config.version||config.model,
-   businessId,brief,ticket:result.data.ticket})
-  if(lane.status===202)return res.status(202).json({queue:lane.queue})
-  if(lane.status!==200)return res.sendStatus(lane.status)
-  if(!await SetupBudget.reserve(String(req.workspaceId),'suggestions'))return res.sendStatus(429)
-  const proposal=await meteredDraft(req,'actionDesign',provider,[businessId,brief],()=>propose(config,brief))
-  if(!proposal)return res.sendStatus(429)
-  res.json({data:proposal})
+   businessId,brief,ticket})
+  if(lane.status!==200)return lane
+  if(claim&&!await claim())return {status:409}
+  if(!await SetupBudget.reserve(String(req.workspaceId),'suggestions'))return {status:429}
+  const data=await meteredDraft(req,'actionDesign',provider,[businessId,brief],()=>propose(config,brief))
+  return data?{status:200,data}:{status:429}
  }catch(error){
   cooldown=error.cooldown
-  res.sendStatus(error.code==='AI_BUDGET'?429:503)
+  return {status:error.code==='AI_BUDGET'?429:503}
  }finally{
-  // A failed release cannot turn a completed response into a paid retry.
-  // The running lease also expires independently after a process failure.
   if(lane?.release)await lane.release(cooldown).catch(()=>{})
  }
+}
+export async function actionDesign(req,res){
+ res.set('Cache-Control','private, no-store')
+ const context=await validateTheme(req)
+ if(context.status!==200)return res.sendStatus(context.status)
+ const {status,data,queue}=await runTheme(req,context,context.input.ticket)
+ if(status===202)return res.status(status).json({queue})
+ if(status!==200)return res.sendStatus(status)
+ res.json({data})
 }

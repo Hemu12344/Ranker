@@ -92,3 +92,43 @@
 }
 .at-frame[data-mini=true] .at-stage:is([data-format=overlap],[data-format=gallery],[data-format=masthead]) .at-name{font-size:clamp(17px,8cqw,38px)}
 .at-frame[data-mini=true] .at-stage[data-format=masthead] .at-photo{height:64cqw}
+.at-frame .at-stage .at-emblem{width:clamp(38px,5.8cqw,82px);height:auto;flex:none;display:block;color:inherit}
+.at-frame[data-mini=true] .at-stage .at-emblem{width:28px}
+.at-frame .at-stage[data-button=pill] .at-links>:is(a,button,span){border-radius:100px}
+.at-frame .at-stage[data-button=soft] .at-links>:is(a,button,span){border-radius:12px}
+.at-frame .at-stage[data-format=orbit]{grid-template-columns:52% 48%;padding:5cqw;align-items:center}
+.at-frame .at-stage[data-format=orbit] .at-photo{grid-area:1/2;aspect-ratio:1;border-radius:50%;outline:1px solid currentColor;outline-offset:1.1cqw}
+.at-frame .at-stage[data-format=orbit] .at-copy{padding:5cqw 5cqw 5cqw 0}
+.at-frame .at-stage[data-format=folio]{grid-template-columns:58% 42%;padding:2.5cqw;align-items:center}
+.at-frame .at-stage[data-format=folio] .at-photo{min-height:clamp(380px,57cqw,820px);align-self:stretch}
+.at-frame .at-stage[data-format=folio] .at-copy{padding:5cqw 2.5cqw 5cqw 5cqw}
+.at-frame .at-stage[data-format=folio] .at-name{font-size:clamp(26px,4.8cqw,79px)}
+.at-frame .at-stage[data-format=folio] .at-location{padding-bottom:1.4em;border-bottom:1px solid;width:100%}
+.at-frame .at-stage[data-format=ribbon]{padding-block:4cqw;display:flex;flex-direction:column}
+.at-frame .at-stage[data-format=ribbon] .at-photo{height:clamp(190px,31cqw,580px);margin-inline:5cqw;border-radius:50vw}
+.at-frame .at-stage[data-format=ribbon] .at-copy{align-items:center;text-align:center;padding:4cqw 6cqw 0}
+.at-frame .at-stage[data-format=ribbon] .at-links{justify-content:center}
+.at-frame .at-stage[data-format=ribbon] .at-name{max-width:none}
+@container(max-width:560px){
+ .at-frame .at-stage:is([data-format=orbit],[data-format=folio]){display:flex;flex-direction:column;align-items:stretch;padding:6cqw}
+ .at-frame .at-stage[data-format=orbit] .at-photo{width:74%;margin:2cqw auto}
+ .at-frame .at-stage[data-format=orbit] .at-copy{align-items:center;text-align:center;padding:7cqw 0 2cqw}
+ .at-frame .at-stage[data-format=orbit] .at-links{justify-content:center}
+ .at-frame .at-stage[data-format=folio] .at-photo{min-height:0;height:89cqw}
+ .at-frame .at-stage[data-format=folio] .at-copy{padding:6cqw 0 2cqw}
+ .at-frame .at-stage[data-format=ribbon] .at-photo{height:62cqw}
+ .at-frame .at-stage[data-format=ribbon]{padding-block:6cqw 8cqw}
+}
+.at-frame.at-frame[data-mini=true] .at-stage:is([data-format=orbit],[data-format=folio],[data-format=ribbon]) .at-name{font-size:clamp(17px,8cqw,38px)}
+:is(.pw,.mk-list,.at-teaser)[data-rhythm=index] :is(.pw-service-grid,.bv-list,.mk-body,[data-grid]){counter-reset:at-count}
+:is(.pw,.mk-list,.at-teaser)[data-rhythm=index] :is(.pw-service,.bv-list article,.mk-product,.at-teaser>div>span){counter-increment:at-count}
+:is(.pw,.mk-list,.at-teaser)[data-rhythm=index] :is(.pw-service,.bv-list article,.mk-product,.at-teaser>div>span)::before{content:counter(at-count,decimal-leading-zero);font:italic 20px/1.15 Georgia,serif;opacity:.68;margin-right:.35em}
+:is(.pw,.mk-list,.at-teaser)[data-rhythm=journal] :is(.pw-service,.bv-list article,.mk-product,.at-teaser>div>span){box-shadow:none;border:0;border-top:1px solid currentColor;border-radius:0;padding-block:22px}
+:is(.pw,.mk-list,.at-teaser)[data-rhythm=mosaic] :is(.pw-service,.bv-list article,.mk-product,.at-teaser>div>span):nth-child(3n+1){grid-column:1/-1;background:var(--at-paper);color:var(--at-ink);padding:20px;border-radius:14px}
+:is(.pw,.mk-list)[data-rhythm=mosaic] :is(.pw-service,.bv-list article,.mk-product):nth-child(3n+1) :is(h3,p,strong,small,a){color:inherit}
+@media(prefers-reduced-motion:no-preference){
+ .at-stage .at-photo img{transition:object-position .6s ease,transform .8s ease}
+ .at-stage:hover .at-photo img{transform:scale(1.035)}
+ .at-stage .at-copy{animation:at-arrive .42s ease-out both}
+ @keyframes at-arrive{from{opacity:.15;translate:0 9px}to{opacity:1;translate:0}}
+}

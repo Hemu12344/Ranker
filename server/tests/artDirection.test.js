@@ -34,3 +34,10 @@ test('The six-theme planner rejects short, repeated and partially manual batches
  assert.ok(repeatsTheme(history,{...history[0],crop:'left',paper:history[0].paper.toUpperCase()}))
  assert.ok(!repeatsTheme(history,{...history[0],image:'clinic'}))
 })
+test('Art direction accepts vetted graphic treatments and a unique page order',()=>{
+ const style={...choices[0].direction,composition:'orbit',mark:'sun',button:'pill',display:'mosaic',sequence:['About','FAQ']}
+ assert.deepEqual(artDirection.parse(style),style)
+ for(const delta of [{mark:'<svg>'},{button:'link'},{display:'table'},{sequence:['Gallery','Gallery']},{sequence:['About','Buy']}]){
+  assert(!artDirection.safeParse({...style,...delta}).success)
+ }
+})

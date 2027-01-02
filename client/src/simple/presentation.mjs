@@ -63,7 +63,9 @@ export function dress(profile,p,access){
  if(!profile.website?.enabled)return next
  const c=next.website={...profile.website,design:p.design}
  if(!isStore(next)||c.sectionOrder||c.hiddenSections){
-  c.sectionOrder=[p.first,...(c.sectionOrder||sections).filter(k=>k!==p.first)]
+  const available=c.sectionOrder||sections
+  const plan=p.direction?.sequence||[]
+  c.sectionOrder=[...new Set([p.first,...plan,...available])].filter(k=>available.includes(k))
  }
  if(access){
   const fit=(key,value)=>access[key].includes(value)?value:access[key][0]

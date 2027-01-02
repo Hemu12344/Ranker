@@ -50,3 +50,14 @@ test('Six complete AI options are required and voice selection reaches the last 
  assert.ok(!validBatch([...batch.slice(0,5),batch[0]]))
  assert.equal(spokenDesign('छठा डिज़ाइन',batch,[0,1,2,3,4,5],0),5)
 })
+test('Editing the visual order respects existing sections and never re-enables hidden content',()=>{
+ const direction={...localDirection('Bakery'),composition:'folio',mark:'loop',button:'soft',display:'journal',sequence:['FAQ','About','Gallery']}
+ const website={enabled:true,sectionOrder:['About','Gallery','FAQ','Booking'],hiddenSections:['Gallery']}
+ const out=dress({website},{...localChoices('Bakery','website')[0],first:'FAQ',direction})
+ assert.deepEqual(out.website.sectionOrder,['FAQ','About','Gallery','Booking'])
+ assert.deepEqual(out.website.hiddenSections,['Gallery'])
+ assert.equal(out.presentation.direction.mark,'loop')
+ for(const change of [{mark:'svg'},{button:'custom'},{display:'script'},{sequence:['FAQ','FAQ']},{sequence:['Services','Store']}]){
+  assert(!validDirection({...direction,...change}))
+ }
+})

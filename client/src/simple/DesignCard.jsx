@@ -22,6 +22,7 @@ export default function Mini({style,index,work,name,language,photo,items,city,on
  const parts=items.slice(0,3)
  function update(field,value){
   const next={...style,[field]:value}
+  if(field==='first'&&direction.sequence)next.direction={...direction,sequence:[value,...direction.sequence.filter(k=>k!==value)]}
   if(field==='tone')next.direction={...direction,paper:colorSets[value][0]}
   if(field==='intent'||(field==='invitation'&&!value))delete next.invitation
   customize(next)

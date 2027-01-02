@@ -1,0 +1,22 @@
+.dispatch-desk{background:#102f2b;color:#fafcf4;padding:clamp(16px,3vw,28px);border-radius:22px;margin:14px 0 24px;container-type:inline-size;box-shadow:0 14px 35px #12342a0b}
+.dispatch-desk header,.dispatch-desk footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dispatch-desk header strong,.dispatch-desk header small{display:block;color:inherit}
+.dispatch-desk header small{letter-spacing:.12em;font-size:11px;font-weight:650;color:#bfd9ca}
+.dispatch-desk header strong{font:500 clamp(25px,4cqw,38px)/1.2 system-ui;letter-spacing:-.04em;margin-top:5px}
+.dispatch-desk.dispatch-desk header select{color:#fff;background:#21423d;border:1px solid #ffffff42;width:auto;padding:8px 12px;min-height:42px;border-radius:12px}
+.dispatch-desk>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:20px 0 13px}
+.dispatch-desk.dispatch-desk>div button{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px;padding:15px 12px;background:#ffffff0e;border:1px solid #ffffff23;border-radius:14px;font-size:14px;text-align:left;min-width:0;color:white;box-shadow:none}
+.dispatch-desk.dispatch-desk>div button:is(:hover,[aria-pressed=true]){background:#d5f5b2;color:#173125}
+.dispatch-desk button b{font:580 24px/1 system-ui;justify-self:end}
+.dispatch-desk button span{grid-column:1/-1;overflow-wrap:anywhere;white-space:normal}
+.dispatch-desk footer{font-size:13px;color:#d7e6db}
+.dispatch-desk.dispatch-desk footer button{background:none;color:#d5f5b2;border:0;text-decoration:underline;text-underline-offset:4px;min-height:40px;padding:5px}
+.dispatch-guide{padding:12px;display:grid;grid-template-columns:auto 1fr;align-items:center;background:#e8f3e9;color:#18472e;font-size:14px;gap:7px;border-radius:12px;margin-bottom:7px}
+.dispatch-guide[data-state=attention]{background:#fff0dc;color:#783707}
+.dispatch-guide small{grid-column:1/-1;color:inherit}
+.parcel-panel{margin:12px 0;padding:12px;border:1px solid #b1c6b8;border-radius:12px;overflow-wrap:anywhere}
+.parcel-panel summary{cursor:pointer;font-weight:650}
+.parcel-panel button{margin-top:8px}
+.parcel-panel a{display:inline-block;text-decoration:underline;padding:10px 0}
+@container(max-width:780px){.dispatch-desk>div{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:335px){.dispatch-desk>div{grid-template-columns:repeat(2,minmax(0,1fr))}}

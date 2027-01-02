@@ -1,3 +1,4 @@
+import {inbox,submitDesign} from '../services/designJobs.js'
 import workflows from './workflows.js'
 import {trialSite} from '../services/trialSite.js'
 import {nearby} from '../services/nearby.js'
@@ -39,6 +40,8 @@ router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{
  if(!simpleSetupEnabled(req.workspaceId))return res.sendStatus(404)
  res.set('Cache-Control','no-store').json(await shopBalance(req.workspace))
 })
+router.post('/simple/design-inbox',requireWorkspaceRole('owner'),requireActivePlan,inbox)
+router.post('/simple/design-inbox/:job',requireWorkspaceRole('owner'),requireActivePlan,submitDesign)
 router.post('/simple/action-design',requireWorkspaceRole('owner'),requireActivePlan,actionDesign)
 router.post('/simple/trial-site',requireWorkspaceRole('owner'),requireActivePlan,trialSite)
 router.post('/simple/first-design',requireWorkspaceRole('owner'),requireActivePlan,firstDesign)

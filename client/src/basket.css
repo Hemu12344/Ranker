@@ -1,0 +1,5 @@
+.storefront .saved-basket{padding:14px 16px;border:1px solid #162c2526;border-radius:15px;background:#f8faf7;color:#192a23;overflow-wrap:anywhere;margin:12px 0;font-size:.92rem;line-height:1.5}
+.storefront .saved-basket summary{display:flex;align-items:center;gap:9px;font-weight:600;cursor:pointer;min-height:32px}
+.storefront .saved-basket footer{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 0;padding:0;background:none}
+.storefront .saved-basket button{min-height:44px;padding:8px 13px;border:1px solid #192a2322;border-radius:24px;color:#192a23;background:white}
+.storefront .saved-basket button:first-child{background:#192a23;color:white}

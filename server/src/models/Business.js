@@ -1,4 +1,4 @@
-import {presentationOptions,storeOptions,artFields} from '../services/presentation.js'
+import {presentationOptions,storeOptions,artFields,refinements} from '../services/presentation.js'
 import {studioMark,shopIndustry} from '../services/businessStudio.js'
 import mongoose from 'mongoose'
 
@@ -45,6 +45,8 @@ firstPresentation:{type:new mongoose.Schema({
  ...Object.fromEntries(Object.entries(storeOptions).map(([key,values])=>[key,{type:String,enum:values}])),
  direction:{type:new mongoose.Schema({
   ...Object.fromEntries(Object.entries(artFields).map(([key,values])=>[key,{type:String,enum:values,required:true}])),
+  ...Object.fromEntries(Object.entries(refinements).map(([key,values])=>[key,{type:String,enum:values}])),
+  sequence:{type:[String],enum:presentationOptions.first,default:undefined},
   paper:{type:String,match:/^#[0-9a-fA-F]{6}$/,required:true}
  },{_id:false,strict:'throw'}),default:undefined},
  invitation:{type:String,maxlength:40}
