@@ -1,3 +1,4 @@
+import {trialWriter} from '../services/trialWriter.js'
 import {customerAccess} from '../services/customerAccess.js'
 import {designAccess as actionDesignAccess} from '../services/actionDesign.js'
 import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
@@ -285,6 +286,7 @@ user: safeUser(req.user, membership.role),
 workspace: {
   ...getWorkspaceResponse(req.workspace),
   access:customerAccess(req),
+  trialWriter:Boolean(trialWriter(req)),
   ...await setupFeatures(req),
   ...await deskFeatures(req),
   extraScanProviders:extendedScanProviders(req.workspaceId),

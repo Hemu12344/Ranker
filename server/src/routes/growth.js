@@ -1,3 +1,4 @@
+import {trialWriter} from '../services/trialWriter.js'
 import {writerStatus} from '../services/studioStatus.js'
 import {checkReviewedText,copyRequest,reviewPilot,reviewedSource} from '../services/copyReview.js'
 import {studioOffer} from '../services/designStudio.js'
@@ -365,17 +366,17 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
 })
 // Consent is specific to the selected provider, copy and action. Unlike a
 // background job, this request cannot retry or fall back to another provider.
-const studioAllowed=req=>req.workspaceRole==='owner'&&Boolean(req.user.emailVerified||req.user.phoneVerifiedAt)&&paidActive(req.workspace)
-const studioProviders=req=>process.env.STUDIO_AGENT_ENABLED==='false'?[]:[...websiteDraftProviders(),...extraWriters(req.workspaceId)]
+const studioAllowed=req=>Boolean(trialWriter(req))||req.workspaceRole==='owner'&&Boolean(req.user.emailVerified||req.user.phoneVerifiedAt)&&paidActive(req.workspace)
+const studioProviders=req=>req.workspace.plan==='trial'?[trialWriter(req)].filter(Boolean):process.env.STUDIO_AGENT_ENABLED==='false'?[]:[...websiteDraftProviders(),...extraWriters(req.workspaceId)]
  .filter(c=>!['credentials','unknown-model'].includes(writerStatus(c.provider)))
  .sort((a,b)=>Number(writerStatus(b.provider)==='available')-Number(writerStatus(a.provider)==='available'))
 router.get('/:businessId/studio-agent',async(req,res)=>{
- if(!studioAllowed(req))return res.status(403).json({message:'A verified paid owner is required.'})
+ if(!studioAllowed(req))return res.status(403).json({message:'Verify the owner account and check AI availability for this plan.'})
  const [daily,monthly]=await Promise.all([quota(req),shopBalance(req.workspace)])
  res.json({providers:studioProviders(req).map(c=>c.provider),tasks:agentTasks(extended(req)),daily,monthly})
 })
 router.post('/:businessId/studio-agent',requireActivePlan,async(req,res)=>{
- if(!studioAllowed(req))return res.status(403).json({message:'A verified paid owner is required.'})
+ if(!studioAllowed(req))return res.status(403).json({message:'Verify the owner account and check AI availability for this plan.'})
  const parsed=agentRequest.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Check the brief and provider consent.'})
  const input=parsed.data,advanced=extended(req)
