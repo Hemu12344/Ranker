@@ -1,3 +1,7 @@
+import WorkDesk from './v2/WorkDesk'
+import {words} from './v2/paths.mjs'
+import {useAuth} from './src/context/authState'
+import {businessLink} from './experienceTools.mjs'
 import {followUp} from './merchantTasks.mjs'
 import PhoneField from './PhoneField'
 import {useEffect,useState} from 'react'
@@ -11,14 +15,19 @@ const today=()=>{const now=new Date();return new Date(now.getTime()-now.getTimez
 const due=x=>x.nextDate&&x.nextDate<=today()&&!['Won','Lost'].includes(x.stage)
 export default function Leads(){
  const [params,change]=useSearchParams()
- const {businessId,selectBusiness}=useOutletContext()
+ const {user}=useAuth()
+ const owner=user?.workspaceRole==='owner'
+ const {businessId,selectBusiness,language}=useOutletContext()
  const [businesses,set]=useState(null),[err,error]=useState('')
  useEffect(()=>{let live=true;api.get('/businesses',{params:{status:'active',limit:100}}).then(r=>{if(live)set(r.data.data)}).catch(()=>error('Unable to load businesses. Reload to retry.'));return()=>{live=false}},[])
- const b=businesses?.find(x=>x._id===(params.get('business')||businessId))||businesses?.[0]
+ const work=params.get('tool')==='work'
+ const b=businesses?.find(x=>x._id===(params.get('business')||businessId))||(work&&params.get('business')?null:businesses?.[0])
  const selected=b?._id
  useEffect(()=>{if(selected)selectBusiness(selected)},[selected,selectBusiness])
+ if(work&&(!owner||(businesses&&!b)))return <Link to="/dashboard/leads">Back to customers</Link>
+ if(work&&b)return <WorkDesk key={b._id} business={b._id} language={language} name={b.name}/>
  if(!b)return <section className="gvstudio">{err||(businesses?<Link to="/dashboard/businesses">Add an active business</Link>:'Loading businesses…')}</section>
- return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div><WhatsAppInbox key={'wa:'+b._id} business={b}/><Board key={'lead-board:'+b._id+':'+params.toString()} b={b} initial={params.get('filter')}/></section>
+ return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div>{owner&&<Link className="secondary-button" to={businessLink('leads',b._id,'work')}>{words(language,['Manage my work','अपना काम संभालें','Apna kaam sambhalein'])} ↗</Link>}<WhatsAppInbox key={'wa:'+b._id} business={b}/><Board key={'lead-board:'+b._id+':'+params.toString()} b={b} initial={params.get('filter')}/></section>
 }
 function Board({b,initial}){
  const path='/campaigns/'+b._id

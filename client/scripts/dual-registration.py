@@ -14,7 +14,7 @@ def snap(p,name):
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),name
     if shots:
         viewport=p.viewport_size
-        if name in ('first-builder','first-saved','first-market','new-edit','store-review'):
+        if name.startswith('work-') or name in ('first-builder','first-saved','first-market','new-edit','store-review'):
             height=p.evaluate("document.documentElement.scrollHeight")
             p.set_viewport_size({**viewport,'height':max(viewport['height'],height)})
             p.evaluate("window.scrollTo({top:0,behavior:'instant'})")
@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     for idx,(intent,lang,width) in enumerate([('local','hi',360),('web','hinglish',390),('team','en',1280)]):
         if adaptive and intent!='local':
             continue
-        if (store_ai or '--trial-site' in sys.argv) and not idx:
+        if (store_ai or '--work' in sys.argv or '--trial-site' in sys.argv) and not idx:
             lang,width='en',390
         p=browser.new_page(viewport={'width':width,'height':860},service_workers='block',reduced_motion='reduce')
         p.set_default_timeout(15000)
@@ -99,7 +99,10 @@ with sync_playwright() as pw:
             p.goto(base+'/?lang='+lang)
             p.locator('.v2-grid>a').nth(idx).click()
             panel=p.locator('.v2-form')
-            if not idx:panel.locator('fieldset button').nth(0 if '--store' in sys.argv else 1).click()
+            if not idx and '--work' in sys.argv:
+                snap(p,'work-entry')
+                panel.locator('.ls-operations').click()
+            elif not idx:panel.locator('fieldset button').nth(0 if '--store' in sys.argv else 1).click()
             values=[['Kalaa','Jaipur','Artist','Prints'],['kalaa.in','Jaipur','Get enquiries'],['North','Owner','4','Report review']][idx]
             if store_ai and not idx:values=['Kalaa','Jaipur','Handmade ceramics','Clay mugs, Tea bowls, Vases']
             for j,value in enumerate(values):panel.locator('input').nth(j).fill(value)
@@ -186,6 +189,12 @@ with sync_playwright() as pw:
             if idx:expect(p.locator('.gd-desk')).to_be_visible()
             else:expect(p.locator('body')).to_contain_text('Kalaa')
             expect(p.locator('.gb-trial-line time')).to_be_visible()
+            if not idx and '--work' in sys.argv:
+                from work_desk import check
+                check(p,snap)
+                assert not errors,errors
+                p.close()
+                continue
             if not idx:expect(p.locator('.gs-today h1')).to_have_text('Kalaa')
             p.wait_for_load_state('networkidle')
             if not idx:

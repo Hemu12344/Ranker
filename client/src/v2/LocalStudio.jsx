@@ -1,5 +1,5 @@
 import {useRef,useState,useEffect} from 'react'
-import {ArrowRight,ArrowLeft,ArrowUpRight,AudioLines,Check,LockKeyhole,Mic,PenLine,Square,Sparkles} from 'lucide-react'
+import {ArrowRight,ArrowLeft,ArrowUpRight,AudioLines,Check,ClipboardList,LockKeyhole,Mic,PenLine,Square,Sparkles} from 'lucide-react'
 import {labels} from '../simple/copy.mjs'
 import useDictation from '../simple/useDictation'
 import {cleanBrief,words} from './paths.mjs'
@@ -50,7 +50,8 @@ export default function LocalStudio({lang,initial={},back,clear,proceed,paused,o
  const [mic,target]=useState(null)
  const head=useRef(null),nextFocus=useRef(null)
  const {channel}=draft
- const store=channel==='store'
+ const store=channel==='store',work=channel==='work'
+ const workName=t(['Manage my work','अपना काम संभालें','Apna kaam sambhalein'])
  const label=k=>t(store&&k==='offer'?storeOffer:fields[k])
  const clean=cleanBrief('local',draft)
  function change(key,value){set(old=>({...old,[key]:value}));warn('')}
@@ -73,26 +74,29 @@ export default function LocalStudio({lang,initial={},back,clear,proceed,paused,o
   if(!review){nextFocus.current='title';check(true);return}
   if(!paused&&!offline&&!proceed(clean))warn(t(['Allow tab storage to continue.','आगे बढ़ने के लिए टैब स्टोरेज की अनुमति दें।','Aage jaane ke liye tab storage allow karein.']))
  }
- const title=t(store?routes[0][1]:routes[1][1])
+ const title=work?workName:t(store?routes[0][1]:routes[1][1])
  const hold=t(['Nothing goes live without your approval.','आपकी मंज़ूरी के बाद ही कुछ प्रकाशित होगा।','Aapki manzoori ke baad hi kuch live hoga.'])
  return <form className="v2-form ls-form" onSubmit={submit} autoComplete="off">
   <div className="ls-top">
    {channel?<button type="button" disabled={voice.listening} onClick={()=>review?edit('title'):reset()}><ArrowLeft size={17}/>{review?t(['Edit answers','जवाब बदलें','Details badlein']):t(['Start over','फिर शुरू करें','Phir se shuru karein'])}</button>:back}
    <span><Sparkles size={15}/>Growbhaya Studio</span>
   </div>
-  {!channel?<fieldset>
+  {!channel?<><fieldset>
     <legend className="ls-sr">{t(['Choose a project','प्रोजेक्ट चुनें','Project chunein'])}</legend>
     <h1 tabIndex={-1} ref={head}>{t(['What would you like','आप क्या','Aap kya'])} <i>{t(['to create?','बनाना चाहेंगे?','banana chahenge?'])}</i></h1>
     <p>{t(['Start in your own words. Choose what AI helps you with.','अपनी भाषा में बताएँ। आप चुनें कि AI कहाँ मदद करे।','Apni language mein batayein. AI ki madad kab leni hai, aap chunein.'])}</p>
     <div className="ls-routes">{routes.map(([id,heading,copy])=><button type="button" key={id} data-path={id} onClick={()=>{nextFocus.current='title';change('channel',id)}}>
       <Motif store={id==='store'}/><span><b>{t(heading)}</b><small>{t(copy)}</small></span><ArrowUpRight size={22}/>
     </button>)}</div>
-    <small className="ls-private"><LockKeyhole size={14}/>{hold}</small>
-  </fieldset>:<div className="ls-pair" data-path={channel}>
+  </fieldset>
+  <button type="button" className="ls-operations" onClick={()=>{nextFocus.current='title';change('channel','work')}}>
+   <ClipboardList/><span><b>{workName}</b><small>{t(['Track client work and follow-ups privately.','ग्राहकों का काम और अगली बातचीत निजी रखें।','Client ka kaam aur follow-ups private rakhein.'])}</small></span><ArrowUpRight size={21}/>
+  </button>
+  <small className="ls-private"><LockKeyhole size={14}/>{hold}</small></>:<div className="ls-pair" data-path={channel}>
     <div className="ls-intro">
-      <span className="ls-kind"><Motif store={store}/>{title}</span>
+      <span className="ls-kind">{work?<ClipboardList/>:<Motif store={store}/>}{title}</span>
       <h1 tabIndex={-1} ref={head}>{review?t(['Does this','क्या ये जानकारी','Sab kuch']):t(['Tell us about','अपने काम के','Apne kaam ke'])} <i>{review?t(['look right?','सही है?','sahi hai?']):t(['your work.','बारे में बताएँ।','baare mein batayein.'])}</i></h1>
-      <p>{review?t(['Verify your account next. You can then review designs before choosing one.','अब खाता सत्यापित करें। फिर डिज़ाइन देखकर अपनी पसंद चुनें।','Ab account verify karein. Phir designs dekh kar apni pasand chunein.']):
+      <p>{review&&work?t(['Verify your account, then design your private tracker.','खाता सत्यापित करके अपना निजी ट्रैकर बनाएँ।','Account verify karke apna private tracker banayein.']):review?t(['Verify your account next. You can then review designs before choosing one.','अब खाता सत्यापित करें। फिर डिज़ाइन देखकर अपनी पसंद चुनें।','Ab account verify karein. Phir designs dekh kar apni pasand chunein.']):
        offline?t(['Use your own details.','अपनी जानकारी लिखें।','Apni details likhein.']):<><AudioLines size={18}/>{t(['Type or tap the mic to speak.','लिखें या माइक दबाकर बोलें।','Type karein ya mic daba kar bolein.'])}</>}</p>
     </div>
     <div className="ls-panel">

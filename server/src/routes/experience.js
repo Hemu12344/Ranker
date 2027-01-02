@@ -1,3 +1,4 @@
+import workflows from './workflows.js'
 import {trialSite} from '../services/trialSite.js'
 import {nearby} from '../services/nearby.js'
 import {actionDesign} from '../services/actionDesign.js'
@@ -31,6 +32,7 @@ const router=Router()
 const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
 const publicValues=(p,access)=>p?{businessType:p.businessType,language:p.language,mode:dashboardLocked(access)?'simple':p.mode,goal:p.goal}:null
 router.use(auth)
+router.use('/work',requireWorkspaceRole('owner'),workflows)
 router.post('/nearby',requireWorkspaceRole('owner'),requireActivePlan,nearby)
 router.post('/advanced-request',requireWorkspaceRole('owner'),requestDashboard)
 router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{

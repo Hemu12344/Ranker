@@ -80,6 +80,7 @@ export default function GuidedSetup({FullSetup,review}) {
   const guide=conversation(language)
   const choices=draft.siteChoices||[]
   const [entry]=useState(()=>managed&&workspace.guidedStart==='local'?(draft.channel?{channel:draft.channel}:boundBrief(sessionStorage,key,'local')):null)
+  const workOnly=entry?.channel==='work'
   const storeOptions=entry?.channel==='store'?workspace.simpleSetup.storeDesign?.options:null
   const [picked,pick]=useState(null)
   const [recent,remember]=useState(null)
@@ -220,7 +221,7 @@ export default function GuidedSetup({FullSetup,review}) {
         </>:step==='details'?<>
           <ShopChat {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
         </>:<>
-          {managed?<ShopDesign channel={entry?.channel} {...{draft,update,busy}}>
+          {managed&&!workOnly?<ShopDesign channel={entry?.channel} {...{draft,update,busy}}>
             {storeOptions?.length?active?<StoreSample w={{...firstWords(language),change:designLabels(language).edit}} {...{name,city,language}} work={offer}
               edit={()=>{if(!busy)pick(null)}} presentation={active}/>:
              <DesignPicker key={language+offer} work={offer} channel="store" options={storeOptions} initial
@@ -228,9 +229,9 @@ export default function GuidedSetup({FullSetup,review}) {
               onPick={style=>pick({style,identity})}/>:null}
           </ShopDesign>:
             <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}
-          {workspace.simpleSetup.nearby&&<Nearby {...{draft,session}}/>}
+          {!workOnly&&workspace.simpleSetup.nearby&&<Nearby {...{draft,session}}/>}
           <label>{t.category}<input value={category} disabled={busy} maxLength={180} onChange={e=>update({category:e.target.value})}/></label>
-          {workspace.simpleSetup.ai&&<div className="gs-suggest">
+          {!workOnly&&workspace.simpleSetup.ai&&<div className="gs-suggest">
             <button type="button" disabled={busy||credits?.remaining===0} onClick={()=>submit('suggest')}><Sparkles size={16}/>{saving==='suggest'?t.loading:t.help}{credits&&" · 1 credit"}</button>
             <small>{t.consent}</small>
             <div>{suggestions.map(value=><button key={value} type="button" aria-pressed={category===value} disabled={busy} onClick={()=>update({category:value})}>{value}</button>)}</div>
@@ -239,7 +240,7 @@ export default function GuidedSetup({FullSetup,review}) {
             </section>}
           </div>}
           {about&&<label>{t.about}<textarea disabled={busy} maxLength={500} rows={3} value={about} onChange={e=>update({about:e.target.value})}/></label>}
-          {managed&&<p className="gb-verify-hold"><LockKeyhole size={17}/>{entry?.channel==='store'?firstWords(language).storeHold:guide.hold}</p>}
+          {managed&&<p className="gb-verify-hold"><LockKeyhole size={17}/>{workOnly?t.privacy:entry?.channel==='store'?firstWords(language).storeHold:guide.hold}</p>}
           {!managed&&<p className="gs-private"><LockKeyhole size={16}/>{t.privacy}</p>}
           <button type="button" className="gs-primary" disabled={busy} onClick={()=>submit('save')}>{saving==='save'?t.loading:t.confirm}<ArrowRight size={18}/></button>
         </>}

@@ -46,7 +46,8 @@ firstPresentation:{type:new mongoose.Schema({
  invitation:{type:String,maxlength:40}
 },{_id:false}),default:undefined},
 firstMark:{type:String,enum:studioMark.options},
-entryChannel:{type:String,enum:['store','website']},
+workRevision:{type:Number,select:false},
+entryChannel:{type:String,enum:['store','website','work']},
 startWith:{type:String,enum:['store','website']},
 firstIndustry:{type:String,enum:shopIndustry.options},
 preferredDesign:{type:String,enum:['Modern','Editorial','Elegant']},

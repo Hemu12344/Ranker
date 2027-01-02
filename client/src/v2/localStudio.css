@@ -72,3 +72,10 @@ html[lang=hi] .ls-form :is(b,span,label,p){letter-spacing:0;line-height:1.45}
  .ls-form .ls-panel .v2-go{min-height:50px;margin-top:14px}
 }
 @media(max-width:365px){.ls-form .ls-top :is(button,a,span){font-size:12px;gap:4px}.ls-panel{padding:14px}}
+.ls-form [data-path=work]{--paper:#e3f3eb;--accent:#0b604d}
+.ls-form button.ls-operations{background:#e3f3eb;color:#11382e;text-align:left;display:flex;gap:16px;align-items:center;width:100%;border:1px solid transparent;border-radius:22px;padding:18px clamp(14px,3vw,32px);margin:0 0 18px}
+.ls-form button.ls-operations:hover{border-color:#16694a}
+.ls-operations span{flex:1}
+.ls-operations b,.ls-operations small{display:block}
+.ls-operations b{font-size:19px;letter-spacing:-.03em;font-weight:600}
+.ls-operations small{margin-top:4px;font-size:14px;font-weight:430}

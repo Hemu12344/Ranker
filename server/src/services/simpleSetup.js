@@ -21,7 +21,7 @@ export const confirmation = z.object({
   offer: text(180),
   category: text(180),
   about: text(500).optional(),
-  entryChannel:z.enum(['store','website']).optional(),
+  entryChannel:z.enum(['store','website','work']).optional(),
   startWith:z.enum(['store','website']).optional(),
   firstPresentation:presentation.optional(),
   firstMark:studioMark.optional(),
@@ -61,6 +61,7 @@ export function confirmFirstShop(Preference, adaptive=false) {
     const {firstIndustry,firstMark,startWith,firstPresentation,entryChannel}=parsed.data
     if(adaptive&&((req.workspace.guidedStart&&intent!==req.workspace.guidedStart)||
       (parsed.data.agencyBrief&&intent!=='team')))return res.sendStatus(400)
+    if(entryChannel==='work'&&(preferredDesign||firstPresentation||firstMark||siteChoices?.length))return res.sendStatus(400)
     if(entryChannel&&(req.workspace?.guidedStart!=='local'||startWith||firstIndustry||
       (entryChannel==='website'&&(firstPresentation||siteChoices?.includes('orders')))))return res.sendStatus(400)
     if(firstPresentation&&entryChannel==='store'){

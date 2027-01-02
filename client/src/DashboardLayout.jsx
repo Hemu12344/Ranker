@@ -2,6 +2,7 @@ import TrialStatus from './v2/TrialStatus'
 import {Wordmark} from './src/components/BusinessPreview'
 import OrderInbox from './v2/OrderInbox'
 import {dashboardFor} from './studio/workspace.mjs'
+import WorkDesk from './v2/WorkDesk'
 import HomeAgent from './studio/HomeAgent'
 import {marketText} from './simple/marketText.mjs'
 import {ShoppingBag,Package} from 'lucide-react'
@@ -76,7 +77,7 @@ function SimpleHome({name,canSee,role,tr,businessId,selectBusiness,goal,language
  {setup?businesses?.length>1&&<label className="gs-business">{copy.your}<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>:
  <div className="gv-simple-hero"><div><span className="gv-simple-kicker"><Store size={17}/> {selected?.name||'My business'}</span><h1>Welcome, {name.split(' ')[0]}.</h1><p>Everything you need to run and grow your business, in one place.</p></div>
  {selected&&<label className="gv-simple-select">Your business<select value={selected._id} onChange={e=>selectBusiness(e.target.value)}>{businesses.map(b=><option key={b._id} value={b._id}>{b.name}</option>)}</select></label>}</div>}
- {error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions pilot={setup.merchantHome} language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
+ {selected?.entryChannel==='work'&&role==='owner'?<WorkDesk key={selected._id} business={selected._id} name={selected.name} language={language}/>:error?<div className="surface-card gv-simple-empty"><p role="alert">Couldn't load your businesses.</p><button type="button" className="secondary-button" onClick={()=>{setError(false);retry(n=>n+1)}}>Try again</button></div>:businesses===null?<p role="status">Loading your business…</p>:!selected&&setup?.first?<ShopActions pilot={setup.merchantHome} language={language} canSee={canSee}/>:!selected?<div className="surface-card gv-simple-empty"><Store size={32}/><h2>Let's add your first business</h2><p>Add your shop or business to unlock your website and customer tools.</p>{canSee('businesses')&&<Link className="primary-button" to="/dashboard/businesses">{['owner','admin','agency_manager'].includes(role)?'Add my business':'View businesses'}</Link>}</div>:<>
  {setup?.orders&&selected.entryChannel!=='website'&&canSee('presence')&&<OrderInbox key={selected._id} path={'/presence/manage/'+selected._id}/>}
  {setup?<ShopActions offer={selected.localOffer} language={language} business={selected._id} name={selected.name} canSee={canSee} orders={setup.orders&&selected.entryChannel!=='website'} pilot={setup.merchantHome&&selected.entryChannel!=='website'} websiteOnly={selected.entryChannel==='website'} startWith={selected.entryChannel||selected.startWith} plan={plan} market={setup.market&&selected.entryChannel!=='website'} guided={!!selected.localOffer&&role==='owner'}/>:<>
  {next&&<div className="gv-simple-next"><div><small>YOUR NEXT STEP</small><h2>{tr(next[1])}</h2><p>{next[2]}</p></div><Link className="primary-button" to={link(next[0])}>Get started <ArrowRight size={18}/></Link></div>}
@@ -151,7 +152,8 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  const id=location.pathname.split('/')[2]||'overview'
  const cfg=content.pages[location.pathname.includes('/scans/')?'scanDetails':pageKey(id)]||{}
  const blocked=!admin&&(content.maintenance||cfg.hidden||content.pages[pageKey(id)]?.hidden)
- const canSee=k=>visible(k,role)&&(admin||!content.pages[pageKey(k)]?.hidden)
+ const focusedWork=workspace?.simpleSetup?.channel==='work'
+ const canSee=k=>!(focusedWork&&k==='presence')&&visible(k,role)&&(admin||!content.pages[pageKey(k)]?.hidden)
  const tool=new URLSearchParams(location.search).get('tool')
  useEffect(()=>{
   const shortcut=e=>{
@@ -211,7 +213,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  const shopLabels=labels(lang)
  const quick=mode==='simple'&&access&&workspace?.simpleSetup&&role==='owner'&&businessId?[
    ['overview',null,LayoutDashboard,shopLabels.navHome],
-   ...(!focusedWebsite&&workspace.simpleSetup.orders?[
+   ...(focusedWork?[['reach',null,TrendingUp,shopLabels.navReach]]:!focusedWebsite&&workspace.simpleSetup.orders?[
      ['presence','orders',ShoppingBag,shopLabels.navOrders],
      ['presence','products',Package,shopLabels.navItems]
    ]:[!focusedWebsite&&home==='shop'?['presence','market',ShoppingBag,marketText(lang).title]:['presence',focusedWebsite?'editor':null,Globe2,shopLabels.navWeb],['reach',null,TrendingUp,shopLabels.navReach]]),
