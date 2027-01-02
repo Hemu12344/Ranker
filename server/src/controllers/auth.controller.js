@@ -1,3 +1,4 @@
+import {newTerms} from '../services/verifiedTrial.js'
 import {trialWriter} from '../services/trialWriter.js'
 import {customerAccess} from '../services/customerAccess.js'
 import {designAccess as actionDesignAccess} from '../services/actionDesign.js'
@@ -68,6 +69,7 @@ name: workspace.name,
 brandPhoto: workspace.brandPhoto||'',
 plan: workspace.plan,
 status: workspace.status,
+trialDays:workspace.trialVersion==='verified-v2'?14:30,
 trialStartsAt: workspace.trialStartsAt,
 trialEndsAt: workspace.trialEndsAt,
 paidEndsAt: workspace.paidEndsAt,
@@ -123,7 +125,7 @@ const signup=registrationFields(req.body?.signup)
 if(!signup)return res.status(400).json({message:'Choose an available registration option.'})
 let user, token
 await mongoose.connection.transaction(async session => {
-  workspace = new Workspace({...signup,name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
+  workspace = new Workspace({...newTerms(),...signup,name:workspaceName?.trim() || (name.trim().slice(0,87) + "'s Workspace")})
   user = new User({name:name.trim(),email:normalizedEmail,password,memberships:[ownerMembership(workspace)]})
   workspace.owner=user._id
   await enrollSignup(req,user,workspace,session)

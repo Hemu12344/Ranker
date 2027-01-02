@@ -1,3 +1,4 @@
+import {newTerms} from '../services/verifiedTrial.js'
 import {reserve} from '../services/deliveryBudget.js'
 import auth from '../middleware/requireAuth.js'
 import {enrollment,issueProof,linkPhone,SignupCheckError,transport,verificationStep} from '../services/registrationChecks.js'
@@ -97,7 +98,7 @@ async function finish(req,res,purpose,complete) {
       if(user.mfaEnabled)return issueMfaChallenge(user,workspace._id,{session})
     } else {
       if(purpose!=='register')return {missing:true}
-      workspace=new Workspace({name:'Growbhaya',mobileLocal:true})
+      workspace=new Workspace({...newTerms(),name:'Growbhaya',mobileLocal:true})
       // Existing e-mail addresses and their unique index remain untouched.
       // A non-address identifier cannot be registered or recovered via e-mail.
       const id=new mongoose.Types.ObjectId()

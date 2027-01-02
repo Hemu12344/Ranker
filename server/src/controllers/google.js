@@ -1,3 +1,4 @@
+import {newTerms} from '../services/verifiedTrial.js'
 import {enrollSignup,SignupCheckError} from '../services/registrationChecks.js'
 import mongoose from 'mongoose'
 import {randomBytes} from 'node:crypto'
@@ -77,7 +78,7 @@ export const googleSession=register=>async(req,res)=>{
       if(action==='create'){
         const signup=registrationFields(req.body?.signup)
         if(!signup)throw failure(400,'Choose an available registration option.')
-        const workspace=new Workspace({...signup,name:name+"'s Workspace"})
+        const workspace=new Workspace({...newTerms(),...signup,name:name+"'s Workspace"})
         const user=new User({name,email,googleSubject:subject,emailVerified:true,
           password:randomBytes(36).toString('hex'),lastLoginAt:new Date(),
           memberships:[ownerMembership(workspace)]})

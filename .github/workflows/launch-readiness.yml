@@ -33,6 +33,9 @@ jobs:
           exit 1
       - run: node scripts/launch-fixture.mjs
         working-directory: server
+      - name: Verify first activation and legacy trial protection
+        run: node scripts/verified-trial.mjs
+        working-directory: server
       - name: Verify account recovery, MFA, workspace isolation and setup limits
         run: node scripts/account-fixture.mjs
         working-directory: server
