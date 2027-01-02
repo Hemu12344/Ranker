@@ -35,3 +35,20 @@ export async function merchantChecks({workspaceId,businessId,manage,verified,swi
  assert.equal((await Product.findById(productId)).stock,7)
  console.log('PASS V2 merchant scope, duplicate accept and decline, single stock release, MOQ, unit and money snapshots')
 }
+
+export async function contactChecks({businessId,verified,switched,post,get}){
+ const url='/api/campaigns/'+businessId+'/leads'
+ const body={requestKey:randomUUID(),name:'North',phone:'+12025550109',source:'Offline',nextDate:'',notes:'',campaign:'',stage:'New'}
+ const {body:lead}=await post(url,body,verified).expect(201)
+ assert.equal((await post(url,body,verified).expect(200)).body._id,lead._id)
+ const contact=url+'/'+lead._id+'/contact'
+ await post(contact,{action:'stop',revision:0},switched).expect(404)
+ await post(contact,{action:'stop',revision:1},verified).expect(409)
+ await post(contact,{action:'stop',revision:0},verified).expect(200)
+ assert.equal((await post(contact,{action:'check',revision:0},verified)).body.blocked,true)
+ assert.equal((await post(url,{...body,requestKey:randomUUID()},verified)).body.blocked,true)
+ const {items}=(await get(url,verified)).body
+ assert.equal(items.length,2)
+ assert(items.every(x=>x.blocked))
+ console.log('PASS scoped opt-out, duplicate submissions, revision guard and subsequent enquiries')
+}

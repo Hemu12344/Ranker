@@ -1,4 +1,4 @@
-import {merchantChecks} from './merchant-v2.mjs'
+import {merchantChecks,contactChecks} from './merchant-v2.mjs'
 // Disposable replica set and synthetic shops only. No payment or hosted provider.
 import assert from 'node:assert/strict'
 import {checkStorage} from './site-storage-fixture.mjs'
@@ -100,6 +100,7 @@ try{
    const premium={...profile,website:{enabled:true,design:'Modern',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[]}}
    await Workspace.updateOne({_id:workspace._id},{$set:{plan:'growth',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)}})
    await merchantChecks({workspaceId:workspace._id,businessId,manage,verified,switched,post,get,patch:(url,data)=>request(api).patch(url).set('Authorization','Bearer '+verified).send(data)})
+   await contactChecks({businessId,verified,switched,post,get})
    await shopWrite({action:'draft',revision:15,profile:premium}).expect(200)
    await shopWrite({...release,revision:16,profile:premium}).expect(200)
    await shopWrite({action:'unpublish',revision:17}).expect(200)
