@@ -25,7 +25,7 @@ import './access.css'
 import { useAuth } from '../context/authState'
 
 export default function AuthPage() {
-const {content,firstWebsite,dualSignup,loginMethods,phoneOptions}=useSite()
+const {content,trialDays,firstWebsite,dualSignup,loginMethods,phoneOptions}=useSite()
 const unified=publicRollout(import.meta.env.VITE_UNIFIED_LOGIN)
 const {search,state}=useLocation()
 const assisted=publicRollout(import.meta.env.VITE_ASSISTED_SIGNUP)
@@ -294,7 +294,7 @@ return <main className="ga ga-access" lang={choice?.language==='hi'?'hi':'en'}>
       {journey&&(!assisted||signup)&&<Link className="ga-choice" to={withChoice('/')}>{journey[0]}<ArrowRight size={15}/></Link>}
       </div>
       <h2 aria-live="polite">{isRegister?[t.register,guide.askEmail,guide.askPassword][detail]:t.welcome}</h2>
-      <p>{isRegister?(detail===0?t.trial:detail===1?guide.nextCode:form.email):t.login}</p>
+      <p>{isRegister?(detail===0?(trialDays?t.trial.replace('30',String(trialDays)):guide.nextCode):detail===1?guide.nextCode:form.email):t.login}</p>
       {localAccount&&!dualSignup&&!manual&&<div className="gb-sms-state">
         <Smartphone size={19}/><div><strong>{guide.mobileTitle}</strong><small>{guide.smsPending}</small></div>
       </div>}
