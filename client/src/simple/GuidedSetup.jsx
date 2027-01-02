@@ -1,3 +1,4 @@
+import {setupApproval} from '../v2/modelChoice.mjs'
 import {boundBrief} from '../v2/paths.mjs'
 import Nearby from '../v2/Nearby'
 import {conversation} from './entryConversation.mjs'
@@ -143,6 +144,8 @@ export default function GuidedSetup({FullSetup,review}) {
     if (flight.current) return
     if (!current()) return setWarning('expired')
     if (!validDetails(draft) || (action==='save'&&!category.trim())) return setWarning('invalid')
+    const approval=action==='suggest'?setupApproval(workspace.simpleSetup.setupChoice,language,[name,city,'India',offer,language]):{}
+    if(!approval)return
     const controller=new AbortController()
     flight.current=controller
     setSaving(action)
@@ -150,7 +153,7 @@ export default function GuidedSetup({FullSetup,review}) {
     const config={signal:controller.signal,expectedSession:session}
     try {
       if (action==='suggest') {
-        const {data}=await api.post('/businesses/setup-suggestions',{name,city,country:'India',services:offer,language},config)
+        const {data}=await api.post('/businesses/setup-suggestions',{...approval,name,city,country:'India',services:offer,language},config)
         if (!current() || controller.signal.aborted) return setWarning('expired')
         const choices=data.data?.categories || []
         setSuggestions(choices)

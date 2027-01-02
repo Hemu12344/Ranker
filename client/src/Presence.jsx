@@ -175,7 +175,7 @@ function Builder({b,path,page,set,session}){
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
  const reviewedWriter=localShop&&workspace?.simpleSetup?.copyReview?<CopyReview
     key={JSON.stringify([b._id,language,p.about,p.catalogue,p.website?.design,p.website?.headline,p.website?.tagline,p.website?.cta,p.website?.aboutTitle,p.website?.services,p.website?.faq])}
-    {...{b,p,language,session,lock,credits}} locked={busy} provider={workspace.simpleSetup.websiteAI}
+    {...{b,p,language,session,lock,credits}} locked={busy} provider={workspace.simpleSetup.websiteAI} choice={workspace.simpleSetup.writerChoice}
     advanced={page.websiteTier==='advanced'} apply={rows=>edit(applySuggestions(p,rows,page.websiteTier==='advanced'))}
     refresh={async()=>{
       try{setCredits((await api.get('/experience/simple/credits',{expectedSession:session})).data)}

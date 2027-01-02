@@ -1,3 +1,4 @@
+import {labels as modelLabels} from '../v2/modelChoice.mjs'
 import {useRef,useState} from 'react'
 import {Mic,PenLine,Sparkles,Undo2} from 'lucide-react'
 import api from '../src/services/api'
@@ -24,7 +25,7 @@ const words={
  applied:['In preview only. Review before saving.','सिर्फ़ झलक बदली है। सेव करने से पहले जाँचें।','Sirf preview badla hai. Save se pehle check karein.'],
  retry:['Check the details and try again later.','जानकारी जाँचकर फिर कोशिश करें।','Details check karke phir try karein.'],
 }
-export default function CopyReview({b,p,language,advanced,session,provider,locked,lock,credits,refresh,apply,undo,undoable=false}){
+export default function CopyReview({b,p,language,advanced,session,provider,choice,locked,lock,credits,refresh,apply,undo,undoable=false}){
  const common=labels(language)
  const t=key=>words[key][language==='hi'?1:language==='hinglish'?2:0]
  const [note,write]=useState('')
@@ -38,7 +39,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,locke
  const instruction=note.trim()
  const valid=safeInstruction(instruction)
  const current=()=>panel.current&&sameSession(session,localStorage.getItem('rankai_token'))
- const model=provider==='openai'?'OpenAI':'Gemini'
+ const model=modelLabels[provider]
  const sharing=t('disclose')+' '+model
  const summary=facts&&Object.values(facts).join(' · ')
  function close(){show([]);choose([]);warn('')}
@@ -50,6 +51,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,locke
   lock(true);wait(true);warn('')
   try{
    const response=await api.post('/growth/'+b._id+'/website-draft',{
+    ...(choice?{approval:{...choice,consent:true}}:{}),
     language:lang,style,requirements:instruction,review:{provider,consent:true,facts}
    },{expectedSession:session,timeout:35000})
    const draft=response.data.data

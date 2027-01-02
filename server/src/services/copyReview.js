@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {modelApproval} from './modelRouting.js'
 import {setupAllowed} from '../config/guidedRegistration.js'
 import {enrolled} from '../config/merchantPilot.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
@@ -19,7 +20,8 @@ const facts=z.object({name:fact(200),category:fact(100),city:fact(100),localOffe
 export const copyRequest=z.object({
  language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant']),
  requirements:z.string().trim().max(500),
- review:z.object({consent:z.literal(true),provider:z.enum(['openai','gemini']),facts}).strict().optional()
+ approval:modelApproval.optional(),
+ review:z.object({consent:z.literal(true),provider:z.enum(['openai','gemini','claude','perplexity']),facts}).strict().optional()
 }).strict()
 
 // Bind the disclosed fields to this business at the instant of approval. Do
