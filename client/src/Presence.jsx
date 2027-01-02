@@ -1,3 +1,4 @@
+import {applyLayout} from './v2/siteDirections.mjs'
 import CopyReview from './simple/CopyReview'
 import {applySuggestions} from './simple/copyReview.mjs'
 import EnquiryPreview,{Questions} from './simple/EnquiryPreview'
@@ -176,7 +177,7 @@ function Builder({b,path,page,set,session}){
  const reviewedWriter=localShop&&workspace?.simpleSetup?.copyReview?<CopyReview
     key={JSON.stringify([b._id,language,p.about,p.catalogue,p.website?.design,p.website?.headline,p.website?.tagline,p.website?.cta,p.website?.aboutTitle,p.website?.services,p.website?.faq])}
     {...{b,p,language,session,lock,credits}} locked={busy} provider={workspace.simpleSetup.websiteAI} choice={workspace.simpleSetup.writerChoice}
-    advanced={page.websiteTier==='advanced'} apply={rows=>edit(applySuggestions(p,rows,page.websiteTier==='advanced'))}
+    advanced={page.websiteTier==='advanced'} apply={(rows,layout)=>edit(applyLayout(applySuggestions(p,rows,page.websiteTier==='advanced'),layout))}
     refresh={async()=>{
       try{setCredits((await api.get('/experience/simple/credits',{expectedSession:session})).data)}
       catch{setCredits(null)}

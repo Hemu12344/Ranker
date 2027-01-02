@@ -1,3 +1,4 @@
+import LayoutChoices from '../v2/LayoutChoices'
 import {labels as modelLabels} from '../v2/modelChoice.mjs'
 import {useRef,useState} from 'react'
 import {Mic,PenLine,Sparkles,Undo2} from 'lucide-react'
@@ -31,6 +32,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
  const [note,write]=useState('')
  const [warning,warn]=useState('')
  const [proposals,show]=useState([])
+ const [designs,offer]=useState(null),[layout,pick]=useState(null)
  const [selected,choose]=useState([])
  const [loading,wait]=useState(false)
  const panel=useRef(null)
@@ -42,7 +44,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
  const model=modelLabels[provider]
  const sharing=t('disclose')+' '+model
  const summary=facts&&Object.values(facts).join(' · ')
- function close(){show([]);choose([]);warn('')}
+ function close(){show([]);offer(null);pick(null);choose([]);warn('')}
  async function request(){
   if(!current()||locked||loading||listening||!credits?.remaining||!valid||!facts)return
   const style=p.website.design
@@ -58,8 +60,8 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
    if(!current())return
    if(draft.provider!==provider)throw Error('Writer changed')
    const rows=suggestions(p,draft,advanced)
-   show(rows)
-   if(!rows.length)warn(t('none'))
+   offer(draft.layouts);pick(null);show(rows)
+   if(!rows.length&&!draft.layouts?.length)warn(t('none'))
   }catch(error){
    if(current())warn(error.response?.status===409?t('retry'):common.unavailableCopy)
   }finally{
@@ -72,7 +74,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
  return <details className="gb-writer" ref={panel}>
   <summary><PenLine size={18}/>{t('title')}<span>{model}</span></summary>
   <div className="gb-writing">
-   {proposals.length?<><h3 tabIndex={-1} role="status">{t('review')}</h3><p>{t('check')}</p>
+   {proposals.length||designs?.length?<><h3 tabIndex={-1} role="status">{t('review')}</h3><p>{t('check')}</p>
     {proposals.map(({field,before,after,name},index)=><label key={index} className="gb-suggestion">
       <input type="checkbox" checked={selected.includes(index)} disabled={locked}
         onChange={e=>choose(e.target.checked?[...selected,index]:selected.filter(i=>i!==index))}/>
@@ -80,10 +82,11 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
         {before&&<span><small>{t('before')}</small>{before}</span>}
         <strong><small>{t('after')}</small>{after}</strong>
       </span></label>)}
+    <LayoutChoices layouts={designs} selected={layout} pick={pick} language={language} headline={p.website.headline||p.name} disabled={locked}/>
     <div className="gb-decide">
-      <button className="gb-apply" type="button" disabled={locked||!selected.length} onClick={()=>{
+      <button className="gb-apply" type="button" disabled={locked||(!selected.length&&!layout)} onClick={()=>{
        if(!current())return warn(common.expired)
-       apply(proposals.filter((_,i)=>selected.includes(i)))
+       apply(proposals.filter((_,i)=>selected.includes(i)),layout)
        if(!undoable)close()
       }}>{t('apply')} · {selected.length}</button>
       <button type="button" disabled={locked} onClick={close}>{t('skip')}</button>

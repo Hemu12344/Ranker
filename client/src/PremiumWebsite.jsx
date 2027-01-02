@@ -1,3 +1,5 @@
+import LayoutChoices from './v2/LayoutChoices'
+import {applyLayout} from './v2/siteDirections.mjs'
 import {useEffect} from 'react'
 import {ModelChoice} from './v2/ModelChoice'
 import {approveModel} from './v2/modelChoice.mjs'
@@ -51,6 +53,7 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWri
  const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  const [model,chooseModel]=useState('')
  const [writers,loadWriters]=useState(null)
+ const [proposal,review]=useState(null),[layout,pickLayout]=useState(null)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
  const available=allowed&&config.enabled&&!reviewedWriter
@@ -69,15 +72,27 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWri
   if(!ready)return
   const approval=approveModel(writers.choices,model,'Share public business details, offerings, description, language and design preferences for a website draft.')
   if(!approval)return
-  if(!confirm('Replace the website copy, visual style and (on Growth or higher) service descriptions and FAQs with an AI draft?'))return
   setBusy(true);lock(true);setNote('')
   try{
    const {data}=await api.post(endpoint,{...approval,language,style:config.design,requirements},{timeout:35000})
-   const {headline,tagline,cta,aboutTitle,provider,design,theme,about,services,faq,warnings}=data.data
-   edit({website:{...config,headline,tagline,cta,aboutTitle,...(['Editorial','Modern','Elegant'].includes(design)?{design}:{}),...(advanced&&Array.isArray(services)?{services:services.filter(s=>p.catalogue.includes(s.name))}:{}),...(advanced&&Array.isArray(faq)?{faq}:{})},...(['Ocean','Plum','Forest'].includes(theme)?{theme}:{}),...(advanced&&typeof about==='string'?{about}:{})})
-   setNote('AI draft from '+provider+'. Review all details before saving or publishing.'+(warnings?.length?' '+warnings.join(' '):''))
+   if(approval.approval&&approval.approval.provider!==data.data.provider)throw Error('Provider changed')
+   pickLayout(null)
+   review({draft:data.data,base:JSON.stringify(p),endpoint,language})
   }catch(e){setNote(e.response?.data?.message||'AI generation failed. Your draft is unchanged.')}
   finally{setBusy(false);lock(false)}
+ }
+ const draft=proposal?.endpoint===endpoint?proposal.draft:null
+ const stale=proposal?.base!==JSON.stringify(p)
+ function applyDraft(){
+  if(!draft||stale)return
+  const {headline,tagline,cta,aboutTitle,about,services,faq}=draft
+  const changes={headline,tagline,cta,aboutTitle}
+  if(advanced&&services?.length)changes.services=services.filter(s=>p.catalogue.includes(s.name))
+  if(advanced&&faq?.length)changes.faq=faq
+  const next=applyLayout({...p,website:{...config,...changes}},layout)
+  edit({website:next.website,theme:next.theme,...(advanced&&typeof about==='string'?{about}:{})})
+  review(null)
+  setNote('Updated your private preview. Review it before saving or publishing.')
  }
  return <section className="premium-edit">
   <div className="pw-edit-heading"><h2>Website experience</h2><span>{allowed?'Paid plan included':'Paid plans'}</span></div>
@@ -91,7 +106,19 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWri
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
    {reviewedWriter||<div className="pw-presets"><h3>AI website copy</h3>
     <ModelChoice options={writers?.choices} selected={model} choose={chooseModel} disabled={busy}/>
-    {writers&&!ready&&<p>AI drafting is unavailable. You can edit the sections below.</p>}<label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy||!ready} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>}
+    {writers&&!ready&&<p>AI drafting is unavailable. You can edit the sections below.</p>}<label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label>{draft?<div className="gv-draft">
+     <h4>Review this draft · {draft.provider}</h4>
+     {stale?<p role="alert">Your page changed. Discard this suggestion and generate a new draft.</p>:<>
+      <strong>{draft.headline}</strong><p>{draft.tagline}</p><p>{draft.cta}</p>
+      <strong>{draft.aboutTitle}</strong><p>{draft.about}</p>
+      {draft.services?.map(row=><p key={row.name}><b>{row.name}</b> · {row.description}</p>)}
+      {draft.faq?.map(row=><p key={row.question}><b>{row.question}</b> · {row.answer}</p>)}
+      {draft.warnings?.map(warning=><p key={warning}>{warning}</p>)}
+      <LayoutChoices layouts={draft.layouts} selected={layout} pick={pickLayout} language={proposal.language} headline={draft.headline}/>
+      <button type="button" onClick={applyDraft}>Apply to private preview</button>
+     </>}
+     <button type="button" onClick={()=>review(null)}>Discard</button>
+    </div>:<button type="button" disabled={busy||!ready} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button>}<p role="status">{note}</p></div>}
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>

@@ -51,3 +51,7 @@ The spending ledger reserves estimated usage before transport. Missing usage or 
 ## Evidence and remaining checks
 
 Run `NODE_ENV=test node scripts/model-routing-fixture.mjs` in server with a disposable local MongoDB replica set named rs0. The script uses generated keys and replacement transports. The separate commercial fixture covers concurrency, holds, pause, reconciliation and tenant separation. The four new drafting and guidance routes do not replace every legacy adapter or constitute a live provider certification. Real multilingual quality, measured margins, terms, production isolation and customer acceptance still require separate review.
+
+## Website design review
+
+The same scoped website draft call can return two design options on Starter, three on Growth and four on Max or Enterprise. Each approved layout changes a bounded section order, typography and palette. Only existing enabled content is displayed. Suggested photography is a brief for the owner. There is no image-generation call or additional layout fee. The editor allows skipping the design or discarding the draft. Malformed layout sets fall back to copy review and manual design. These limits are proposed pilot defaults.
