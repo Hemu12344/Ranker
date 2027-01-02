@@ -349,7 +349,7 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
       for(const candidate of local||config.workspace?[config]:configs){
         let draft
         try {
-          draft=await generateWebsiteDraft({business:source,selection,config:candidate,
+          draft=await generateWebsiteDraft({business:source,selection,config:candidate,plan:req.workspace.plan,
             advanced:['growth','agency','enterprise'].includes(req.workspace.plan)})
           if(reviewing)checkReviewedText(draft)
         } catch {continue}

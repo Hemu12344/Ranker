@@ -49,7 +49,10 @@ try{
   assert.ok(!opts.body.includes(shop.id)&&!opts.body.includes(w.id)&&!opts.body.includes(owner.email))
   if(mode==='fail')return {ok:false}
   const text=JSON.stringify(mode==='setup'?{categories:['Art'],description:'Art classes'}:
-    mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern'}:
+    mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
+      {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
+      {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
+    ]}:
     mode==='advisor'?{priorities:[{key:'task-0',reason:'Check your current evidence first.'}]}:
     {headline:'Hello',caption:'Draft for review'})
   return {ok:true,json:async()=>({usage:{input_tokens:30,output_tokens:30},
@@ -140,6 +143,7 @@ try{
   const {body}=await website({...choice,consent:true}).expect(200)
   assert.equal(body.data.provider,choice.provider)
   assert.equal(body.data.theme,'Forest')
+  assert.equal(body.data.layouts.length,2)
   assert.equal(calls.at(-1),transports[choice.provider][1])
  }
  assert.equal(await Entry.countDocuments({state:'settled'}),13)

@@ -1,3 +1,5 @@
+import LayoutChoices from '../v2/LayoutChoices'
+import {applyLayout} from '../v2/siteDirections.mjs'
 import DesignPicker from './DesignPicker'
 import {dress,designLabels} from './presentation.mjs'
 import {usePreviewShop} from './usePreviewShop'
@@ -116,7 +118,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
   }
   const draft=extra.length?appendLabels(designed,extra):designed
   const layout=choosing&&!first?designDraft(withRhythm(draft,advice,blend),access,selected,blend?advice?.visual:null,method,priorStore,requestedTone):draft
-  const candidate=dress(choosing?collectionDraft(layout,collection,shop,studio):layout,override,access)
+  const candidate=applyLayout(dress(choosing?collectionDraft(layout,collection,shop,studio):layout,override,access),choosing?copy?.picked:null)
   const storePreview=usePreviewShop(candidate.website?.collection?b._id:null,session,true)
   const resetList=()=>setExtra([])
   const locked=busy||writing||reading||framing
@@ -250,13 +252,14 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
     {choosing&&setup.copyReview&&base.website?.enabled&&!needsChoice&&<CopyReview
      key={JSON.stringify([b._id,kind,selected,shop,language,setup.websiteAI])}
      {...{b,language,advanced,session,locked}} p={base} provider={setup.websiteAI} choice={setup.writerChoice} lock={setWriting}
-     credits={balance} refresh={refreshBalance} undoable apply={approvedRows=>setCopy({approvedRows})}
+     credits={balance} refresh={refreshBalance} undoable apply={(approvedRows,picked)=>setCopy({approvedRows,picked})}
      undo={copy?()=>setCopy(null):null}/>}
     {choosing&&!first&&<div className="gs-approval">
       {options.length>3&&<button type="button" disabled={locked} onClick={()=>setAll(!all)}>{all?t.shortlist:t.allStyles}</button>}
       {balance&&(offer||setup.websiteAI||setup.designAI)&&<small>{t.credits} {balance.remaining} / {balance.limit}</small>}
       {!offer&&setup.designAI&&!picks&&<button type="button" disabled={locked||!balance?.remaining} onClick={chooseWithAI}>{writing?t.loading:t.rankStyles}</button>}
-      {!setup.copyReview&&setup.websiteAI&&base.website?.enabled&&(copy?<><p>{t.reviewCopy}</p><button type="button" onClick={()=>setCopy(null)} disabled={locked}>{t.skipCopy}</button></>:
+      {!setup.copyReview&&setup.websiteAI&&base.website?.enabled&&(copy?<><p>{t.reviewCopy}</p>
+         <LayoutChoices layouts={copy.layouts} selected={copy.picked} pick={picked=>setCopy({...copy,picked})} language={language} headline={copy.headline} disabled={locked}/><button type="button" onClick={()=>setCopy(null)} disabled={locked}>{t.skipCopy}</button></>:
         <button type="button" disabled={locked||!balance?.remaining} onClick={generate}>{writing?t.loading:t.makeCopy}</button>)}
       {failed&&<p role="alert">{t.unavailableCopy}</p>}
     </div>}
