@@ -3,7 +3,7 @@
 const studio='arch villa dining flowers wedding study business creative art hands trip summit resort yoga salon tools clinic'.split(' ')
 const shop='clay vase ring jewel chain fashion5 model6 jackets men camera lens lounge chair lamp bakery cake cookies kitchen fresh fruit serum beauty cream petals roses guitar headphone watch tech lights'.split(' ')
 export const pictures=['graphic',...shop,...studio]
-export const compositions=['panorama','split','poster']
+export const compositions=['panorama','split','poster','overlap','gallery','masthead']
 export const faces=['serif','italic','sans']
 export const crops=['center','top','bottom','left','right']
 export const imagePath=id=>studio.includes(id)?'/studio/'+id+'.webp':shop.includes(id)?'/store-themes/'+id+'.webp':null
@@ -40,9 +40,10 @@ const families=[
 // Unknown businesses use abstract artwork instead of unrelated products.
 export function localDirection(work,index=0){
  const [,images,paper]=families.find(([match])=>match.test(work))||[null,'graphic graphic graphic','#15382f']
- const i=Math.max(0,index)%3
- return {composition:compositions[i],face:['serif','sans','italic'][i],
-   image:images.split(' ')[i],crop:'center',paper:[paper,'#f2ede3',paper][i]}
+ const i=Math.max(0,index)%6
+ return {composition:compositions[i],face:['serif','sans','italic','serif','italic','sans'][i],
+   image:images.split(' ')[i%3],crop:['center','center','center','top','right','left'][i],
+   paper:[paper,'#f2ede3',paper,'#f9f5ef','#181916','#e9dfd1'][i]}
 }
 export function inkFor(paper){
  const [r,g,b]=paper.slice(1).match(/../g).map(hex=>{

@@ -118,3 +118,34 @@ def trial(page,snap):
     assert data['draft']['layout']=='Classic' and data['draft']['theme']=='Plum'
     assert not data['draft']['about'] and not data['draft']['catalogue'] and not data.get('live')
     print('PASS trial website with opt-in design, unchecked introduction, change, undo, redo and private save',flush=True)
+
+def premium_trial(page,snap):
+    page.locator('.gs-next a').click()
+    studio=page.locator('.ls-website')
+    start=studio.locator('.ap-tools button').first
+    expect(start).to_be_enabled()
+    expect(studio.locator('.ap-option, .ls-manual')).to_have_count(0)
+    page.once('dialog',lambda d:d.dismiss())
+    start.click()
+    expect(studio.locator('.ap-option')).to_have_count(0)
+    page.once('dialog',lambda d:d.accept())
+    with page.expect_response('**/experience/simple/action-design') as generated:
+        start.click()
+    assert generated.value.ok,generated.value.status
+    assert 'products' not in generated.value.request.post_data_json
+    expect(studio.locator('.ap-option')).to_have_count(6)
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    snap(page,'trial-themes')
+    studio.locator('.at-edit').last.click()
+    page.locator('dialog.at-dialog .at-apply button').last.click()
+    expect(page.locator('.pb-preview-pane .at-stage')).to_have_attribute('data-format','masthead')
+    page.get_by_role('button',name='Undo edit',exact=True).click()
+    expect(studio.locator('.ap-option')).to_have_count(6)
+    studio.locator('.ls-redo').click()
+    with page.expect_response(lambda r:'/presence/manage/' in r.url and r.request.method=='PUT') as saved:
+        page.get_by_role('button',name='Save draft',exact=True).click()
+    assert saved.value.ok,saved.value.status
+    data=saved.value.json()
+    assert data['draft']['presentation']['direction']['composition']=='masthead'
+    assert not data['draft']['about'] and not data['draft']['catalogue'] and not data.get('live')
+    print('PASS verified website trial, six directions, no default content, undo and one approved batch',flush=True)

@@ -19,7 +19,8 @@ import PublishedShop,{PageEditLink} from './simple/PublishedShop'
 import OwnerReview from './simple/OwnerReview'
 import {labels} from './simple/copy.mjs'
 import {draftKey} from './simple/draft.mjs'
-import {designLabels} from './simple/presentation.mjs'
+import DesignPicker from './simple/DesignPicker'
+import {designLabels,dress} from './simple/presentation.mjs'
 import SiteAssistant from './simple/SiteAssistant'
 import {useAuth} from './src/context/authState'
 import {publicOrigin} from './publicOrigin.mjs'
@@ -95,6 +96,7 @@ function Builder({b,path,page,set,session}){
  const [list,type]=useState(()=>p.catalogue.join('\n'))
  const [note,say]=useState(''),[busy,lock]=useState(false)
  const [credits,setCredits]=useState(workspace?.simpleSetup?.credits)
+ const [themeHistory,rememberThemes]=useState(null)
  const [alias,rename]=useState(page.handle||'')
  const url=publicOrigin(location.origin)+'/p/'+(page.handle||page.slug||'')
  const local=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
@@ -192,9 +194,14 @@ function Builder({b,path,page,set,session}){
     refresh={refresh}/>:null
  if(fresh){
    const setup=workspace?.simpleSetup
-   const writer=p.website?.enabled?setup?.websiteAI&&setup.writerChoice&&reviewedWriter:
+   const themeOptions=setup?.actionDesign?.websiteOptions
+   const useThemes=!!(themeOptions&&b.localOffer)
+   const writer=useThemes?<DesignPicker key={b._id+language} channel="website" businessId={b._id} initial work={b.localOffer}
+     name={b.name} city={b.city} photo={p.photos?.[0]?.src} options={themeOptions} disabled={busy}
+     recent={themeHistory} remember={rememberThemes} onBusy={lock} {...{language,session,refresh}}
+     onPick={style=>edit(dress({...p,studioLanguage:language},style))}/>:p.website?.enabled?setup?.websiteAI&&setup.writerChoice&&reviewedWriter:
      setup?.trialSite&&<TrialSite key={language} {...{language,b,session,busy,lock,credits,refresh}} choice={setup.trialSite} apply={edit}/>
-   return <WebsiteStart {...{language,busy,writer}} profile={p} apply={edit}
+   return <WebsiteStart aiOnly={useThemes} {...{language,busy,writer}} profile={p} apply={edit}
      redo={future.length?()=>restore(future,setFuture,setPast):null}/>
  }
  return <div className="pb">

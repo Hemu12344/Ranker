@@ -20,3 +20,17 @@ test('Model output cannot supply extra fields, URLs or executable styles',()=>{
  }
  assert.ok(!siteRequest.safeParse({channel:'website',work:'Ceramics',language:'en',provider:'gemini',consent:true}).success)
 })
+
+test('The six-theme planner rejects short, repeated and partially manual batches',async()=>{
+ const {themeBatch,repeatsTheme}=await import('../src/services/presentation.js')
+ const {sampleThemes}=await import('../scripts/fixture-themes.mjs')
+ const batch=sampleThemes(choices)
+ const valid=rows=>themeBatch.safeParse({choices:rows}).success
+ assert.ok(valid(batch))
+ assert.ok(!valid(batch.slice(0,5)))
+ assert.ok(!valid([...batch.slice(0,5),batch[0]]))
+ assert.ok(!valid(batch.map((p,i)=>i?p:{...p,direction:undefined})))
+ const history=batch.map(row=>row.direction)
+ assert.ok(repeatsTheme(history,{...history[0],crop:'left',paper:history[0].paper.toUpperCase()}))
+ assert.ok(!repeatsTheme(history,{...history[0],image:'clinic'}))
+})

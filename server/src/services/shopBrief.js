@@ -68,8 +68,15 @@ export async function providerText({provider,key,model},prompt,request=fetch,act
     default:throw Error('Provider unavailable')
   }
   const data=await budgeted({provider,model,prompt,maxOutput,action},async()=>{
-    const response=await request(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(18000)})
-    if(!response.ok)throw Error('Provider unavailable')
+    const response=await request(url,{method:'POST',headers,body:JSON.stringify(payload),redirect:'error',signal:AbortSignal.timeout(['storeDesign','websiteDesign','trialThemeDesign'].includes(action)&&maxOutput>=2600?42000:18000)})
+    if(!response.ok){
+      const error=Error('Provider unavailable')
+      if(response.status===429||response.status>=500){
+        const seconds=Number(response.headers?.get?.('retry-after'))
+        error.cooldown=1000*(Number.isFinite(seconds)&&seconds>0?seconds:30)
+      }
+      throw error
+    }
     return response.json()
   })
   if(data.status==='incomplete'||data.stop_reason==='max_tokens'||data.candidates?.[0]?.finishReason==='MAX_TOKENS')throw Error('Incomplete response')

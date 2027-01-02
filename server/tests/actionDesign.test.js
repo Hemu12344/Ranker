@@ -1,3 +1,4 @@
+import {sampleThemes} from '../scripts/fixture-themes.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {designRequest,designAccess,propose} from '../src/services/actionDesign.js'
@@ -56,17 +57,18 @@ test('unsafe or duplicate proposals and changes to checkout or availability fail
 })
 for(const provider of ['gemini','openai','claude','perplexity']){
  test(provider+' adapter accepts a bounded design response without network access',async()=>{
+  const batch=sampleThemes(choices)
   const change='Put examples of restoration first'
   let calls=0
   const result=await propose({...config,provider},{work,change,language:'en',channel:'website',current:choices[0]},async(url,opts)=>{
    calls++
    assert.equal(opts.redirect,'error')
    assert.ok(opts.body.includes(work)&&opts.body.includes(change)&&!opts.body.includes(id))
-   const text=JSON.stringify({choices})
+   const text=JSON.stringify({choices:batch})
    return {ok:true,json:async()=>provider==='gemini'?{candidates:[{content:{parts:[{text}]}}]}:
     provider==='claude'?{content:[{type:'text',text}]}:{output:[{type:'message',content:[{type:'output_text',text}]}]}}
   })
   assert.equal(calls,1)
-  assert.deepEqual(result,{choices})
+  assert.deepEqual(result,{choices:batch})
  })
 }

@@ -224,7 +224,7 @@ function Merchant({coverStudio,data,path,session,Code,language,planOpen,business
     {plan.active&&planner&&business?.localOffer&&!review&&!capture&&<>
       <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{auto?<><Sparkles/>{planning?d.close:d.storeAi}</>:d.edit}</button>
       {planning&&<DesignPicker key={business._id+language} businessId={business._id} name={name} work={business.localOffer} current={presentation}
-        provider={planner.provider} options={planner.options} items={items.map(i=>i.name)} city={city} onBusy={designBusy} channel="store" recent={recent} remember={remember} {...{session,language}} disabled={busy}
+        samplePreview={planner.samplePreview} provider={planner.provider} options={planner.options} items={items.map(i=>i.name)} city={city} onBusy={designBusy} channel="store" recent={recent} remember={remember} {...{session,language}} disabled={busy}
         onPick={p=>{apply(p);openPlanner(false)}}/>}
       {presentation!==draft.presentation&&<div className="ap-result" ref={result} role="status">{d.applied}
        <button type="button" disabled={busy} onClick={()=>apply(draft.presentation)}>{d.undo}</button>

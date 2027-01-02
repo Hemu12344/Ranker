@@ -20,7 +20,7 @@ const basic=[
  ['Consultancy',['Services','सेवाएँ','Services']]
 ]
 
-export default function WebsiteStart({language,profile,writer,busy,apply,redo}){
+export default function WebsiteStart({aiOnly,language,profile,writer,busy,apply,redo}){
  const t=row=>words(language,row)
  const [palette,paint]=useState(null)
  const [style,choose]=useState(null)
@@ -40,13 +40,13 @@ export default function WebsiteStart({language,profile,writer,busy,apply,redo}){
    </div>
    {redo&&<button className="ls-redo" type="button" disabled={busy} onClick={redo}>{t(['Restore my last preview','पिछली झलक वापस लाएँ','Pichhla preview wapas laayein'])}</button>}
    {writer}
-   <details className="ls-manual" open={!writer}>
+   {!aiOnly&&<details className="ls-manual" open={!writer}>
     <summary><Paintbrush size={18}/>{t(['Choose my own design','खुद डिज़ाइन चुनें','Khud design chunein'])}</summary>
     {group(['Layout','लेआउट','Layout'],premium?styles:basic,style,choose)}
     {group(['Colour','रंग','Rang'],colours,palette,paint)}
     <button type="button" disabled={busy||!palette||!style} onClick={()=>apply({theme:palette,...(premium?
      {website:{...profile.website,design:style}}:{layout:style})})}>{t(['See private preview','निजी झलक देखें','Private preview dekhein'])}<ArrowRight size={18}/></button>
-   </details>
+   </details>}
    <small><LockKeyhole size={15}/>{t(['Only you can see changes until you publish.','आपके प्रकाशित करने तक बदलाव निजी रहेंगे।','Publish karne tak badlaav private rahenge.'])}</small>
  </section>
 }

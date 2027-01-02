@@ -1,3 +1,4 @@
+import {sampleThemes} from '../fixture-themes.mjs'
 // CI transport doubles. This file can only report simulated outcomes.
 import assert from 'node:assert/strict'
 import {mock} from 'node:test'
@@ -71,13 +72,13 @@ try{
      assert.equal(new URL(url).hostname,hosts[provider])
      assert.equal(opts.method,'POST')
      assert(!opts.body.includes('@example.invalid'))
-     const text=JSON.stringify(channel==='store'?{choices}:website)
+     const text=JSON.stringify(channel==='store'?{choices:sampleThemes(choices)}:website)
      return Response.json({usage:{input_tokens:60,output_tokens:152},candidates:[{content:{parts:[{text}]}}],
        content:[{type:'text',text}],output:[{type:'message',content:[{type:'output_text',text}]}]})
     }
     const cfg=plan(channel+':'+provider+':hinglish',env)
     const evidence=await generation(cfg,api)
-    assert.equal(evidence.layouts,channel==='store'?3:2)
+    assert.equal(evidence.layouts,channel==='store'?6:2)
     assert.equal(requests,before+1)
     assert.equal(evidence.outputTokens,152)
    }

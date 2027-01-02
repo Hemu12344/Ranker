@@ -173,7 +173,7 @@ export default function SiteAssistant({coverStudio,planOpen,quickEnquiry,coverKe
     {planner&&b.localOffer&&!capturing&&<>
      <button type="button" className="ap-open" disabled={locked} aria-expanded={planning} onClick={()=>openPlanner(!planning)}><Sparkles size={17}/>{d.edit}</button>
      {planning&&<DesignPicker key={b._id+language} businessId={b._id} name={b.name} work={b.localOffer} current={override||profile.presentation}
-       provider={planner.provider} options={planner.websiteOptions} city={b.city} channel="website" recent={recent} remember={remember} {...{session,language}} disabled={locked} photo={photo||profile.photos?.[0]?.src}
+       samplePreview={planner.samplePreview} provider={planner.provider} options={planner.websiteOptions} city={b.city} channel="website" recent={recent} remember={remember} {...{session,language}} disabled={locked} photo={photo||profile.photos?.[0]?.src}
        onPick={p=>{setOverride(p);openPlanner(false)}} refresh={refreshBalance}/>}
      {override&&<div className="ap-result" role="status">{d.applied}
       <button type="button" disabled={locked} onClick={()=>setOverride(null)}>{d.undo}</button>

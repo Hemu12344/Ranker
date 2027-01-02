@@ -68,3 +68,27 @@
 .mk-list[data-art] .mk-stepper button{background:var(--at-paper);color:var(--at-ink)}
 :is(.pw,.pb-site,.mk-list)[data-art=poster] :is(.pw-section-head,.wb-catalogue,.mk-body)>h2{text-align:center}
 .pw[data-art] .pw-section .pw-card-icon{background:var(--at-paper);color:var(--at-ink)}
+
+/* Three additional compositions use the same owner-approved content. */
+.at-frame .at-stage[data-format=overlap]{padding:4cqw;align-items:center;grid-template-columns:repeat(10,minmax(0,1fr))}
+.at-frame .at-stage[data-format=overlap] .at-photo{grid-area:1/1/2/8;min-height:clamp(345px,53cqw,750px)}
+.at-frame .at-stage[data-format=overlap] .at-copy{grid-area:1/6/2/11;background:var(--at-paper);padding:5cqw;box-shadow:0 12px 45px #1112;border:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.at-frame .at-stage[data-format=overlap] .at-name{font-size:clamp(28px,5.2cqw,88px)}
+.at-frame .at-stage[data-format=gallery]{padding:6.5cqw;grid-template-columns:43% 57%;align-items:center}
+.at-frame .at-stage[data-format=gallery] .at-photo{height:clamp(250px,48cqw,670px);border-radius:50% 50% 0 0 / 38% 38% 0 0;outline:1px solid currentColor;outline-offset:1cqw}
+.at-frame .at-stage[data-format=gallery] .at-copy{padding:3cqw 0 3cqw 7cqw}
+.at-frame .at-stage[data-format=gallery] .at-name{font-size:clamp(29px,6cqw,98px)}
+.at-frame .at-stage[data-format=masthead] .at-photo{height:clamp(200px,34cqw,500px);grid-row:2}
+.at-frame .at-stage[data-format=masthead] .at-copy{padding:5cqw 6cqw;grid-row:1;gap:1.5cqw}
+.at-frame .at-stage[data-format=masthead] .at-name{max-width:none;font-size:clamp(38px,8.4cqw,138px)}
+@container(max-width:560px){
+ .at-frame .at-stage:is([data-format=overlap],[data-format=gallery]){grid-template-columns:minmax(0,1fr)}
+ .at-frame .at-stage[data-format=overlap] .at-photo{grid-area:auto;min-height:76cqw}
+ .at-frame .at-stage[data-format=overlap] .at-copy{grid-area:auto;margin:-18cqw 5cqw 6cqw;padding:7cqw}
+ .at-frame .at-stage[data-format=gallery] .at-photo{height:73cqw;margin:1.4cqw 13cqw}
+ .at-frame .at-stage[data-format=gallery] .at-copy{padding:7cqw 0 0;align-items:center;text-align:center}
+ .at-frame .at-stage[data-format=masthead] .at-copy{padding:8cqw 6cqw;gap:4cqw}
+ .at-frame .at-stage[data-format=gallery] .at-links{justify-content:center}
+}
+.at-frame[data-mini=true] .at-stage:is([data-format=overlap],[data-format=gallery],[data-format=masthead]) .at-name{font-size:clamp(17px,8cqw,38px)}
+.at-frame[data-mini=true] .at-stage[data-format=masthead] .at-photo{height:64cqw}

@@ -8,8 +8,8 @@ import {writerStatus} from './studioStatus.js'
 import {providerText} from './shopBrief.js'
 
 const names={gemini:'GEMINI',openai:'OPENAI',claude:'ANTHROPIC',perplexity:'PERPLEXITY'}
-const scopes={canvas:'AI_CANVAS_WORKSPACES',workflow:'AI_WORKFLOW_WORKSPACES',site:'AI_TRIAL_SITE_WORKSPACES',store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
-const tasks={canvas:['canvas',1850],workflow:['workflow',900],sitePair:['site',800],storeDesign:['store',1800],websiteDesign:['website',1800],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
+const scopes={trialTheme:'AI_TRIAL_SITE_WORKSPACES',theme:'AI_WEBSITE_WORKSPACES',canvas:'AI_CANVAS_WORKSPACES',workflow:'AI_WORKFLOW_WORKSPACES',site:'AI_TRIAL_SITE_WORKSPACES',store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
+const tasks={canvas:['canvas',1850],workflow:['workflow',900],sitePair:['site',800],storeDesign:['store',2600],websiteDesign:['theme',2600],trialThemeDesign:['trialTheme',2600],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
 const tag=(provider,model,workspace,scope)=>createHash('sha256').update([workspace,scope,provider,model].join('/')).digest('hex').slice(0,20)
 export const modelApproval=z.object({
  provider:z.enum(Object.keys(names)),version:z.string().regex(/^[a-f0-9]{20}$/),consent:z.literal(true)
@@ -21,6 +21,22 @@ export function providerConfiguration(provider,env=process.env){
  const credential=!!key&&!/\s/.test(key)
  const identifier=!!model&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,139}$/.test(model)&&!model.includes('..')&&!model.includes('//')&&model!==key
  return {credential,identifier}
+}
+export const websiteThemeScope=req=>req.workspace?.plan==='trial'?'trialTheme':'theme'
+const themeScopes=['store','trialTheme','theme']
+// Optional, server-only plan overrides. Never use an unknown model or fall
+// back to an unbudgeted provider when a price or plan entry is missing.
+function themeModel(plan,provider){
+ const base=process.env[names[provider]+'_MODEL']
+ const setting=process.env.AI_THEME_PLAN_MODELS
+ if(!setting)return base
+ try{
+  const map=JSON.parse(setting)
+  if(!Object.hasOwn(map,plan)||!Object.hasOwn(map[plan],provider))return null
+  const id=map[plan][provider]
+  return typeof id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,139}$/.test(id)&&
+   !id.includes('..')&&!id.includes('//')&&id!==process.env[names[provider]+'_API_KEY']?id:null
+ }catch{return null}
 }
 export function modelChoices(req,scope='growth'){
  const {workspace:w,workspaceId:id,user}=req
@@ -34,18 +50,20 @@ export function modelChoices(req,scope='growth'){
    !user?._id||verificationStep(user)||!['owner','admin','agency_manager'].includes(req.workspaceRole)||
    (req.workspaceRole==='owner'&&String(w.owner)!==String(user._id))||
    (w.plan==='trial'&&req.workspaceRole!=='owner'))return []
- if(scope==='site'&&(w.plan!=='trial'||w.trialVersion!=='verified-v2'))return []
- if(['canvas','workflow','store'].includes(scope)&&req.workspaceRole!=='owner')return []
- if(scope==='website'&&w.plan==='trial')return []
+ if(['site','trialTheme'].includes(scope)&&(w.plan!=='trial'||w.trialVersion!=='verified-v2'))return []
+ if(['canvas','workflow',...themeScopes].includes(scope)&&req.workspaceRole!=='owner')return []
+ if(['website','theme'].includes(scope)&&w.plan==='trial')return []
  const limit=scope==='setup'?1:({trial:1,starter:1,growth:2,agency:4,enterprise:4}[w.plan]||0)
- const bucket=scope==='content'?'growth':scope
+ const bucket=scope==='content'?'growth':scope==='trialTheme'?'site':scope==='theme'?'website':scope
  const order=process.env['AI_'+bucket.toUpperCase()+'_PROVIDERS']?.split(',').map(v=>v.trim())||Object.keys(names)
  return [...new Set(order)].filter(p=>Object.hasOwn(names,p)).flatMap(provider=>{
   const {credential,identifier}=providerConfiguration(provider)
-  const model=process.env[names[provider]+'_MODEL']
-  if(!credential||!identifier||['unknown-model','credentials'].includes(writerStatus(provider))||
+  const theme=themeScopes.includes(scope)
+  const model=theme?themeModel(w.plan,provider):process.env[names[provider]+'_MODEL']
+  if(!credential||!identifier||!model||['unknown-model','credentials'].includes(writerStatus(provider))||
      !hasDesignBudget(id,w.plan,provider,model))return []
-  return [{provider,model,version:tag(provider,model,id,scope),workspace:String(id)}]
+  const purpose=theme?scope+'/'+w.plan:scope
+  return [{provider,model,version:tag(provider,model,id,purpose),workspace:String(id),...(theme?{themePlan:w.plan}:{})}]
  }).slice(0,limit)
 }
 export const publicChoice=({provider,version})=>({provider,version})
@@ -64,9 +82,11 @@ export async function routedText(config,prompt,action,request=fetch){
  const {workspace,provider,model,version}=config
  if(!Object.hasOwn(tasks,action))throw Error('Unsupported action')
  const [scope,limit]=tasks[action]
+ const theme=themeScopes.includes(scope)
+ const purpose=theme?scope+'/'+config.themePlan:scope
  if(process.env.AI_PROVIDER_MODE!=='metered'||!metering()||spendWorkspace()!==workspace||
-    !Object.hasOwn(names,provider)||version!==tag(provider,model,workspace,scope)||
-    process.env[names[provider]+'_MODEL']!==model||!enrolled(workspace,process.env[scopes[scope]]))throw Error('Model unavailable')
+    !Object.hasOwn(names,provider)||version!==tag(provider,model,workspace,purpose)||
+    (theme?themeModel(config.themePlan,provider):process.env[names[provider]+'_MODEL'])!==model||!enrolled(workspace,process.env[scopes[scope]]))throw Error('Model unavailable')
  if(/(?:[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:\p{N}[ .()+-]*){10,}|sk-[a-z0-9_-]{16,}|AIza[\w-]{20,}|(?:password|token|api[_-]?key)\s*[:=])/iu.test(prompt))
   throw Error('Remove private data before drafting')
  return providerText({provider,model,key:process.env[names[provider]+'_API_KEY']},prompt,request,action,limit)

@@ -81,3 +81,9 @@
 .ap-panel .ap-option:has(.at-micro) .ap-base>span{font-size:13px}
 .ap-panel .ap-option:has(.at-micro) .ap-base>.at-stamp{font-size:12px}
 .ap-panel .ap-use .at-stage .at-links span{letter-spacing:0}
+.at-settings fieldset:first-child .at-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.at-settings fieldset:first-child .at-switch button{padding:6px 2px;font-size:13px;overflow-wrap:anywhere}
+.ap-panel .at-batches{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ap-panel .at-batches button,.ap-panel .at-next{padding:9px 16px;border:1px solid #ccd8d3;border-radius:30px;background:#fff;color:#19362b;display:flex;gap:8px;align-items:center}
+.ap-panel .at-batches button[aria-pressed=true],.ap-panel button.at-next{background:#173c33;color:white}
+.ap-panel .at-next{margin:20px auto 0}

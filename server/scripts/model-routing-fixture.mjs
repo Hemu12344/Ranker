@@ -1,3 +1,4 @@
+import {sampleThemes} from './fixture-themes.mjs'
 // Synthetic replica set only. Every provider transport is stubbed.
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
@@ -42,11 +43,11 @@ try{
  const get=route=>request(api).get(url+route).set('Authorization',auth)
  const post=(route,data)=>request(api).post(url+route).set('Authorization',auth).send(data)
  const calls=[]
- const styles=['Modern','Editorial','Elegant'].map((design,i)=>({
+ const styles=sampleThemes(['Modern','Editorial','Elegant'].map((design,i)=>({
   direction:{composition:['poster','panorama','split'][i],face:['italic','serif','sans'][i],crop:'top',image:['clay','hands','vase'][i],paper:'#f1ede7'},
   design,tone:['pine','spice','lake'][i],intent:'browse',first:'Services',frame:'soft',
   art:'craft',cover:['showcase','monogram','statement'][i],spacing:i?'compact':'airy',grid:['tiles','feature','list'][i],invitation:'Ask about vases'
- }))
+ })))
  const cover={paper:'#fffaf5',accent:'#1b4141',font:'serif',symbol:'leaf',layers:['mark','title','copy','action'].map((kind,i)=>{
   const box=[8,4+22*i,82,18]
   return {kind,text:['A','Clay','Art','Explore'][i],color:i===0||i===3?'#ffffff':'#122523',align:'center',size:4,phone:box,tablet:box,desktop:box}
@@ -63,7 +64,7 @@ try{
   }
   if(mode==='direction')assert.ok(opts.body.includes('panorama')&&opts.body.includes('Ceramics')&&!opts.body.includes('Vases'))
   if(mode==='seo')assert.ok(opts.body.includes('Handmade notebooks')&&!opts.body.includes('example.org'))
-  const text=JSON.stringify(mode==='seo'?{text:'Explore handmade notebooks'}:mode==='revise'?{...cover,font:'mono'}:mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'||mode==='direction'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
+  const text=JSON.stringify(mode==='seo'?{text:'Explore handmade notebooks'}:mode==='revise'?{...cover,font:'mono'}:mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='fresh'?{choices:sampleThemes(styles.slice(0,3),true)}:mode==='store'||mode==='direction'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
     mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
       {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
       {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
@@ -90,10 +91,16 @@ try{
  env.AI_PROVIDER_MODE='metered'
  await assert.rejects(unscoped(),{code:'AI_BUDGET'})
  assert.deepEqual(modelSetup().map(x=>x.missing),[[],[],[],[]])
+ env.AI_TRIAL_SITE_WORKSPACES=w.id
  for(const [plan,n] of Object.entries(counts)){
   const workspace={...w.toObject(),plan,trialVersion:'verified-v2',trialEndsAt:w.paidEndsAt}
   assert.equal(modelChoices({...req,workspace}).length,n)
   assert.equal(modelChoices({...req,workspace},'store').length,n)
+  assert.equal(modelChoices({...req,workspace},plan==='trial'?'trialTheme':'theme').length,n)
+  if(plan==='trial'){
+   assert.deepEqual(modelChoices({...req,workspace},'website'),[])
+   assert.deepEqual(modelChoices({...req,workspace},'theme'),[])
+  }
   assert.deepEqual(modelChoices({...req,workspace,workspaceRole:'admin'},'store'),[])
   assert.deepEqual(modelChoices({...req,workspace:{...workspace,status:'suspended'}}),[])
   if(plan==='trial'){
@@ -108,6 +115,11 @@ try{
  }
  assert.deepEqual(modelChoices({...req,workspaceId:shop.id}),[])
  assert.deepEqual(modelChoices({...req,user:{_id:uid,emailVerified:false}}),[])
+ env.AI_THEME_PLAN_MODELS=JSON.stringify({enterprise:{gemini:'sample',openai:'unpriced'}})
+ assert.deepEqual(modelChoices(req,'theme').map(x=>x.provider),['gemini'])
+ assert.deepEqual(modelChoices(req,'store').map(x=>x.provider),['gemini'])
+ assert.equal(modelChoices(req,'website').length,4)
+ delete env.AI_THEME_PLAN_MODELS
  const route='content-draft'
  const {body:{data}}=await get(route).expect(200)
  assert.deepEqual(data.choices.map(c=>c.provider),providers)
@@ -194,6 +206,11 @@ try{
  assert.equal(calls.length,14)
  // Simulate a new hour after the setup checks above on this isolated DB.
  await mongoose.model('SetupBudget').updateOne({_id:'suggestions:'+w.id},{$set:{attempts:[]}})
+ env.AI_SPEND_POLICY=JSON.stringify({...policy,themeCaps:{enterprise:1}})
+ await design(input).expect(429)
+ assert.equal(calls.length,14)
+ assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'actionDesign'}),0)
+ env.AI_SPEND_POLICY=JSON.stringify(policy)
  mode='invalid'
  await design(input).expect(503)
  assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'actionDesign'}),0)
@@ -229,6 +246,19 @@ try{
  mode='direction'
  assert.deepEqual((await design(site).expect(200)).body.data.choices,styles)
  assert.equal(await Entry.countDocuments({action:'websiteDesign',state:'settled'}),1)
+ const countBefore=calls.length
+ env.AI_SPEND_POLICY=JSON.stringify({...policy,requestCaps:{enterprise:1}})
+ await design({...site,change:'Use light colours'}).expect(429)
+ assert.equal(calls.length,countBefore)
+ env.AI_SPEND_POLICY=JSON.stringify(policy)
+ const again={...site,avoid:styles.map(row=>row.direction)}
+ await design({...again,avoid:[{image:'https://example.org'}]}).expect(400)
+ await design(again).expect(503)
+ mode='fresh'
+ const alternatives=(await design(again).expect(200)).body.data.choices
+ assert.equal(alternatives.length,6)
+ assert.ok(alternatives.every(row=>row.direction.paper==='#6b4839'))
+ await design(again).expect(429)
  await mongoose.model('SetupBudget').updateOne({_id:'suggestions:'+w.id},{$set:{attempts:[]}})
  await User.updateOne({_id:uid},{$unset:{'memberships.0.advancedDashboard':1}})
  console.log('Passed separate website design approval, direction routing and store data isolation.')

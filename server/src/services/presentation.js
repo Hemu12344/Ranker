@@ -21,7 +21,7 @@ export const storeOptions={
 // Browser and server agree on these local image IDs. A model cannot supply
 // a URL, CSS, HTML, a customer-facing claim or an external font.
 export const artFields={
- composition:['panorama','split','poster'],
+ composition:['panorama','split','poster','overlap','gallery','masthead'],
  face:['serif','italic','sans'],
  image:['graphic','clay','vase','ring','jewel','chain','fashion5','model6','jackets','men','camera','lens','arch','villa','lounge','chair','lamp','bakery','cake','cookies','dining','kitchen','fresh','fruit','serum','beauty','cream','petals','roses','flowers','wedding','study','business','creative','art','hands','trip','summit','resort','yoga','salon','tools','clinic','guitar','headphone','watch','tech','lights'],
  crop:['center','top','bottom','left','right']
@@ -45,6 +45,18 @@ export const presentations=z.object({
   .refine(rows=>new Set(rows.map(p=>p.design)).size===3&&new Set(rows.map(p=>p.grid)).size===3)
 }).strict().refine(({choices})=>!choices.some(p=>p.direction)||
  (choices.every(p=>p.direction)&&new Set(choices.map(p=>p.direction.composition)).size===3))
+
+// A fresh generation is one validated batch, never a set of local substitutes.
+export const themeBatch=z.object({
+ choices:z.array(presentation).length(6).refine(rows=>
+   rows.every(row=>row.direction&&row.invitation)&&
+   new Set(rows.map(row=>row.direction.composition)).size===6&&
+   new Set(rows.map(row=>row.design)).size===3&&new Set(rows.map(row=>row.grid)).size===3)
+}).strict()
+export function repeatsTheme(previous,next){
+ return previous.some(p=>p.composition===next.composition&&p.face===next.face&&
+  p.image===next.image&&p.paper.toLowerCase()===next.paper.toLowerCase())
+}
 
 export function presentationEnabled(id,env=process.env){
  return env.LOCAL_STUDIO_ENABLED!=='false'&&simpleSetupEnabled(id,env)&&

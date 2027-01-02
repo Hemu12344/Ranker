@@ -209,7 +209,10 @@ with sync_playwright() as pw:
                 else:
                     expect(p.locator('.gs-next a')).to_have_attribute('href',re.compile('tool=editor'))
                     expect(p.locator('.gs-today')).not_to_contain_text('दुकान')
-                    if '--trial-site' in sys.argv:
+                    if '--premium-themes' in sys.argv:
+                        from website_start import premium_trial
+                        premium_trial(p,snap)
+                    elif '--trial-site' in sys.argv:
                         from website_start import trial
                         trial(p,snap)
             snap(p,'verified-store' if not idx and '--store' in sys.argv else 'verified-'+intent)

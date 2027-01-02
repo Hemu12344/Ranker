@@ -1,3 +1,4 @@
+import {bundledStage} from '../config/pilotStaging.js'
 import {trialSiteOptions} from '../services/trialSite.js'
 import {nearbyEnabled} from '../services/nearby.js'
 import {newTerms} from '../services/verifiedTrial.js'
@@ -13,7 +14,7 @@ import {enrollSignup,SignupCheckError,verificationStep} from '../services/regist
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
 import {reviewAvailable,reviewPilot} from '../services/copyReview.js'
-import {modelChoices,publicChoice} from '../services/modelRouting.js'
+import {modelChoices,publicChoice,websiteThemeScope} from '../services/modelRouting.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
@@ -247,8 +248,9 @@ async function setupFeatures(req) {
   const websiteOnly=channel==='website'
   const entry={orders:!websiteOnly&&websiteTier(req.workspace)==='advanced',...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(!websiteOnly&&merchantHomeEnabled(req)?{merchantHome:true}:{}),...(!websiteOnly&&hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(actionDesignAccess(req)){
-    const available=modelChoices(req,'website')
-    entry.actionDesign=available===null?{provider:firstProvider(req)}:{websiteOptions:available.map(publicChoice)}
+    const available=modelChoices(req,websiteThemeScope(req))
+    entry.actionDesign=available===null?{provider:firstProvider(req)}:{websiteOptions:available.map(publicChoice),
+      ...(bundledStage(process.env)?{samplePreview:true}:{})}
   }
   const trialSite=channel==='website'&&trialSiteOptions(req)[0]
   if(trialSite)entry.trialSite=publicChoice(trialSite)

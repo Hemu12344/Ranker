@@ -39,3 +39,14 @@ test('Brand colour controls always choose a contrasting ink and reject invalid s
   assert.deepEqual(brandTokens({...direction,...change}),{})
  }
 })
+
+test('Six complete AI options are required and voice selection reaches the last card',async()=>{
+ const {validBatch}=await import('../src/simple/presentation.mjs')
+ const {spokenDesign}=await import('../src/simple/studio.mjs')
+ const rows=localChoices('Ceramics','store')
+ const batch=[...rows,...rows].map((p,i)=>({...p,direction:localDirection('Ceramics',i),invitation:'Explore the collection'}))
+ assert.ok(validBatch(batch))
+ assert.ok(!validBatch(batch.slice(0,5)))
+ assert.ok(!validBatch([...batch.slice(0,5),batch[0]]))
+ assert.equal(spokenDesign('छठा डिज़ाइन',batch,[0,1,2,3,4,5],0),5)
+})

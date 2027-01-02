@@ -1,3 +1,4 @@
+import {shopLimits} from './shopCredits.js'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {randomUUID} from 'node:crypto'
 import mongoose from 'mongoose'
@@ -32,6 +33,8 @@ const config=z.object({
   version:z.string().trim().min(1).max(60),
   planTokens:z.record(z.string(),money),providerTokens:z.partialRecord(z.enum(providers),money),
   plans:z.record(z.string(),money),
+  requestCaps:z.record(z.string(),money).optional(),
+  themeCaps:z.record(z.string(),money).optional(),
   providers:z.partialRecord(z.enum(providers),money),
   rates:z.record(z.string(),z.object({input:money,output:money,fixed:money})),
 })
@@ -76,6 +79,13 @@ export async function budgeted({provider,model,prompt,maxOutput,action,grounded=
   await mongoose.connection.transaction(async session=>{
     const w=await Workspace.findOne({_id:workspace,status:'active'}).session(session).lean()
     if(!w||!getPlanStatus(w).allowed||!p.plans[w.plan])blocked()
+    // A cap is in paise and uses the maximum reservation, never an average
+    // response price. Reject before either the provider or the credit is spent.
+    if(p.requestCaps&&!(reserve<=p.requestCaps[w.plan]))blocked()
+    if(['storeDesign','websiteDesign','trialThemeDesign'].includes(action)){
+      const ceiling=Math.floor(p.plans[w.plan]/shopLimits[w.plan])
+      if(!(reserve<=ceiling)||(p.themeCaps&&!(reserve<=p.themeCaps[w.plan])))blocked()
+    }
     const gate=await Gate.updateOne({_id:provider,paused:false},{$inc:{sequence:1}},{session})
     if(!gate.modifiedCount)blocked()
     const caps=[p.plans[w.plan],p.providers[provider]]

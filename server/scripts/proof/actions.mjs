@@ -39,7 +39,7 @@ export async function generation(cfg,api){
    {language:languages[language],style:'Modern',requirements:'Showcase portrait photography sessions and invite enquiries',approval}
  const result=await api.post(store?'/api/experience/simple/action-design':url).set('Authorization',auth).send(body).expect(200)
  const data=result.body.data
- check(store?data.choices?.length===3:data.provider===provider&&data.model===model&&data.layouts?.length>=2)
+ check(store?data.choices?.length===6:data.provider===provider&&data.model===model&&data.layouts?.length>=2)
  const entries=await mongoose.model('AiSpendEntry').find({workspace:w._id}).lean()
  const [bill]=entries
  check(entries.length===1&&bill.provider===provider&&bill.model===model&&bill.state==='settled'&&

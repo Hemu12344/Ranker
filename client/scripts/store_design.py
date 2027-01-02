@@ -24,7 +24,7 @@ def generate(p, capture):
     assert payload['approval']['consent'] and payload['approval']['provider']=='gemini'
     assert payload['products']==['Clay mugs','Tea bowls','Vases']
     expect(p.locator('.gb-build')).to_have_count(0)
-    expect(p.locator('.ap-options .ap-use')).to_have_count(3)
+    expect(p.locator('.ap-options .ap-use')).to_have_count(6)
 
 def initial(p,snap):
     expect(p.locator('.ap-options,.gb-shop-sample,.gb-wishes [aria-pressed=true]')).to_have_count(0)
@@ -36,6 +36,16 @@ def initial(p,snap):
         snap(p,'store-building')
     generate(p,capture)
     snap(p,'store-first-options')
+    p.locator('.ap-brief input').fill('More contrast and darker colours')
+    p.once('dialog',lambda d:d.accept())
+    with p.expect_response('**/experience/simple/action-design') as second:
+        p.locator('.ap-tools button').first.click()
+    assert second.value.ok and len(second.value.request.post_data_json['avoid'])==6
+    expect(p.locator('.at-batches button')).to_have_count(2)
+    expect(p.locator('.ap-options .ap-use')).to_have_count(6)
+    assert second.value.json()['data']['choices'][0]['direction']['paper']=='#6b4839'
+    p.locator('.at-batches button').first.click()
+    expect(p.locator('.at-batches button').first).to_have_attribute('aria-pressed','true')
     p.locator('.ap-options .ap-use').first.click()
     expect(p.locator('.lc-sample .gb-mast')).to_have_attribute('data-cover','showcase')
     snap(p,'store-onboarding')
@@ -66,7 +76,7 @@ def edit(p,snap):
     p.locator('.ap-result button').click()
     expect(p.locator('.mk-list')).to_have_attribute('data-cover','showcase')
     p.locator('.mk .ap-open').click()
-    expect(p.locator('.ap-options .ap-use')).to_have_count(3)
+    expect(p.locator('.ap-options .ap-use')).to_have_count(6)
     card.locator('.ap-use').click()
     with p.expect_response(lambda r:r.url.endswith('/market') and r.request.method=='PUT') as saved:
         p.locator('.mk-panel fieldset .mk-primary').click()

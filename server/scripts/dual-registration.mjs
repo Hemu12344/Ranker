@@ -1,3 +1,4 @@
+import {sampleThemes} from './fixture-themes.mjs'
 // Isolated replica set only. No external identity, mail, SMS or payments.
 import assert from 'node:assert/strict'
 import {sendVerifyCode} from '../src/services/twilioVerify.js'
@@ -23,6 +24,7 @@ const designSuite=process.argv.includes('--action-design')
 const v2=process.argv.includes('--v2')
 const workAI=v2&&process.argv.includes('--work')
 const siteAI=v2&&!process.argv.includes('--store')&&process.argv.includes('--trial-site')
+const premiumThemes=siteAI&&process.argv.includes('--premium-themes')
 const storeAI=v2&&process.argv.includes('--store')&&process.argv.includes('--store-design')
 if(v2)process.env.VERIFIED_TRIAL_V2='true'
 if(!apiSuite&&!designSuite&&!v2){
@@ -181,9 +183,10 @@ try{
       SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
     if(workAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_WORKFLOW_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic'})
     if(siteAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_TRIAL_SITE_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic'})
+    if(premiumThemes)Object.assign(process.env,{LOCAL_ACTION_DESIGN_WORKSPACES:'*',AI_SPEND_POLICY:JSON.stringify({...policy,planTokens:{trial:30000},providerTokens:{gemini:30000}})})
     if(storeAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_STORE_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic',
       AI_SPEND_POLICY:JSON.stringify({...policy,planTokens:{trial:30000},providerTokens:{gemini:30000}})})
-    if(designSuite)Object.assign(process.env,{LOCAL_ACTION_DESIGN_WORKSPACES:'*',MERCHANT_HOME_WORKSPACES:'*'})
+    if(designSuite)Object.assign(process.env,{AI_SPEND_POLICY:JSON.stringify({...policy,planTokens:{trial:40000},providerTokens:{gemini:40000}}),LOCAL_ACTION_DESIGN_WORKSPACES:'*',MERCHANT_HOME_WORKSPACES:'*'})
     const transport=mock.method(globalThis,'fetch',async(url,options)=>{
       assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
       if(workAI){
@@ -196,6 +199,11 @@ try{
       if(siteAI){
         assert.match(options.body,/Prints/)
         assert.doesNotMatch(options.body,/Kalaa|Jaipur|example.invalid|9000000020|base64/u)
+        if(premiumThemes){
+          assert.ok(options.body.includes('panorama')&&!options.body.includes('Jaipur'))
+          const text=JSON.stringify({choices:sampleThemes(sampleDesigns.choices)})
+          return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:500,candidatesTokenCount:880},candidates:[{content:{parts:[{text}]}}]})}
+        }
         const choices=[{layout:'Studio',theme:'Forest',about:'Explore our prints'},{layout:'Classic',theme:'Plum',about:'A collection of prints'}]
         await new Promise(done=>setTimeout(done,1200))
         return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:380,candidatesTokenCount:110},
@@ -210,11 +218,11 @@ try{
           intent:'browse',invitation:['See the collection','Ask about ceramics','Explore the range'][i]}))
         await new Promise(done=>setTimeout(done,2100))
         return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:530,candidatesTokenCount:320},
-          candidates:[{content:{parts:[{text:JSON.stringify({choices})}]}}]})}
+          candidates:[{content:{parts:[{text:JSON.stringify({choices:sampleThemes(choices,options.body.includes('avoid\\"'))})}]}}]})}
       }
       assert.ok(options.body.includes(work))
       assert.doesNotMatch(options.body,/Owner|example.invalid|धरती साथी|जयपुर|9000000020|data:image|base64/u)
-      const text=JSON.stringify(designSuite?sampleDesigns:{family:'other',mark:'landscape',order:['Elegant','Modern','Editorial']})
+      const text=JSON.stringify(designSuite?{choices:sampleThemes(sampleDesigns.choices,options.body.includes('avoid\\"'))}:{family:'other',mark:'landscape',order:['Elegant','Modern','Editorial']})
       return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:211,candidatesTokenCount:23},
         candidates:[{content:{parts:[{text}]}}]})}
     })
@@ -229,10 +237,10 @@ try{
     server=site.listen(0,'127.0.0.1')
     await once(server,'listening')
     const script=fileURLToPath(new URL('../../client/scripts/dual-registration.py',import.meta.url))
-    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(workAI?['--work']:[]),...(siteAI?['--trial-site']:[]),...(storeAI?['--store-design']:[]),...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
+    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(workAI?['--work']:[]),...(siteAI?['--trial-site']:[]),...(premiumThemes?['--premium-themes']:[]),...(storeAI?['--store-design']:[]),...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
     assert.equal((await once(child,'exit'))[0],0)
     if(v2){
-      assert.equal(transport.mock.callCount(),storeAI?2:siteAI||workAI?1:0)
+      assert.equal(transport.mock.callCount(),storeAI?3:siteAI||workAI?1:0)
       if(workAI){
         assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'workflow'}),1)
         assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'workflow','entries.state':'used'}),1)
@@ -243,11 +251,11 @@ try{
         assert.equal(await mongoose.model('LocalMarket').countDocuments(),0)
       }
       if(siteAI){
-        assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'sitePair'}),1)
-        assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'sitePair','entries.state':'used'}),1)
+        assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:premiumThemes?'trialThemeDesign':'sitePair'}),1)
+        assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':premiumThemes?'actionDesign':'sitePair','entries.state':'used'}),1)
       }
       if(storeAI){
-        assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),2)
+        assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),3)
         const store=await mongoose.model('LocalMarket').findOne().lean()
         assert.equal(store.revision,1)
         assert.equal(store.draft.presentation.cover,'monogram')
@@ -261,12 +269,12 @@ try{
       assert(businesses.some(x=>x.onboarding?.objective==='Get enquiries'))
       assert.equal(await mongoose.model('VerifiedTrialGrant').countDocuments(),3)
     }else if(designSuite){
-      assert.equal(transport.mock.callCount(),2)
-      assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),2)
+      assert.equal(transport.mock.callCount(),3)
+      assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),3)
       const credits=await mongoose.model('LocalSetupCredits').findOne().lean()
-      assert.deepEqual(credits.entries.map(e=>[e.action,e.state]),[['actionDesign','used'],['actionDesign','used']])
+      assert.deepEqual(credits.entries.map(e=>[e.action,e.state]),Array.from({length:3},()=>['actionDesign','used']))
       assert.equal(await mongoose.model('LocalMarket').countDocuments({revision:1,live:null}),1)
-      console.log('PASS voice onboarding, adaptive preview, owner edits, isolated store, privacy and two settled credits')
+      console.log('PASS voice onboarding, adaptive preview, owner edits, isolated store, privacy and three settled credits')
     }else{
       assert.equal(transport.mock.callCount(),1)
       assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),1)

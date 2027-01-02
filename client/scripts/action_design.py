@@ -5,21 +5,25 @@ from playwright.sync_api import expect
 def check_design(p, snap):
     p.locator('[data-path=store]').click()
     choices=p.locator('.ap-options .ap-use')
-    expect(choices).to_have_count(3)
+    expect(choices).to_have_count(0)
+    p.once('dialog',lambda d:d.accept())
+    p.locator('.ap-tools button').first.click()
+    expect(choices).to_have_count(6)
     choices.first.click()
     expect(p.locator('.lc-sample')).to_be_visible()
     p.locator('.fw-screen > .fw-link').first.click()
     p.locator('[data-path=website]').click()
-    expect(choices).to_have_count(3)
+    expect(choices).to_have_count(0)
     def generate():
         p.once('dialog',lambda d:d.accept())
         with p.expect_response('**/experience/simple/action-design') as result:
             p.locator('.ap-tools button').first.click()
         assert result.value.ok,result.value.status
+        expect(choices).to_have_count(6)
         expect(choices.first.locator('.ap-sample')).to_have_attribute('data-design','Elegant')
     p.once('dialog',lambda d:d.dismiss())
     p.locator('.ap-tools button').first.click()
-    expect(p.locator('.ap-panel [role=status]')).not_to_contain_text('Gemini')
+    expect(choices).to_have_count(0)
     generate()
     snap(p,'options-mobile')
     p.set_viewport_size({'width':1300,'height':910})
@@ -91,7 +95,7 @@ def check_design(p, snap):
     expect(p.locator('.mk-panel')).not_to_have_count(0)
     p.locator('.ap-open').click()
     expect(p.locator('.ap-current')).to_contain_text('मिलने का समय पूछें')
-    choices.nth(1).click()
+    p.locator('.ap-current .ap-use').click()
     expect(p.locator('.mk-panel .mk-list')).to_be_visible()
     with p.expect_response(lambda r:r.url.endswith('/market') and r.request.method=='PUT') as saved:
         p.locator('.mk-panel fieldset .mk-primary').click()
