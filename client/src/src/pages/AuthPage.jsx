@@ -1,3 +1,4 @@
+import {readBrief} from '../../v2/paths.mjs'
 import {shopForRegistration,forgetRegistration} from '../../studio/shopEntry.mjs'
 import SingleLogin from './SingleLogin'
 import {firstWords} from '../../simple/firstWords.mjs'
@@ -37,8 +38,9 @@ const choice=readChoice(search)||(assisted?{intent:'local',language}:null)
 const guide=conversation(language)
 const [handoff]=useState(()=>assisted&&!content.pauseSignup&&choice?.intent==='local'&&new URLSearchParams(search).get('mode')==='register'&&shopForRegistration(state?.shopRef,language))
 useEffect(()=>{forgetRegistration()},[])
-const [path,setPath]=useState(handoff?(mobilePilot?'mobile':'professional'):'ask')
-const [shop,setShop]=useState(()=>handoff||emptyDraft(language))
+const [brief]=useState(()=>state?.v2&&choice&&readBrief(sessionStorage,choice.intent))
+const [path,setPath]=useState(brief?'professional':handoff?(mobilePilot?'mobile':'professional'):'ask')
+const [shop,setShop]=useState(()=>handoff||(brief&&choice.intent==='local'?{...emptyDraft(language),...brief,step:'review',siteChoices:brief.channel==='store'?['items']:['gallery']}:emptyDraft(language)))
 const draft={...shop,language}
 const preview=path==='professional'&&choice?.intent==='local'&&(shop.step==='review'||shop.firstWork)?draft:null
 function updateShop(changes){

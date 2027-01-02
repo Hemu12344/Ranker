@@ -1,3 +1,4 @@
+import {boundBrief} from '../v2/paths.mjs'
 import {useEffect,useRef,useState} from 'react'
 import {ArrowRight, Globe2, LoaderCircle, LockKeyhole, Pencil} from 'lucide-react'
 import api from '../src/services/api'
@@ -16,7 +17,8 @@ function restore(key,intent) {
 export default function BusinessEntry({intent,t,language,session,storageKey,onDone,onExit,onLater,setWorking}) {
   const key=storageKey+':'+intent
   const [initial]=useState(()=>restore(key,intent))
-  const [draft,setDraft]=useState(()=>initial||newEntry())
+  const [brief]=useState(()=>boundBrief(sessionStorage,storageKey,intent))
+  const [draft,setDraft]=useState(()=>initial||{...newEntry(),website:brief?.website||'',city:brief?.city||''})
   const [warning,warn]=useState('')
   const [saved,markSaved]=useState(initial?true:null)
   const [busy,setBusy]=useState('')
@@ -80,7 +82,7 @@ export default function BusinessEntry({intent,t,language,session,storageKey,onDo
         for(const k of ['name','category','city','about']) {
           if(!draft[k].trim() && typeof data.fields[k]==='string' && !sensitive(data.fields[k]))fields[k]=data.fields[k]
         }
-        change({...fields,website,review:true,imported:Object.values(fields).some(Boolean)})
+        change({...fields,city:brief?.city||fields.city||'',website,review:true,imported:Object.values(fields).some(Boolean)})
       } else {
         if(!data.businessId)throw Error()
         onDone(data)
@@ -103,10 +105,11 @@ export default function BusinessEntry({intent,t,language,session,storageKey,onDo
     <h1 ref={heading} tabIndex={-1}>{review?t.review:team?t.teamFirst:t.webFirst}</h1>
     {!review?<form onSubmit={e=>{e.preventDefault();if(team&&!draft.website.trim())manual();else void request('preview')}}>
       <p>{team?t.teamIntro:t.webIntro}</p>
+      {brief&&<p>{team?[brief.organization,brief.role,brief.count,brief.goal].join(' · '):brief.goal}</p>}
       <label>{team?t.optionalSite:t.siteAddress}
         <input type="text" inputMode="url" autoComplete="off" autoCapitalize="none" disabled={!!busy} maxLength={260}
           placeholder="yourbusiness.in" value={draft.website}
-          onChange={e=>change({...newEntry(),website:e.target.value})}/>
+          onChange={e=>change({...newEntry(),city:brief?.city||'',website:e.target.value})}/>
       </label>
       <small>{t.permission}</small>
       {(draft.website.trim()||!team)&&<button type="submit" className="gs-primary" disabled={!!busy||!draft.website.trim()}>

@@ -1,3 +1,4 @@
+import {nearby} from '../services/nearby.js'
 import {actionDesign} from '../services/actionDesign.js'
 import {firstDesign} from '../services/firstWebsite.js'
 import {designStudio,studioOffer} from '../services/designStudio.js'
@@ -29,6 +30,7 @@ const router=Router()
 const scope=req=>({userId:req.user._id,workspaceId:req.workspaceId})
 const publicValues=(p,access)=>p?{businessType:p.businessType,language:p.language,mode:dashboardLocked(access)?'simple':p.mode,goal:p.goal}:null
 router.use(auth)
+router.post('/nearby',requireWorkspaceRole('owner'),requireActivePlan,nearby)
 router.post('/advanced-request',requireWorkspaceRole('owner'),requestDashboard)
 router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{
  if(!simpleSetupEnabled(req.workspaceId))return res.sendStatus(404)

@@ -1,3 +1,4 @@
+import Nearby from '../v2/Nearby'
 import {conversation} from './entryConversation.mjs'
 import {ShopDesign} from './ShopPreview'
 import {readPreview,clearPreview} from './shopHandoff.mjs'
@@ -204,6 +205,7 @@ export default function GuidedSetup({FullSetup,review}) {
         </>:<>
           {managed?<ShopDesign {...{draft,update,busy}}/>:
             <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}
+          {workspace.simpleSetup.nearby&&<Nearby {...{draft,session}}/>}
           <label>{t.category}<input value={category} disabled={busy} maxLength={180} onChange={e=>update({category:e.target.value})}/></label>
           {workspace.simpleSetup.ai&&<div className="gs-suggest">
             <button type="button" disabled={busy||credits?.remaining===0} onClick={()=>submit('suggest')}><Sparkles size={16}/>{saving==='suggest'?t.loading:t.help}{credits&&" · 1 credit"}</button>
