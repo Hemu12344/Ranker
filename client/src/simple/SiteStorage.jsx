@@ -23,11 +23,18 @@ export default function SiteStorage({storage,revision,t,path,session,onBusy,savi
   report('')
   onBusy(true)
   try{
-   const {data}=await api.post(path+'/history/export',{revision,approved:true},
+   const {data}=await api.post(path+'/history/export?integrity=1',{revision,approved:true},
     {expectedSession:session,timeout:15000,signal:controller.signal})
    if(controller.signal.aborted)return
    if(!sameSession(session,localStorage.getItem('rankai_token'))||data.revision!==revision||
       data.format!=='growbhaya.website'||data.version!==1||!data.profile?.name)return report(t.historyStale)
+   const {format,version,profile,manifest}=data
+   const bytes=new TextEncoder().encode(JSON.stringify({format,version,revision,profile}))
+   if(!manifest||manifest.bytes!==bytes.length)return report(t.exportError)
+   const hash=await crypto.subtle.digest('SHA-256',bytes)
+   const digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+   if(controller.signal.aborted)return
+   if(digest!==manifest.sha256||!sameSession(session,localStorage.getItem('rankai_token')))return report(t.historyStale)
    const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
    const link=document.createElement('a')
    link.href=url

@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import mongoose from 'mongoose'
 import {draftLimit,savePreviousDraft,readDraft,storageSummary,maxDrafts} from './siteStorage.js'
 import {isDeepStrictEqual} from 'node:util'
@@ -92,8 +93,11 @@ export function registerShopHistory(router,{Presence,owner,active,draftProfile,v
     await PlatformAudit.create({workspace:req.workspaceId,actor:req.user._id,
       action:'local_website_export',reason:'Owner requested a private website copy.',
       after:{businessId:req.pageScope.businessId,revision}})
+    const payload={format:'growbhaya.website',version:1,revision,profile:data.data}
+    const bytes=Buffer.from(JSON.stringify(payload))
+    const manifest={sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length}
     res.attachment('growbhaya-website-v'+revision+'.json').json({
-      format:'growbhaya.website',version:1,revision,exportedAt:new Date(),profile:data.data
+      ...payload,exportedAt:new Date(),...(req.query.integrity==='1'?{manifest}:{})
     })
   })
   const valid=(req,res,next)=>/^[a-f0-9]{24}$/.test(req.params.copy)?next():res.sendStatus(404)
