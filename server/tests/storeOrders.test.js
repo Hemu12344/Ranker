@@ -151,6 +151,15 @@ test('refund evidence must be processed, unique and tied to the same payment, cu
  assert.equal(pending.refundedMinor,0)
  items=[{...payment,amount_refunded:0}]
  assert.deepEqual((await reconcileMerchantOrder(conn,scope,order)).pendingIds,[item.id])
+ const settled={...order,paymentStatus:'refunded',gatewayPaymentId:payment.id,refundedMinor:order.totalMinor}
+ const late=entry=>reconcileMerchantOrder(conn,scope,entry,undefined,'payment.captured')
+ rows=[{...item,amount:order.totalMinor}]
+ assert.equal((await late(settled)).status,'refunded')
+ await assert.rejects(late({...settled,gatewayPaymentId:'pay_other'}))
+ await assert.rejects(late(order))
+ rows=[item]
+ await assert.rejects(late(settled))
+ rows=[{...item,status:'pending'}]
  items=[{...payment,amount_refunded:500}]
  const held={...order,testOrder:false,paymentMode:'live',paymentStatus:'paid',status:'confirmed',refundPending:true,pendingRefundIds:[item.id]}
  assert.equal(canTransitionOrder(held,'fulfilled'),false)

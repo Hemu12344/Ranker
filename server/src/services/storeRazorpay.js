@@ -66,6 +66,13 @@ async function confirmedRefunds(auth,state,order,expectedRefund,event){
    sum+=row.amount
   }
   if(page.items.length<100){
+   // A delayed capture can carry an older aggregate after a full refund.
+   // Acknowledge it only if both the stored settlement and the complete
+   // processed refund list independently confirm this very same payment.
+   if(['payment.captured','order.paid'].includes(event)&&!expectedRefund&&!pending&&
+      !order.refundPending&&!order.pendingRefundIds?.length&&order.paymentStatus==='refunded'&&
+      order.gatewayPaymentId===state.paymentId&&order.refundedMinor===order.totalMinor&&sum===order.totalMinor)
+    return {...state,status:'refunded',refundedMinor:sum}
    if(sum+pending>order.totalMinor||![sum,sum+pending].includes(state.refundedMinor)||
       (expectedRefund&&!ids.has(expectedRefund))||order.pendingRefundIds?.some(id=>!ids.has(id)))
     throw Error('Refund total or event mismatch')
