@@ -1,3 +1,4 @@
+import {customerAccess} from '../services/customerAccess.js'
 import {designAccess as actionDesignAccess} from '../services/actionDesign.js'
 import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
 import {merchantHomeEnabled} from '../services/merchantHome.js'
@@ -283,6 +284,7 @@ data: {
 user: safeUser(req.user, membership.role),
 workspace: {
   ...getWorkspaceResponse(req.workspace),
+  access:customerAccess(req),
   ...await setupFeatures(req),
   ...await deskFeatures(req),
   extraScanProviders:extendedScanProviders(req.workspaceId),
