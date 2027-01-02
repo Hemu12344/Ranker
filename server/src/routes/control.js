@@ -1,3 +1,4 @@
+import {modelSetup} from '../services/modelRouting.js'
 import {newTrialDays} from '../services/verifiedTrial.js'
 import {firstWebsiteEnabled} from '../services/firstWebsite.js'
 import {registerPilot} from './pilotObservation.js'
@@ -68,7 +69,7 @@ control.get('/platform/metrics',async(req,res)=>{
  Audit.find().select('action actor workspace reason createdAt').populate('actor','email').sort({createdAt:-1}).limit(25).lean(),
  Order.aggregate([{$match:{mode:'live',status:'paid',paidAt:{$gte:since}}},{$group:{_id:{$dateToString:{date:'$paidAt',format:'%Y-%m-%d',timezone:'Asia/Kolkata'}},rupees:{$sum:{$divide:['$amount',100]}}}}])
  ])
- res.json({...(process.env.AI_SPEND_WORKSPACES?{aiSpend:await spendStatus()}:{}),operations:operatorOverview(),...(pilotContext(req.workspaceId)?{pilot:true}:{}),users,spaces,paid:orders[0]?.total||0,count:orders[0]?.count||0,signups,activity,audit,receipts,billing:billingEnabled()?process.env.RANKAI_BILLING_MODE:'disabled'})
+ res.json({...(process.env.AI_SPEND_WORKSPACES?{aiSpend:await spendStatus()}:{}),modelSetup:modelSetup(),operations:operatorOverview(),...(pilotContext(req.workspaceId)?{pilot:true}:{}),users,spaces,paid:orders[0]?.total||0,count:orders[0]?.count||0,signups,activity,audit,receipts,billing:billingEnabled()?process.env.RANKAI_BILLING_MODE:'disabled'})
 })
 control.get(['/platform/customers','/platform/payments'],async(req,res)=>{
  const customers=req.path.toLowerCase().includes('customers')

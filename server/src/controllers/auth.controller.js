@@ -12,6 +12,7 @@ import {enrollSignup,SignupCheckError,verificationStep} from '../services/regist
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
 import {reviewAvailable,reviewPilot} from '../services/copyReview.js'
+import {modelChoices,publicChoice} from '../services/modelRouting.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
@@ -252,7 +253,9 @@ async function setupFeatures(req) {
   }
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
   const designs=studioOffer(req)
-  const writerConfig=websiteDraftProviders()[0]
+  const offered=modelChoices(req,'website')
+  const writerConfig=offered===null?websiteDraftProviders()[0]:offered.find(x=>!designs||designs.providers.includes(x.provider))
+  const onboarding=modelChoices(req,'setup')
   const copyReview=reviewPilot(req.workspaceId)
   const writer=(!copyReview||reviewAvailable(req,writerConfig))?writerConfig?.provider:undefined
   return {simpleSetup:{
@@ -264,7 +267,9 @@ async function setupFeatures(req) {
     designAI:!designs&&req.dashboardAccess?briefProvider()?.provider:undefined,
     brief:!existing?briefProvider()?.provider:undefined,
     orders:websiteTier(req.workspace)==='advanced',
-    ai:Boolean(key && model),
+    ...(writer&&writerConfig?.version?{writerChoice:publicChoice(writerConfig)}:{}),
+    ...(onboarding?.length?{setupChoice:publicChoice(onboarding[0])}:{}),
+    ai:onboarding===null?Boolean(key&&model):Boolean(onboarding.length),
   }}
 }
 

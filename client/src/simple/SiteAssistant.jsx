@@ -148,7 +148,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
     setFailed(false)
     try{
       const {data}=await api.post('/growth/'+b._id+'/website-draft',
-        {language:({hi:'Hindi',hinglish:'Hinglish'})[language]||'English',style:base.website.design,requirements:b.localOffer},
+        {language:({hi:'Hindi',hinglish:'Hinglish'})[language]||'English',style:base.website.design,requirements:b.localOffer,...(setup.writerChoice?{approval:{...setup.writerChoice,consent:true}}:{})},
         {expectedSession:session,timeout:35000})
       setCopy(data.data)
     }catch{setFailed(true)}
@@ -249,7 +249,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
     </div>}
     {choosing&&setup.copyReview&&base.website?.enabled&&!needsChoice&&<CopyReview
      key={JSON.stringify([b._id,kind,selected,shop,language,setup.websiteAI])}
-     {...{b,language,advanced,session,locked}} p={base} provider={setup.websiteAI} lock={setWriting}
+     {...{b,language,advanced,session,locked}} p={base} provider={setup.websiteAI} choice={setup.writerChoice} lock={setWriting}
      credits={balance} refresh={refreshBalance} undoable apply={approvedRows=>setCopy({approvedRows})}
      undo={copy?()=>setCopy(null):null}/>}
     {choosing&&!first&&<div className="gs-approval">

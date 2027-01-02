@@ -1,3 +1,6 @@
+import {useEffect} from 'react'
+import {ModelChoice} from './v2/ModelChoice'
+import {approveModel} from './v2/modelChoice.mjs'
 import {designLabels} from './simple/presentation.mjs'
 import {Collection} from './simple/Collection'
 import {collectionWords} from './simple/collection.mjs'
@@ -46,14 +49,30 @@ function SectionOrder({config,update,websiteOnly}){
 }
 export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWriter}){
  const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
+ const [model,chooseModel]=useState('')
+ const [writers,loadWriters]=useState(null)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
+ const available=allowed&&config.enabled&&!reviewedWriter
+ const endpoint='/growth/'+b._id+'/website-draft'
+ useEffect(()=>{
+  if(!available)return
+  const controller=new AbortController()
+  api.get(endpoint,{signal:controller.signal}).then(({data})=>{
+    if(!controller.signal.aborted)loadWriters({...data.data,endpoint})
+  }).catch(()=>{if(!controller.signal.aborted)loadWriters({configured:false,endpoint})})
+  return ()=>controller.abort()
+ },[available,endpoint])
+ const ready=writers?.configured&&writers.endpoint===endpoint
  const update=values=>edit({website:{...config,...values}})
  async function generate(){
+  if(!ready)return
+  const approval=approveModel(writers.choices,model,'Share public business details, offerings, description, language and design preferences for a website draft.')
+  if(!approval)return
   if(!confirm('Replace the website copy, visual style and (on Growth or higher) service descriptions and FAQs with an AI draft?'))return
   setBusy(true);lock(true);setNote('')
   try{
-   const {data}=await api.post('/growth/'+b._id+'/website-draft',{language,style:config.design,requirements},{timeout:35000})
+   const {data}=await api.post(endpoint,{...approval,language,style:config.design,requirements},{timeout:35000})
    const {headline,tagline,cta,aboutTitle,provider,design,theme,about,services,faq,warnings}=data.data
    edit({website:{...config,headline,tagline,cta,aboutTitle,...(['Editorial','Modern','Elegant'].includes(design)?{design}:{}),...(advanced&&Array.isArray(services)?{services:services.filter(s=>p.catalogue.includes(s.name))}:{}),...(advanced&&Array.isArray(faq)?{faq}:{})},...(['Ocean','Plum','Forest'].includes(theme)?{theme}:{}),...(advanced&&typeof about==='string'?{about}:{})})
    setNote('AI draft from '+provider+'. Review all details before saving or publishing.'+(warnings?.length?' '+warnings.join(' '):''))
@@ -70,7 +89,9 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWri
    {studio&&<SectionOrder websiteOnly={websiteOnly} config={config} update={update}/>}
    {!websiteOnly&&<label>Shop layout<select value={config.shopLayout||'grocery'} onChange={e=>update({shopLayout:e.target.value})}><option value="grocery">Grocery · compact grid</option><option value="fashion">Fashion · portrait gallery</option><option value="menu">Restaurant · menu list</option></select></label>}
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
-   {reviewedWriter||<div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>}
+   {reviewedWriter||<div className="pw-presets"><h3>AI website copy</h3>
+    <ModelChoice options={writers?.choices} selected={model} choose={chooseModel} disabled={busy}/>
+    {writers&&!ready&&<p>AI drafting is unavailable. You can edit the sections below.</p>}<label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy||!ready} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>}
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
