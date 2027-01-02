@@ -1,3 +1,5 @@
+import Entry from '../../v2/Entry'
+import {journeys} from '../../v2/paths.mjs'
 import FirstStep from '../../studio/FirstStep'
 import {ProductStories, DemoPreference} from '../../landing/ProductStories'
 import LandingPreferences from '../../landing/LandingPreferences'
@@ -196,6 +198,11 @@ export default function LandingPage({ site, auth, Theme }) {
   },[page,path,hash])
   if (path==='/' && oldLinks[hash]) return <Navigate replace to={oldLinks[hash]}/>
   if (hidden) return <Navigate replace to="/"/>
+  const index=journeys.findIndex(row=>row.path===path)
+  if(index>=0||(path==='/'&&import.meta.env.VITE_GROWBHAYA_V2!=='false'&&!new URLSearchParams(search).has('themes')&&!hash))return <>
+    <link rel="canonical" href={marketingOrigin(window.location.origin)+path}/>
+    <Entry key={path} {...{content,signed,index}}/>
+  </>
   return <div key={path} className={'gb-public'+(path==='/'?' gb-home':'')+(guided?' gb-guided':'')}>
     <link rel="canonical" href={marketingOrigin(window.location.origin)+path}/>
     {path==='/' && marketingOrigin(window.location.origin)==='https://growbhaya.com' && <script type="application/ld+json">{JSON.stringify({"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://growbhaya.com/#organization","name":"Growbhaya","url":"https://growbhaya.com/"},{"@type":"WebSite","@id":"https://growbhaya.com/#website","name":"Growbhaya","url":"https://growbhaya.com/","publisher":{"@id":"https://growbhaya.com/#organization"}},{"@type":"SoftwareApplication","@id":"https://growbhaya.com/#software","name":"Growbhaya","url":"https://growbhaya.com/","applicationCategory":"BusinessApplication","operatingSystem":"Web","description":"Build business websites and online stores, manage enquiries and understand search and AI visibility.","publisher":{"@id":"https://growbhaya.com/#organization"}}]})}</script>}
