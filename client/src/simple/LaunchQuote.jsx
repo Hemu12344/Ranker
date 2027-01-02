@@ -1,3 +1,4 @@
+import {consistentEstimate} from '../v2/quote.mjs'
 import {useState,useEffect} from 'react'
 import {CheckCircle2,ReceiptText} from 'lucide-react'
 import api from '../src/services/api'
@@ -63,6 +64,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
     if(!sameSession(session,localStorage.getItem('rankai_token')))return setError(true)
     const amounts=invoice?[title,money(invoice.totalMinor),...(monthly?[t.qRegular,money(quote.regular.totalMinor),
       t.qEstimate,money(quote.year.totalMinor)]:[])]:[]
+    if(['approve','rehearse'].includes(action)&&(!consistentEstimate(quote,revision)||Date.parse(quote.expiresAt)<=Date.now()))return setError(true)
     if(action==='approve'&&!confirm([t.qConsent,quote.address,...amounts].join(' · ')))return
     if(action==='rehearse'&&!confirm([t.qStart,quote.address,...amounts,note].join(' · ')))return
     if(action==='cancel'&&!confirm(t.qCancelAsk))return
@@ -74,6 +76,7 @@ export default function LaunchQuote({business,session,revision,language,disabled
         await api.post(path,action==='quote'?{action,address,revision,...(estimate&&period==='monthly'?{billing:period}:{})}:
           {action,revision,id:quote.id,approved:true,...(monthly&&action!=='cancel'?{billing:'monthly'}:{})},config)
       if(!sameSession(session,localStorage.getItem('rankai_token')))throw Error('Session changed')
+      if(data.quote&&data.quote.state!=='cancelled'&&!consistentEstimate(data.quote,revision))throw Error('Invalid quote')
       if(action==='load'){
         if(data.revision!==revision)throw Error('Draft changed')
         enable(data.rehearsalEnabled)
