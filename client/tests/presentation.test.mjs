@@ -84,3 +84,16 @@ test('daily work follows actual commerce and booking settings even when the desi
  assert.deepEqual(deskActions(home,()=>false),[])
  assert.deepEqual(deskActions(home,key=>key!=='leads').map(row=>row[0]),['editor','catalogue','website'])
 })
+
+test('store presentation keeps approved art, spacing and header choices without catalogue writes',()=>{
+ const planned={...choice,cover:'showcase',spacing:'airy',art:'craft'}
+ assert.ok(validPresentation(planned))
+ for(const change of [{cover:'custom'},{art:'https://example.org/'},{spacing:34},{price:100},{items:[]}]){
+  assert.ok(!validPresentation({...planned,...change}))
+ }
+ const page={catalogue:['Studio session'],prices:['500'],website:{enabled:false}}
+ const result=dress(page,planned)
+ assert.deepEqual(result.presentation,planned)
+ assert.equal(page.prices,result.prices)
+ assert.equal(page.catalogue,result.catalogue)
+})

@@ -17,9 +17,9 @@ export function keepPreview(storage,payload,preview,now=Date.now()){
     const user=payload?.user?.id, workspace=payload?.workspace
     if(!preview||payload.created===false||workspace?.guidedStart!=='local'||
       !validId(user)||!validId(workspace.id)||!validChoice('local',preview.language))return false
-    const {name,city,offer,category,language,siteChoices,preferredDesign}=preview
+    const {name,city,offer,category,language,siteChoices,preferredDesign,channel}=preview
     const until=now+lifetime
-    const clean=readDraft(JSON.stringify({name,city,offer,category,language,siteChoices,preferredDesign,step:'review',until}),null,now)
+    const clean=readDraft(JSON.stringify({name,city,offer,category,language,siteChoices,preferredDesign,channel,step:'review',until}),null,now)
     if(!clean||!validDetails(clean)||[name,city,offer,category].some(privateInput))return false
     storage.setItem(slot,JSON.stringify({key:draftKey(user,workspace.id),...clean,until}))
     return true

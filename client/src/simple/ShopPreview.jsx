@@ -11,7 +11,7 @@ import './shopPreview.css'
 const icons={craft:Store,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,
   fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export function ShopDesign({draft,update,busy,channel}){
+export function ShopDesign({draft,update,busy,channel,children}){
   const {language,name,city,offer,preferredDesign,siteChoices:choices=[]}=draft
   const guide=conversation(language), t=labels(language)
   const kind=businessKind(offer+' '+name)
@@ -19,7 +19,7 @@ export function ShopDesign({draft,update,busy,channel}){
   const options=looks(kind)
   const selected=options.find(look=>look.design===preferredDesign)||options[0]
   return <>
-    <div className="gb-shop-sample" data-theme-name={selected.theme} data-look={selected.design}>
+    {children||<><div className="gb-shop-sample" data-theme-name={selected.theme} data-look={selected.design}>
       <div><span><Icon size={17}/>{t[kind]}</span><span><LockKeyhole size={13}/>{guide.preview}</span></div>
       <strong>{name}</strong>
       <span><MapPin size={14}/>{city}</span>
@@ -31,9 +31,9 @@ export function ShopDesign({draft,update,busy,channel}){
         data-theme-name={look.theme} onClick={()=>update({preferredDesign:look.design})}>
         <span>{look===selected&&<Check size={13}/>}</span>{t[look.design]}
       </button>)}
-    </fieldset>
+    </fieldset></>}
     <fieldset className="gb-wishes" disabled={busy}>
-      <legend>{guide.wants}</legend>
+      <legend>{channel==='store'?guide.storeWants:guide.wants}</legend>
       {siteChoices.filter(k=>channel==='website'?k!=='orders':channel==='store'?k!=='booking':true).map(key=>{
         const chosen=choices.includes(key)
         return <button type="button" key={key} aria-pressed={chosen}

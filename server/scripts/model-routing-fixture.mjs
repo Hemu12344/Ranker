@@ -32,7 +32,7 @@ const previous=globalThis.fetch
 await mongoose.connect('mongodb://127.0.0.1:27017/models_'+key().slice(0,16)+'?replicaSet=rs0',{serverSelectionTimeoutMS:15000})
 try{
  const uid=new mongoose.Types.ObjectId()
- const w=await Workspace.create({owner:uid,name:'Sample',plan:'enterprise',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)})
+ const w=await Workspace.create({owner:uid,name:'Sample',guidedStart:'local',plan:'enterprise',billingMode:'manual',paidEndsAt:new Date(Date.now()+86400000)})
  const owner=await User.create({_id:uid,email:'owner@example.invalid',name:'Sample Owner',emailVerified:true,password:key(),
   memberships:[{workspace:w._id,role:'owner',status:'active'}]})
  const shop=await Business.create({workspaceId:w.id,name:'Sample',city:'Jaipur',category:'Art'})
@@ -41,6 +41,10 @@ try{
  const get=route=>request(api).get(url+route).set('Authorization',auth)
  const post=(route,data)=>request(api).post(url+route).set('Authorization',auth).send(data)
  const calls=[]
+ const styles=['Modern','Editorial','Elegant'].map((design,i)=>({
+  design,tone:['pine','spice','lake'][i],intent:'browse',first:'Services',frame:'soft',
+  art:'craft',cover:['showcase','monogram','statement'][i],spacing:i?'compact':'airy',grid:['tiles','feature','list'][i],invitation:'Ask about vases'
+ }))
  let mode='content'
  globalThis.fetch=async(url,opts)=>{
   const host=new URL(url).hostname
@@ -48,7 +52,10 @@ try{
   assert.equal(opts.redirect,'error')
   assert.ok(!opts.body.includes(shop.id)&&!opts.body.includes(w.id)&&!opts.body.includes(owner.email))
   if(mode==='fail')return {ok:false}
-  const text=JSON.stringify(mode==='setup'?{categories:['Art'],description:'Art classes'}:
+  if(mode==='store'){
+   assert.ok(opts.body.includes('Vases')&&!opts.body.includes('Jaipur')&&!opts.body.includes('19900'))
+  }
+  const text=JSON.stringify(mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
     mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
       {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
       {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
@@ -60,7 +67,7 @@ try{
    output:[{type:'message',content:[{type:'output_text',text}]}]})}
  }
  env.AI_SPEND_WORKSPACES=env.AI_GROWTH_WORKSPACES=w.id
- env.AI_SETUP_WORKSPACES=env.AI_WEBSITE_WORKSPACES=w.id
+ env.AI_STORE_WORKSPACES=env.AI_SETUP_WORKSPACES=env.AI_WEBSITE_WORKSPACES=w.id
  env.AI_WEBSITE_PROVIDERS=env.AI_GROWTH_PROVIDERS=providers.join(',')
  env.AI_SPEND_POLICY=JSON.stringify(policy)
  env.AI_PROVIDER_MODE='hold'
@@ -78,6 +85,8 @@ try{
  for(const [plan,n] of Object.entries(counts)){
   const workspace={...w.toObject(),plan,trialVersion:'verified-v2',trialEndsAt:w.paidEndsAt}
   assert.equal(modelChoices({...req,workspace}).length,n)
+  assert.equal(modelChoices({...req,workspace},'store').length,n)
+  assert.deepEqual(modelChoices({...req,workspace,workspaceRole:'admin'},'store'),[])
   assert.deepEqual(modelChoices({...req,workspace:{...workspace,status:'suspended'}}),[])
   if(plan==='trial'){
    assert.deepEqual(modelChoices({...req,workspace,workspaceRole:'admin'}),[])
@@ -154,10 +163,53 @@ try{
  await Workspace.updateOne({_id:w._id},{$set:{plan:'starter'}})
  await post(route,{...body,approval:{...data.choices[3],consent:true}}).expect(503)
  assert.equal(calls.length,14)
+ // Repeat on an enrolled store. Exercise both first setup and subsequent edits.
+ await Workspace.updateOne({_id:w._id},{$set:{plan:'enterprise'}})
+ const session=()=>request(api).get('/api/auth/me').set('Authorization',auth).expect(200)
+ const choices=(await session()).body.data.workspace.simpleSetup.storeDesign.options
+ assert.deepEqual(choices.map(x=>x.provider),providers)
+ const design=input=>request(api).post('/api/experience/simple/action-design').set('Authorization',auth).send(input)
+ const input={channel:'store',language:'en',products:['Vases'],work:'Ceramics',businessId:shop.id,approval:{...choices[0],consent:true}}
+ await design({...input,approval:chosen}).expect(409)
+ await design({...input,approval:undefined}).expect(400)
+ await design({...input,products:['owner@example.invalid']}).expect(400)
+ await design({...input,products:[{name:'Vases',price:19900}]}).expect(400)
+ await design({...input,approval:{...input.approval,consent:false}}).expect(400)
+ await design({...input,businessId:new mongoose.Types.ObjectId().toString()}).expect(404)
+ await Business.updateOne({_id:shop.id},{$set:{entryChannel:'website',localOffer:'Ceramics'}})
+ await design(input).expect(404)
+ await Business.updateOne({_id:shop.id},{$set:{entryChannel:'store'}})
+ await design({...input,work:'Other'}).expect(409)
+ env.AI_PROVIDER_MODE='hold'
+ await design(input).expect(409)
+ env.AI_PROVIDER_MODE='metered'
+ assert.equal(calls.length,14)
+ // Simulate a new hour after the setup checks above on this isolated DB.
+ await mongoose.model('SetupBudget').updateOne({_id:'suggestions:'+w.id},{$set:{attempts:[]}})
+ mode='invalid'
+ await design(input).expect(503)
+ assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'actionDesign'}),0)
+ mode='store'
+ for(const choice of choices){
+  const {body}=await design({...input,approval:{...choice,consent:true}}).expect(200)
+  assert.equal(calls.at(-1),transports[choice.provider][1])
+  assert.deepEqual(body.data.choices,styles)
+ }
+ await design(input).expect(429)
+ assert.equal(calls.length,19)
+ const market='/api/presence/manage/'+shop.id+'/market'
+ const view=()=>request(api).get(market).set('Authorization',auth).expect(200)
+ assert.equal((await view()).body.revision,0)
+ const draft={name:'Clay',city:'Jaipur',language:'en',items:[{name:'Vases',price:19900}],presentation:styles[0]}
+ await request(api).put(market).set('Authorization',auth).send({action:'save',draft,revision:0}).expect(200)
+ const saved=(await view()).body
+ assert.deepEqual(saved.draft,draft)
+ assert.equal(saved.live,null)
+ assert.equal(await Entry.countDocuments({action:'storeDesign',state:'settled'}),5)
  const logs=JSON.stringify([data,modelSetup(),await Entry.find().lean(),await mongoose.model('GrowthAdvice').find().lean()])
  for(const [prefix] of Object.values(transports))assert.ok(!logs.includes(env[prefix+'_API_KEY']))
  assert.ok(!logs.includes('owner@example.invalid'))
- console.log('Passed four providers in setup, website, advisor and content, consent, private data, five plan tiers, safe failure and ledger settlement.')
+ console.log('Passed four providers in setup, store, website, advisor and content, consent, private data, five plan tiers, safe failure and ledger settlement.')
 }finally{
  globalThis.fetch=previous
  await mongoose.connection.dropDatabase()

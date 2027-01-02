@@ -1,3 +1,4 @@
+import LayoutBuild from './v2/LayoutBuild'
 import LayoutChoices from './v2/LayoutChoices'
 import {applyLayout} from './v2/siteDirections.mjs'
 import {useEffect} from 'react'
@@ -118,7 +119,9 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWri
       <button type="button" onClick={applyDraft}>Apply to private preview</button>
      </>}
      <button type="button" onClick={()=>review(null)}>Discard</button>
-    </div>:<button type="button" disabled={busy||!ready} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button>}<p role="status">{note}</p></div>}
+    </div>:<button type="button" disabled={busy||!ready} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button>}
+    {busy&&<LayoutBuild {...{language}} name={p.name} work={p.about} store={['manual','online'].includes(config.commerce?.mode)} items={p.catalogue}/>}
+    <p role="status">{note}</p></div>}
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>

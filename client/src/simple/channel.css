@@ -14,3 +14,8 @@
 .lc-sample .fw-link{margin:auto}
 .fw-start .lc-choice+.fw-speak{display:inline-flex;align-items:center;justify-content:center;gap:10px;background:#5136b4;color:#fff;min-height:52px;max-width:100%;padding:12px 20px;border:0;border-radius:18px;font:inherit;font-weight:650;cursor:pointer}
 .fw-start .lc-choice+.fw-speak[aria-pressed=true]{background:#973838}
+.lc-sample[data-cover]{border-radius:18px;overflow:hidden;margin:12px auto 20px;border:1px solid var(--gs-border,#e2e3ea)}
+.lc-sample[data-cover]>div{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 12px;overflow-wrap:anywhere}
+.lc-sample[data-cover][data-grid=tiles]>div{grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr))}
+.lc-sample[data-cover]>div b{font:550 14px/1.4 system-ui;border:0;padding:10px 12px;border-radius:10px}
+.lc-sample[data-cover] .fw-link{padding:10px 16px;color:var(--vs-ink);text-decoration:underline}

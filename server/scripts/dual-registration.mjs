@@ -21,6 +21,7 @@ assert.equal(process.env.NODE_ENV,'test')
 const apiSuite=process.argv.includes('--api')
 const designSuite=process.argv.includes('--action-design')
 const v2=process.argv.includes('--v2')
+const storeAI=v2&&process.argv.includes('--store')&&process.argv.includes('--store-design')
 if(v2)process.env.VERIFIED_TRIAL_V2='true'
 if(!apiSuite&&!designSuite&&!v2){
   // Exercise the entire registration journey through the existing CI entry point.
@@ -176,9 +177,21 @@ try{
       planTokens:{trial:10000},providerTokens:{gemini:10000},rates:{'gemini/fixture':{input:10,output:10,fixed:3}}}
     Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_START_CHOICE_WORKSPACES:'*',LOCAL_COVER_PREVIEW:'true',LOCAL_QUICK_ENQUIRY:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
       SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
+    if(storeAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_STORE_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic',
+      AI_SPEND_POLICY:JSON.stringify({...policy,planTokens:{trial:30000},providerTokens:{gemini:30000}})})
     if(designSuite)Object.assign(process.env,{LOCAL_ACTION_DESIGN_WORKSPACES:'*',MERCHANT_HOME_WORKSPACES:'*'})
     const transport=mock.method(globalThis,'fetch',async(url,options)=>{
       assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
+      if(storeAI){
+        assert.ok(options.body.includes('Clay mugs'))
+        assert.doesNotMatch(options.body,/Kalaa|Jaipur|example.invalid|9000000020|base64/u)
+        const choices=sampleDesigns.choices.map((p,i)=>({...p,art:'craft',cover:['showcase','statement','monogram'][i],
+          grid:['tiles','list','feature'][i],tone:['sand','pine','bloom'][i],spacing:i?'compact':'airy',
+          intent:'browse',invitation:['See the collection','Ask about ceramics','Explore the range'][i]}))
+        await new Promise(done=>setTimeout(done,2100))
+        return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:530,candidatesTokenCount:320},
+          candidates:[{content:{parts:[{text:JSON.stringify({choices})}]}}]})}
+      }
       assert.ok(options.body.includes(work))
       assert.doesNotMatch(options.body,/Owner|example.invalid|धरती साथी|जयपुर|9000000020|data:image|base64/u)
       const text=JSON.stringify(designSuite?sampleDesigns:{family:'other',mark:'landscape',order:['Elegant','Modern','Editorial']})
@@ -196,10 +209,18 @@ try{
     server=site.listen(0,'127.0.0.1')
     await once(server,'listening')
     const script=fileURLToPath(new URL('../../client/scripts/dual-registration.py',import.meta.url))
-    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
+    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(storeAI?['--store-design']:[]),...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
     assert.equal((await once(child,'exit'))[0],0)
     if(v2){
-      assert.equal(transport.mock.callCount(),0)
+      assert.equal(transport.mock.callCount(),storeAI?2:0)
+      if(storeAI){
+        assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),2)
+        const store=await mongoose.model('LocalMarket').findOne().lean()
+        assert.equal(store.revision,1)
+        assert.equal(store.draft.presentation.cover,'monogram')
+        assert.equal(store.draft.items.length,3)
+        assert.ok(!store.live)
+      }
       const businesses=await mongoose.model('Business').find().select('+onboarding').lean()
       assert.equal(businesses.length,3)
       assert.equal(businesses.filter(x=>x.entryChannel===(process.argv.includes('--store')?'store':'website')).length,1)

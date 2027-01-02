@@ -7,6 +7,7 @@ import Audit from '../models/PlatformAudit.js'
 import {z} from 'zod'
 import {recordVisit} from './siteStats.js'
 import {Lead} from './leads.js'
+import {storeDesigner} from '../services/actionDesign.js'
 import {presentationEnabled} from '../services/presentation.js'
 import {isDeepStrictEqual} from 'node:util'
 import {enrolled} from '../config/merchantPilot.js'
@@ -80,7 +81,7 @@ export function registerMarket(router,Presence){
       return res.json({...view({draft,revision:0},plan),transfer})
     }
     const draft=initialListing(shop,req.workspace.guidedLanguage)
-    if(presentationEnabled(req.workspaceId)&&shop.firstPresentation)draft.presentation=shop.firstPresentation
+    if((presentationEnabled(req.workspaceId)||storeDesigner(req))&&shop.firstPresentation)draft.presentation=shop.firstPresentation
     res.json(view({draft,revision:0},plan))
   })
   router.put(manage,owner,rateLimit({windowMs:60000,limit:30}),async(req,res)=>{
@@ -99,7 +100,7 @@ export function registerMarket(router,Presence){
         if(action==='save'){
           // Keep the current design on saves from pre-pilot clients.
           const prior=previous?.draft?.presentation
-          if(draft.presentation&&!presentationEnabled(req.workspaceId)&&!isDeepStrictEqual(prior,draft.presentation))return null
+          if(draft.presentation&&!presentationEnabled(req.workspaceId)&&!storeDesigner(req)&&!isDeepStrictEqual(prior,draft.presentation))return null
           values={draft:prior&&!draft.presentation?{...draft,presentation:prior}:draft}
         }
         if(action==='share'){
