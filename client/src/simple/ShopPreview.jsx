@@ -11,7 +11,7 @@ import './shopPreview.css'
 const icons={craft:Store,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,
   fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export function ShopDesign({draft,update,busy}){
+export function ShopDesign({draft,update,busy,channel}){
   const {language,name,city,offer,preferredDesign,siteChoices:choices=[]}=draft
   const guide=conversation(language), t=labels(language)
   const kind=businessKind(offer+' '+name)
@@ -34,7 +34,7 @@ export function ShopDesign({draft,update,busy}){
     </fieldset>
     <fieldset className="gb-wishes" disabled={busy}>
       <legend>{guide.wants}</legend>
-      {siteChoices.map(key=>{
+      {siteChoices.filter(k=>channel==='website'?k!=='orders':channel==='store'?k!=='booking':true).map(key=>{
         const chosen=choices.includes(key)
         return <button type="button" key={key} aria-pressed={chosen}
           onClick={()=>update({siteChoices:chosen?choices.filter(k=>k!==key):[...choices,key]})}>

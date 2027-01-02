@@ -1,3 +1,4 @@
+import {boundBrief} from '../v2/paths.mjs'
 import Nearby from '../v2/Nearby'
 import {conversation} from './entryConversation.mjs'
 import {ShopDesign} from './ShopPreview'
@@ -73,6 +74,7 @@ export default function GuidedSetup({FullSetup,review}) {
   const t=labels(language)
   const guide=conversation(language)
   const choices=draft.siteChoices||[]
+  const [entry]=useState(()=>managed?boundBrief(sessionStorage,key,'local'):null)
   const title=preview?'sample':step==='intent'?'title':step==='details'?'shop':'review'
   const index=['intent','details','review'].indexOf(step)
   useEffect(()=>()=>flight.current?.abort(),[])
@@ -156,7 +158,7 @@ export default function GuidedSetup({FullSetup,review}) {
         setProposed(description)
         if (!choices.length && !description) setWarning('unavailable')
       } else {
-        const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(managed?{siteChoices:choices,preferredDesign:draft.preferredDesign}:{}),...(about.trim()?{about:about.trim()}:{}),approved:true},config)
+        const {data}=await api.post('/experience/simple/confirm',{name,city,offer,category,language,...(managed?{siteChoices:choices,...(entry?{entryChannel:entry.channel}:{}),preferredDesign:draft.preferredDesign}:{}),...(about.trim()?{about:about.trim()}:{}),approved:true},config)
         if (!current() || controller.signal.aborted) return setWarning('expired')
         if (!data.businessId) throw Error()
         finish(data)
@@ -203,7 +205,7 @@ export default function GuidedSetup({FullSetup,review}) {
         </>:step==='details'?<>
           <ShopChat {...{draft,t,update,session,credits,refresh}} provider={workspace.simpleSetup.brief}/>
         </>:<>
-          {managed?<ShopDesign {...{draft,update,busy}}/>:
+          {managed?<ShopDesign channel={entry?.channel} {...{draft,update,busy}}/>:
             <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}
           {workspace.simpleSetup.nearby&&<Nearby {...{draft,session}}/>}
           <label>{t.category}<input value={category} disabled={busy} maxLength={180} onChange={e=>update({category:e.target.value})}/></label>

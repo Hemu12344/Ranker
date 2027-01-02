@@ -77,7 +77,7 @@ function Builder({b,path,page,set,session}){
  const simple=experienceMode==='simple'
  const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
- const websiteOnly=tool==='editor'
+ const websiteOnly=tool==='editor'||b.entryChannel==='website'
  const direct=page.websiteTier==='advanced' && ['products','orders','offers','overview'].includes(tool)
  const visualEdit=!!((page.studio?.visuals||workspace?.simpleSetup?.actionDesign)&&tool==='visual'&&page.draft)
  const appointments=tool==='appointments'&&page.websiteTier==='advanced'&&workspace?.simpleSetup?.actionDesign&&

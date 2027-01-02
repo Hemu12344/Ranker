@@ -18,7 +18,10 @@ export function cleanBrief(id,data) {
   if(k==='city'&&!/\p{L}/u.test(v))return null
   clean[k]=k==='website'?homepageAddress(v):v
  }
- if(id==='local')clean.channel=data.channel==='store'?'store':'website'
+ if(id==='local'){
+  if(!['store','website'].includes(data.channel))return null
+  clean.channel=data.channel
+ }
  return clean
 }
 const prefix='growbhaya:v2:'
