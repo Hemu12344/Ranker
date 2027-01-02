@@ -8,10 +8,12 @@ import {websiteTier} from './premiumWebsite.js'
 import {settlement} from './orderBooks.js'
 
 const oid=mongoose.Schema.Types.ObjectId
-export const Posting=mongoose.model('LedgerPosting',new mongoose.Schema({
- _id:String,workspaceId:oid,businessId:oid,order:oid,amount:Number,state:String
-},{timestamps:true}))
-Posting.schema.index({workspaceId:1,businessId:1,updatedAt:-1})
+const schema=new mongoose.Schema({
+ _id:String,workspaceId:oid,businessId:oid,order:oid,amount:Number,state:String,eventDate:Date,attempt:Number
+},{timestamps:true})
+schema.index({workspaceId:1,businessId:1,state:1,updatedAt:1})
+export const Posting=mongoose.model('LedgerPosting',schema)
+export const unresolved=()=>({$or:[{state:'review'},{state:'pending',updatedAt:{$lt:new Date(Date.now()-600000)}}]})
 export function configured(scope,e=process.env){
  const endpoint=URL.parse(e.LEDGER_ENDPOINT||'')
  return e.LEDGER_APPROVED==='true'&&e.GROWBHAYA_PILOT_STAGING!=='true'&&
@@ -40,26 +42,44 @@ export async function syncLedger(http=fetch,e=process.env){
  for await(const order of cursor){
   const entry=settlement(order)
   if(!entry)continue
-  for(const kind of entry.refund?['sale','refund']:['sale']){
-   const key='gb-'+entry.id+'-'+kind
-   const amount=kind==='sale'?entry.total:entry.refund
-   const claim=await Posting.updateOne({_id:key},{$setOnInsert:{...scope,order:order._id,state:'pending',amount}},{upsert:true})
-   if(!claim.upsertedCount){
-    const record=await Posting.findById(key).lean()
-    if(record.amount!==amount)await Posting.updateOne({_id:key},{$set:{state:'review'}})
-    if(record.state!=='posted'||record.amount!==amount)break
-    continue
+  // Claim the sale first, then immutable deltas for each observed cumulative refund.
+  // Concurrent workers use the same sequence key even when snapshots differ.
+  const prefix='gb-'+entry.id+'-'
+  const send=async(key,kind,amount,date)=>{
+   const match={...scope,_id:key,order:order._id}
+   let record=await Posting.findOne(match).lean()
+   if(record){
+    if(record.amount>amount||kind==='sale'&&record.amount!==amount)return 0
+    if(record.state==='posted')return record.amount
+    if(record.state!=='retry'||!record.eventDate)return 0
+    record=await Posting.findOneAndUpdate({...match,state:'retry',updatedAt:record.updatedAt},
+     {$set:{state:'pending'},$inc:{attempt:1}},{returnDocument:'after'}).lean()
+    if(!record)return 0
+   }else{
+    if(!date)return 0
+    try{
+     record=await Posting.create({...match,amount,state:'pending',eventDate:date,attempt:1})
+    }catch(e){if(e.code===11000)return 0;throw e}
    }
+   const claim={...match,state:'pending',attempt:record.attempt}
+   const delta=record.amount
+   const journal=kind==='sale'?entry.journal.slice(0,2):entry.journal.slice(2).map(([account,d,c])=>[account,d?delta:0,c?delta:0])
    try{
-    const journal=kind==='sale'?entry.journal.slice(0,2):entry.journal.slice(2)
-    const date=kind==='sale'?order.fulfilledAt:order.refundedAt
-    if(!date)throw Error('Missing posting date')
-    await postEntry({...scope,key,kind,date,currency:'INR',unit:'paise',journal},http,e)
-    await Posting.updateOne({_id:key},{$set:{state:'posted'}})
+    await postEntry({...scope,key,kind,date:record.eventDate,currency:'INR',unit:'paise',journal},http,e)
    }catch{
-    await Posting.updateOne({_id:key},{$set:{state:'review'}})
-    break
+    await Posting.updateOne(claim,{$set:{state:'review'}})
+    return 0
    }
+   const ack=await Posting.updateOne(claim,{$set:{state:'posted'}})
+   return ack.modifiedCount?delta:0
+  }
+  if(!await send(prefix+'sale','sale',entry.total,order.fulfilledAt))continue
+  let remaining=entry.refund
+  for(let i=1;remaining>0;i++){
+   const key=prefix+'refund'+(i===1?'':'-'+i)
+   const delta=await send(key,'refund',remaining,order.refundedAt)
+   if(!delta)break
+   remaining-=delta
   }
  }
 }

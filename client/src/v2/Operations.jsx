@@ -74,7 +74,7 @@ function Desk({path,session}){
      {o.tracking&&o.progress!=='preparing'&&<Carrier {...{path,session}} id={o.id}/>}
     </article>)}
    </>}
-   {tab==='Accounts'&&<Books {...{path,session}}/>}
+   {tab==='Accounts'&&<Books {...{path,session,request,run}} owner={data.role==='owner'}/>}
    {tab==='Domain'&&<Domain {...{path,session,action}}/>}
    {tab==='Alerts'&&<Alerts {...{path,session,request,run}}/>}
   </fieldset>
@@ -104,24 +104,58 @@ function Domain({path,session,action}){
   {!d.available&&<p>DNS and certificate provider setup is pending. No external changes will be made.</p>}
  </article>
 }
-function Books({path,session}){
+function Reconciliation({path,session,request,run}){
+ const [key,pick]=useState(''),[amount,type]=useState('')
+ const {data,error}=useRead(path+'/reconciliation',session,0)
+ const entry=data?.entries.find(r=>r.key===key)
+ function verify(result){
+  const note=result==='received'?'I verified this exact payment journal in the receiving ledger. Mark it as posted?':
+   'I verified the receiver has no record of this key. Queue one retry with the same key and amount?'
+  if(!window.confirm(note))return
+  const {key,updated,amount}=entry
+  run(()=>request('post','/reconciliation',{key,updated,amount,result,approved:true}),
+   result==='received'?'Reconciled.':'Queued for the next accounting sync.')
+ }
+ if(!data)return <p role="status">{error||'Reading posting records…'}</p>
+ return <article>
+  <h3>Review unconfirmed entries</h3>
+  <p>Check the posting key in your external ledger first. Leave it pending if the result is uncertain. Showing up to 50 oldest entries.</p>
+  <label>Posting<select aria-label="Posting" value={key} onChange={e=>{pick(e.target.value);type('')}}>
+   <option value="">Choose an entry</option>
+   {data.entries.map(r=><option value={r.key} key={r.key}>{r.key.slice(19)} · {money(r.amount)}</option>)}
+  </select></label>
+  {entry&&<>
+   <code>{key}</code>
+   <p>Last attempt on {new Date(entry.updated).toLocaleString()} · {money(entry.amount)}</p>
+   <label>Enter the checked amount in rupees<input inputMode="decimal" value={amount} onChange={e=>type(e.target.value)}/></label>
+   <fieldset disabled={!/^\d+(\.\d{1,2})?$/.test(amount)||Math.round(Number(amount)*100)!==entry.amount}>
+    <button onClick={()=>verify('received')}>Confirmed in ledger</button>
+    {entry.retry&&<button aria-pressed="false" onClick={()=>verify('absent')}>Confirmed missing · retry</button>}
+   </fieldset>
+  </>}
+ </article>
+}
+function Books({path,session,owner,request,run}){
  const [cursor,move]=useState(''),[order,select]=useState(''),[state,type]=useState(''),[error,say]=useState('')
  const url=path+'/books?before='+cursor
  const list=useRead(url,session,0)
  const detail=useRead(order?path+'/books/'+order+'?state='+state:null,session,0)
  const doc=detail.data
- async function download(){
+ async function download(format){
+  if(format==='tally'&&!window.confirm('Export this page as a journal snapshot for review? Use a test company with matching ledgers. Reimporting prior sales or cumulative refunds could duplicate entries.'))return
   try{
-   const {data}=await api.get(url+'&format=csv',{expectedSession:session,responseType:'blob'})
+   const {data}=await api.get(url+'&format='+format,{expectedSession:session,responseType:'blob'})
    const a=document.createElement('a')
-   a.href=URL.createObjectURL(data);a.download='payment-register.csv';a.click()
+   a.href=URL.createObjectURL(data);a.download='payment-register.'+(format==='csv'?'csv':'xml');a.click()
    setTimeout(()=>URL.revokeObjectURL(a.href),4000)
   }catch(e){say(message(e))}
  }
  return <><h2>Payment register</h2>
   <p>Paid and fulfilled orders, including refunds. Each export covers the current page. Match posting keys before importing.</p>
   {list.data&&<p>Accounting connector · {list.data.sync?'configured':'off'} · {list.data.issues} postings to review</p>}
-  {list.data?.rows.length>0&&<button onClick={download}>Download journal CSV</button>}
+  {owner&&list.data?.issues>0&&<Reconciliation {...{path,session,request,run}}/>}
+  {list.data?.rows.length>0&&<><button onClick={()=>download('csv')}>Download journal CSV</button>
+   <button aria-pressed="false" onClick={()=>download('tally')}>Tally XML draft</button></>}
   <p role="status">{error||list.error||detail.error||(!list.data?.rows.length?'No entries to show.':'')}</p>
   {order&&<article>
    <label>Place of supply · state code for GST estimate<input value={state} inputMode="numeric" maxLength="2" onChange={e=>type(e.target.value.replace(/\D/g,''))}/></label>

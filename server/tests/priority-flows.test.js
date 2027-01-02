@@ -104,3 +104,16 @@ test('Section schema gates duplicate IDs, mismatched links, storage limits, cont
  assert.ok(legible(design))
  assert.ok(!legible({...design,paper:'#333333'}))
 })
+
+import {csv,tally} from '../src/services/orderBooks.js'
+test('Refund and sale journals use separate settlement days, no customer fields and balanced INR',()=>{
+ const r=settlement({_id:slug,totalMinor:10000,status:'fulfilled',paymentStatus:'paid',refundedMinor:500,
+  fulfilledAt:'2026-04-01T20:00:00Z',refundedAt:'2026-05-01T09:00:00Z',customerName:'PRIVATE'})
+ const file=tally([r])
+ assert.ok(!file.includes('PRIVATE'))
+ for(const x of ['20260402','20260501','-5.00','5.00','-100.00','100.00'])assert.ok(file.includes('>'+x+'<'))
+ assert.ok(csv([r]).includes('2026-05-01'))
+ assert.equal(tally([{...r,refundDate:null}]),undefined)
+ assert.equal(tally([{...r,id:'<malformed>'}]),undefined)
+ assert.equal(tally([{...r,journal:[[">",5,0],["Sales returns",0,5]]}]),undefined)
+})

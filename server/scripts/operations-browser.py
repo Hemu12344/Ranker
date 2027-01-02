@@ -21,8 +21,13 @@ with sync_playwright() as pw:
             p.locator(".ops nav").get_by_text(label, exact=True).click()
             expect(p.locator(".ops")).to_contain_text(expected)
             if label=="Accounts":
+                expect(p.locator(".ops")).to_contain_text("Review unconfirmed entries")
+                p.get_by_label("Posting",exact=True).select_option(index=1)
+                expect(p.get_by_text("Confirmed in ledger", exact=True)).to_be_disabled()
+                p.get_by_label("Enter the checked amount in rupees").fill("620.00")
+                expect(p.get_by_text("Confirmed in ledger", exact=True)).to_be_enabled()
                 p.get_by_text("View draft",exact=True).last.click()
-                expect(p.locator(".gb-invoice")).to_contain_text("590.00")
+                expect(p.locator(".gb-invoice")).to_contain_text("560.00")
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),label
             if os.getenv("ENTRY_SHOTS"):
                 p.screenshot(path=os.path.join(os.environ["ENTRY_SHOTS"],label+str(width)+".png"))

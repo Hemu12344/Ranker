@@ -11,8 +11,8 @@ import {websiteTier} from '../services/premiumWebsite.js'
 import {inTransit} from '../services/deliveryUpdate.js'
 import {nextDeliveryProgress} from '../services/storeOrders.js'
 import {connected,carrierStatus} from '../services/carrierStatus.js'
-import {Posting,configured} from '../services/ledgerSync.js'
-import {settlement,csv,invoice} from '../services/orderBooks.js'
+import {Posting,configured,unresolved} from '../services/ledgerSync.js'
+import {settlement,csv,invoice,tally} from '../services/orderBooks.js'
 import {registerAlerts} from '../services/orderAlerts.js'
 import {domainLookup,registerDomains} from '../services/domainDesk.js'
 
@@ -151,8 +151,13 @@ router.get('/:business/books',async(req,res)=>{
  const orders=await StoreOrder.find({...req.ops,...posted,...(req.query.before?{_id:{$lt:req.query.before}}:{})})
   .select('+invoiceDraft').sort({_id:-1}).limit(101).lean()
  const rows=orders.slice(0,100).map(settlement).filter(Boolean)
+ if(req.query.format==='tally'){
+  const xml=tally(rows)
+  if(!xml)return res.status(409).json({message:'Verify settlement dates before exporting a Tally journal.'})
+  return res.attachment('payment-register.xml').type('application/xml').send(xml)
+ }
  if(req.query.format==='csv')return res.attachment('payment-register.csv').send(csv(rows))
- const issues=await Posting.countDocuments({...req.ops,state:{$in:['pending','review']}})
+ const issues=await Posting.countDocuments({...req.ops,...unresolved()})
  res.json({rows,issues,sync:configured(req.ops),next:orders.length===101?orders[99]._id:null})
 })
 router.get('/:business/books/:order',async(req,res)=>{
@@ -161,6 +166,35 @@ router.get('/:business/books/:order',async(req,res)=>{
  const doc=o&&invoice(o,o.invoiceDraft?.destination||req.query.state)
  if(!doc)return res.sendStatus(404)
  res.json(doc)
+})
+router.get('/:business/reconciliation',async(req,res)=>{
+ if(!req.isOwner)return res.sendStatus(403)
+ const rows=await Posting.find({...req.ops,...unresolved()}).sort({updatedAt:1}).limit(50).lean()
+ res.json({entries:rows.map(r=>({key:r._id,amount:r.amount,updated:r.updatedAt,retry:!!r.eventDate}))})
+})
+const decision=z.object({
+ key:z.string().regex(/^gb-[a-f0-9]{24}-(sale|refund(-[1-9][0-9]*)?)$/).max(60),
+ amount:z.number().int().positive(),updated:z.iso.datetime(),approved:z.literal(true),result:z.enum(['received','absent'])
+}).strict()
+router.post('/:business/reconciliation',async(req,res)=>{
+ if(!req.isOwner)return res.sendStatus(403)
+ const input=decision.safeParse(req.body)
+ if(!input.success)return res.sendStatus(400)
+ const {key,amount,updated,result}=input.data
+ const resolved=await mongoose.connection.transaction(async session=>{
+  const filter={...req.ops,...unresolved(),_id:key,order:key.split('-')[1],amount,updatedAt:new Date(updated)}
+  const row=await Posting.findOne(filter).session(session).lean()
+  if(!row||result==='absent'&&!row.eventDate)return false
+  const order=await StoreOrder.findOne({...req.ops,...posted,_id:row.order}).session(session).lean()
+  const entry=order&&settlement(order)
+  if(!entry||(key.endsWith('-sale')?amount!==entry.total:amount>entry.refund))return false
+  const state=result==='received'?'posted':'retry'
+  const change=await Posting.updateOne(filter,{$set:{state}},{session})
+  if(!change.modifiedCount)return false
+  await auditing(req,'ledger_review',{key,amount,result,state},session)
+  return true
+ })
+ res.sendStatus(resolved?200:409)
 })
 registerAlerts(router)
 export default router

@@ -88,6 +88,9 @@ try{
  assert.equal(journal[0].journal.reduce((n,[,a,b])=>n+a-b,0),0)
  const file=await books('get','/books?format=csv').expect(200)
  assert.ok(file.text.includes('30.00')&&file.text.includes('620.00')&&!file.text.includes('Example'))
+ const xml=await books('get','/books?format=tally').expect(200)
+ assert.ok(xml.text.includes('<AMOUNT>-620.00</AMOUNT>')&&xml.text.includes('<AMOUNT>30.00</AMOUNT>')&&!xml.text.includes(paid.customerPhone))
+ await courier('get','/books?format=tally').expect(403)
  assert.equal((await books('get','/books/'+paid.id).expect(200)).body.details[0].name,'Cup')
  await books('get','/books/'+o.id).expect(404)
  const ledger={LEDGER_APPROVED:'true',LEDGER_ENDPOINT:'https://ledger.example.invalid/post',LEDGER_APPROVED_HOST:'ledger.example.invalid',
@@ -111,6 +114,32 @@ try{
  await syncLedger(connector,ledger)
  assert.equal(ledgerCalls,2)
  assert.equal(await Posting.countDocuments({state:'review'}),1)
+ await books('get','/reconciliation').expect(403)
+ const review=async()=>(await owner('get','/reconciliation').expect(200)).body.entries
+ const {amount,updated,key}=(await review())[0]
+ const action={amount,updated,key,result:'absent',approved:true}
+ const resolve=(who,patch={})=>who('post','/reconciliation',{...action,...patch})
+ await resolve(books).expect(403)
+ await resolve(owner,{amount:amount-1}).expect(409)
+ await resolve(owner,{approved:false}).expect(400)
+ const decisions=await Promise.all([resolve(owner),resolve(owner)])
+ assert.deepEqual(decisions.map(r=>r.status).sort(),[200,409])
+ await Promise.all([syncLedger(connector,ledger),syncLedger(connector,ledger)])
+ assert.equal(ledgerCalls,3)
+ await resolve(owner).expect(409)
+ await StoreOrder.updateOne({_id:paid.id},{$set:{refundedMinor:6000}})
+ await syncLedger(async()=>{throw Error('Unknown')},ledger)
+ const [delta]=await review()
+ assert.equal(delta.key,'gb-'+paid.id+'-refund-2')
+ assert.equal(delta.amount,3000)
+ await resolve(owner,{amount:delta.amount,key:delta.key,updated:delta.updated,result:'received'}).expect(200)
+ await syncLedger(connector,ledger)
+ assert.equal(ledgerCalls,3)
+ assert.equal((await review()).length,0)
+ assert.equal(await mongoose.model('PlatformAudit').countDocuments({action:'ledger_review'}),2)
+ await add({paymentStatus:'paid',status:'fulfilled',fulfilledAt:new Date()})
+ await syncLedger(async()=>{throw Error('Unknown')},ledger)
+ console.log('PASS exact owner-only reconciliation, stale reviews rejected, concurrent retry deduplicated, incremental refund')
  console.log('PASS signed sale and refund postings, deduplication, ambiguous outcomes held for review')
  const studio='/api/presence/manage/'+other.id
  const box=[10,20,80,40]
