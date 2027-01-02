@@ -11,6 +11,7 @@ import {websiteTier} from '../services/premiumWebsite.js'
 import {inTransit} from '../services/deliveryUpdate.js'
 import {nextDeliveryProgress} from '../services/storeOrders.js'
 import {connected,carrierStatus} from '../services/carrierStatus.js'
+import {Posting,configured} from '../services/ledgerSync.js'
 import {settlement,csv,invoice} from '../services/orderBooks.js'
 import {registerAlerts} from '../services/orderAlerts.js'
 import {domainLookup,registerDomains} from '../services/domainDesk.js'
@@ -71,9 +72,9 @@ router.get('/:business',async(req,res)=>{
  if(req.opRole!=='accounts'){
   const filter={...req.ops,...active}
   if(!req.isOwner)Object.assign(filter,{deliveryAgent:req.user._id,grantVersion:req.permission.sequence})
-  const orders=await StoreOrder.find(filter).select('+deliveryAgent +grantVersion').sort({createdAt:-1}).limit(100).lean()
+  const orders=await StoreOrder.find(filter).select('+deliveryAgent +grantVersion +handoffReportedAt').sort({createdAt:-1}).limit(100).lean()
   view.orders=orders.filter(o=>inTransit(o)||req.isOwner&&nextDeliveryProgress(o,'dispatched')).map(o=>({
-   id:o._id,progress:o.deliveryProgress,assigned:o.deliveryAgent,updated:o.updatedAt,tracking:!!(connected(req.ops)&&o.shipment?.awb),
+   id:o._id,progress:o.deliveryProgress,handoff:o.handoffReportedAt,assigned:o.deliveryAgent,updated:o.updatedAt,tracking:!!(connected(req.ops)&&o.shipment?.awb),
    ...(inTransit(o)?{phone:o.customerPhone,address:o.deliveryAddress,due:o.cash&&o.paymentStatus==='unpaid'?o.totalMinor:0}:{})
   }))
  }
@@ -93,7 +94,7 @@ router.put('/:business/team',async(req,res)=>{
    const permission=await Access.findOneAndUpdate({_id:key(req.ops,member),sequence:version},
     {$set:{...req.ops,member,expires,role},$inc:{sequence:1}},{session,upsert:version===0,returnDocument:'after'})
    if(!permission)return false
-   await StoreOrder.updateMany({...req.ops,deliveryAgent:member},{$unset:{deliveryAgent:1,grantVersion:1}},{session})
+   await StoreOrder.updateMany({...req.ops,deliveryAgent:member},{$unset:{deliveryAgent:1,grantVersion:1,handoffReportedAt:1}},{session})
    await auditing(req,'order_access',{role,member,expires},session)
    return true
   })
@@ -102,15 +103,15 @@ router.put('/:business/team',async(req,res)=>{
 })
 const transition=z.discriminatedUnion('action',[
  z.object({action:z.literal('assign'),member:id.nullable(),updated:z.iso.datetime()}).strict(),
- z.object({action:z.enum(['dispatched','outForDelivery']),updated:z.iso.datetime()}).strict()
+ z.object({action:z.enum(['dispatched','outForDelivery','handoff']),updated:z.iso.datetime()}).strict()
 ])
 router.post('/:business/delivery/:order',async(req,res)=>{
  const input=transition.safeParse(req.body)
  if(!input.success||!id.safeParse(req.params.order).success)return res.sendStatus(400)
- if(!req.isOwner&&(req.opRole!=='courier'||input.data.action!=='outForDelivery'))return res.sendStatus(403)
+ if(!req.isOwner&&(req.opRole!=='courier'||!['outForDelivery','handoff'].includes(input.data.action)))return res.sendStatus(403)
  const {action,member,updated}=input.data
  const changed=await mongoose.connection.transaction(async session=>{
-  const o=await StoreOrder.findOne({...req.ops,...active,_id:req.params.order,updatedAt:new Date(updated)}).select('+deliveryAgent +grantVersion').session(session)
+  const o=await StoreOrder.findOne({...req.ops,...active,_id:req.params.order,updatedAt:new Date(updated)}).select('+deliveryAgent +grantVersion +handoffReportedAt').session(session)
   if(!o||o.refundedMinor||o.paymentStatus==='refunded'||(o.paymentMode==='live'&&o.paymentStatus!=='paid'))return false
   const actor=req.isOwner?member:req.user._id
   if(actor){
@@ -120,7 +121,11 @@ router.post('/:business/delivery/:order',async(req,res)=>{
    if(req.isOwner){o.deliveryAgent=actor;o.grantVersion=p.sequence}
   }
   if(action==='assign'){
+   o.handoffReportedAt=undefined
    if(!actor){o.deliveryAgent=undefined;o.grantVersion=undefined}
+  }else if(action==='handoff'){
+   if(req.isOwner||o.deliveryProgress!=='outForDelivery'||o.handoffReportedAt)return false
+   o.handoffReportedAt=new Date()
   }else{
    if(o.deliveryProgress===action||!nextDeliveryProgress(o,action))return false
    o.deliveryProgress=action
@@ -147,7 +152,8 @@ router.get('/:business/books',async(req,res)=>{
   .select('+invoiceDraft').sort({_id:-1}).limit(101).lean()
  const rows=orders.slice(0,100).map(settlement).filter(Boolean)
  if(req.query.format==='csv')return res.attachment('payment-register.csv').send(csv(rows))
- res.json({rows,next:orders.length===101?orders[99]._id:null})
+ const issues=await Posting.countDocuments({...req.ops,state:{$in:['pending','review']}})
+ res.json({rows,issues,sync:configured(req.ops),next:orders.length===101?orders[99]._id:null})
 })
 router.get('/:business/books/:order',async(req,res)=>{
  if(req.opRole==='courier'||!id.safeParse(req.params.order).success)return res.sendStatus(403)

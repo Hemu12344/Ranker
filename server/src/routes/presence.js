@@ -292,6 +292,10 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
+  if(p.website?.canvas){
+   if(req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id))return res.sendStatus(403)
+   if(p.website.canvas.layers.some(n=>n.kind==='photo'&&!p.photos?.[n.photo]))return res.status(400).json({message:'Choose an available photo for every layer.'})
+  }
   if(p.website?.collection&&(!req.localShop||!req.dashboardAccess||req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id)))return res.sendStatus(403)
   if(p.website?.visual||p.website?.fulfillment){
    if(!req.localShop||req.workspaceRole!=='owner')return res.sendStatus(403)

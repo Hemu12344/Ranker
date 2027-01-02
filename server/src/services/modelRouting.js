@@ -85,7 +85,7 @@ export function modelSetup(scope='growth'){
   if(!identifier)missing.push(prefix+'_MODEL')
   if(!rates)missing.push('model rates')
   if(!caps)missing.push('provider caps')
-  const applicable=scope==='site'?plans.filter(p=>p==='trial'):scope==='website'?plans.filter(p=>p!=='trial'):plans
+  const applicable=scope==='site'?plans.filter(p=>p==='trial'):['canvas','website'].includes(scope)?plans.filter(p=>p!=='trial'):plans
   if(!applicable.length)missing.push('plan caps')
   if(!choices.includes(provider))missing.push('provider selection')
   if(![...budgets].some(id=>growth.has(id)))missing.push('workspace enrollment')

@@ -16,7 +16,7 @@ const Domain=mongoose.model('BusinessDomain',schema)
 const key=s=>String(s.workspaceId)+'-'+s.businessId
 const scoped=(s,e)=>String(s.workspaceId)===e.DOMAIN_WORKSPACE_ID&&String(s.businessId)===e.DOMAIN_BUSINESS_ID
 function enabled(s,e=process.env){
- return scoped(s,e)&&e.DOMAIN_ACTIVATION==='approved'&&/^[0-9a-f]{32}$/.test(e.DOMAIN_ZONE||'')&&
+ return e.GROWBHAYA_PILOT_STAGING!=='true'&&scoped(s,e)&&e.DOMAIN_ACTIVATION==='approved'&&/^[0-9a-f]{32}$/.test(e.DOMAIN_ZONE||'')&&
   !!e.DOMAIN_TOKEN&&/^([a-z0-9-]+\.)+growbhaya\.com$/.test(e.DOMAIN_TARGET||'')
 }
 export async function setupHostname(d,{txt=resolveTxt,cname=resolveCname,http=fetch,env=process.env}={}){
@@ -53,7 +53,7 @@ export async function setupHostname(d,{txt=resolveTxt,cname=resolveCname,http=fe
 export async function domainLookup(req,res){
  const host=hostname.safeParse(req.params.host)
  if(!host.success)return res.sendStatus(404)
- const d=await Domain.findOne({claimed:host.data,state:'active'}).lean()
+ const d=await Domain.findOne({claimed:host.data,state:'active',checkedAt:{$gt:new Date(Date.now()-86400000)}}).lean()
  if(!d||!enabled(d))return res.sendStatus(404)
  const {workspaceId,businessId}=d
  const w=await Workspace.findOne({_id:workspaceId,status:'active'}).lean()
@@ -106,4 +106,26 @@ export function registerDomains(router){
    }
   }catch(e){if(e.code===11000)return res.sendStatus(409);throw e}
  })
+}
+
+// Recheck only a binding already approved by the owner. Never re-create a deleted CNAME.
+export async function refreshDomain(){
+ const scope={workspaceId:process.env.DOMAIN_WORKSPACE_ID,businessId:process.env.DOMAIN_BUSINESS_ID}
+ if(!enabled(scope))return
+ const row=await Domain.findOne({...scope,state:{$in:['active','tls','dns']},$or:[{lock:{$exists:false}},{lock:{$lt:new Date()}}]}).lean()
+ if(!row||row.host!==row.claimed)return
+ const filter={_id:row._id,revision:row.revision,state:row.state,$or:[{lock:{$exists:false}},{lock:{$lt:new Date()}}]}
+ if(!await Business.exists({_id:scope.businessId,workspaceId:scope.workspaceId,isActive:true})||
+    websiteTier(await Workspace.findOne({_id:scope.workspaceId,status:'active'}).lean())!=='advanced'||
+    !await mongoose.connection.collection('presences').findOne({businessId:row.businessId,workspaceId:row.workspaceId,'live.website.enabled':true},{projection:{_id:1}}))return
+ const reserved=await Domain.findOneAndUpdate(filter,{$set:{lock:new Date(Date.now()+90000)}})
+ if(!reserved)return
+ const current={_id:row._id,revision:row.revision,state:row.state}
+ try{
+  const result=await setupHostname(row,{env:{...process.env,DOMAIN_DNS_TOKEN:''}})
+  await Domain.updateOne(current,{$set:{...result,checkedAt:new Date()},$unset:{lock:1}})
+ }catch{
+  await Domain.updateOne(current,{$unset:{lock:1}})
+  throw Error('Domain check failed')
+ }
 }

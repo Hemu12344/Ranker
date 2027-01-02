@@ -76,6 +76,7 @@ export async function alertConsent(c,peer,text,at){
  const match=/^START ([a-f0-9]{24})$/i.exec(text.trim())
  const stop=/^STOP$/i.test(text.trim())
  if(!stop&&!match)return false
+ if(stop&&!await StoreOrder.exists({workspaceId:c.workspaceId,businessId:c.businessId,customerPhone:'+'+peer,alertCode:{$exists:true}}))return false
  const {workspaceId,businessId}=c
  const scope={workspaceId,businessId,customerPhone:'+'+peer,testOrder:{$ne:true},paymentMode:{$ne:'test'}}
  const a=settings(c)

@@ -69,6 +69,8 @@ function Desk({path,session}){
       <option value="">Unassigned</option>{data.team.filter(m=>m.role==='courier').map(m=><option key={m.member} value={m.member}>{m.name}</option>)}
      </select></label>}
      {o.progress!=='outForDelivery'&&<button onClick={()=>action('post','/delivery/'+o.id,{updated:o.updated,action:o.progress==='preparing'?'dispatched':'outForDelivery'})}>{o.progress==='preparing'?'Mark dispatched':'Start delivery'}</button>}
+     {o.handoff?<p>Partner reported handoff · {new Date(o.handoff).toLocaleString()}. The owner must verify delivery and any cash received.</p>:
+      o.progress==='outForDelivery'&&data.role==='courier'&&<button onClick={()=>{if(window.confirm('Report handoff to the owner? This leaves payment and final order status unchanged.'))action('post','/delivery/'+o.id,{action:'handoff',updated:o.updated})}}>Report handoff</button>}
      {o.tracking&&o.progress!=='preparing'&&<Carrier {...{path,session}} id={o.id}/>}
     </article>)}
    </>}
@@ -88,7 +90,7 @@ function Domain({path,session,action}){
  if(!d)return <p>{error||'Checking connection…'}</p>
  const post=(actionName,fields)=>action('post','/domain',{action:actionName,revision:d.revision,...fields})
  return <article>
-  <h2>Connect a subdomain</h2><p>Point a domain you own to your published Growbhaya page. Visitors continue to your Growbhaya address.</p>
+  <h2>Connect a subdomain</h2><p>Use a domain you own for your published page. Keep the verification record in DNS.</p>
   {(!d.host||d.state==='verify')&&<form onSubmit={e=>{e.preventDefault();post('start',{host:new FormData(e.currentTarget).get('host').trim()})}}>
    <label>Hostname<input name="host" defaultValue={d.host} placeholder="www.example.com" required/></label>
    <button>{d.host?'Replace ownership check':'Get ownership check'}</button>
@@ -97,7 +99,7 @@ function Domain({path,session,action}){
    <p>TXT · _growbhaya.{d.host}</p><code>{d.proof}</code>
    {d.available&&<><p>{d.auto?'Create a missing CNAME automatically':'CNAME target'} · {d.target}</p>
     <button onClick={()=>{if(window.confirm('Verify ownership and request DNS and TLS setup for '+d.host+'? Provider charges may apply.'))post('connect',{approved:true})}}>Verify & connect</button></>}
-   {d.state==='active'&&<button onClick={()=>post('pause',{approved:true})}>Pause redirect</button>}
+   {d.state==='active'&&<button onClick={()=>post('pause',{approved:true})}>Pause domain</button>}
   </>}
   {!d.available&&<p>DNS and certificate provider setup is pending. No external changes will be made.</p>}
  </article>
@@ -118,6 +120,7 @@ function Books({path,session}){
  }
  return <><h2>Payment register</h2>
   <p>Paid and fulfilled orders, including refunds. Each export covers the current page. Match posting keys before importing.</p>
+  {list.data&&<p>Accounting connector · {list.data.sync?'configured':'off'} · {list.data.issues} postings to review</p>}
   {list.data?.rows.length>0&&<button onClick={download}>Download journal CSV</button>}
   <p role="status">{error||list.error||detail.error||(!list.data?.rows.length?'No entries to show.':'')}</p>
   {order&&<article>

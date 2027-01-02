@@ -21,6 +21,7 @@ const schema=new mongoose.Schema({
  shippingMinor:{type:Number,default:0},
  couponCode:{type:String,default:'',maxlength:24},
  alertBinding:{type:String,select:false},alertAt:{type:Date,select:false},alertCode:{type:String,select:false},
+ handoffReportedAt:{type:Date,select:false},
  deliveryAgent:{type:mongoose.Schema.Types.ObjectId,select:false},grantVersion:{type:Number,select:false},
  deliveryVersion:Number,deliverySharedUntil:Date,
  deliveryEstimate:{type:String,immutable:true},
