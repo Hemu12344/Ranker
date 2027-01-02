@@ -101,7 +101,9 @@ jobs:
       - name: Check public storefront at four screen widths with fixture API
         working-directory: client
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/growbhaya-preview.log 2>&1 &
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/growbhaya-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" || true' EXIT
           python scripts/mobile-store-fixture.py
           python scripts/adaptive-entry-fixture.py
 
@@ -112,5 +114,7 @@ jobs:
           VITE_GROWBHAYA_V2: "true"
         run: |
           npm run build -- --outDir dist-v2
-          npm run preview -- --outDir dist-v2 --host 127.0.0.1 --port 4316 --strictPort > /tmp/growbhaya-v2.log 2>&1 &
+          node_modules/.bin/vite preview --outDir dist-v2 --host 127.0.0.1 --port 4316 --strictPort > /tmp/growbhaya-v2.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" || true' EXIT
           python scripts/v2-entry.py
