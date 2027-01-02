@@ -166,12 +166,19 @@ function DashboardSession({user,workspace,logout,refreshUser}){
  },[workspace?.id,workspace?.plan,role,billing])
  const unlocked=plan?.subscriptionStatus==='active'?plan.tools||[]:[]
  const focusedWebsite=id==='presence'&&tool==='editor'
- const home=mode==='simple'?(workspace?.simpleSetup?.merchantHome?'shop':undefined):
+ const audience=workspace?.access?.journey||workspace?.guidedStart
+ const home=audience==='team'||audience==='web'?audience:mode==='simple'?(workspace?.simpleSetup?.merchantHome?'shop':undefined):
    workspace?.desk?(workspace.desk.team?'team':'web'):undefined
  const order=home==='team'?['Overview','My Business','Analytics & Reports','Competitors','Leads & CRM']:
    home==='web'?['Overview','Intelligence','Leads & CRM','Growth Centre','Competitors']:[]
  const sorted=[...sections].sort(([a],[b])=>(order.includes(a)?order.indexOf(a):99)-(order.includes(b)?order.indexOf(b):99))
- const groups=(mode==='simple'?simpleSections:sorted).map(([name,Icon,links])=>{
+ const professional=home==='team'||home==='web'
+ const headings=home==='team'?{'Overview':'Portfolio','My Business':'Clients & locations','Intelligence':'Audits','Growth Centre':'Tasks & approvals','Analytics & Reports':'Reports & client access','Settings':'Team & billing'}:{Overview:'Growth home',Intelligence:'Search & AI visibility'}
+ const groups=(mode==='simple'?simpleSections:sorted).map(([original,Icon,links])=>{
+  const name=professional?(headings[original]||original):original
+  if(professional&&original==='Website Studio'){
+    links=links.filter(([key])=>key!=='presence')
+  }
   const pages=links.filter(([key,,feature])=>canSee(key)&&(!feature||unlocked.includes(feature))).map(([key,label,feature])=>({
    id:key,group:name,label:focusedWebsite&&key==='presence'?'Website editor':mode==='simple'||feature?label:content.pages[pageKey(key)]?.title&&key!=='competitors'?content.pages[key].title:label,
    to:'/dashboard'+(key==='overview'?'':'/'+key)+(feature||businessId?'?'+new URLSearchParams({...(focusedWebsite&&key==='presence'?{tool:'editor'}:feature?{tool:feature}:{}),...(businessId?{business:businessId}:{})}).toString():''),
@@ -179,7 +186,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   }))
   const label=name==='Overview'&&home==='team'?(lang==='hi'?'क्लाइंट':'Clients'):
    name==='Overview'&&home==='web'?(lang==='hi'?'खोज और लीड':lang==='hinglish'?'Search aur leads':'Search & leads'):tr(name)
-  return {name:label,Icon,pages:pages.map(p=>({...p,label:tr(p.label),group:tr(p.group)})),active:pages.some(p=>p.active)}
+  return {name:professional&&name==='Website Studio'?tr('Website checks'):label,Icon,pages:pages.map(p=>({...p,label:tr(p.label),group:tr(p.group)})),active:pages.some(p=>p.active)}
  }).filter(g=>g.pages.length)
  const current=groups.find(g=>g.active)
  const items=groups.flatMap(g=>g.pages)
@@ -238,7 +245,7 @@ function DashboardSession({user,workspace,logout,refreshUser}){
   {current?.pages.length>1&&<nav className="gv-tabs" aria-label={current.name}>{current.pages.map(p=><Link key={p.to} to={p.to} aria-current={p.active?'page':undefined}>{p.label}</Link>)}</nav>}
   <div className="page-content">
    {!blocked&&id==='settings'&&access&&role==='owner'&&<AccessRequest language={lang} access={access}/>}
-   {!blocked&&id==='overview'&&canSee('presence')&&<HomeAgent language={lang} t={a=>a[lang==='hi'?1:lang==='hinglish'?2:0]} dashboard/>}
+   {!blocked&&!professional&&id==='overview'&&canSee('presence')&&<HomeAgent language={lang} t={a=>a[lang==='hi'?1:lang==='hinglish'?2:0]} dashboard/>}
    {preferenceNote&&<p role="status">{preferenceNote}</p>}
    {(content.announcement||cfg.note)&&<div className="announcement">{[content.announcement,cfg.note].filter(Boolean).join(' · ')}</div>}
    {blocked?<section className="surfaceV"><h2>{content.maintenance?'Maintenance in progress':'Page unavailable'}</h2><Link to="/">Back to home</Link></section>:(mode==='simple'&&id==='overview'&&role!=='client_viewer'?<SimpleHome plan={workspace?.plan} key={workspace?.id} name={name} canSee={canSee} role={role} tr={tr} businessId={businessId} selectBusiness={selectBusiness} goal={goal} language={lang} setup={role==='owner'?workspace?.simpleSetup:null}/>:<Outlet context={{businessId,selectBusiness,drafts,experienceMode:mode,language:lang,lang:lang==='hinglish'?'en':lang}}/>)}
