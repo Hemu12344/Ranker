@@ -1,11 +1,39 @@
 import {DeliveryNotice} from './DeliveryUpdate'
 import {Link,useLocation} from 'react-router-dom'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import api from './src/services/api'
 import PhoneField from './PhoneField'
 import {orderProgress,productDisplayName} from './experienceTools.mjs'
 import './storefront.css'
 const money=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100)
+function CarrierCheck({path,proof,buyerSession,slug}){
+ const [result,setResult]=useState(null)
+ const [state,setState]=useState('idle')
+ const current=useRef(null)
+ useEffect(()=>()=>current.current?.abort(),[])
+ async function check(){
+  if(current.current)return
+  const controller=new AbortController()
+  current.current=controller
+  setState('loading')
+  setResult(null)
+  try{
+   const sameAccount=()=>sessionStorage.getItem('growbhaya-buyer:'+slug)===buyerSession
+   if(!sameAccount())throw Error()
+   const {data}=await api.post(path+'/carrier',proof,{headers:{'X-Store-Session':buyerSession},signal:controller.signal})
+   if(!sameAccount())throw Error()
+   if(!controller.signal.aborted){setResult(data.data);setState('ready')}
+  }catch{if(!controller.signal.aborted)setState('error')}
+  finally{current.current=null}
+ }
+ return <div className="carrier-check">
+  <button type="button" onClick={check} disabled={state==='loading'}>{state==='loading'?'Checking Shiprocket…':'Check Shiprocket status'}</button>
+  <div role="status">{result&&<p><strong>Shiprocket · {result.status}</strong><br/>
+    <small>Checked {new Date(result.checkedAt).toLocaleString('en-IN')}</small>
+    {result.status==='Delivered'&&<><br/>Parcel missing? Contact the seller with your order reference.</>}
+  </p>}{state==='error'&&<p>Tracking unavailable. Try the carrier link or contact the seller.</p>}</div>
+ </div>
+}
 export default function OrderTracking({slug}){
  const path='/presence/public/'+encodeURIComponent(slug)+'/orders'
  function account(){
@@ -67,7 +95,7 @@ export default function OrderTracking({slug}){
  }
  return <section className="storefront store-tracking"><h2>Track your order</h2><p>Enter your order reference and the mobile number used at checkout. For an account order, <Link to={'/p/'+encodeURIComponent(slug)+'/account'}>sign in to the same account</Link> first.</p><form onSubmit={track} onChange={()=>{setRecord(null);setProof(null)}}><fieldset disabled={busy}><label>Order reference<input required pattern="[a-fA-F0-9]{32}" maxLength={32} value={reference} onChange={e=>{setReference(e.target.value);setRecord(null);setProof(null)}} placeholder="32-character order reference" autoComplete="off"/></label><PhoneField label="Original mobile number" name="phone" required/><button className="store-primary" type="submit">{busy?'Checking…':'Find my order'}</button></fieldset></form>
  {note&&<p role="status">{note}</p>}
- {record&&<article className="store-order-card"><h3>{record.testOrder?'Test order':'Order progress'}</h3><p className="store-reference">{record.reference}</p> {refreshing&&buyerSession&&<button type="button" aria-pressed={watch} onClick={()=>enable(!watch)}>{watch?'Stop refreshing':'Refresh delivery every 20 seconds'}</button>}{record.deliveryUpdate&&<DeliveryNotice update={record.deliveryUpdate}/>}{!record.deliveryUpdate&&record.deliveryEstimate&&<p>Estimated delivery · {record.deliveryEstimate}</p>}{record.slot&&<p>Requested window · {record.slot}</p>}{record.shipment&&<p>{record.shipment.carrier} · AWB {record.shipment.awb} <a href={record.shipment.url} target="_blank" rel="noopener noreferrer">Track with carrier ↗</a></p>}<ol className="store-timeline">{orderProgress(record).map(step=><li key={step}>{step}</li>)}</ol><p>{record.cash?'Cash · ':''}Payment: {record.refundPending?'Refund pending':record.paymentStatus==='paid'?'Verified paid':record.paymentStatus==='refunded'?'Refunded':'Not verified paid'}</p>{record.items?.map((item,i)=><div className="store-order-line" key={i}><span>{productDisplayName(item)} × {item.quantity}</span><strong>{money(item.unitPriceMinor*item.quantity)}</strong></div>)}{record.discountMinor>0&&<p>Discount: −{money(record.discountMinor)}</p>}{record.shippingMinor>0&&<p>Delivery: {money(record.shippingMinor)}</p>}<strong>Total: {money(record.totalMinor)}</strong>{record.returnRequest&&<p>Return status: {record.returnRequest.status}</p>}{record.returnRequest?.refundMinor>0&&<p>Requested refund · {money(record.returnRequest.refundMinor)}</p>}{record.refundedMinor>0&&<p>Refunded · {money(record.refundedMinor)}</p>}{record.canRequestReturn&&<form onSubmit={requestReturn}><h3>Request a return</h3><p>One request per order. Select quantities. Delivery charges are included only on a full refund.</p>
+ {record&&<article className="store-order-card"><h3>{record.testOrder?'Test order':'Order progress'}</h3><p className="store-reference">{record.reference}</p> {refreshing&&buyerSession&&<button type="button" aria-pressed={watch} onClick={()=>enable(!watch)}>{watch?'Stop refreshing':'Refresh delivery every 20 seconds'}</button>}{record.deliveryUpdate&&<DeliveryNotice update={record.deliveryUpdate}/>}{!record.deliveryUpdate&&record.deliveryEstimate&&<p>Estimated delivery · {record.deliveryEstimate}</p>}{record.slot&&<p>Requested window · {record.slot}</p>}{record.shipment&&<p>{record.shipment.carrier} · AWB {record.shipment.awb} <a href={record.shipment.url} target="_blank" rel="noopener noreferrer">Track with carrier ↗</a></p>}{record.checkCarrier&&proof&&buyerSession&&<CarrierCheck key={record.reference+record.shipment?.awb} {...{path,proof,buyerSession,slug}}/>}<ol className="store-timeline">{orderProgress(record).map(step=><li key={step}>{step}</li>)}</ol><p>{record.cash?'Cash · ':''}Payment: {record.refundPending?'Refund pending':record.paymentStatus==='paid'?'Verified paid':record.paymentStatus==='refunded'?'Refunded':'Not verified paid'}</p>{record.items?.map((item,i)=><div className="store-order-line" key={i}><span>{productDisplayName(item)} × {item.quantity}</span><strong>{money(item.unitPriceMinor*item.quantity)}</strong></div>)}{record.discountMinor>0&&<p>Discount: −{money(record.discountMinor)}</p>}{record.shippingMinor>0&&<p>Delivery: {money(record.shippingMinor)}</p>}<strong>Total: {money(record.totalMinor)}</strong>{record.returnRequest&&<p>Return status: {record.returnRequest.status}</p>}{record.returnRequest?.refundMinor>0&&<p>Requested refund · {money(record.returnRequest.refundMinor)}</p>}{record.refundedMinor>0&&<p>Refunded · {money(record.refundedMinor)}</p>}{record.canRequestReturn&&<form onSubmit={requestReturn}><h3>Request a return</h3><p>One request per order. Select quantities. Delivery charges are included only on a full refund.</p>
  {record.items?.map((item,i)=><label key={i}>{productDisplayName(item)}<input type="number" min="0" max={item.quantity} step="1" required value={quantities[i]??0} onChange={e=>setQuantities(quantities.map((n,j)=>i===j?Number(e.target.value):n))}/></label>)}
  <label><input type="checkbox" checked={exchange} onChange={e=>setExchange(e.target.checked)}/> Request same-item exchange instead of refund</label><label>Reason<textarea required minLength={3} maxLength={500} rows={3} value={returnReason} onChange={e=>setReturnReason(e.target.value)}/></label><button type="submit" disabled={busy}>Request return</button></form>}{record.feedbackSubmitted&&<p>Feedback received. Thank you!</p>}{record.canLeaveFeedback&&<form onSubmit={submit}><h3>How was your order?</h3><label>Rating<select value={rating} onChange={e=>setRating(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} / 5</option>)}</select></label><label>Your feedback (optional)<textarea maxLength={500} rows={3} value={comment} onChange={e=>setComment(e.target.value)} placeholder="Tell the business about your experience"/></label><p>Your feedback is shared privately with the business.</p><button className="store-primary" disabled={busy} type="submit">Send feedback</button></form>}</article>}
  </section>

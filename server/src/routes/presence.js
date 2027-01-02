@@ -19,7 +19,7 @@ import {setupAllowed} from '../config/guidedRegistration.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
 import PlatformAudit from '../models/PlatformAudit.js'
 import {needsRegistration} from '../services/businessCheck.js'
-import {connected,registerCarrier} from '../services/carrierStatus.js'
+import {connected,registerCarrier,buyerTrackingAllowed,lookupShipment} from '../services/carrierStatus.js'
 import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
 import {productTax,registerTax} from '../services/storeTax.js'
 import {applyPoints} from '../services/storeWallet.js'
@@ -652,12 +652,28 @@ router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async
  res.json({data:{
   ...publicOrder(order),
   deliveryUpdate:await buyerUpdate(order,req.storeScope),
+  ...(buyerTrackingAllowed(order,req.storeScope)?{checkCarrier:true}:{}),
   shipment:shipment?.awb?{awb:shipment.awb,carrier:shipment.carrier,url:shipment.url}:undefined,
   createdAt:order.createdAt,updatedAt:order.updatedAt,
   items:order.items.map(({name,variantLabel,quantity,unitPriceMinor})=>({name,variantLabel,quantity,unitPriceMinor})),
   canLeaveFeedback:canLeaveFeedback(order),canRequestReturn:canRequestReturn(order),
   returnRequest:returnSummary(order),returnWindowDays:order.returnWindowDays||0
  }})
+})
+router.post('/public/:slug/orders/carrier',rateLimit({windowMs:60000,limit:10}),visible,publicStore,async(req,res)=>{
+ res.set('Cache-Control','private, no-store')
+ const parsed=trackingInput.safeParse(req.body)
+ if(!parsed.success)return res.sendStatus(400)
+ const buyer=await currentBuyer(req)
+ if(!buyer)return res.sendStatus(404)
+ const {reference,phone}=parsed.data
+ const order=await StoreOrder.findOne({...req.storeScope,reference,customerPhone:phone,buyerId:buyer._id}).lean()
+ if(!buyerTrackingAllowed(order,req.storeScope))return res.sendStatus(404)
+ try{
+  const data=await lookupShipment(order,req.storeScope)
+  if(!data||String((await currentBuyer(req))?._id)!==String(buyer._id))return res.sendStatus(404)
+  res.json({data})
+ }catch{res.status(502).json({message:'No current carrier update. Your order has not changed.'})}
 })
 router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)

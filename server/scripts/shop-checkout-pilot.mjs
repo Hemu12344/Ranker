@@ -12,6 +12,7 @@ export async function withShopCheckout({api,auth,path,url},run){
  const keyId='rzp_test_SyntheticShop',keySecret=randomBytes(24).toString('hex')
  const hookKey=randomBytes(24).toString('hex')
  const payment={id:'pay_Pilot',order_id:'order_Pilot',amount:65000,currency:'INR',status:'captured',captured:true}
+ let requested=false
  const refund={entity:'refund',id:'rfnd_Pilot',payment_id:payment.id,amount:payment.amount,currency:'INR',status:'pending'}
  const credentials='Basic '+Buffer.from(keyId+':'+keySecret).toString('base64')
  const env={STORE_TEST_CHECKOUT:'true',STORE_LIVE_CHECKOUT:'false',STORE_PAYMENT_ENCRYPTION_KEY:randomBytes(32).toString('hex')}
@@ -30,7 +31,7 @@ export async function withShopCheckout({api,auth,path,url},run){
     created++
     return Response.json({id:payment.order_id,amount,currency})
    }
-   if(target===base+'payments/'+payment.id+'/refunds?count=100&skip=0')return Response.json({count:1,items:[refund]})
+   if(target===base+'payments/'+payment.id+'/refunds?count=100&skip=0')return Response.json(requested?{count:1,items:[refund]}:{count:0,items:[]})
    if(target===base+'payments/'+payment.id)return Response.json(payment)
    if(target===base+'orders/'+payment.order_id+'/payments')return Response.json({items:[payment]})
    throw Error('Unexpected shop test request')
@@ -62,6 +63,12 @@ export async function withShopCheckout({api,auth,path,url},run){
   const verified=await request(api).get(path+'/payment-connection').set('Authorization',auth).expect(200)
   assert.equal(verified.body.data.testVerified,true)
   assert.equal(verified.body.data.liveCheckoutEnabled,false)
+  requested=true
+  // A capture replay sees the pending refund before either refund event or aggregate.
+  await callback('payment.captured').expect(204)
+  const early=await request(api).post(url+'/orders/status').send({reference:order.reference}).expect(200)
+  assert.equal(early.body.data.refundPending,true)
+  assert.equal(early.body.data.refundedMinor,0)
   payment.status='refunded'
   payment.amount_refunded=payment.amount
   const read=async()=>(await request(api).post(url+'/orders/status').send({reference:order.reference}).expect(200)).body.data

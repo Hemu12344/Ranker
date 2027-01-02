@@ -48,6 +48,13 @@ def mock(route):
         route.fulfill(json={"data": {"subtotalMinor": 12900, "discountMinor": 1290,
                                     "shippingMinor": 0, "totalMinor": 11610,
                                     "couponCode": "SAVE10"}})
+    elif path.endswith("/orders/carrier"):
+        assert route.request.headers.get("x-store-session")
+        assert route.request.post_data_json["reference"] == "a" * 32
+        route.fulfill(json={"data":{"status":"Delivered","checkedAt":"2026-06-12T08:00:00Z"}})
+    elif path.endswith("/orders/track") and route.request.headers.get("x-store-session"):
+        route.fulfill(json={"data":{"status":"confirmed","reference":"a"*32,"checkCarrier":True,
+                                    "totalMinor":12900,"paymentStatus":"paid","items":[]}})
     elif path.endswith("/orders/track"):
         route.fulfill(json={"data": {"reference": "a" * 32, "status": "fulfilled",
                                      "totalMinor": 12900, "paymentStatus": "unpaid",
@@ -97,6 +104,13 @@ with sync_playwright() as p:
             page.get_by_role("link",name="Track this order").click()
             expect(page.get_by_label("Order reference",exact=True)).to_have_value("a"*32)
             assert "a"*32 not in page.url
+            page.get_by_label("Original mobile number").fill("9000000001")
+            page.get_by_role("button", name="Find my order").click()
+            page.get_by_role("button", name="Check Shiprocket status").click()
+            expect(page.get_by_text("Shiprocket · Delivered")).to_be_visible()
+            expect(page.get_by_text("Parcel missing?",exact=False)).to_be_visible()
+            no_overflow(page)
+            print("PASS buyer-initiated carrier check at 360px")
             page.goto(BASE+"/p/fixture-shop/account")
             expect(page.get_by_text("Recent orders")).to_be_visible()
             page.goto(BASE+"/p/fixture-shop/shop")
@@ -152,6 +166,7 @@ with sync_playwright() as p:
         page.get_by_role("textbox", name="Order reference").fill("a" * 32)
         page.get_by_label("Original mobile number").fill("9000000001")
         page.get_by_role("button", name="Find my order").click()
+        expect(page.get_by_role("button", name="Check Shiprocket status")).to_have_count(0)
         page.get_by_role("textbox", name="Reason", exact=True).fill("Fixture return")
         page.get_by_role("button", name="Request return").click()
         expect(page.get_by_text("Return status: requested", exact=True)).to_be_visible()

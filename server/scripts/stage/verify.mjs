@@ -24,12 +24,17 @@ const ready=await call('/api/health/ready',200)
 assert(ready.pilotStaging && ready.revision===sha)
 await call('/api/site',401)
 await call('/_stage/profile',401,{profile:'store'})
+const code=readFileSync(0,'utf8').trim()
+async function unlock(){
 const opened=await request(origin+'/_stage/open',{method:'POST',headers:{Origin:origin},
-  body:new URLSearchParams({code:readFileSync(0,'utf8').trim()})})
+  body:new URLSearchParams({code})})
 assert.equal(opened.status,303)
 const raw=opened.headers.get('set-cookie')||''
 for(const flag of ['Secure','HttpOnly','SameSite=Strict'])assert(raw.includes(flag))
-cookie=raw.split(';')[0]
+return raw.split(';')[0]
+}
+await call('/_stage/checks',401)
+cookie=await unlock()
 await checkStage(origin,origin,sha,request)
 console.log('PASS locked preview, seven frontend routes, matching revision, readiness, site data, allowed and rejected origins')
 await call('/api/subscriptions/webhook',403,{})
@@ -81,6 +86,22 @@ for(const profile of ['store','website']){
 }
 console.log('PASS publishing and sharing blocked, website-only navigation settings, catalogue separation')
 console.log('PASS approval required, store and website setup, safe retries, workspace isolation, private catalogue save and stale revision rejection')
+const ownerSession=cookie
+const savedCredentials=await call('/_stage/profile',200,{profile:'store'})
+const evidence=await call('/_stage/checks',200)
+assert.equal(evidence.revision,sha)
+assert(evidence.checks.store.saved&&evidence.checks.website.confirmed)
+assert(!evidence.checks.store.reopened&&!evidence.checks.website.saved)
+assert(!JSON.stringify(evidence).includes(savedCredentials.email))
+cookie=''
+cookie=await unlock()
+assert.deepEqual((await call('/_stage/checks',200)).checks,{})
+await call('/api/auth/login',401,savedCredentials)
+await call('/api/auth/me',401,null,accounts.store.token)
+await call('/_stage/close',303,{})
+cookie=ownerSession
+await call('/api/auth/me',200,null,accounts.store.token)
+console.log('PASS independent review milestones and rejected cross-session bearer and credential reuse')
 for(const {token} of Object.values(accounts)){
   await call('/api/auth/logout-all',200,{},token)
   await call('/api/auth/me',401,null,token)

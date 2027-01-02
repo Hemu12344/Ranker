@@ -52,6 +52,7 @@ test('merchant API requests use merchant credentials, captured proof and safe re
    assert.ok(url.startsWith('https://api.razorpay.com/v1/'))
    if(url.endsWith('/orders')){assert.equal(JSON.parse(options.body).amount,1000);return new Response(JSON.stringify({id:'order_abc',amount:1000,currency:'INR'}))}
    if(url.endsWith('/payments/pay_abc'))return new Response(JSON.stringify(payment))
+   if(url.endsWith('/payments/pay_abc/refunds?count=100&skip=0'))return Response.json({count:0,items:[]})
    if(url.endsWith('/orders/order_abc/payments'))return new Response(JSON.stringify({items:[payment]}))
    throw Error('Unexpected URL')
   }
@@ -63,7 +64,7 @@ test('merchant API requests use merchant credentials, captured proof and safe re
   assert.equal(calls,1)
   assert.equal((await verifyMerchantPayment(conn,scope,order,proof)).status,'paid')
   assert.equal((await reconcileMerchantOrder(conn,scope,order)).status,'paid')
-  assert.equal(calls,3)
+  assert.equal(calls,5)
  }finally{
   globalThis.fetch=original
   if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous
@@ -77,14 +78,14 @@ test('live merchant uses its own live keys and refuses test/live mixing',async()
  const liveOrder={...order,paymentMode:'live',testOrder:false,merchantKeyId:conn.keyId}
  let calls=0
  try{
-  globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers.Authorization,'Basic '+Buffer.from(conn.keyId+':live-merchant-secret').toString('base64'));return new Response(JSON.stringify(payment))}
+  globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers.Authorization,'Basic '+Buffer.from(conn.keyId+':live-merchant-secret').toString('base64'));return url.includes('/refunds?')?Response.json({count:0,items:[]}):Response.json(payment)}
   const signature=createHmac('sha256','live-merchant-secret').update('order_abc|pay_abc').digest('hex')
   const proof={gatewayOrderId:'order_abc',paymentId:'pay_abc',signature}
   await assert.rejects(verifyMerchantPayment(conn,scope,order,proof))
   await assert.rejects(verifyMerchantPayment({...conn,keyId:'rzp_test_xyz'},scope,liveOrder,proof))
   assert.equal(calls,0)
   assert.equal((await verifyMerchantPayment(conn,scope,liveOrder,proof)).status,'paid')
-  assert.equal(calls,1)
+  assert.equal(calls,2)
  }finally{globalThis.fetch=original;if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous}
 })
 test('live orders require verified captured payment and preserve stock after gateway attempt',()=>{
@@ -148,6 +149,9 @@ test('refund evidence must be processed, unique and tied to the same payment, cu
  const pending=await reconcile()
  assert.deepEqual(pending.pendingIds,[item.id])
  assert.equal(pending.refundedMinor,0)
+ items=[{...payment,amount_refunded:0}]
+ assert.deepEqual((await reconcileMerchantOrder(conn,scope,order)).pendingIds,[item.id])
+ items=[{...payment,amount_refunded:500}]
  const held={...order,testOrder:false,paymentMode:'live',paymentStatus:'paid',status:'confirmed',refundPending:true,pendingRefundIds:[item.id]}
  assert.equal(canTransitionOrder(held,'fulfilled'),false)
  assert.equal(nextDeliveryProgress(held,'dispatched'),false)

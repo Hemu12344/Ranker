@@ -103,13 +103,17 @@ export async function delivery(cfg){
 
 // Exactly one synthetic INR 10 checkout. The operator refunds it in the Test
 // dashboard, then explicitly requests a read. This tool never issues refunds.
-export async function checkout(cfg,interact,afterCapture){
+function paymentTrial(cfg){
  check(/^rzp_test_[A-Za-z0-9]+$/.test(cfg.keyId))
  process.env.STORE_PAYMENT_ENCRYPTION_KEY=random()
  const scope={workspaceId:random(),businessId:random()}
  const connection={keyId:cfg.keyId,mode:'test',encryptedSecret:sealMerchantSecret(cfg.secret,scope)}
  const order={_id:random().slice(0,24),totalMinor:1000,currency:'INR',paymentMode:'test',testOrder:true,
    status:'pending',paymentStatus:'unpaid',merchantKeyId:cfg.keyId}
+ return {connection,scope,order}
+}
+export async function checkout(cfg,interact,afterCapture){
+ const {connection,scope,order}=paymentTrial(cfg)
  const info=await createMerchantOrder(connection,scope,order)
  order.gatewayOrderId=info.gatewayOrderId
  const callback=await interact('razorpay',info)
@@ -122,4 +126,16 @@ export async function checkout(cfg,interact,afterCapture){
  const final=await read()
  check(final?.status==='refunded'&&final.paymentId===state.paymentId&&final.refundedMinor===order.totalMinor)
  return {signedCheckout:true,captureVerified:true,processedFullRefund:true}
+}
+
+// Recovery after an interrupted operator session. Reconcile existing IDs
+// with GET only. A successful read cannot attest to a signed browser callback.
+export async function reviewCheckout(cfg){
+ check(cfg.name==='razorpay-review'&&/^order_[A-Za-z0-9]{1,100}$/.test(cfg.orderId)&&/^pay_[A-Za-z0-9]{1,100}$/.test(cfg.paymentId))
+ const {connection,scope,order}=paymentTrial(cfg)
+ order.gatewayOrderId=cfg.orderId
+ order.refundPending=true
+ const final=await reconcileMerchantOrder(connection,scope,order)
+ check(final?.paymentId===cfg.paymentId&&!final.pendingIds&&final.status==='refunded'&&final.refundedMinor===order.totalMinor)
+ return {readOnly:true,matchedTestPayment:true,processedFullRefund:true,signedCheckout:'not checked'}
 }

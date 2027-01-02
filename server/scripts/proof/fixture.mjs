@@ -4,7 +4,7 @@ import {mock} from 'node:test'
 import {createHmac} from 'node:crypto'
 import {OAuth2Client} from 'google-auth-library'
 import mongoose from 'mongoose'
-import {signIn,checkout,delivery,whatsapp,generation,random} from './actions.mjs'
+import {signIn,checkout,reviewCheckout,delivery,whatsapp,generation,random} from './actions.mjs'
 import {models,plan} from './config.mjs'
 import {privateApi} from './app.mjs'
 
@@ -94,7 +94,7 @@ try{
  const cfg=plan('razorpay',env)
  const payment={id:'pay_fixture',order_id:'order_fixture',currency:'INR',amount:1000,captured:true,status:'captured'}
  const receipt={gatewayOrderId:payment.order_id,paymentId:payment.id,signature:createHmac('sha256',cfg.secret).update(payment.order_id+'|'+payment.id).digest('hex')}
- let orders=0
+ let orders=0,refundStatus='processed'
  transport=async(url,opts)=>{
   assert.equal(opts.headers.Authorization,'Basic '+Buffer.from(cfg.keyId+':'+cfg.secret).toString('base64'))
   if(opts.method==='POST'){
@@ -105,11 +105,22 @@ try{
   if(url.endsWith('/payments/pay_fixture'))return Response.json(payment)
   if(url.endsWith('/orders/order_fixture/payments'))return Response.json({items:[payment]})
   assert(url.endsWith('/payments/pay_fixture/refunds?count=100&skip=0'))
-  return Response.json({count:1,items:[{id:'rfnd_fixture',entity:'refund',payment_id:payment.id,amount:1000,currency:'INR',status:'processed'}]})
+  if(!payment.amount_refunded)return Response.json({count:0,items:[]})
+  return Response.json({count:1,items:[{id:'rfnd_fixture',entity:'refund',payment_id:payment.id,amount:1000,currency:'INR',status:refundStatus}]})
  }
  const result=await checkout(cfg,async()=>receipt,async()=>Object.assign(payment,{amount_refunded:1000,status:'refunded'}))
  assert(result.processedFullRefund)
+ const ids={...env,PROOF_RAZORPAY_TEST_ORDER_ID:payment.order_id,PROOF_RAZORPAY_TEST_PAYMENT_ID:payment.id}
+ const review=plan('razorpay-review',ids)
+ assert.equal(plan('razorpay-review',{...ids,PROOF_RAZORPAY_KEY_ID:'rzp_live_refused'}),null)
+ assert.equal(plan('razorpay-review',{...ids,PROOF_RAZORPAY_TEST_ORDER_ID:'order_bad/path'}),null)
+ await assert.rejects(reviewCheckout({...review,paymentId:'pay_other'}))
+ refundStatus='pending'
+ await assert.rejects(reviewCheckout(review))
+ refundStatus='processed'
+ assert.deepEqual(await reviewCheckout(review),{readOnly:true,matchedTestPayment:true,processedFullRefund:true,signedCheckout:'not checked'})
  assert.equal(orders,1)
+ console.log('SIMULATED PASS read-only recovery after interruption, declined pending refund and wrong payment. No second checkout.')
  console.log('SIMULATED PASS single checkout, capture, processed refund and matched delivery. No external transaction.')
 }finally{
  mock.restoreAll()

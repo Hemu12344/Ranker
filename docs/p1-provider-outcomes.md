@@ -55,3 +55,17 @@ Exit 0 reports only the evidence displayed for that action. Exit 1 means the res
 Only processed, uniquely identified refund records for the exact payment and currency count toward the total. Pending refunds pause packing, dispatch, delivery updates and completion. The buyer and merchant see a pending message. Once all previously pending rows are accounted for, a failed refund can release the hold, and a processed refund updates the settled amount. Missing evidence or conflicting totals require reconciliation in the merchant dashboard. Cash refunds use the existing manual review.
 
 A rollback should keep dispatch paused for open refunds. Retain the three optional order fields for existing holds and reconcile them before enabling older fulfillment code.
+
+## Interrupted payment and delayed events
+
+Check the transaction in the Razorpay Test dashboard before any retry. If the INR 10 test was already captured and the operator has refunded the correct payment, supply its existing PROOF_RAZORPAY_TEST_ORDER_ID and PROOF_RAZORPAY_TEST_PAYMENT_ID using the same dedicated Test credentials. Run `node scripts/proof/run.mjs razorpay-review --approve-test` in the clean test process. This is a GET-only check for a single captured payment and the full processed refund. It cannot confirm a signed browser callback. Preserve the original checkout result separately. Never repeat a checkout just to check a refund.
+
+First capture, webhook replays and manual reconciliation now read the refund list even when the provider's payment aggregate is zero. Budget for this extra gateway read. A failed or mismatched read cannot confirm settlement. Pending rows keep fulfillment on hold. Confirm both pending and failed refunds against the Test dashboard before enabling any merchant.
+
+## Optional buyer courier check
+
+Keep SHIPROCKET_BUYER_STATUS_ENABLED off until the configured merchant has verified its AWBs. The authenticated buyer must supply the checkout phone and reference and must own the order. Only eligible dispatched deliveries expose a request button. A refresh returns a recognized status and time. The process reuses a response for up to one minute, scoped to the buyer, merchant, order and AWB. A courier status does not complete an order or authorize payment, a refund or location sharing.
+
+## Recovery rehearsal
+
+The CI launch fixture uses a random local source database and empty recovery target. It compares every collection's ordered document digest and index definitions, rejects a duplicate payment order, verifies a pending refund hold and invalidates test sessions in the restored copy. Only the fixture databases are dropped. The reported copy duration excludes validation and service recovery. This is separate from a timed restore of a real backup in an authorized isolated environment. Verify the backup time, latest recovered transaction, account revocation, reconciliation and rollback before public release.

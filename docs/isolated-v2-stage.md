@@ -30,3 +30,9 @@ Run `NODE_ENV=test node server/scripts/provider-proof.mjs` only as a separate pr
 The script uses fixed endpoints and GET requests. It prints statuses only. Exit 2 means at least one result is missing or unverified. An absent model in a paginated result is inconclusive. A successful read cannot establish real generation, sign-in, OTP receipt, payment or delivery. For release require separate evidence of a budgeted synthetic design and credit settlement, Google and OTP session rotation on a test device, signed test checkout and refund reconciliation, and shipment updates against a dedicated test order. Keep customer data and all raw provider payloads out of reports.
 
 See [P1 provider checks](p1-provider-outcomes.md) for dedicated, opt-in generation, authentication, test checkout and matched delivery checks.
+
+## Private feedback
+
+A review cookie is required alongside the synthetic login. The gate restricts bearer tokens and passwords to the cookie that issued that workspace. Lock the preview at the end of each session. Review data expires with the session or the process.
+
+Select **Review this session** on the chooser. The store and website checks record time of login, successful owner setup, private save and reading the same resource following another login. They do not prove visual correctness or independent customer success. Select one workspace and download a local report with your own feedback before locking. No survey answers are submitted. Treat the JSON as self-reported, editable evidence. A staff simulation never counts as an independent customer trial. Use only synthetic details.

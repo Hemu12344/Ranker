@@ -41,7 +41,8 @@ export function paymentState(payment,order){
 // that aggregate to the buyer view or books without matching processed rows.
 async function confirmedRefunds(auth,state,order,expectedRefund,event){
  if(!state)return null
- if(!state.refundedMinor&&!expectedRefund&&!order.refundPending)return state
+ // A refund can already be pending while the payment aggregate is zero
+ // and the refund webhook is delayed. Check rows even on first capture.
  const ids=new Set(),pendingIds=[]
  let sum=0,pending=0
  for(let offset=0;offset<500;offset+=100){

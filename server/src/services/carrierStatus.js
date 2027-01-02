@@ -1,3 +1,4 @@
+import {inTransit} from './deliveryUpdate.js'
 import mongoose from 'mongoose'
 import {rateLimit} from 'express-rate-limit'
 import StoreOrder from '../models/StoreOrder.js'
@@ -29,4 +30,48 @@ export function registerCarrier(router,allowed){
    res.json({status})
   }catch{res.status(502).json({message:'Unable to match this AWB. Check the courier portal.'})}
  })
+}
+
+// The buyer only sees a small status vocabulary. No addresses, activity logs,
+// coordinates, tracking links or raw messages from a courier response.
+const labels=new Map([
+ ['pickup scheduled','Pickup scheduled'],['picked up','Picked up'],['shipped','Shipped'],
+ ['in transit','In transit'],['reached destination hub','At delivery hub'],
+ ['out for delivery','Out for delivery'],['delivered','Delivered'],
+ ['undelivered','Delivery unsuccessful'],['delivery delayed','Delivery delayed'],
+ ['rto initiated','Returning to seller'],['rto in transit','Returning to seller'],
+ ['rto delivered','Returned to seller'],['cancelled','Cancelled']
+])
+export function buyerTrackingAllowed(order,scope,env=process.env){
+ return env.SHIPROCKET_BUYER_STATUS_ENABLED==='true'&&connected(scope,env)&&
+  Boolean(order?.buyerId)&&String(order.workspaceId)===String(scope.workspaceId)&&
+  String(order.businessId)===String(scope.businessId)&&inTransit(order)&&
+  typeof order.shipment?.awb==='string'&&/^[a-zA-Z0-9_-]{3,80}$/.test(order.shipment.awb)
+}
+
+// Cache only a short-lived safe summary, per order and AWB. Recheck ownership
+// and shipment eligibility on every call, including cache hits and late replies.
+export function carrierReader(request=(...args)=>fetch(...args),now=Date.now){
+ const cache=new Map()
+ return async function read(order,scope,env=process.env){
+  if(!buyerTrackingAllowed(order,scope,env))throw Error('Carrier tracking unavailable')
+  const key=[scope.workspaceId,scope.businessId,order._id,order.buyerId,order.shipment.awb].join(':')
+  const entry=cache.get(key)
+  if(entry&&entry.expires>now())return entry.value
+  for(const [k,v] of cache)if(v.expires<=now())cache.delete(k)
+  if(cache.size>=1000)throw Error('Carrier busy')
+  const value=carrierStatus(order.shipment.awb,env.SHIPROCKET_TOKEN,request).then(raw=>{
+   const status=labels.get(raw.toLowerCase())
+   if(!status)throw Error('Unrecognized carrier status')
+   return {status,checkedAt:new Date(now()).toISOString()}
+  })
+  cache.set(key,{expires:now()+60000,value})
+  try{return await value}catch(error){cache.delete(key);throw error}
+ }
+}
+const readStatus=carrierReader()
+export async function lookupShipment(order,scope){
+ const result=await readStatus(order,scope)
+ const latest=await StoreOrder.findOne({...scope,_id:order._id,buyerId:order.buyerId,'shipment.awb':order.shipment.awb}).lean()
+ return buyerTrackingAllowed(latest,scope)?result:null
 }

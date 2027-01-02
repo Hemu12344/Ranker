@@ -23,6 +23,11 @@ export function plan(name,e){
    return {name,phone:e.PROOF_WHATSAPP_TEST_PHONE,config:{phoneNumberId:e.PROOF_WHATSAPP_PHONE_ID,
      version:e.PROOF_WHATSAPP_GRAPH_VERSION,accessToken:e.PROOF_WHATSAPP_ACCESS_TOKEN,
      templates:{en:{name:e.PROOF_WHATSAPP_TEMPLATE_EN,code:'en_US'}}}}
+ if(name==='razorpay-review'&&/^order_[A-Za-z0-9]{1,100}$/.test(e.PROOF_RAZORPAY_TEST_ORDER_ID||'')&&
+   /^pay_[A-Za-z0-9]{1,100}$/.test(e.PROOF_RAZORPAY_TEST_PAYMENT_ID||'')){
+   const account=plan('razorpay',e)
+   return account&&{...account,name,orderId:e.PROOF_RAZORPAY_TEST_ORDER_ID,paymentId:e.PROOF_RAZORPAY_TEST_PAYMENT_ID}
+ }
  if(name==='razorpay'&&/^rzp_test_[a-zA-Z0-9]{3,100}$/.test(e.PROOF_RAZORPAY_KEY_ID||'')&&key(e.PROOF_RAZORPAY_KEY_SECRET))
    return {name,keyId:e.PROOF_RAZORPAY_KEY_ID,secret:e.PROOF_RAZORPAY_KEY_SECRET}
  const [channel,provider,language]=name.split(':')

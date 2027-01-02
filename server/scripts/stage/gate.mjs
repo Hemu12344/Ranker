@@ -1,5 +1,6 @@
 import {randomBytes,createHash,timingSafeEqual} from 'node:crypto'
 import express from 'express'
+import {bindReview,reviewScript,sessionReport} from './review.mjs'
 import helmet from 'helmet'
 import {rateLimit} from 'express-rate-limit'
 
@@ -10,7 +11,7 @@ const styles=`
 main{width:min(92vw,490px);padding:clamp(22px,5vw,36px);background:white;box-shadow:0 16px 50px #15342b10;border-radius:24px;margin:20px 0}
 header{display:flex;align-items:center;justify-content:space-between}small{color:#24624e;background:#edfaf3;padding:4px 10px;border-radius:25px}
 h1{font-size:clamp(26px,6vw,34px);line-height:1.1;letter-spacing:-.04em;margin:36px 0 12px}p{color:#50655f;font-size:15px;margin:12px 0 25px}
-button,input{width:100%;border:1px solid #c8d4cc;border-radius:12px;background:white;padding:14px;font:inherit;margin:6px 0;text-align:left;color:inherit}
+h2{font-size:18px;margin:22px 0 8px}label{display:block;margin-top:10px}button:disabled{opacity:.6}button,input,select{width:100%;border:1px solid #c8d4cc;border-radius:12px;background:white;padding:14px;font:inherit;margin:6px 0;text-align:left;color:inherit}
 button{font-weight:600;cursor:pointer}button:hover{background:#ecf9f2}button span{float:right}button.primary{background:#115842;color:white;text-align:center}
 a{color:#125d46}footer{display:flex;justify-content:space-between;align-items:center;margin-top:22px;font-size:14px}footer button{padding:4px;width:auto;border:0}
 `
@@ -23,8 +24,21 @@ const lock=page(`<h1>Open your preview</h1><p>Use the private review code. This 
 export const profiles={store:'New store',website:'New website',web:'Existing website',team:'Agency'}
 const chooser=page(`<h1>Choose a workspace</h1><p>Each opens a separate test account. For a new business, confirm store or website during setup. External AI, payments and delivery are off.</p>
 ${Object.entries(profiles).map(([key,value])=>'<button disabled data-choice="'+key+'">'+value+'<span>→</span></button>').join('')}
-<div role="status"></div><footer><a href="/">View home page</a><form method="post" action="/_stage/close"><button>Lock preview</button></form></footer>
+<div role="status"></div><p><a href="/_stage/review">Review this session</a><br>Only progress times are kept for the session. You choose whether to export a review.</p><footer><a href="/">View home page</a><form method="post" action="/_stage/close"><button>Lock preview</button></form></footer>
 <script src="/_stage/choose.js"></script>`)
+const review=page(`<h1>How did it go?</h1><a href="/_stage">Back to workspaces</a>
+<p>These checks show successful requests during this visit. A dash means we haven’t seen that step. To check a saved draft, open its workspace again and view the draft.</p>
+<section id="checks" aria-live="polite"></section>
+<form><h2>Your feedback</h2>
+<label>Workspace<select name="workspace" required></select></label>
+<label>Could you finish your task?<select name="result" required><option value="">Choose an answer</option>
+<option>Yes, on my own</option><option>Yes, with help</option><option>I got stuck</option><option>Still trying</option></select></label>
+<label>What was difficult?<select name="blocker" required><option value="">Choose an answer</option>
+<option>Nothing</option><option>Choosing a path</option><option>Language</option><option>Setup</option><option>Editing</option><option>Saving</option><option>Finding my work</option><option>Other</option></select></label>
+<label>Test device<select name="device" required><option value="">Choose device</option><option>Phone</option><option>Tablet</option><option>Computer</option></select></label>
+<label>Language used<select name="language" required><option value="">Choose language</option><option>Hindi</option><option>English</option><option>Hinglish</option><option>Other</option></select></label>
+<p>Your answers stay on this device. The download includes the selected workspace type, progress times, version and your answers. It excludes sign-in details and business content.</p>
+<button disabled class="primary">Download my review</button></form><script src="/_stage/review.js"></script>`)
 const chooseScript=`
 for (const button of document.querySelectorAll('[data-choice]')) button.onclick=async()=>{
   const status=document.querySelector('[role=status]')
@@ -89,7 +103,10 @@ export function gate({digest,until,origin}, makeProfile, now=Date.now) {
     if(sessions.size>=48)return res.sendStatus(429)
     const id=randomBytes(32).toString('hex')
     const expires=Math.min(now()+hours,until)
-    sessions.set(id,{expires,accounts:new Map()})
+    if(res.locals.review){
+      for(const [key,s] of sessions)if(s===res.locals.review)sessions.delete(key)
+    }
+    sessions.set(id,{expires,accounts:new Map(),tokens:new Map(),checks:new Map()})
     res.cookie(cookie,id,{...flags,maxAge:expires-now()}).redirect(303,'/_stage')
   })
   app.use((req,res,next)=>{
@@ -97,13 +114,17 @@ export function gate({digest,until,origin}, makeProfile, now=Date.now) {
     if((req.path==='/'||req.path==='/_stage')&&req.method==='GET')return res.send(lock)
     return res.sendStatus(401)
   })
+  bindReview(app,now)
+  app.get('/_stage/review',(_,res)=>res.send(review))
+  app.get('/_stage/review.js',(_,res)=>res.type('js').send(reviewScript))
+  app.get('/_stage/checks',(_,res)=>res.json(sessionReport(res.locals.review,process.env.RENDER_GIT_COMMIT)))
   app.get('/_stage',(_,res)=>res.send(chooser))
   app.get('/_stage/choose.js',(_,res)=>res.type('js').send(chooseScript))
   app.post('/_stage/profile',express.json({limit:'1kb'}),async(req,res)=>{
     const k=req.body?.profile
     if(typeof k!=='string'||!Object.hasOwn(profiles,k))return res.sendStatus(400)
     const {accounts}=res.locals.review
-    if(!accounts.has(k))accounts.set(k,makeProfile(k))
+    if(!accounts.has(k))accounts.set(k,Promise.resolve().then(()=>makeProfile(k)))
     try{res.json(await accounts.get(k))}catch{accounts.delete(k);res.sendStatus(503)}
   })
   return app

@@ -15,8 +15,9 @@ async function execute(cfg){
  // Never run a real-provider check against an existing app, DB or ambient
  // production keys. The sandbox is local and all app identifiers are random.
  for(const k of Object.keys(process.env))if(!['NODE_ENV','PATH','TMPDIR','LANG','TZ'].includes(k))delete process.env[k]
- const {random,delivery,checkout,signIn,whatsapp,generation}=await import('./actions.mjs')
+ const {random,delivery,checkout,reviewCheckout,signIn,whatsapp,generation}=await import('./actions.mjs')
  const {interact}=await import('./browser.mjs')
+ if(cfg.name==='razorpay-review')return reviewCheckout(cfg)
  if(cfg.name==='delivery')return delivery(cfg)
  if(cfg.name==='razorpay'){
   if(!process.stdin.isTTY)throw Error()

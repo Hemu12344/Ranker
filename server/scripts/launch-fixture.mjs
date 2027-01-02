@@ -2,7 +2,7 @@ import businesses from '../src/routes/business.routes.js'
 import assert from 'node:assert/strict'
 import {Buyer} from '../src/services/storeBuyer.js'
 import { createHash, createHmac, randomBytes } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import {recoverFixture} from './recovery-drill.mjs'
 import { performance } from 'node:perf_hooks'
 import express from 'express'
 import mongoose from 'mongoose'
@@ -16,7 +16,10 @@ import StoreProduct from '../src/models/StoreProduct.js'
 import {StorePricing} from '../src/services/storePricing.js'
 import StoreOrder from '../src/models/StoreOrder.js'
 
-const uri = 'mongodb://127.0.0.1:27017/growbhaya_launch_fixture?replicaSet=rs0'
+const suffix=randomBytes(8).toString('hex')
+const source='growbhaya_launch_'+suffix,restore='growbhaya_restore_'+suffix
+const uri = 'mongodb://127.0.0.1:27017/'+source+'?replicaSet=rs0'
+assert.equal(process.env.NODE_ENV,'test')
 assert.equal(process.env.CI, 'true', 'Run only in the isolated CI environment')
 assert.ok(process.env.JWT_SECRET?.length >= 32)
 await mongoose.connect(uri, { serverSelectionTimeoutMS: 15000 })
@@ -180,6 +183,37 @@ try {
   assert.equal(Date.parse(liveArea.expiresAt)-Date.parse(liveArea.sharedAt),90000)
   await request(areaPath,200,{...asOwner,body:{action:'remove',version:1,approved:true}})
   assert.equal((await trackAccount(buyer,200)).data.deliveryUpdate,undefined)
+  const originalFetch=globalThis.fetch
+  let shipments=0
+  try{
+   Object.assign(process.env,{SHIPROCKET_TOKEN:'synthetic',SHIPROCKET_WORKSPACE_ID:String(a.workspaceId),
+     SHIPROCKET_BUSINESS_ID:String(a.businessId),SHIPROCKET_BUYER_STATUS_ENABLED:'true'})
+   const setShipment=patch=>StoreOrder.updateOne({_id:signedOrder._id},{$set:patch})
+   await setShipment({shipment:{carrier:'Test',awb:'Review01',url:'https://example.invalid/'}})
+   globalThis.fetch=async(url,options)=>{
+    if(url.startsWith(base+'/'))return originalFetch(url,options)
+    assert.equal(url,'https://apiv2.shiprocket.in/v1/external/courier/track/awb/Review01')
+    shipments++
+    return Response.json({tracking_data:{track_status:1,shipment_track:[{awb_code:'Review01',current_status:'Delivered',name:'private'}]}})
+   }
+   const check=(buyer,status,body=signedLookup)=>request(a.public+'/orders/carrier',status,{buyer,method:'POST',body})
+   await check(null,404)
+   await check(other,404)
+   await check(buyer,404,{...signedLookup,phone:'+919000000002'})
+   assert.equal(shipments,0)
+   const results=await Promise.all([check(buyer,200),check(buyer,200)])
+   assert.equal(results[0].data.status,'Delivered')
+   assert.deepEqual(Object.keys(results[0].data).sort(),['checkedAt','status'])
+   assert.equal((await StoreOrder.findById(signedOrder._id)).status,'confirmed')
+   await setShipment({refundPending:true})
+   await check(buyer,404)
+   assert.equal(shipments,1)
+   await StoreOrder.updateOne({_id:signedOrder._id},{$unset:{shipment:1,refundPending:1}})
+   console.log('PASS signed-in Shiprocket lookup, no guest or other buyer, one provider read, refund hold and no automatic completion')
+  }finally{
+   globalThis.fetch=originalFetch
+   for(const k of ['TOKEN','WORKSPACE_ID','BUSINESS_ID','BUYER_STATUS_ENABLED'])delete process.env['SHIPROCKET_'+k]
+  }
   const statusCall={method:'POST',body:{reference:cancelPayload.reference}}
   await request(a.public+'/orders/status',404,{...statusCall,buyer:other})
   await request(a.public+'/orders/status',200,{...statusCall,buyer})
@@ -240,17 +274,35 @@ try {
     timings.sort((x,y)=>x-y)
     console.log('Readiness concurrency '+clients+'; p95 '+timings[Math.ceil(clients*.95)-1].toFixed(1)+' ms; errors 0')
   }
-  execFileSync('docker',['exec','growbhaya-ci-mongo','mongodump','--db','growbhaya_launch_fixture','--archive=/tmp/fixture.archive'],{stdio:'inherit'})
-  execFileSync('docker',['exec','growbhaya-ci-mongo','mongorestore','--archive=/tmp/fixture.archive','--nsFrom','growbhaya_launch_fixture.*','--nsTo','growbhaya_restore_fixture.*'],{stdio:'inherit'})
-  const restored=mongoose.connection.useDb('growbhaya_restore_fixture').collection(StoreOrder.collection.name)
+  const held=await StoreOrder.collection.insertOne({...signedOrder,_id:id(),reference:ref(),paymentMode:'live',paymentStatus:'paid',
+    gatewayPaymentId:'pay_dryRun',gatewayOrderId:'order_dryRun',paymentRevision:4,refundPending:true,pendingRefundIds:['rfnd_dryRun']})
+  const target=await recoverFixture(source,restore)
+  const restored=target.collection(StoreOrder.collection.name)
+  const saved=await restored.findOne({_id:held.insertedId})
+  assert.equal(saved.refundPending,true)
+  assert.deepEqual(saved.pendingRefundIds,['rfnd_dryRun'])
+  assert.equal(saved.paymentRevision,4)
+  await assert.rejects(restored.insertOne({...saved,_id:id(),reference:ref()}),{code:11000})
+  const accounts=target.collection(User.collection.name)
+  const shoppers=target.collection(Buyer.collection.name)
+  await accounts.updateMany({},{$inc:{tokenVersion:1}})
+  await shoppers.updateMany({},{$unset:{sessionHash:1,sessionExpires:1,challenge:1,codeHash:1,expiresAt:1}})
+  assert.equal(await accounts.countDocuments({tokenVersion:0}),0)
+  assert.equal(await shoppers.countDocuments({$or:[{sessionHash:{$exists:true}},{codeHash:{$exists:true}}]}),0)
+  assert(await User.countDocuments({tokenVersion:0})>0)
+  console.log('PASS recovered refund hold and unique gateway IDs, isolated owner and buyer session invalidation')
   const copy=await restored.findOne({reference})
   assert.equal(copy.status,'fulfilled')
   assert.equal(copy.totalMinor,29800)
   assert.equal(copy.feedback.rating,5)
-  const inventory=mongoose.connection.useDb('growbhaya_restore_fixture').collection(StoreProduct.collection.name)
+  const inventory=target.collection(StoreProduct.collection.name)
   assert.equal((await inventory.findOne({_id:new mongoose.Types.ObjectId(created._id)})).stock,3)
   console.log('PASS: synthetic backup restored to separate database with verified stock, order and feedback')
 } finally {
   await new Promise(resolve=>server.close(resolve))
+  if(mongoose.connection.name===source){
+   await mongoose.connection.useDb(restore).dropDatabase()
+   await mongoose.connection.dropDatabase()
+  }
   await mongoose.disconnect()
 }
