@@ -127,7 +127,7 @@ export default function Compose({site,t,id,product=false,apply,request='',intent
  })
  const {user,workspace}=useAuth()
  const [expanded,expand]=useState(!!request)
- const enabled=!previewOnly&&user?.workspaceRole==='owner'&&(user.emailVerified||user.mobileVerified)&&workspace?.plan&&workspace.plan!=='trial'
+ const enabled=!previewOnly&&user?.workspaceRole==='owner'&&(user.emailVerified||user.mobileVerified)&&workspace?.plan&&(workspace.plan!=='trial'||(!product&&workspace.trialWriter===true))
  const free=product?['product']:['hero','story','faq','short']
  const options={...taskLabels,hero:['New intro','नया परिचय','Naya intro'],short:['Shorten','छोटा करें','Short karein']}
  function suggest(task){
