@@ -111,7 +111,7 @@ async function visibility(req,business,includeNames=false) {
   ])
   const collect=deep&&!includeNames&&enrolled(req.workspaceId,process.env.CITATION_MOVEMENT_WORKSPACES)
   const collector=collect?sourceCollector(business.website,{compare:hasTool(req.workspace,'scan_compare'),capped:scans.length===20}):null
-  const board=geoBoard(scans,business,approved,deep,collector)
+  const board=geoBoard(scans,business,approved,deep,collector,includeNames==='search')
   if(collector)board.citations=collector.result()
   return {board,approved,latestScan:scans[0]?.completedAt||null}
 }

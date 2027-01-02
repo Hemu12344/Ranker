@@ -1,3 +1,4 @@
+import {registerSearchDesk,searchOwner} from './searchDesk.js'
 import {trialAudit} from './customerAccess.js'
 import {agencyEnabled,studioEnabled} from './agencyReview.js'
 import {buildSEOActionPlan} from './seoScoring.js'
@@ -33,7 +34,13 @@ const Review=mongoose.model('WebsiteCheckReview',new mongoose.Schema({
   _id:String,workspaceId:mongoose.Schema.Types.ObjectId,businessId:mongoose.Schema.Types.ObjectId,
   proposal:String,revision:Number,baseline:mongoose.Schema.Types.ObjectId,key:String,actor:mongoose.Schema.Types.ObjectId,at:Date,active:Boolean,
 }))
-const viewFields='url requestedUrl httpStatus checks auditedAt elapsedMs auditVersion'
+const Receipt=mongoose.model('WebsiteReviewReceipt',new mongoose.Schema({
+  workspaceId:mongoose.Schema.Types.ObjectId,businessId:mongoose.Schema.Types.ObjectId,requestedUrl:String,
+  title:String,key:String,approvedAt:Date,verifiedAt:Date,closedAt:Date,status:String
+}).index({workspaceId:1,businessId:1,closedAt:-1}))
+const reviewHistory=(req,b)=>Receipt.find({workspaceId:req.workspaceId,businessId:b._id,requestedUrl:b.website})
+ .select('title key approvedAt verifiedAt closedAt status').sort({closedAt:-1}).limit(12).lean()
+const viewFields='url requestedUrl httpStatus checks auditedAt elapsedMs auditVersion content.title content.description content.headings'
 const latest=(scope,b,session)=>WebsiteAudit.findOne({...scope,requestedUrl:b.website})
   .select(viewFields).sort({auditedAt:-1,_id:-1}).session(session||null).lean()
 const day=86400000
@@ -64,9 +71,16 @@ function snapshot(a){
       key,title,priority,observation:observation?.slice(0,300),action:recommendation
     }))}
 }
-async function progress(scope,review,audit){
+export function verifyProposal(audit,key,proposal){
+  const headings=audit?.content?.headings?.filter(h=>h.level===1)
+  const text=key==='h1'?(headings?.length===1?headings[0].text:undefined):audit?.content?.[key]
+  if(typeof text!=='string'||(key==='h1'&&text.length>=250))return 'changed'
+  const norm=s=>s.normalize('NFC').trim().replace(/\s+/g,' ')
+  return norm(text)===norm(proposal)?'verified':'different'
+}
+async function progress(scope,review,audit,session){
   if(!review?.active)return null
-  const base=await WebsiteAudit.findOne({...scope,_id:review.baseline}).select(viewFields).lean()
+  const base=await WebsiteAudit.findOne({...scope,_id:review.baseline}).select(viewFields).session(session||null).lean()
   const check=base?.checks.find(c=>c.key===review.key)
   const state={title:check?.title,action:check?.action,at:review.at,baselineAt:base?.auditedAt,
     target:base?.requestedUrl,observation:check?.observation?.slice(0,300),proposal:review.proposal,status:'waiting'}
@@ -75,8 +89,10 @@ async function progress(scope,review,audit){
   try{
     const eligible=comparableAudits(base,audit,review.at)
     const after=audit.checks.filter(c=>c.key===review.key)
-    if(eligible&&base.checks.filter(c=>c.key===review.key).length===1&&after.length===1&&['passed','needs_attention'].includes(after[0].status))
-      return {...state,status:after[0].status==='passed'?'verified':'open'}
+    if(eligible&&base.checks.filter(c=>c.key===review.key).length===1&&after.length===1&&['passed','needs_attention'].includes(after[0].status)){
+      const status=after[0].status!=='passed'?'open':review.proposal?verifyProposal(audit,review.key,review.proposal):'verified'
+      return {...state,status,observed:after[0].observation?.slice(0,300),verifiedAt:status==='verified'?audit.auditedAt:null}
+    }
   }catch{ /* different page, invalid time or overlapping measurement */ }
   return {...state,status:'changed'}
 }
@@ -89,6 +105,7 @@ const command=z.discriminatedUnion('action',[
 ])
 const reviewId=scope=>scope.workspaceId+':'+scope.businessId
 export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
+  registerSearchDesk(router,{businessFor,visibility,active,paid,deskOnly,reviewHistory})
   const path='/outcomes/:businessId'
   router.get(path,deskOnly,active,async(req,res)=>{
     const b=await businessFor(req)
@@ -102,7 +119,7 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
     const profile=runSEOProfileAudit(b)
     const answers=board.providers.reduce((n,p)=>n+p.total,0)
     const hits=board.providers.reduce((n,p)=>n+p.hits,0)
-    res.json({range,trialAudit:trialAudit(req),leads:counts(b._id),allowed,revision:review?.revision||0,
+    res.json({range,search:allowed&&searchOwner(req),trialAudit:trialAudit(req),leads:counts(b._id),allowed,revision:review?.revision||0,
       profile:profile.summary,answers,hits,...(board.citations?{citations:board.citations}:{}),
       audit:changes?{...snapshot(audit),...changes}:snapshot(audit),review:await progress(scope,review,audit)})
   })
@@ -124,7 +141,12 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
         if(proposal&&!['title','h1','description'].includes(key))return false
         if(!current||current.httpStatus!==200||String(current._id)!==baseline||
           current.checks.filter(c=>c.key===key).length!==1||!current.checks.some(c=>c.key===key&&c.status==='needs_attention'))return false
-      }else if(!prior?.active)return false
+      }else{
+        if(!prior?.active)return false
+        const result=await progress(scope,prior,await latest(scope,b,session),session)
+        await Receipt.create([{...scope,requestedUrl:result.target,title:result.title,key:prior.key,status:result.status,
+          approvedAt:prior.at,verifiedAt:result.verifiedAt,closedAt:new Date()}],{session})
+      }
       await Review.updateOne({_id},{$set:{...scope,active,revision:revision+1,actor:req.user._id,at:new Date(),
         ...(active?{baseline,key,proposal:proposal||''}:{})}},{session,upsert:true})
       await PlatformAudit.create([{workspace:req.workspaceId,actor:req.user._id,action:'website_review_'+action,
