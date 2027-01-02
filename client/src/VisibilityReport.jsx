@@ -2,7 +2,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {ArrowUpRight,Download,FileSearch} from 'lucide-react'
 import {Link} from 'react-router-dom'
 import api from './src/services/api'
-import {auditFor,auditNotice,sourcesFor,evidenceFor,reportText,retestSteps} from './visibility.mjs'
+import {pairLabel,auditFor,auditNotice,sourcesFor,evidenceFor,reportText,retestSteps} from './visibility.mjs'
 import './visibility.css'
 
 export default function VisibilityReport({b,data,provider,rival}){
@@ -40,10 +40,16 @@ function ReportBody({audit,b,data,provider,rival,report}){
   <p>{provider||'All providers'} · {rival?'Answers mentioning '+rival:'All approved competitors'} · {baseline.length?'Latest answer '+latest:'No eligible answers'}</p>
   <div className="gr-numbers">
    <div><small>Brand mentioned</small><b>{baseline.length?mentions+' / '+baseline.length:'—'}</b></div>
-   <div><small>Own site cited</small><b>{baseline.length?citations+' / '+baseline.length:'—'}</b></div>
+   <div><small>Own site cited</small><b>{report.checked?citations+' / '+report.checked:'—'}</b></div>
    <div><small>Missed questions</small><b>{baseline.length?opportunities.length:'—'}</b></div>
   </div>
   <p>Mentions and citations count saved answers, including repeat runs. Citations require recorded search sources. Missed questions count distinct questions where an approved competitor appeared without your brand.</p>
+  <p>Only answers with recorded source domains and a known business site count toward the citation total. Google rankings and website traffic require separate data.</p>
+  {report.pairs.length>0&&<details><summary>Repeated questions · {report.pairs.length}</summary>
+   <p>Latest two saved answers with matching question, provider, model and evidence category inside this filter. A change in mentions alone cannot prove the impact of a website edit.</p>
+   {report.pairs.slice(0,10).map((p,i)=><p key={i}>{pairLabel(p)}</p>)}
+   {report.pairs.length>10&&<small>Save the report for all matches.</small>}
+  </details>}
   <div className="gr-audit">
    <strong>Website checks</strong>
    {audit===undefined?<span role="status">Loading saved audit…</span>:!audit?<p>{audit===false?'Audit history could not be loaded.':'No saved audit for this website.'}</p>:<>

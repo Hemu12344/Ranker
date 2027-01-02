@@ -47,6 +47,7 @@ export function evidenceFor(data,provider='',competitor=''){
  const baseline=competitor?rows.filter(r=>r.names.includes(competitor)):rows
  const newest=baseline.reduce((max,r)=>stamp(max)>stamp(r.date)?max:r.date,null)
  return {groups,opportunities,rows,latest:day(newest),baseline,mentions:baseline.filter(r=>r.hit).length,
+  pairs:repeatedQuestions(baseline),checked:baseline.filter(r=>r.citationChecked??r.domains.length>0).length,
   citations:baseline.filter(r=>r.cited).length,provider,competitor}
 }
 export function sourcesFor(row){
@@ -80,7 +81,9 @@ export function reportText(b,report,audit){
  return [
   b.name+'  /  Search and AI visibility',provider||'All providers',competitor?'Answers mentioning '+competitor:'All eligible answers',
   'Latest saved answer · '+report.latest,
-  'Eligible answers · '+rows.length+'   /   Selected · '+baseline.length+'   /   Brand mentions · '+mentions+'   /   Own-site citations · '+citations,
+  'Eligible answers · '+rows.length+'   /   Selected · '+baseline.length+'   /   Brand mentions · '+mentions+'   /   Own-site citations · '+citations+' of '+report.checked+' checkable answers',
+  'Saved AI samples only. Google rankings, traffic and revenue require separate evidence.',
+  'Repeated questions in the selected answers · '+report.pairs.length,...report.pairs.map(pairLabel),
   'Repeat runs count separately. Only approved, verified competitors are included. A mention does not imply a recommendation. Source domains come from recorded answers with search evidence.',
   '', 'Website checks',audit?audit.date+' · '+audit.issues.length+' to review across '+audit.count+' checks':'',
   ...[auditNotice(audit,report)].filter(Boolean),
@@ -91,3 +94,25 @@ export function reportText(b,report,audit){
    ...retestSteps(g)])
  ].join('\n')
 }
+
+// One observation per run. Ambiguous duplicate prompts never form a pair.
+export function repeatedQuestions(rows){
+ const groups=new Map()
+ for(const r of rows){
+  if(!r.scan||!stamp(r.date)||!r.provider||!r.model?.trim()||/^unknown$/i.test(r.model.trim())||typeof r.hit!=='boolean')continue
+  const id=JSON.stringify([r.provider,r.model,r.prompt.trim().normalize('NFC'),r.evidence||''])
+  if(!groups.has(id))groups.set(id,new Map())
+  const scans=groups.get(id)
+  const seen=scans.get(r.scan)
+  scans.set(r.scan,{row:r,count:(seen?.count||0)+1})
+ }
+ const matches=[]
+ for(const scans of groups.values()){
+  const [a,b,c]=Array.from(scans.values()).sort((x,y)=>stamp(y.row.date)-stamp(x.row.date))
+  if(!b||a.count!==1||b.count!==1||stamp(a.row.date)===stamp(b.row.date)||stamp(b.row.date)===stamp(c?.row.date))continue
+  const {provider,model,prompt,date,hit}=a.row
+  matches.push({provider,model,prompt,date,prior:b.row.date,change:hit===b.row.hit?'Unchanged':hit?'Mention gained':'Mention lost'})
+ }
+ return matches.sort((a,b)=>stamp(b.date)-stamp(a.date))
+}
+export const pairLabel=p=>[p.change,p.provider,p.model,day(p.prior)+' → '+day(p.date),p.prompt].join(' · ')
