@@ -1,3 +1,5 @@
+import SetupBudget from '../models/SetupBudget.js'
+import {trialAudit} from '../services/customerAccess.js'
 import {clientReports} from '../services/clientReports.js'
 import {growthDesk} from '../services/outcomeDesk.js'
 import {siteForAudit,reachSummary} from '../services/simpleReach.js'
@@ -33,14 +35,20 @@ const businessFor = async req => {
 }
 const scanFields = 'results completedAt createdAt'
 const auditLimit = rateLimit({ windowMs:60000,limit:3,keyGenerator:req=>String(req.workspaceId), standardHeaders:'draft-7',legacyHeaders:false })
-router.get('/website/:businessId',requireTool('website_audit'),async(req,res)=>{
+// Single-site owner checks do not grant background monitoring or paid tools.
+const auditAccess=(req,res,next)=>trialAudit(req)?next():requireTool('website_audit')(req,res,next)
+router.get('/website/:businessId',auditAccess,async(req,res)=>{
   await businessFor(req)
   result(res,await WebsiteAudit.find(scope(req)).sort({auditedAt:-1}).limit(10).lean())
 })
-router.post('/website/:businessId',requireTool('website_audit'),auditLimit,async(req,res)=>{
+router.post('/website/:businessId',auditAccess,auditLimit,async(req,res)=>{
   const business=await businessFor(req)
   const website = business.website?.trim() || siteForAudit(business,await publishedPage(req))
   if (!website) throw fail(400,'Add a public website to your business first.')
+  if(trialAudit(req)){
+    if(req.body?.approved!==true||req.body?.website!==website)return res.status(409).json({message:'Confirm the current public website first.'})
+    if(!await SetupBudget.reserve(String(req.workspaceId),'trialAudit'))return res.status(429).json({message:'Two checks per hour during this trial.'})
+  }
   const audit = await auditWebsite(website,business)
   result(res,await WebsiteAudit.create({...scope(req),...audit,requestedUrl:website}))
 })
@@ -127,6 +135,6 @@ router.get('/simple-reach/:businessId',requireActivePlan,async(req,res)=>{
   res.set('Cache-Control','no-store')
   result(res,reachSummary({business,website,allowed,audit,page,...evidence}))
 })
-growthDesk(router,{businessFor,visibility,active:requireActivePlan,owner:requireWorkspaceRole('owner'),paid:requireTool('website_audit')})
+growthDesk(router,{businessFor,visibility,active:requireActivePlan,owner:requireWorkspaceRole('owner'),paid:auditAccess})
 clientReports(router,requireTool('portfolio'))
 export default router

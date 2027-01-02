@@ -4,6 +4,10 @@ import mongoose from 'mongoose'
 
 const businessSchema = new mongoose.Schema(
 {
+// Private setup context. A self-described job title is never an access grant.
+onboarding:{select:false,type:new mongoose.Schema({
+ objective:String,agency:{type:new mongoose.Schema({organization:String,role:String,count:Number},{_id:false})}
+},{_id:false})},
 registration: {
  type: new mongoose.Schema({
   kind: {type:String,enum:['gst','declared'],required:true},
