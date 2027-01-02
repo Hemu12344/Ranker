@@ -21,6 +21,7 @@ assert.equal(process.env.NODE_ENV,'test')
 const apiSuite=process.argv.includes('--api')
 const designSuite=process.argv.includes('--action-design')
 const v2=process.argv.includes('--v2')
+const workAI=v2&&process.argv.includes('--work')
 const siteAI=v2&&!process.argv.includes('--store')&&process.argv.includes('--trial-site')
 const storeAI=v2&&process.argv.includes('--store')&&process.argv.includes('--store-design')
 if(v2)process.env.VERIFIED_TRIAL_V2='true'
@@ -178,12 +179,20 @@ try{
       planTokens:{trial:10000},providerTokens:{gemini:10000},rates:{'gemini/fixture':{input:10,output:10,fixed:3}}}
     Object.assign(process.env,{LOCAL_FIRST_WEBSITE:'true',LOCAL_START_CHOICE_WORKSPACES:'*',LOCAL_COVER_PREVIEW:'true',LOCAL_QUICK_ENQUIRY:'true',SIMPLE_SETUP_WORKSPACES:'*',AI_SPEND_WORKSPACES:'*',
       SIMPLE_BRIEF_PROVIDER:'gemini',SIMPLE_BRIEF_MODEL:'fixture',GEMINI_API_KEY:'fixture',AI_SPEND_POLICY:JSON.stringify(policy)})
+    if(workAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_WORKFLOW_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic'})
     if(siteAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_TRIAL_SITE_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic'})
     if(storeAI)Object.assign(process.env,{AI_PROVIDER_MODE:'metered',AI_STORE_WORKSPACES:'*',GEMINI_MODEL:'fixture',GEMINI_API_KEY:'synthetic',
       AI_SPEND_POLICY:JSON.stringify({...policy,planTokens:{trial:30000},providerTokens:{gemini:30000}})})
     if(designSuite)Object.assign(process.env,{LOCAL_ACTION_DESIGN_WORKSPACES:'*',MERCHANT_HOME_WORKSPACES:'*'})
     const transport=mock.method(globalThis,'fetch',async(url,options)=>{
       assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
+      if(workAI){
+        assert.match(options.body,/commissioned artwork/)
+        assert.doesNotMatch(options.body,/Kalaa|Jaipur|example.invalid|9000000020|base64/u)
+        const design={title:'Custom artwork',stages:['Request','In progress','Delivered'],fields:[{label:'Estimate',kind:'amount'}]}
+        return {ok:true,json:async()=>({usageMetadata:{promptTokenCount:380,candidatesTokenCount:110},
+          candidates:[{content:{parts:[{text:JSON.stringify(design)}]}}]})}
+      }
       if(siteAI){
         assert.match(options.body,/Prints/)
         assert.doesNotMatch(options.body,/Kalaa|Jaipur|example.invalid|9000000020|base64/u)
@@ -219,10 +228,19 @@ try{
     server=site.listen(0,'127.0.0.1')
     await once(server,'listening')
     const script=fileURLToPath(new URL('../../client/scripts/dual-registration.py',import.meta.url))
-    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(siteAI?['--trial-site']:[]),...(storeAI?['--store-design']:[]),...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
+    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(workAI?['--work']:[]),...(siteAI?['--trial-site']:[]),...(storeAI?['--store-design']:[]),...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
     assert.equal((await once(child,'exit'))[0],0)
     if(v2){
-      assert.equal(transport.mock.callCount(),storeAI?2:siteAI?1:0)
+      assert.equal(transport.mock.callCount(),storeAI?2:siteAI||workAI?1:0)
+      if(workAI){
+        assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'workflow'}),1)
+        assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'workflow','entries.state':'used'}),1)
+        const boards=await mongoose.model('WorkBoard').find().lean()
+        assert.equal(boards.length,1)
+        assert.equal(boards[0].revision,4)
+        assert.equal(boards[0].rows[0].stage,2)
+        assert.equal(await mongoose.model('LocalMarket').countDocuments(),0)
+      }
       if(siteAI){
         assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'sitePair'}),1)
         assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'sitePair','entries.state':'used'}),1)
@@ -237,7 +255,7 @@ try{
       }
       const businesses=await mongoose.model('Business').find().select('+onboarding').lean()
       assert.equal(businesses.length,3)
-      assert.equal(businesses.filter(x=>x.entryChannel===(process.argv.includes('--store')?'store':'website')).length,1)
+      assert.equal(businesses.filter(x=>x.entryChannel===(workAI?'work':process.argv.includes('--store')?'store':'website')).length,1)
       assert(businesses.some(x=>x.onboarding?.agency?.count===4))
       assert(businesses.some(x=>x.onboarding?.objective==='Get enquiries'))
       assert.equal(await mongoose.model('VerifiedTrialGrant').countDocuments(),3)

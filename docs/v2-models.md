@@ -31,6 +31,7 @@ Start with one provider in an isolated, approved test workspace. An account for 
 | Task | Enrollment | Selection |
 |---|---|---|
 | Setup suggestions | AI_SETUP_WORKSPACES | AI_SETUP_PROVIDERS, first eligible provider |
+| Owner-approved tracker suggestion | AI_WORKFLOW_WORKSPACES | AI_WORKFLOW_PROVIDERS, verified owners only |
 | Store layouts for verified owners | AI_STORE_WORKSPACES | AI_STORE_PROVIDERS |
 | Paid website draft | AI_WEBSITE_WORKSPACES | AI_WEBSITE_PROVIDERS |
 | Growth priorities and content | AI_GROWTH_WORKSPACES | AI_GROWTH_PROVIDERS, separate approval for each action |

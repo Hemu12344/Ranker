@@ -19,7 +19,7 @@ export function cleanBrief(id,data) {
   clean[k]=k==='website'?homepageAddress(v):v
  }
  if(id==='local'){
-  if(!['store','website'].includes(data.channel))return null
+  if(!['store','website','work'].includes(data.channel))return null
   clean.channel=data.channel
  }
  return clean

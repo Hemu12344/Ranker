@@ -248,7 +248,7 @@ async function setupFeatures(req) {
   if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
   const trialSite=channel==='website'&&trialSiteOptions(req)[0]
   if(trialSite)entry.trialSite=publicChoice(trialSite)
-  if(channel!=='website'&&storeDesigner(req))entry.storeDesign={options:(modelChoices(req,'store')||[]).map(publicChoice)}
+  if(channel!=='work'&&channel!=='website'&&storeDesigner(req))entry.storeDesign={options:(modelChoices(req,'store')||[]).map(publicChoice)}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
     if(!existing)entry.firstWebsite={provider:firstProvider(req),...(firstChannelAllowed(req)?{channelChoice:true}:{}),

@@ -9,7 +9,7 @@ import {journeys,words,locale,readBrief,cleanBrief,saveBrief,clearBrief} from '.
 import './entry.css'
 import LocalStudio from './LocalStudio'
 const paths=[
- {icon:Store,title:['Start my local business','मेरी दुकान ऑनलाइन लाएँ','Meri dukaan online lao'],copy:['Take enquiries, sell products or book appointments.','सामान बेचें, पूछताछ लें या बुकिंग शुरू करें।','Products bechein, enquiries lein ya bookings shuru karein.'],cta:['Start my business','शुरू करें','Shuru karein']},
+ {icon:Store,title:['Start my local business','अपना बिज़नेस संभालें','Apna business sambhalein'],copy:['Build a site, sell products or manage customer work.','वेबसाइट बनाएँ, सामान बेचें या ग्राहकों का काम संभालें।','Website banayein, products bechein ya clients ka kaam sambhalein.'],cta:['Start my business','शुरू करें','Shuru karein']},
  {icon:ChartNoAxesCombined,title:['Grow my business','मेरा बिज़नेस बढ़ाएँ','Mera business grow karo'],copy:['Check your existing website, search visibility and leads.','मौजूदा वेबसाइट, सर्च में पहचान और लीड जाँचें।','Apni website, Google aur AI par visibility check karein.'],cta:['Check my website','वेबसाइट जाँचें','Website check karein']},
  {icon:Layers,title:['Manage my clients','मेरे क्लाइंट सँभालें','Mere clients manage karo'],copy:['Review work, control access and approve client reports.','टीम का काम देखें, ऐक्सेस दें और रिपोर्ट मंज़ूर करें।','Clients, branches aur reports ek jagah sambhalein.'],cta:['Set up my workspace','वर्कस्पेस बनाएँ','Workspace banayein']}
 ]
