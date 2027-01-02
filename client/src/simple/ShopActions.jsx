@@ -1,3 +1,4 @@
+import {words} from '../v2/paths.mjs'
 import MerchantHome from './MerchantHome'
 import {marketText} from './marketText.mjs'
 import ShopResults from './ShopResults'
@@ -11,8 +12,12 @@ import {labels} from './copy.mjs'
 import './shop.css'
 
 const priority={returns:'orders',orderReview:'orders',newLead:'customers',startSite:'website',continueSite:'website',checkReach:'reach'}
-export default function ShopActions({language,business,name,offer,canSee,orders,guided,market,pilot,plan,startWith}) {
+export default function ShopActions({language,business,name,offer,canSee,orders,guided,market,pilot,plan,startWith,websiteOnly=false}) {
   const t={...labels(language),market:marketText(language).title}
+  if(websiteOnly){
+    t.startSite=words(language,['Pick a design and preview your website privately.','डिज़ाइन चुनकर वेबसाइट की निजी झलक देखें।','Design chunein aur apni website ka private preview dekhein.'])
+    t.restTools=words(language,['More ways to grow','आगे बढ़ने के और तरीके','Aage badhne ke aur tareeke'])
+  }
   const [result,set]=useState(null)
   const [version,reload]=useState(0)
   useEffect(()=>scheduleEffect(()=>{
@@ -32,7 +37,7 @@ export default function ShopActions({language,business,name,offer,canSee,orders,
   const tasks=business?[
     ...(market&&guided?[['market','presence',ShoppingBag]]:[]),
     ['website','presence',Globe2],
-    ...(guided&&startWith!=='website'?[['addList','presence',Camera]]:[]),
+    ...(guided&&!websiteOnly?[['addList','presence',Camera]]:[]),
     ...(orders?[['orders','presence',ShoppingBag],['products','presence',PackagePlus]]:[]),
     ['customers','leads',MessagesSquare],
     ['reach','scans',ChartNoAxesCombined],
@@ -46,7 +51,7 @@ export default function ShopActions({language,business,name,offer,canSee,orders,
   const more=others.filter(item=>!main.includes(item))
   function link([id,page,Icon],featured=false) {
     const tool=id==='addList'?'catalogue':['orders','products','market'].includes(id)?id:undefined
-    const target=businessLink(id==='reach'?'reach':page,business,id==='website'&&startWith==='website'?'editor':tool)
+    const target=businessLink(id==='reach'?'reach':page,business,id==='website'&&websiteOnly?'editor':tool)
     const to=!business?'/onboarding':featured&&task==='newLead'?target+'&filter=New':target
     const label=id==='website'&&task&&!['startSite','continueSite'].includes(task)?t.viewWebsite:t[id]
     return <Link key={id} to={to} aria-label={label}>
@@ -60,7 +65,7 @@ export default function ShopActions({language,business,name,offer,canSee,orders,
       <small><Sparkles size={15}/>{t.priority}</small>
       <p>{first[0]==='market'?marketText(language).summary:t[task]}</p>{link(first,true)}
     </article>:pending?<p role="status">{t.loading}</p>:guided&&<p role="status">{t.noTask} <button type="button" onClick={()=>reload(v=>v+1)}>{t.refresh}</button></p>}
-    {task&&result?.summary&&<ShopResults key={business} language={language} summary={result.summary}/>}
+    {task&&result?.summary&&<ShopResults websiteOnly={websiteOnly} website={websiteOnly} key={business} language={language} summary={result.summary}/>}
     <h2>{t.today}</h2>
     <nav aria-label={t.today}>{main.map(item=>link(item))}</nav>
     {more.length>0&&<details><summary>{t.restTools}<ChevronDown size={16}/></summary>
