@@ -98,3 +98,13 @@ jobs:
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/growbhaya-preview.log 2>&1 &
           python scripts/mobile-store-fixture.py
           python scripts/adaptive-entry-fixture.py
+
+      - name: Exercise the V2 journeys on a second isolated build
+        working-directory: client
+        env:
+          VITE_API_URL: /api
+          VITE_GROWBHAYA_V2: "true"
+        run: |
+          npm run build -- --outDir dist-v2
+          npm run preview -- --outDir dist-v2 --host 127.0.0.1 --port 4316 --strictPort > /tmp/growbhaya-v2.log 2>&1 &
+          python scripts/v2-entry.py
