@@ -36,3 +36,26 @@ export function readBrief(storage,id,now=Date.now()){
  return null
 }
 export function clearBrief(storage,id){try{storage.removeItem(prefix+id)}catch{return}}
+
+// Only a new, matching account can import a previously reviewed public brief.
+export function bindBrief(storage,payload,id){
+ const u=payload?.user?.id,w=payload?.workspace
+ if(!u||!w?.id||payload.created===false||w.guidedStart!==id)return false
+ const entry=readBrief(storage,id)
+ if(!entry)return false
+ const key='growbhaya:shop:v1:'+u+':'+w.id
+ try{
+  storage.setItem(prefix+key+':'+id,storage.getItem(prefix+id))
+  clearBrief(storage,id)
+  return true
+ }catch{return false}
+}
+export function boundBrief(storage,key,id,now=Date.now()){
+ try{
+  const target=prefix+key+':'+id
+  const brief=JSON.parse(storage.getItem(target))
+  if(brief?.until>now&&brief.until<=now+1800000)return cleanBrief(id,brief.data)
+  storage.removeItem(target)
+ }catch{return null}
+ return null
+}

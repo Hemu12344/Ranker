@@ -87,7 +87,7 @@ export const googleSession=register=>async(req,res)=>{
         await workspace.save({session})
         await user.save({session})
         return {token:createToken(user,workspace._id),
-          ...(workspace.guidedStart==='local'?{user:{id:user._id},workspace:{id:workspace._id,guidedStart:'local'}}:{})}
+          ...(workspace.guidedStart?{user:{id:user._id},workspace:{id:workspace._id,guidedStart:workspace.guidedStart}}:{})}
       }
       const filter={_id:found._id,email,status:'active',googleSubject:subject}
       if(action==='link')Object.assign(filter,{googleSubject:{$exists:false},password:found.password})

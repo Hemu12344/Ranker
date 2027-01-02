@@ -24,7 +24,7 @@ function Sample({i,t}){
  return <div className={'v2-art art'+i} aria-hidden="true">
  <span className="v2-tag">{text('Sample','नमूना','Sample')}</span>
  {i===0?<div className="v2-sheet pottery"><b>Mitti <i>Studio</i></b><ShoppingBag size={14}/><img src="/store-themes/clay.webp" alt=""/><div>{text('Clay collection','मिट्टी के बर्तन','Clay collection')} <ArrowUpRight size={16}/></div></div>:
- i===1?<div className="v2-sheet insights"><small>{text('Website visits','वेबसाइट विज़िट','Website visits')}</small><strong>1,284 <em>↗ 18%</em></strong>
+ i===1?<div className="v2-sheet insights"><small>{text('Website visits','वेबसाइट विज़िट','Website visits')}</small><strong>1,284 <em>+18%</em></strong>
  <svg viewBox="0 0 200 63" fill="none"><path d="M0 12H200M0 32H200M0 52H200" stroke="#e6eee9" strokeDasharray="3 3"/><path d="M0 56L21 48L35 51L64 35L82 39L105 20L127 30L144 15L164 22L193 5V62H0Z" fill="#ddf8ed"/><path d="M0 56L21 48L35 51L64 35L82 39L105 20L127 30L144 15L164 22L193 5" stroke="#06876c" strokeLinejoin="round" strokeWidth="3"/><circle cx="193" cy="5" r="4" fill="#06876c"/></svg></div>:
  <div className="v2-sheet portfolio"><b>{text('Client reports','क्लाइंट रिपोर्ट','Client reports')}</b>{['Olive','Aster','Forma'].map((n,j)=><div key={n}><span>{n[0]}</span>{n}{j===1?<FileText size={15}/>:<ClipboardCheck size={15}/>}</div>)}</div>}
  </div>
