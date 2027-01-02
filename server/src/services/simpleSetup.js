@@ -20,6 +20,7 @@ export const confirmation = z.object({
   offer: text(180),
   category: text(180),
   about: text(500).optional(),
+  entryChannel:z.enum(['store','website']).optional(),
   startWith:z.enum(['store','website']).optional(),
   firstPresentation:presentation.optional(),
   firstMark:studioMark.optional(),
@@ -29,7 +30,7 @@ export const confirmation = z.object({
     .refine(picks=>new Set(picks).size===picks.length).optional(),
 }).strict()
 
-export const businessConfirmation=confirmation.omit({firstPresentation:true,startWith:true,firstMark:true,firstIndustry:true,offer:true,siteChoices:true,preferredDesign:true}).extend({
+export const businessConfirmation=confirmation.omit({entryChannel:true,firstPresentation:true,startWith:true,firstMark:true,firstIndustry:true,offer:true,siteChoices:true,preferredDesign:true}).extend({
   intent:z.enum(['web','team']),
   website:z.string().transform(homepage).refine(Boolean).optional(),
   country:text(80),
@@ -54,7 +55,9 @@ export function confirmFirstShop(Preference, adaptive=false) {
     const parsed = (adaptive?businessConfirmation:confirmation).safeParse(req.body)
     if (!parsed.success) return res.status(400).json({code:'INVALID_SETUP'})
     const {name,city,offer,category,language,about,intent,website,country,siteChoices,preferredDesign} = parsed.data
-    const {firstIndustry,firstMark,startWith,firstPresentation}=parsed.data
+    const {firstIndustry,firstMark,startWith,firstPresentation,entryChannel}=parsed.data
+    if(entryChannel&&(req.workspace?.guidedStart!=='local'||startWith||firstIndustry||firstPresentation||
+      (entryChannel==='website'&&siteChoices?.includes('orders'))))return res.sendStatus(400)
     if(firstPresentation){
       if(!presentationEnabled(workspaceId)||!firstWebsiteAllowed(req))return res.sendStatus(403)
       if(startWith!=='store'&&(!firstIndustry||preferredDesign!==firstPresentation.design))return res.sendStatus(400)
@@ -82,7 +85,7 @@ export function confirmFirstShop(Preference, adaptive=false) {
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
         if (!adaptive && !((req.workspace?.mobileLocal||req.workspace?.guidedStart==='local') && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
         const profile=adaptive ? {country,website:website||'',description:about||''} :
-          {country:'India',localOffer:offer,...(firstPresentation?{firstPresentation}:{}),description:about || offer,...(startWith?{startWith}:{}),...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
+          {country:'India',localOffer:offer,...(entryChannel?{entryChannel}:{}),...(firstPresentation?{firstPresentation}:{}),description:about || offer,...(startWith?{startWith}:{}),...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
         await Business.create([{_id:businessId,workspaceId,name,city,category,...profile}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:adaptive?'confirm_first_'+intent:'confirm_first_shop',

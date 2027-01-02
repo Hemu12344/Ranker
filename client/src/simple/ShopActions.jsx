@@ -32,7 +32,7 @@ export default function ShopActions({language,business,name,offer,canSee,orders,
   const tasks=business?[
     ...(market&&guided?[['market','presence',ShoppingBag]]:[]),
     ['website','presence',Globe2],
-    ...(guided?[['addList','presence',Camera]]:[]),
+    ...(guided&&startWith!=='website'?[['addList','presence',Camera]]:[]),
     ...(orders?[['orders','presence',ShoppingBag],['products','presence',PackagePlus]]:[]),
     ['customers','leads',MessagesSquare],
     ['reach','scans',ChartNoAxesCombined],
@@ -46,7 +46,7 @@ export default function ShopActions({language,business,name,offer,canSee,orders,
   const more=others.filter(item=>!main.includes(item))
   function link([id,page,Icon],featured=false) {
     const tool=id==='addList'?'catalogue':['orders','products','market'].includes(id)?id:undefined
-    const target=businessLink(id==='reach'?'reach':page,business,tool)
+    const target=businessLink(id==='reach'?'reach':page,business,id==='website'&&startWith==='website'?'editor':tool)
     const to=!business?'/onboarding':featured&&task==='newLead'?target+'&filter=New':target
     const label=id==='website'&&task&&!['startSite','continueSite'].includes(task)?t.viewWebsite:t[id]
     return <Link key={id} to={to} aria-label={label}>

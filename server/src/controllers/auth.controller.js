@@ -241,7 +241,8 @@ async function setupFeatures(req) {
   const {key,model}=setupProvider()
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
-  const entry={nearby:nearbyEnabled(req),...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  const channel=existing&&req.workspace.guidedStart==='local'?(await Business.findOne({_id:existing._id,workspaceId:req.workspaceId}).select('entryChannel').lean())?.entryChannel:undefined
+  const entry={...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
