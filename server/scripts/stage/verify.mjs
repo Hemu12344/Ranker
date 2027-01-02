@@ -65,6 +65,19 @@ for(const profile of ['store','website']){
   const {businessId}=await call(confirm,201,setup,token)
   assert.equal((await call(confirm,200,setup,token)).businessId,businessId)
   const base='/api/presence/manage/'+businessId
+  const quotes=base+'/estimates'
+  await call(quotes,404,null,other)
+  await call(quotes+'/assist',403,{},token)
+  const ledger=await call(quotes,200,null,token)
+  assert(ledger.rehearsal&&!ledger.assistant)
+  const quote={source:'Offline',request:crypto.randomUUID(),nextDate:ledger.day,validUntil:ledger.day,
+    items:[{description:offer,unitMinor:125050,quantity:2}]}
+  const saved=await call(quotes,201,quote,token)
+  assert.equal((await call(quotes,200,quote,token)).id,saved.id)
+  const row=(await call(quotes,200,null,token)).rows[0]
+  assert.equal(row.totalMinor,250100)
+  await call(quotes+'/change',404,{id:row._id,revision:row.revision,action:'sent'},other)
+  assert.equal((await call('/api/subscriptions/plan-question',200,null,token)).sandbox,true)
   await call(base,404,null,other)
   await call(base,403,{action:'publish',ownerApproved:true},token,'PUT')
   await call(base+'/market',403,{action:'share'},token,'PUT')
@@ -86,6 +99,7 @@ for(const profile of ['store','website']){
 }
 console.log('PASS publishing and sharing blocked, website-only navigation settings, catalogue separation')
 console.log('PASS approval required, store and website setup, safe retries, workspace isolation, private catalogue save and stale revision rejection')
+console.log('PASS isolated quote drafts, idempotency, sandbox help, cross-account writes rejected, model calls blocked')
 const ownerSession=cookie
 const savedCredentials=await call('/_stage/profile',200,{profile:'store'})
 const evidence=await call('/_stage/checks',200)

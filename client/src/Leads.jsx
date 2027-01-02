@@ -1,3 +1,4 @@
+import DealDesk from "./revenue/DealDesk"
 import WorkDesk from './v2/WorkDesk'
 import {words} from './v2/paths.mjs'
 import {useAuth} from './src/context/authState'
@@ -27,9 +28,9 @@ export default function Leads(){
  if(work&&(!owner||(businesses&&!b)))return <Link to="/dashboard/leads">Back to customers</Link>
  if(work&&b)return <WorkDesk key={b._id} business={b._id} language={language} name={b.name}/>
  if(!b)return <section className="gvstudio">{err||(businesses?<Link to="/dashboard/businesses">Add an active business</Link>:'Loading businesses…')}</section>
- return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div>{owner&&<Link className="secondary-button" to={businessLink('leads',b._id,'work')}>{words(language,['Manage my work','अपना काम संभालें','Apna kaam sambhalein'])} ↗</Link>}<WhatsAppInbox key={'wa:'+b._id} business={b}/><Board key={'lead-board:'+b._id+':'+params.toString()} b={b} initial={params.get('filter')}/></section>
+ return <section className="gvstudio crm"><div className="gvbar"><h2>Lead CRM</h2><select aria-label="Business" value={b._id} onChange={e=>{selectBusiness(e.target.value);change({business:e.target.value})}}>{businesses.map(x=><option key={x._id} value={x._id}>{x.name}</option>)}</select></div>{owner&&<Link className="secondary-button" to={businessLink('leads',b._id,'work')}>{words(language,['Manage my work','अपना काम संभालें','Apna kaam sambhalein'])} ↗</Link>}<WhatsAppInbox key={'wa:'+b._id} business={b}/><Board key={'lead-board:'+b._id+':'+params.toString()} owner={owner} language={language} b={b} initial={params.get('filter')}/></section>
 }
-function Board({b,initial}){
+function Board({b,initial,owner,language}){
  const path='/campaigns/'+b._id
  const [rows,set]=useState([]),[campaigns,list]=useState([]),[draft,edit]=useState(null),[query,search]=useState(''),[filter,pick]=useState(['Due','New'].includes(initial)?initial:'All'),[campaign,choose]=useState(''),[busy,lock]=useState(true),[notice,note]=useState(''),[limited,limit]=useState(false),[failed,fail]=useState(false)
  useEffect(()=>{
@@ -93,7 +94,7 @@ function Board({b,initial}){
  {!visible.length&&!busy&&<p>{rows.length?'No matching enquiries.':'Add your first enquiry to start tracking follow-ups.'}</p>}
  {visible.map(x=><article key={x._id}><div><strong>{x.name}</strong><p>{x.source} {x.label&&'· '+x.label} {x.phone&&'· '+x.phone}</p></div>
  <div><b>{x.stage}</b><p className={due(x)?'due':''}>{due(x)?'Due · ':''}{x.nextDate}</p></div>
- <div className="gvrow">{x.phone&&(x.blocked?<b>Follow-ups stopped</b>:<>
+ <div className="gvrow">{owner&&b.localOffer&&!x.blocked&&!["Won","Lost"].includes(x.stage)&&<DealDesk compact business={b._id} language={language} name={b.name} leadId={x._id}/>}{x.phone&&(x.blocked?<b>Follow-ups stopped</b>:<>
   {!['Won','Lost'].includes(x.stage)&&<button disabled={busy} type="button" onClick={()=>contact(x,'check')}>Copy business reply</button>}
   <button type="button" disabled={busy} onClick={()=>contact(x,'stop')}>Stop follow-ups</button></>)}<button disabled={busy||!!draft} onClick={()=>{note('');edit(x)}}>Edit</button></div></article>)}
  </>

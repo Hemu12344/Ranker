@@ -1,3 +1,4 @@
+import QuickQuote from '../revenue/QuickQuote'
 import {useEffect,useState,useRef} from 'react'
 import {Link,useLocation,useNavigate} from 'react-router-dom'
 import {ArrowRight,ArrowUpRight,ArrowLeft,Check,ChevronDown,Store,Languages,ChartNoAxesCombined,Layers,Mic,Square,ShoppingBag,FileText,ClipboardCheck} from 'lucide-react'
@@ -89,7 +90,7 @@ export default function Entry({index=-1,signed,content}){
  <p>{t(['What would you like to do first?','आप सबसे पहले क्या करना चाहते हैं?','Aap pehle kya karna chahenge?'])}</p></div>
  <div className="v2-grid">{paths.map(({title,copy,icon:Icon,cta},i)=><Link to={journeys[i].path+suffix} key={i}>
  <Sample i={i} t={t}/><div className="v2-label"><Icon size={19}/><h2>{t(title)}</h2></div><p>{t(copy)}</p><span className="v2-go">{t(cta)}<ArrowRight/></span>
- </Link>)}</div></>:<div className="v2-detail" key={url}><div><Link to={'/'+suffix}><ArrowLeft size={17}/>{t(['All goals','सभी विकल्प','Saare options'])}</Link><h1>{t(paths[index].title)}</h1><p>{t(paths[index].copy)}</p><Sample i={index} t={t}/></div><Brief i={index} {...{lang,t,signed,paused:content.pauseSignup}}/></div>}</main>
+ </Link>)}</div><QuickQuote language={lang} to={signed?"/dashboard":journeys[0].path+suffix}/></>:<div className="v2-detail" key={url}><div><Link to={'/'+suffix}><ArrowLeft size={17}/>{t(['All goals','सभी विकल्प','Saare options'])}</Link><h1>{t(paths[index].title)}</h1><p>{t(paths[index].copy)}</p><Sample i={index} t={t}/></div><Brief i={index} {...{lang,t,signed,paused:content.pauseSignup}}/></div>}</main>
  <footer><span>© Growbhaya</span>{content.pricing!==false&&<Link to="/pricing">{t(['Pricing','कीमत','Plans'])}</Link>}<Link to="/privacy">{t(['Privacy','गोपनीयता','Privacy'])}</Link><Link to="/contact">{t(['Support','मदद','Help'])}</Link></footer>
  </div>
 }

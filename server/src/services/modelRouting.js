@@ -9,7 +9,7 @@ import {providerText} from './shopBrief.js'
 
 const names={gemini:'GEMINI',openai:'OPENAI',claude:'ANTHROPIC',perplexity:'PERPLEXITY'}
 const scopes={trialTheme:'AI_TRIAL_SITE_WORKSPACES',theme:'AI_WEBSITE_WORKSPACES',canvas:'AI_CANVAS_WORKSPACES',workflow:'AI_WORKFLOW_WORKSPACES',site:'AI_TRIAL_SITE_WORKSPACES',store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
-const tasks={canvas:['canvas',1850],workflow:['workflow',900],sitePair:['site',800],storeDesign:['store',2600],websiteDesign:['theme',2600],trialThemeDesign:['trialTheme',2600],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
+const tasks={estimate:['setup',850],canvas:['canvas',1850],workflow:['workflow',900],sitePair:['site',800],storeDesign:['store',2600],websiteDesign:['theme',2600],trialThemeDesign:['trialTheme',2600],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
 const tag=(provider,model,workspace,scope)=>createHash('sha256').update([workspace,scope,provider,model].join('/')).digest('hex').slice(0,20)
 export const modelApproval=z.object({
  provider:z.enum(Object.keys(names)),version:z.string().regex(/^[a-f0-9]{20}$/),consent:z.literal(true)

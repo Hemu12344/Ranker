@@ -61,8 +61,8 @@ async function profile(id){
 
 const app=gate(settings,profile)
 const readDraft=express.json({limit:'1500kb'})
-const read=/^\/api\/(health\/(ready|live)|site|insights|auth\/(me|workspaces|mfa)|businesses(\/[a-f0-9]{24})?|notifications(\/unread-count)?|experience(\/simple\/credits)?|presence\/manage\/[a-f0-9]{24}(\/(today|market|stats|products))?|subscriptions\/(plans|current)|workspaces\/current)$/
-const write=/^\/api\/(auth\/(login|logout-all|switch-workspace)|experience\/(entry|simple)\/confirm)$/
+const read=/^\/api\/(health\/(ready|live)|site|insights|auth\/(me|workspaces|mfa)|businesses(\/[a-f0-9]{24})?|notifications(\/unread-count)?|experience(\/simple\/credits)?|presence\/manage\/[a-f0-9]{24}(\/(today|market|stats|products|estimates))?|subscriptions\/(plans|current|plan-question)|workspaces\/current)$/
+const write=/^\/api\/(subscriptions\/plan-question|presence\/manage\/[a-f0-9]{24}\/estimates(\/(change|check))?|auth\/(login|logout-all|switch-workspace)|experience\/(entry|simple)\/confirm)$/
 app.use((req,res,next)=>{
   if(!/^\/api(\/|$)/i.test(req.path))return next()
   const ok=(['GET','OPTIONS'].includes(req.method)&&read.test(req.path))||

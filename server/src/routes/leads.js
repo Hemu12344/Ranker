@@ -23,6 +23,7 @@ const Suppression=mongoose.model('EnquirySuppression',new mongoose.Schema({
  _id:String,actor:mongoose.Schema.Types.ObjectId,at:Date
 }))
 const digest=(req,value)=>createHash('sha256').update([String(req.workspaceId),String(req.params.business).toLowerCase(),value].join('/')).digest('hex')
+export async function stopped(req,phone){return !!await Suppression.exists({_id:digest({workspaceId:req.workspaceId,params:{business:req.pageScope.businessId}},phone)})}
 const scope=req=>({workspaceId:req.workspaceId,businessId:req.params.business})
 export default function leads(Campaign){
  const router=Router({mergeParams:true})
