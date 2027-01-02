@@ -33,7 +33,7 @@ const view=(m,plan)=>({...selectionVersion(m),plan,draft:m.draft,revision:m.revi
   visible:Boolean(m.live&&m.live.items.length<=plan.limit),slug:m.live?m.slug:null})
 function owner(req,res,next){
   res.set('Cache-Control','no-store')
-  if(!req.localShop||!hasMarket(req.workspace)||req.workspaceRole!=='owner'||
+  if(req.entryChannel==='website'||!req.localShop||!hasMarket(req.workspace)||req.workspaceRole!=='owner'||
     String(req.workspace.owner)!==String(req.user._id))return missing(res)
   next()
 }

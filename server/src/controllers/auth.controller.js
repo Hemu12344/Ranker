@@ -244,7 +244,8 @@ async function setupFeatures(req) {
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
   const channel=existing&&req.workspace.guidedStart==='local'?(await Business.findOne({_id:existing._id,workspaceId:req.workspaceId}).select('entryChannel').lean())?.entryChannel:undefined
-  const entry={orders:websiteTier(req.workspace)==='advanced',...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  const websiteOnly=channel==='website'
+  const entry={orders:!websiteOnly&&websiteTier(req.workspace)==='advanced',...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(!websiteOnly&&merchantHomeEnabled(req)?{merchantHome:true}:{}),...(!websiteOnly&&hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
   const trialSite=channel==='website'&&trialSiteOptions(req)[0]
   if(trialSite)entry.trialSite=publicChoice(trialSite)
@@ -270,7 +271,6 @@ async function setupFeatures(req) {
     designs,
     designAI:!designs&&req.dashboardAccess?briefProvider()?.provider:undefined,
     brief:!existing?briefProvider()?.provider:undefined,
-    orders:websiteTier(req.workspace)==='advanced',
     ...(writer&&writerConfig?.version?{writerChoice:publicChoice(writerConfig)}:{}),
     ...(onboarding?.length?{setupChoice:publicChoice(onboarding[0])}:{}),
     ai:onboarding===null?Boolean(key&&model):Boolean(onboarding.length),

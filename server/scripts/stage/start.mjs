@@ -45,7 +45,7 @@ async function profile(id){
   const guidedStart=['store','website'].includes(id)?'local':id
   const credentials={email:key().slice(0,20)+'@example.invalid',password:key()}
   const workspace=await mongoose.connection.transaction(async session=>{
-    const ws=new Workspace({name:profiles[id],owner:uid,guidedStart,guidedLanguage:'en',
+    const ws=new Workspace({name:profiles[id],owner:uid,guidedStart,guidedLanguage:'en',trialVersion:'verified-v2',
       plan:id==='team'?'agency':'growth',billingMode:'manual',paidEndsAt:new Date(settings.until)})
     await ws.save({session})
     await new User({_id:uid,name:'Review owner',...credentials,emailVerified:true,
@@ -60,6 +60,7 @@ async function profile(id){
 }
 
 const app=gate(settings,profile)
+const readDraft=express.json({limit:'1500kb'})
 const read=/^\/api\/(health\/(ready|live)|site|insights|auth\/(me|workspaces|mfa)|businesses(\/[a-f0-9]{24})?|notifications(\/unread-count)?|experience(\/simple\/credits)?|presence\/manage\/[a-f0-9]{24}(\/(today|market|stats|products))?|subscriptions\/(plans|current)|workspaces\/current)$/
 const write=/^\/api\/(auth\/(login|logout-all|switch-workspace)|experience\/(entry|simple)\/confirm)$/
 app.use((req,res,next)=>{
@@ -69,6 +70,12 @@ app.use((req,res,next)=>{
     (req.method==='PATCH'&&req.path==='/api/experience')||
     (req.method==='PUT'&&/^\/api\/presence\/manage\/[a-f0-9]{24}(\/market)?$/.test(req.path)&&req.is('application/json'))
   if(!ok)return res.status(403).json({success:false,message:'Unavailable in private preview.'})
+  if(req.method==='PUT')return readDraft(req,res,error=>{
+    if(error)return next(error)
+    const action=req.path.endsWith('/market')?'save':'draft'
+    if(req.body?.action!==action)return res.status(403).json({message:'Only private drafts can be saved in this preview.'})
+    return api(req,res,next)
+  })
   return api(req,res,next)
 })
 app.use(express.static(dist,{index:false,redirect:false,cacheControl:false}))

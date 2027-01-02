@@ -93,9 +93,13 @@ export function confirmFirstShop(Preference, adaptive=false) {
         const businessId = new mongoose.Types.ObjectId()
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
         if (!adaptive && !((req.workspace?.mobileLocal||req.workspace?.guidedStart==='local') && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
+        // A V2 owner choosing a website through the short design path has
+        // the same intent as one arriving with a reviewed website brief.
+        // Preserve the design and the legacy opt-in conversion path separately.
+        const channel=entryChannel||(startWith==='website'&&req.workspace.trialVersion==='verified-v2'?'website':undefined)
         const profile=adaptive ? {country,website:website||'',description:about||'',
           ...(parsed.data.objective?{onboarding:{objective:parsed.data.objective,agency:parsed.data.agencyBrief}}:{})} :
-          {country:'India',localOffer:offer,...(entryChannel?{entryChannel}:{}),...(firstPresentation?{firstPresentation}:{}),description:about || offer,...(startWith?{startWith}:{}),...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
+          {country:'India',localOffer:offer,...(channel?{entryChannel:channel}:{}),...(firstPresentation?{firstPresentation}:{}),description:about || offer,...(startWith?{startWith}:{}),...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
         await Business.create([{_id:businessId,workspaceId,name,city,category,...profile}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})
         await PlatformAudit.create([{workspace:workspaceId,actor:user._id,action:adaptive?'confirm_first_'+intent:'confirm_first_shop',

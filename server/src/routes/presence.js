@@ -225,7 +225,7 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
  if(!req.dashboardAccess||!setupAllowed(req)||!req.localShop)
    return res.sendStatus(404)
  if(req.query.summary==='1'&&merchantHomeEnabled(req)){
-   const commerce=websiteTier(req.workspace)==='advanced'
+   const commerce=req.entryChannel!=='website'&&websiteTier(req.workspace)==='advanced'
    const now=Date.now()
    const [market,page,day,week]=await Promise.all([
      ownerCatalogue(req),Presence.findOne(scope).select('draft.name live.name draft.presentation draft.website.booking live.website.booking draft.website.commerce.mode live.website.commerce.mode').lean(),
@@ -237,14 +237,14 @@ router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>
  }
  // Match the most recent window available in each existing tool. Do not copy contact data.
  const [orders,leads,page]=await Promise.all([
-   websiteTier(req.workspace)==='advanced'
+   req.entryChannel!=='website'&&websiteTier(req.workspace)==='advanced'
      ?StoreOrder.find(scope).sort({_id:-1}).limit(100).select('status testOrder paymentMode paymentStatus returnRequest.status').lean():[],
    Lead.find(scope).sort({updatedAt:-1}).limit(500).select('stage').lean(),
    Presence.findOne(scope).select('draft.name live.name').lean(),
  ])
  const data={task:shopTask({orders,leads,page})}
  if(req.query.summary==='1'){
-   const store=websiteTier(req.workspace)==='advanced'
+   const store=req.entryChannel!=='website'&&websiteTier(req.workspace)==='advanced'
    const now=Date.now()
    const [day,week]=await Promise.all([1,7].map(days=>shopResults(scope,store,days,now)))
    data.summary={day,week}

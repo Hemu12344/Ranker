@@ -40,7 +40,7 @@ import {place} from './growthPlan.mjs'
 import './presence.css'
 
 function initial(b,tier){
- const fresh=b.entryChannel==='website'
+ const fresh=b.entryChannel==='website'&&!b.firstIndustry
  return {name:b.name,location:place(b),about:fresh?'':(b.description||'').slice(0,700),hours:'',whatsapp:'',theme:fresh?'':'Ocean',
   ...(tier&&tier!=='basic'?{website:{enabled:true,design:fresh?'':'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:tier==='advanced'&&Boolean(b.siteChoices?.includes('gallery')),booking:tier==='advanced'&&Boolean(b.siteChoices?.includes('booking')),services:[],faq:[]}}:{}),
   catalogue:fresh?[]:[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(x=>x.slice(0,150))}
@@ -83,7 +83,8 @@ function Builder({b,path,page,set,session}){
  const [params,navigate]=useSearchParams()
  const tool=params.get('tool')
  const websiteOnly=tool==='editor'||b.entryChannel==='website'
- const direct=page.websiteTier==='advanced' && ['products','orders','offers','overview'].includes(tool)
+ const firstWebsite=websiteOnly&&b.firstIndustry&&!page.draft&&!page.live
+ const direct=!websiteOnly&&page.websiteTier==='advanced' && ['products','orders','offers','overview'].includes(tool)
  const visualEdit=!!((page.studio?.visuals||workspace?.simpleSetup?.actionDesign)&&tool==='visual'&&page.draft)
  const appointments=tool==='appointments'&&page.websiteTier==='advanced'&&workspace?.simpleSetup?.actionDesign&&
    (page.draft?.website?.booking||page.live?.website?.booking)
@@ -167,7 +168,7 @@ function Builder({b,path,page,set,session}){
    visual={(page.studio?.visuals||workspace?.simpleSetup?.actionDesign)&&page.draft?<PageEditLink language={language} business={b._id}/>:null}
    reviewDraft={(history||page.studio?.visuals||workspace.simpleSetup?.actionDesign)&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&tool!=='setup'&&!websiteOnly&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant coverStudio={page.coverStudio} planOpen={planOpen}
+ if(localBuilder&&tool!=='setup'&&(!websiteOnly||firstWebsite)&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant coverStudio={page.coverStudio} planOpen={planOpen}
    openStore={!websiteOnly&&workspace.simpleSetup.siteToStore&&page.draft&&!dirty?()=>{
     const next=new URLSearchParams(params)
     next.delete('design');next.set('business',b._id);next.set('tool','market');next.set('from','website');navigate(next)

@@ -139,6 +139,7 @@ const words = {
   styleChoice:['Preferred look','पसंदीदा डिज़ाइन','Pasand ka design'],
   flexible:['Surprise me','सुझाव दें','Sujhaav dein'],
 
+  addServices:['Add services','सेवाएँ जोड़ें','Services jodein'],
   addList:['Add products or services','सामान या सेवाएँ जोड़ें','Samaan ya services jodein'],
   addHint:['Use a list photo, speak or type','सूची की फ़ोटो दें, बोलें या लिखें','List ki photo dein, bolein ya likhein'],
   reviewList:['Check the names','नाम जाँचें','Naam check karein'],

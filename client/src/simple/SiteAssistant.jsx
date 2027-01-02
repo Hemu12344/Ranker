@@ -74,7 +74,8 @@ export default function SiteAssistant({coverStudio,planOpen,quickEnquiry,coverKe
   const [preference,prefer]=useState('any')
   const [finish,setFinish]=useState(()=>profile.website?.finish||studio?.finishes.at(-1)||'classic')
   const seed=choosing?studioProfile(profile,studio,language,finish,b.siteChoices):profile
-  const canShop=advanced&&seed.website?.enabled
+  const websiteOnly=b.entryChannel==='website'
+  const canShop=!websiteOnly&&advanced&&seed.website?.enabled
   const [appointments,setAppointments]=useState(null)
   const booking=appointments??Boolean(seed.website?.booking)
   const configured=canShop&&appointments!==null?{...seed,website:{...seed.website,booking}}:seed
@@ -271,7 +272,7 @@ export default function SiteAssistant({coverStudio,planOpen,quickEnquiry,coverKe
       <strong>{t.listPreview}</strong><p>{extra.join(' · ')}</p>
       <button type="button" onClick={resetList} disabled={locked}><Undo2 size={16}/>{t.undoList}</button>
     </div>:designed.catalogue.length<pageLimit?<button type="button" className="gs-add-button" disabled={locked} onClick={()=>capture(true)}>
-      <ListPlus size={23}/><span>{t.addList}<small>{t.addHint}</small></span><ChevronRight size={18}/>
+      <ListPlus size={23}/><span>{websiteOnly?t.addServices:t.addList}<small>{t.addHint}</small></span><ChevronRight size={18}/>
     </button>:<p>{t.listFull}</p>}
     {capturing&&designed.catalogue.length<pageLimit&&<CatalogueCapture existing={designed.catalogue} t={t} session={session}
       language={language} close={()=>capture(false)} apply={names=>{setExtra(names);capture(false)}}/>}

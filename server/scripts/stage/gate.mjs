@@ -22,7 +22,7 @@ const lock=page(`<h1>Open your preview</h1><p>Use the private review code. This 
 <button class="primary">Continue</button></form>`)
 export const profiles={store:'New store',website:'New website',web:'Existing website',team:'Agency'}
 const chooser=page(`<h1>Choose a workspace</h1><p>Each opens a separate test account. For a new business, confirm store or website during setup. External AI, payments and delivery are off.</p>
-${Object.entries(profiles).map(([key,value])=>'<button data-choice="'+key+'">'+value+'<span>→</span></button>').join('')}
+${Object.entries(profiles).map(([key,value])=>'<button disabled data-choice="'+key+'">'+value+'<span>→</span></button>').join('')}
 <div role="status"></div><footer><a href="/">View home page</a><form method="post" action="/_stage/close"><button>Lock preview</button></form></footer>
 <script src="/_stage/choose.js"></script>`)
 const chooseScript=`
@@ -45,7 +45,9 @@ for (const button of document.querySelectorAll('[data-choice]')) button.onclick=
     status.textContent='Could not open this workspace. Refresh to check access or try again later.'
     document.querySelectorAll('[data-choice]').forEach(b=>b.disabled=false)
   }
-}`
+}
+document.querySelectorAll('[data-choice]').forEach(b=>b.disabled=false)
+`
 export function accessSettings(env,now=Date.now()){
   const until=Date.parse(env.STAGE_UNTIL)
   if(!/^[a-f0-9]{64}$/.test(env.STAGE_DIGEST||'')||!Number.isFinite(until)||until>now+8*86400000)

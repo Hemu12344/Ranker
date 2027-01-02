@@ -61,8 +61,16 @@ for(const profile of ['store','website']){
   assert.equal((await call(confirm,200,setup,token)).businessId,businessId)
   const base='/api/presence/manage/'+businessId
   await call(base,404,null,other)
+  await call(base,403,{action:'publish',ownerApproved:true},token,'PUT')
+  await call(base+'/market',403,{action:'share'},token,'PUT')
   const home=await call(base+'/today?summary=1',200,null,token)
   assert.equal(home.home.startWith,profile)
+  if(profile==='website'){
+    const {simpleSetup}= (await call('/api/auth/me',200,null,token)).data.workspace
+    assert.equal(simpleSetup.channel,'website')
+    assert(!simpleSetup.orders&&!simpleSetup.market&&!simpleSetup.siteToStore&&!home.home.commerce)
+    await call(base+'/market',404,null,token)
+  }
   if(profile==='store'){
     const catalogue=await call(base+'/market',200,null,token)
     assert(catalogue.draft.items.length>0 && !catalogue.live)
@@ -71,6 +79,7 @@ for(const profile of ['store','website']){
     await call(base+'/market',409,update,token,'PUT')
   }
 }
+console.log('PASS publishing and sharing blocked, website-only navigation settings, catalogue separation')
 console.log('PASS approval required, store and website setup, safe retries, workspace isolation, private catalogue save and stale revision rejection')
 for(const {token} of Object.values(accounts)){
   await call('/api/auth/logout-all',200,{},token)
