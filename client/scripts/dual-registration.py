@@ -76,7 +76,7 @@ with sync_playwright() as pw:
     for idx,(intent,lang,width) in enumerate([('local','hi',360),('web','hinglish',390),('team','en',1280)]):
         if adaptive and intent!='local':
             continue
-        if store_ai and not idx:
+        if (store_ai or '--trial-site' in sys.argv) and not idx:
             lang,width='en',390
         p=browser.new_page(viewport={'width':width,'height':860},service_workers='block',reduced_motion='reduce')
         p.set_default_timeout(15000)
@@ -170,6 +170,7 @@ with sync_playwright() as pw:
         if v2:
             if intent=='local':
                 expect(p.locator('.gs-shell')).to_contain_text('Kalaa')
+                expect(p.locator('.gb-wishes [aria-pressed=true],.gb-looks [aria-pressed=true]')).to_have_count(0)
                 if store_ai:
                     from store_design import initial
                     initial(p,snap)
@@ -199,6 +200,9 @@ with sync_playwright() as pw:
                 else:
                     expect(p.locator('.gs-next a')).to_have_attribute('href',re.compile('tool=editor'))
                     expect(p.locator('.gs-today')).not_to_contain_text('दुकान')
+                    if '--trial-site' in sys.argv:
+                        from website_start import trial
+                        trial(p,snap)
             snap(p,'verified-store' if not idx and '--store' in sys.argv else 'verified-'+intent)
             print('PASS V2',intent,'verification, profile and dashboard',flush=True)
             p.close()

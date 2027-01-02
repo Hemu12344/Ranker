@@ -18,7 +18,7 @@ const safe=s=>!/[<>@\p{Cc}\p{Cf}]|(?:\p{N}[ .()+-]*){8,}|(?:https?:|www\.)|(?:pa
 const fact=n=>z.string().min(1).max(n).refine(s=>s.trim()&&safe(s))
 const facts=z.object({name:fact(200),category:fact(100),city:fact(100),localOffer:fact(180)}).strict()
 export const copyRequest=z.object({
- language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant']),
+ language:z.enum(['English','Hindi','Hinglish']),style:z.enum(['Editorial','Modern','Elegant','Explore']),
  requirements:z.string().trim().max(500),
  approval:modelApproval.optional(),
  review:z.object({consent:z.literal(true),provider:z.enum(['openai','gemini','claude','perplexity']),facts}).strict().optional()

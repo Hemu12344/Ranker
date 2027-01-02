@@ -40,7 +40,7 @@ const [handoff]=useState(()=>assisted&&!content.pauseSignup&&choice?.intent==='l
 useEffect(()=>{forgetRegistration()},[])
 const [brief]=useState(()=>state?.v2&&choice&&readBrief(sessionStorage,choice.intent))
 const [path,setPath]=useState(brief?'professional':handoff?(mobilePilot?'mobile':'professional'):'ask')
-const [shop,setShop]=useState(()=>handoff||(brief&&choice.intent==='local'?{...emptyDraft(language),...brief,step:'review',siteChoices:brief.channel==='store'?['items']:['gallery']}:emptyDraft(language)))
+const [shop,setShop]=useState(()=>handoff||(brief&&choice.intent==='local'?{...emptyDraft(language),...brief,step:'review'}:emptyDraft(language)))
 const draft={...shop,language}
 const preview=path==='professional'&&choice?.intent==='local'&&(shop.step==='review'||shop.firstWork)?draft:null
 function updateShop(changes){

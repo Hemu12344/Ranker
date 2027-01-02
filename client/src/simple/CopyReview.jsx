@@ -11,6 +11,10 @@ import useDictation from './useDictation'
 import './copyReview.css'
 
 const words={
+ create:['Design with AI','AI से डिज़ाइन बनवाएँ','AI se design banwayein'],
+ explore:['Describe your idea (optional)','अपनी पसंद बताएँ (ज़रूरी नहीं)','Apni pasand batayein (optional)'],
+ layout:['Choose a layout and tick only the words you want to use.','एक लेआउट चुनें। सिर्फ़ पसंद आए शब्दों पर निशान लगाएँ।','Layout chunein. Sirf pasand ka text tick karein.'],
+ discard:['Discard suggestions','सुझाव हटाएँ','Sujhaav hatayein'],
  title:['Write with AI','AI से लिखवाएँ','AI se likhwayein'],
  instruction:['How should it sound? (optional)','कैसा लिखें? (ज़रूरी नहीं)','Kaisa likhein? (optional)'],
  example:['Friendly, short sentences','आसान भाषा, छोटे वाक्य','Simple aur friendly'],
@@ -27,7 +31,7 @@ const words={
  applied:['In preview only. Review before saving.','सिर्फ़ झलक बदली है। सेव करने से पहले जाँचें।','Sirf preview badla hai. Save se pehle check karein.'],
  retry:['Check the details and try again later.','जानकारी जाँचकर फिर कोशिश करें।','Details check karke phir try karein.'],
 }
-export default function CopyReview({b,p,language,advanced,session,provider,choice,locked,lock,credits,refresh,apply,undo,undoable=false}){
+export default function CopyReview({b,p,language,advanced,session,provider,choice,locked,lock,credits,refresh,apply,undo,undoable=false,fresh=false}){
  const common=labels(language)
  const t=key=>words[key][language==='hi'?1:language==='hinglish'?2:0]
  const [note,write]=useState('')
@@ -48,7 +52,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
  function close(){show([]);offer(null);pick(null);choose([]);warn('')}
  async function request(){
   if(!current()||locked||loading||listening||!credits?.remaining||!valid||!facts)return
-  const style=p.website.design
+  const style=fresh?'Explore':p.website.design
   const lang=({hi:'Hindi',hinglish:'Hinglish'})[language]||'English'
   if(!confirm([sharing+'?',summary,instruction,lang+' · '+style,t('cost')].filter(Boolean).join('\n')))return
   lock(true);wait(true);warn('')
@@ -59,7 +63,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
    },{expectedSession:session,timeout:35000})
    const draft=response.data.data
    if(!current())return
-   if(draft.provider!==provider)throw Error('Writer changed')
+   if(draft.provider!==provider||(fresh&&!draft.layouts?.length))throw Error('Writer changed')
    const rows=suggestions(p,draft,advanced)
    offer(draft.layouts);pick(null);show(rows)
    if(!rows.length&&!draft.layouts?.length)warn(t('none'))
@@ -72,11 +76,11 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
  if(undo)return <div className="gb-writer"><p role="status">{t('applied')}</p>
    <button type="button" disabled={locked} onClick={undo}><Undo2 size={16}/>{common.skipCopy}</button></div>
  if(!provider)return null
- return <details className="gb-writer" ref={panel}>
-  <summary><PenLine size={18}/>{t('title')}<span>{model}</span></summary>
+ return <details className="gb-writer" ref={panel} open={fresh||undefined}>
+  <summary><PenLine size={18}/>{t(fresh?'create':'title')}<span>{model}</span></summary>
   <div className="gb-writing">
    {loading&&<LayoutBuild {...{language}} name={b.name} work={b.localOffer} items={p.catalogue} store={['manual','online'].includes(p.website?.commerce?.mode)}/>}
-   {proposals.length||designs?.length?<><h3 tabIndex={-1} role="status">{t('review')}</h3><p>{t('check')}</p>
+   {proposals.length||designs?.length?<><h3 tabIndex={-1} role="status">{t('review')}</h3><p>{t(fresh?'layout':'check')}</p>
     {proposals.map(({field,before,after,name},index)=><label key={index} className="gb-suggestion">
       <input type="checkbox" checked={selected.includes(index)} disabled={locked}
         onChange={e=>choose(e.target.checked?[...selected,index]:selected.filter(i=>i!==index))}/>
@@ -84,23 +88,23 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
         {before&&<span><small>{t('before')}</small>{before}</span>}
         <strong><small>{t('after')}</small>{after}</strong>
       </span></label>)}
-    <LayoutChoices layouts={designs} selected={layout} pick={pick} language={language} headline={p.website.headline||p.name} disabled={locked}/>
+    <LayoutChoices fresh={fresh} layouts={designs} selected={layout} pick={pick} language={language} headline={p.website.headline||p.name} disabled={locked}/>
     <div className="gb-decide">
-      <button className="gb-apply" type="button" disabled={locked||(!selected.length&&!layout)} onClick={()=>{
+      <button className="gb-apply" type="button" disabled={locked||(!layout&&(fresh||!selected.length))} onClick={()=>{
        if(!current())return warn(common.expired)
        apply(proposals.filter((_,i)=>selected.includes(i)),layout)
        if(!undoable)close()
-      }}>{t('apply')} · {selected.length}</button>
-      <button type="button" disabled={locked} onClick={close}>{t('skip')}</button>
+      }}>{t('apply')}{selected.length?' · '+selected.length:''}</button>
+      <button type="button" disabled={locked} onClick={close}>{t(fresh?'discard':'skip')}</button>
     </div>
    </>:!facts?<p>{common.sensitive}</p>:<>
-    <label>{t('instruction')}<input type="text" placeholder={t('example')} maxLength={180} value={note} disabled={locked||listening}
+    <label>{t(fresh?'explore':'instruction')}<input type="text" placeholder={fresh?'':t('example')} maxLength={180} value={note} disabled={locked||listening}
       onChange={e=>{warn('');write(e.target.value)}}/></label>
     <button type="button" onClick={speak} disabled={locked} aria-pressed={listening}><Mic size={16}/>{listening?common.listening:common.speak}</button>
     <div className="gb-share"><p>{sharing}</p><b>{summary}</b><p>{t('cost')}</p></div>
     {!valid&&<p role="alert">{common.sensitive}</p>}
     <button className="gb-apply" type="button" onClick={request} disabled={locked||loading||listening||!credits?.remaining||!valid}>
-     <Sparkles size={16}/>{loading?common.loading:common.makeCopy}</button>
+     <Sparkles size={16}/>{loading?common.loading:fresh?t('create'):common.makeCopy}</button>
     {!credits?.remaining&&<p>{common.unavailableCopy}</p>}
    </>}
    {warning&&<p role="alert">{warning}</p>}

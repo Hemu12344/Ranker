@@ -98,3 +98,8 @@
 .mk .mk-picked p{color:#245248}
 .mk .mk-picked .mk-actions{margin-top:10px}
 @media(max-width:540px){.mk .mk-pick .mk-product{flex-wrap:wrap}.mk .mk-pick .mk-panel,.mk .mk-pick .mk-body{padding:12px}.mk .mk-pick .mk-stepper{margin-left:auto}}
+.mk fieldset.ls-items{display:flex;flex-wrap:wrap;align-items:start;gap:8px;margin:10px 0 22px;padding:0;border:0;min-width:0}
+.mk .ls-items legend{padding:0 0 12px;font-size:16px;font-weight:630;white-space:normal}
+.mk .ls-items button{width:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid #b7c7df;background:white;color:#174098;border-radius:24px;padding:10px 14px;min-height:44px;overflow-wrap:anywhere;white-space:normal}
+.mk .ls-items button[aria-pressed=true]{background:#edf5ee;border-color:transparent;color:#205b45;opacity:1}
+.mk .ls-items p{font-size:14px;text-align:left}

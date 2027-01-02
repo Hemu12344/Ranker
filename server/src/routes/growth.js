@@ -337,6 +337,7 @@ router.post('/:businessId/website-draft', requireActivePlan, async (req,res)=>{
   const selection={language,style,requirements}
   const reviewing=Boolean(req.growthBusiness.localOffer&&reviewPilot(req.workspaceId))
   if(review&&!reviewing)return res.sendStatus(403)
+  if(style==='Explore'&&(!reviewing||!review||!config.workspace))return res.sendStatus(403)
   const source=reviewing?reviewedSource(req,config,parsed.data):req.growthBusiness
   if(!source)return res.status(409).json({message:'Check access and review the current business details again.'})
   const designs=local&&studioOffer(req)

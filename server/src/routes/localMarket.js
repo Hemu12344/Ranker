@@ -69,7 +69,7 @@ export function registerMarket(router,Presence){
     const plan=marketPlan(req.workspace)
     if(market)return res.json({...view(market,plan),...(from?{existing:true}:{})})
     const shop=await Business.findOne({_id:req.pageScope.businessId,workspaceId:req.workspaceId,isActive:true})
-      .select('name city localOffer firstPresentation').lean()
+      .select('name city localOffer firstPresentation entryChannel').lean()
     if(!shop?.localOffer)return missing(res)
     if(from){
       if(!plan.active)return res.status(402).json({code:'PLAN_EXPIRED'})
@@ -82,6 +82,11 @@ export function registerMarket(router,Presence){
     }
     const draft=initialListing(shop,req.workspace.guidedLanguage)
     if((presentationEnabled(req.workspaceId)||storeDesigner(req))&&shop.firstPresentation)draft.presentation=shop.firstPresentation
+    // The review brief describes the business. It is not a catalogue import.
+    if(shop.entryChannel==='store'){
+      const candidates=draft.items.map(row=>row.name)
+      return res.json({...view({draft:{...draft,items:[]},revision:0},plan),candidates})
+    }
     res.json(view({draft,revision:0},plan))
   })
   router.put(manage,owner,rateLimit({windowMs:60000,limit:30}),async(req,res)=>{

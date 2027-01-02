@@ -1,3 +1,4 @@
+import {trialSiteOptions} from '../services/trialSite.js'
 import {nearbyEnabled} from '../services/nearby.js'
 import {newTerms} from '../services/verifiedTrial.js'
 import {trialWriter} from '../services/trialWriter.js'
@@ -245,6 +246,8 @@ async function setupFeatures(req) {
   const channel=existing&&req.workspace.guidedStart==='local'?(await Business.findOne({_id:existing._id,workspaceId:req.workspaceId}).select('entryChannel').lean())?.entryChannel:undefined
   const entry={orders:websiteTier(req.workspace)==='advanced',...(channel?{channel}:{}),nearby:nearbyEnabled(req),...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
   if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
+  const trialSite=channel==='website'&&trialSiteOptions(req)[0]
+  if(trialSite)entry.trialSite=publicChoice(trialSite)
   if(channel!=='website'&&storeDesigner(req))entry.storeDesign={options:(modelChoices(req,'store')||[]).map(publicChoice)}
   if(firstWebsiteAllowed(req)){
     if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true

@@ -1,4 +1,6 @@
 const copy={
+ chooseFromBrief:['Add only the items you want from your answers','अपने जवाब से सिर्फ़ मनचाही चीज़ें जोड़ें','Apne jawab se sirf pasand ke items jodein'],
+ emptyList:['No items added yet. You can also type your own below.','अभी सूची खाली है। नीचे खुद भी लिख सकते हैं।','List abhi khaali hai. Neeche khud bhi likh sakte hain.'],
  customLink:['Choose items for a customer','ग्राहक के लिए सामान चुनें','Customer ke liye samaan chunein'],
  fromLive:['Only the public list is used. Anyone with the link can browse the whole store.','सिर्फ़ प्रकाशित सूची से चुनें। इस लिंक से कोई भी पूरी दुकान देख सकता है।','Sirf live list se chunein. Link se koi bhi poori dukaan dekh sakta hai.'],
  picked:['Selected items','चुना हुआ सामान','Chuna hua samaan'],

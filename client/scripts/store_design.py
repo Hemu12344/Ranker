@@ -27,6 +27,7 @@ def generate(p, capture):
     expect(p.locator('.ap-options .ap-use')).to_have_count(3)
 
 def initial(p,snap):
+    expect(p.locator('.ap-options,.gb-shop-sample,.gb-wishes [aria-pressed=true]')).to_have_count(0)
     p.emulate_media(reduced_motion='no-preference')
     p.locator('.ap-brief input').fill('Warm colours with a product grid')
     def capture(p):
@@ -42,6 +43,13 @@ def initial(p,snap):
 def edit(p,snap):
     p.locator('.gs-next a').click()
     expect(p.locator('.mk-list')).to_have_attribute('data-cover','showcase')
+    choices=p.locator('.ls-items button')
+    expect(choices).to_have_count(3)
+    expect(p.locator('.mk-inputs input,.ls-items [aria-pressed=true]')).to_have_count(0)
+    for i in [0,1,2]:
+        choices.nth(i).click()
+    expect(p.locator('.mk-inputs input')).to_have_count(6)
+    expect(p.locator('.mk-inputs input').nth(1)).to_have_value('')
     p.emulate_media(reduced_motion='reduce')
     p.set_viewport_size({'width':320,'height':820})
     p.locator('.mk .ap-open').click()

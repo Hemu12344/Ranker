@@ -5,6 +5,7 @@ import time
 import urllib.request
 from playwright.sync_api import sync_playwright, expect
 from business_visuals import check_visuals
+from website_start import check_website_start
 
 BASE = "http://127.0.0.1:4173"
 for _ in range(30):
@@ -364,6 +365,7 @@ with sync_playwright() as p:
     ranked=[]
     requests=[]
     approved=[]
+    check_website_start(browser, BASE)
     def premium(route):
         path=route.request.url.split("?")[0]
         if path.endswith("/auth/me"):
