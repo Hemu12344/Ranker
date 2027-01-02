@@ -51,6 +51,7 @@ try{
 
   const choices=['Modern','Editorial','Elegant'].map((design,i)=>({
     design,tone:'pine',intent:'browse',first:'Services',frame:'soft',art:'craft',
+    direction:{composition:['panorama','split','poster'][i],face:'serif',crop:'center',image:'art',paper:'#f7f2ec'},
     cover:['showcase','monogram','statement'][i],spacing:'airy',grid:['tiles','feature','list'][i],invitation:'Ask about prints'
   }))
   const website={headline:'Portraits',tagline:'View portraits',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[

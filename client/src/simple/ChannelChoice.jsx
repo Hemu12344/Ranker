@@ -34,8 +34,8 @@ export function ChannelChoice({language,session,t,w,work,choose,edit}){
 }
 
 export function StoreSample({w,name,work,city,edit,language,presentation}){
- return <div className="lc-sample" data-cover={presentation?.cover} data-grid={presentation?.grid} style={visualVars(presentation)}>
-  {presentation?.cover?<StoreCover {...{name,language,city}} items={products(work)} style={presentation}/>:<><header><Store size={28}/><strong dir="auto">{name||w.store}</strong>{city&&<span><MapPin size={16}/>{city}</span>}</header>
+ return <div className="lc-sample" data-art={presentation?.direction?.composition} data-cover={presentation?.cover} data-grid={presentation?.grid} style={visualVars(presentation)}>
+  {presentation?.cover||presentation?.direction?<StoreCover name={name||work} {...{language,city}} items={products(work)} style={presentation}/>:<><header><Store size={28}/><strong dir="auto">{name||w.store}</strong>{city&&<span><MapPin size={16}/>{city}</span>}</header>
   {presentation&&<strong>{presentation.invitation||designLabels(language)[presentation.intent]}</strong>}</>}
   <div>{products(work).slice(0,5).map(item=><b key={item} dir="auto">{item}</b>)}</div>
   <button className="fw-link" onClick={edit}><PenLine size={15}/>{w.change}</button>

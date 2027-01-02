@@ -43,6 +43,7 @@ try{
  const post=(route,data)=>request(api).post(url+route).set('Authorization',auth).send(data)
  const calls=[]
  const styles=['Modern','Editorial','Elegant'].map((design,i)=>({
+  direction:{composition:['poster','panorama','split'][i],face:['italic','serif','sans'][i],crop:'top',image:['clay','hands','vase'][i],paper:'#f1ede7'},
   design,tone:['pine','spice','lake'][i],intent:'browse',first:'Services',frame:'soft',
   art:'craft',cover:['showcase','monogram','statement'][i],spacing:i?'compact':'airy',grid:['tiles','feature','list'][i],invitation:'Ask about vases'
  }))
@@ -60,8 +61,9 @@ try{
   if(mode==='store'){
    assert.ok(opts.body.includes('Vases')&&!opts.body.includes('Jaipur')&&!opts.body.includes('19900'))
   }
+  if(mode==='direction')assert.ok(opts.body.includes('panorama')&&opts.body.includes('Ceramics')&&!opts.body.includes('Vases'))
   if(mode==='seo')assert.ok(opts.body.includes('Handmade notebooks')&&!opts.body.includes('example.org'))
-  const text=JSON.stringify(mode==='seo'?{text:'Explore handmade notebooks'}:mode==='revise'?{...cover,font:'mono'}:mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
+  const text=JSON.stringify(mode==='seo'?{text:'Explore handmade notebooks'}:mode==='revise'?{...cover,font:'mono'}:mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'||mode==='direction'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
     mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
       {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
       {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
@@ -214,6 +216,22 @@ try{
  assert.equal(await Entry.countDocuments({action:'storeDesign',state:'settled'}),5)
  env.AI_CANVAS_WORKSPACES=w.id
  await mongoose.model('SetupBudget').updateOne({_id:'suggestions:'+w.id},{$set:{attempts:[]}})
+ // The website planner uses its own consent version and never shares product rows.
+ await User.updateOne({_id:uid},{$set:{'memberships.0.advancedDashboard':{status:'locked',revision:0,changedAt:new Date()}}})
+ env.LOCAL_FIRST_WEBSITE='true'
+ env.SIMPLE_SETUP_WORKSPACES=env.LOCAL_ACTION_DESIGN_WORKSPACES=w.id
+ const websiteOptions=(await session()).body.data.workspace.simpleSetup.actionDesign.websiteOptions
+ assert.deepEqual(websiteOptions.map(x=>x.provider),providers)
+ const site={channel:'website',work:'Ceramics',language:'en',businessId:shop.id,approval:{...websiteOptions[0],consent:true}}
+ await design({...site,products:['Vases']}).expect(400)
+ await design({...site,approval:input.approval}).expect(409)
+ await design({...site,approval:undefined,provider:providers[0],consent:true}).expect(400)
+ mode='direction'
+ assert.deepEqual((await design(site).expect(200)).body.data.choices,styles)
+ assert.equal(await Entry.countDocuments({action:'websiteDesign',state:'settled'}),1)
+ await mongoose.model('SetupBudget').updateOne({_id:'suggestions:'+w.id},{$set:{attempts:[]}})
+ await User.updateOne({_id:uid},{$unset:{'memberships.0.advancedDashboard':1}})
+ console.log('Passed separate website design approval, direction routing and store data isolation.')
  const endpoint='/api/presence/manage/'+shop.id
  const options=(await request(api).get(endpoint).set('Authorization',auth).expect(200)).body.coverStudio.options
  assert.equal(options.length,4)

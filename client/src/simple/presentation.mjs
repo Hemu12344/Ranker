@@ -1,3 +1,4 @@
+import {validDirection} from './artDirection.mjs'
 import {trades} from './tradeDirections.mjs'
 import {sections,isStore} from './pageComposition.mjs'
 
@@ -15,10 +16,11 @@ export const storeFields={
 export const validInvitation=value=>typeof value==='string'&&value.trim().length>=2&&value.length<=40&&
  /^[\p{L}\p{M} '?&’–-]+$/u.test(value)&&/\p{L}/u.test(value)&&
  !/(?:password|passcode|otp\b|aadha{0,2}r|आधार|ओटीपी|पासवर्ड|api[ _-]?key)/iu.test(value)
-export const validPresentation=p=>Boolean(p&&Object.keys(p).every(key=>Object.hasOwn(fields,key)||key==='invitation'||(Object.hasOwn(storeFields,key)&&storeFields[key].includes(p[key])))&&
+export const validPresentation=p=>Boolean(p&&Object.keys(p).every(key=>Object.hasOwn(fields,key)||key==='invitation'||(key==='direction'&&validDirection(p.direction))||(Object.hasOwn(storeFields,key)&&storeFields[key].includes(p[key])))&&
  (p.invitation===undefined||validInvitation(p.invitation))&&
  Object.entries(fields).every(([key,list])=>list.includes(p[key])))
 export const validSet=rows=>Array.isArray(rows)&&rows.length===3&&rows.every(validPresentation)&&
+ (!rows.some(p=>p.direction)||(rows.every(p=>p.direction)&&new Set(rows.map(p=>p.direction.composition)).size===3))&&
  new Set(rows.map(r=>r.grid)).size===3&&new Set(rows.map(r=>r.design)).size===3
 
 // An offline starting point uses desired customer actions, not an industry

@@ -1,3 +1,4 @@
+import ArtCover from './ArtCover'
 import {ArrowUpRight,MapPin} from 'lucide-react'
 import {ShopArt} from './StudioCover'
 import {workFamily,workMark} from './firstWebsite.mjs'
@@ -10,6 +11,9 @@ export default function StoreCover({name,city,language,items,style,mini=false,on
  const context=[name,...items].join(' ')
  const Action=onBrowse?'button':'span'
  const Title=mini?'strong':'h1'
+ if(style.direction)return <ArtCover direction={style.direction} store {...{style,name,city,mini}}>
+   <Action {...(onBrowse?{type:'button',onClick:onBrowse}:{})}>{style.invitation||designLabels(language)[style.intent]} <ArrowUpRight size={14}/></Action>
+ </ArtCover>
  return <span className="gb-mast" data-cover={style.cover} data-shape={style.frame} data-font={style.design}>
   {style.cover==='monogram'&&<span className="gb-seal" aria-hidden="true">{Array.from(name.trim())[0]}</span>}
   <span className="gb-mast-copy">

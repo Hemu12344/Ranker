@@ -1,3 +1,4 @@
+import {brandTokens} from './simple/artDirection.mjs'
 import CoverStudio from './v2/CoverStudio'
 import TrialSite from './v2/TrialSite'
 import WebsiteStart from './v2/WebsiteStart'
@@ -313,7 +314,7 @@ function Site({p,slug,visit,section,shop,booking,tracking,editor,storePreview}){
  const trialAction=guide&&<button type="button" onClick={()=>guide.target==='services'?jump('.wb-catalogue'):askAbout('')}>
    {guide.action}<ArrowUpRight size={17}/></button>
  const title=guide?guide.title:studio?(p.industry==='food'?studio.menu:studio.items):({Restaurant:'On the menu',Studio:'Our collection',Consultancy:'How we can help'}[p.layout]||'Products & services')
- return <article ref={article} lang={guide?(p.studioLanguage==='hi'?'hi':'en'):undefined} className={'pb-site pb-simple-site'+(studio?' ds-basic':'')} data-tone={p.theme} data-layout={p.layout||'Classic'}>
+ return <article ref={article} data-art={p.presentation?.direction?.composition} style={brandTokens(p.presentation?.direction)} lang={guide?(p.studioLanguage==='hi'?'hi':'en'):undefined} className={'pb-site pb-simple-site'+(studio?' ds-basic':'')} data-tone={p.theme} data-layout={p.layout||'Classic'}>
   {studio&&!p.whatsapp&&!p.map&&!p.hours?<StudioCover p={p} actions={guide?trialAction:slug?null:<button type="button" disabled>{enquiryLabel||studio.ask}<ArrowUpRight size={17}/></button>}/>:<>
   {cover&&<img className="wb-cover" src={cover.src} alt={cover.alt||p.name}/>}
   <header>

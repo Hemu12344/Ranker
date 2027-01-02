@@ -205,6 +205,7 @@ try{
         assert.ok(options.body.includes('Clay mugs'))
         assert.doesNotMatch(options.body,/Kalaa|Jaipur|example.invalid|9000000020|base64/u)
         const choices=sampleDesigns.choices.map((p,i)=>({...p,art:'craft',cover:['showcase','statement','monogram'][i],
+          direction:{composition:['panorama','split','poster'][i],face:'serif',crop:'center',image:'clay',paper:'#f7f2ec'},
           grid:['tiles','list','feature'][i],tone:['sand','pine','bloom'][i],spacing:i?'compact':'airy',
           intent:'browse',invitation:['See the collection','Ask about ceramics','Explore the range'][i]}))
         await new Promise(done=>setTimeout(done,2100))

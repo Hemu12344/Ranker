@@ -1,3 +1,4 @@
+import {brandTokens} from './artDirection.mjs'
 import {tradeFields,trades} from './tradeDirections.mjs'
 import {isStore} from './pageComposition.mjs'
 
@@ -56,7 +57,7 @@ export const colorSets={
 export function visualVars(v){
  if(!v)return undefined
  const [paper,ink,accent,wash]=colorSets[v.tone]||colorSets.sand
- return {'--vs-paper':paper,'--vs-ink':ink,'--vs-accent':accent,'--vs-wash':wash,
+ return {...brandTokens(v.direction),'--vs-paper':paper,'--vs-ink':ink,'--vs-accent':accent,'--vs-wash':wash,
   '--vs-link':v.tone==='night'?'#3e3c62':accent,'--vs-slant':v.font==='display'?'italic':'normal',
   '--vs-font':({book:'Georgia,serif',clean:'system-ui,sans-serif',display:'Georgia,serif'})[v.font],
   '--vs-focus':v.focus}

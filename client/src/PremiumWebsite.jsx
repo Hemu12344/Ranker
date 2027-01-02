@@ -1,3 +1,4 @@
+import {brandTokens} from './simple/artDirection.mjs'
 import LayoutBuild from './v2/LayoutBuild'
 import LayoutChoices from './v2/LayoutChoices'
 import {applyLayout} from './v2/siteDirections.mjs'
@@ -231,7 +232,7 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
      cart={demo?.basket||{}} change={demo?.adjust}/>
  }
  if(unavailable)return <article className="pw"><section className="pw-section"><h1>{pageWords(p.studioLanguage).missing}</h1>{go('home',p.name)}</section></article>
- return <article className="pw" data-visual={adaptive} style={visualVars(c.visual)} data-layout={c.shopLayout||'grocery'} data-tone={p.theme} data-design={c.design} data-site-kind={shop?'commerce':booking?'booking':'services'}>
+ return <article className="pw" data-visual={adaptive} data-art={!c.canvas?p.presentation?.direction?.composition:undefined} style={{...visualVars(c.visual),...(!c.canvas&&brandTokens(p.presentation?.direction))}} data-layout={c.shopLayout||'grocery'} data-tone={p.theme} data-design={c.design} data-site-kind={shop?'commerce':booking?'booking':'services'}>
   <header className="pw-header" data-custom={extra.length>0}>
    {go('home',<>{p.logo&&<img src={p.logo} alt=""/>}<strong>{p.name}</strong></>,{className:'pw-brand'})}
    <button type="button" className="pw-menu" aria-expanded={mobile} aria-label="Toggle site navigation" onClick={()=>setMobile(!mobile)}>{mobile?<X size={22}/>:<Menu size={22}/>} <span>{mobile?'Close':'Menu'}</span></button>

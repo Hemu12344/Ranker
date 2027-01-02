@@ -18,9 +18,22 @@ export const storeOptions={
  cover:['showcase','monogram','statement'],
  spacing:['airy','compact']
 }
+// Browser and server agree on these local image IDs. A model cannot supply
+// a URL, CSS, HTML, a customer-facing claim or an external font.
+export const artFields={
+ composition:['panorama','split','poster'],
+ face:['serif','italic','sans'],
+ image:['graphic','clay','vase','ring','jewel','chain','fashion5','model6','jackets','men','camera','lens','arch','villa','lounge','chair','lamp','bakery','cake','cookies','dining','kitchen','fresh','fruit','serum','beauty','cream','petals','roses','flowers','wedding','study','business','creative','art','hands','trip','summit','resort','yoga','salon','tools','clinic','guitar','headphone','watch','tech','lights'],
+ crop:['center','top','bottom','left','right']
+}
+export const artDirection=z.object({
+ ...Object.fromEntries(Object.entries(artFields).map(([name,values])=>[name,z.enum(values)])),
+ paper:z.string().regex(/^#[0-9a-fA-F]{6}$/)
+}).strict()
 export const presentation=z.object(Object.fromEntries(
  Object.entries(presentationOptions).map(([name,values])=>[name,z.enum(values)])
 )).extend({
+ direction:artDirection.optional(),
  art:shopIndustry.optional(),
  cover:z.enum(storeOptions.cover).optional(),
  spacing:z.enum(storeOptions.spacing).optional(),
@@ -30,7 +43,8 @@ export const presentation=z.object(Object.fromEntries(
 export const presentations=z.object({
  choices:z.array(presentation).length(3)
   .refine(rows=>new Set(rows.map(p=>p.design)).size===3&&new Set(rows.map(p=>p.grid)).size===3)
-}).strict()
+}).strict().refine(({choices})=>!choices.some(p=>p.direction)||
+ (choices.every(p=>p.direction)&&new Set(choices.map(p=>p.direction.composition)).size===3))
 
 export function presentationEnabled(id,env=process.env){
  return env.LOCAL_STUDIO_ENABLED!=='false'&&simpleSetupEnabled(id,env)&&

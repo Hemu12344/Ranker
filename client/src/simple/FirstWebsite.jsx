@@ -230,7 +230,7 @@ export default function FirstWebsite(){
      </div>
      {channelChoice&&<button className="fw-link ap-channel" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
      {planner?<>{!store&&tools}
-       <DesignPicker key={language+work+channel} initial options={planner.options} provider={planner.provider} onBusy={v=>lock(v?'planner':'')} recent={recent} remember={remember} channel={store?'store':'website'}
+       <DesignPicker key={language+work+channel} initial options={store?planner.options:planner.websiteOptions} provider={planner.provider} onBusy={v=>lock(v?'planner':'')} recent={recent} remember={remember} channel={store?'store':'website'}
          {...{work,language,session,photo}} disabled={locked} onPick={p=>choose({design:p.design,presentation:p})}/>
      </>:<>
      {provider&&<div className="fw-ai" aria-live="polite">{proposal?<span>{w.matched.replace('{provider}',providerName(provider))}</span>:
