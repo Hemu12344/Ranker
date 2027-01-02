@@ -1,3 +1,4 @@
+import {notifyOwner,optIn} from '../services/orderAlerts.js'
 import {registerWholesale,wholesaleEnabled} from '../services/wholesale.js'
 import {rhythm} from '../services/designStudio.js'
 import {merchantHomeEnabled,merchantWork} from '../services/merchantHome.js'
@@ -73,7 +74,10 @@ const photo=z.string().max(215000).refine(value=>{
  return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
+import {canvas,compositions,sectionError} from '../services/coverSchema.js'
+import {canvasOptions,generateCover} from '../services/canvas.js'
 const premium=z.object({
+ canvas:canvas.optional(),compositions:compositions.optional(),
  collection:z.literal('editorial').optional(),
  visual:visualSchema.optional(),fulfillment:fulfillmentSchema.optional(),
  pages:storePages.optional(),
@@ -150,13 +154,18 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
+function visitorProfile(live){
+ const data=profile.parse(live)
+ if(data.website?.compositions)data.website.compositions=data.website.compositions.filter(s=>!s.hidden)
+ return data
+}
 shopDocuments(router,visible,req=>({
- page:profile.parse(req.listing.live),
+ page:visitorProfile(req.listing.live),
  store:websiteTier(req.listingWorkspace)==='advanced'&&storeMode(req.listing.live.website)!=='enquiry'
 }))
 router.get('/public/:slug',visible,(req,res)=>{
  const {live,workspaceId,handle,slug}=req.listing
- const data=profile.parse(live)
+ const data=visitorProfile(live)
  if(req.query.include==='store'){
   const advanced=websiteTier(req.listingWorkspace)==='advanced'
   data.storeEnabled=advanced&&storeMode(live.website)!=='enquiry'
@@ -193,19 +202,21 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
  const designSummary=req.path==='/today'&&req.query.summary==='1'&&merchantHomeEnabled(req)&&presentationEnabled(workspaceId)
- const fields=designSummary?'localOffer startWith firstPresentation':'localOffer startWith'
+ const fields='entryChannel '+(designSummary?'localOffer startWith firstPresentation':'localOffer startWith')
  const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select(req.path==='/order-inbox'?fields+' name':fields).lean()
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
  req.shopName=shop.name
  req.localShop=Boolean(shop.localOffer)
  req.shopOffer=shop.localOffer
+ req.entryChannel=shop.entryChannel
  req.shopStart=shop.startWith
  req.firstPresentation=shop.firstPresentation
  req.pageScope={workspaceId,businessId}
  res.set('Cache-Control','private, no-store')
  next()
 })
+router.post('/manage/:id/cover-design',roles('owner'),requireActivePlan,rateLimit({windowMs:60000,limit:4}),generateCover)
 registerMarket(router,Presence)
 router.post('/manage/:id/check-rehearsal',roles('owner'),requireActivePlan,simulateCheck)
 registerManagedQuotes(router,Presence,roles,requireActivePlan)
@@ -253,6 +264,7 @@ const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?
 registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
+ ...(canvasOptions(req)?{coverStudio:canvasOptions(req)}:{}),
  ...(quickEnquiries(req)?{quickEnquiry:true}:{}),
  needsRegistration:await needsRegistration(req.pageScope),
  ...(managedScope(req)?{verificationPending:await pendingChecks(req)}:{}),
@@ -286,6 +298,16 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
+  if(p.website?.compositions?.length){
+   if(req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id))return res.sendStatus(403)
+   if(req.entryChannel==='website'&&p.website.compositions.some(s=>s.page==='shop'||s.destination==='shop'))return res.sendStatus(403)
+   const error=sectionError(p)
+   if(error)return res.status(400).json({message:error})
+  }
+  if(p.website?.canvas){
+   if(req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id))return res.sendStatus(403)
+   if(p.website.canvas.layers.some(n=>n.kind==='photo'&&!p.photos?.[n.photo]))return res.status(400).json({message:'Choose an available photo for every layer.'})
+  }
   if(p.website?.collection&&(!req.localShop||!req.dashboardAccess||req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id)))return res.sendStatus(403)
   if(p.website?.visual||p.website?.fulfillment){
    if(!req.localShop||req.workspaceRole!=='owner')return res.sendStatus(403)
@@ -310,6 +332,9 @@ router.put('/manage/:id',async(req,res)=>{
  const alias=action==='publish'?parsed.data.handle:undefined
  const values=action==='unpublish'?{live:null}:action==='publish'?{draft:p,live:p}:{draft:p}
  if(alias)values.handle=alias
+ if(req.workspaceRole!=='owner'&&action!=='unpublish'&&revision&&await Presence.exists({...req.pageScope,revision,
+  $or:[{'draft.website.canvas':{$exists:true}},{'draft.website.compositions.0':{$exists:true}},
+       {'live.website.canvas':{$exists:true}},{'live.website.compositions.0':{$exists:true}}]}))return res.sendStatus(403)
  const handleGuard=alias?{$or:[{handle:{$exists:false}},{handle:alias}]}:{}
  try{
   if(req.dashboardAccess||req.localShop){
@@ -547,10 +572,10 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
  if(req.get('X-Store-Session')&&!buyer)return res.status(400).json({message:'Session expired. Sign in again or choose guest checkout.'})
  const {cash,slot,joinRewards,pointsUsed}=parsed.data
  const requestHash=orderRequestHash({joinRewards,pointsUsed,cash,slot,name,phone:customerPhone,items,testOrder,onlinePayment,fulfillmentMethod,deliveryAddress,couponCode:coupon,deliveryPin:pin,expectedTotalMinor})
- const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash').lean()
+ const existing=()=>StoreOrder.findOne({...scope,reference}).select('+requestHash +alertCode').lean()
  function reply(order,status=200){
   if(String(order.buyerId||'')!==String(buyer?._id||'')||order.requestHash!==requestHash)return res.status(409).json({message:'This order reference was already used for different details.'})
-  return res.status(status).json({data:publicOrder(order)})
+  return res.status(status).json({data:{...publicOrder(order),...optIn(order)}})
  }
  const prior=await existing()
  if(prior)return reply(prior)
@@ -593,10 +618,11 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
    await reservePromotion({scope,pricing,coupon,session,testOrder})
    const {totalMinor}=totals
    if((testOrder||onlinePayment)&&totalMinor<100)throw new Error('STORE_MIN')
-   ;[order]=await StoreOrder.create([{...scope,seller:pricing?.seller,cash,slot,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
+   ;[order]=await StoreOrder.create([{...scope,alertCode:randomBytes(12).toString('hex'),seller:pricing?.seller,cash,slot,reference,requestHash,buyerId:buyer?._id,testOrder,items:snapshots,...totals,returnWindowDays:pricing?.returns?.enabled?pricing.returns.days:0,customerName:name,customerPhone,fulfillmentMethod,deliveryAddress,...(testOrder?{paymentMode:'test'}:onlinePayment?{paymentMode:'live'}:{})}],{session})
    if(!testOrder)await Lead.create([{...scope,name,phone:customerPhone,stage:'New',source:'Website',notes:'Website order · '+reference,nextDate:'',campaign:'',label:''}],{session})
   })
   if(visitor&&!testOrder)await recordVisit(req.listing,visitor,false,{ordered:true}).catch(()=>console.warn('Order analytics unavailable'))
+  void notifyOwner(order).catch(()=>{})
   return reply(order,201)
  }catch(e){
   if(e.message==='STORE_STOCK')return res.status(409).json({code:'STORE_STOCK',message:'A product is unavailable or has insufficient stock.'})
@@ -610,9 +636,9 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
 router.post('/public/:slug/orders/status',rateLimit({windowMs:60000,limit:12}),visible,publicStore,async(req,res)=>{
  const parsed=z.object({reference:visit}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
- const order=await StoreOrder.findOne({...req.storeScope,...await buyerOrderFilter(req,res),...parsed.data}).lean()
+ const order=await StoreOrder.findOne({...req.storeScope,...await buyerOrderFilter(req,res),...parsed.data}).select('+alertCode').lean()
  if(!order)return res.status(404).json({message:'Order not found yet. Do not place another order until the business confirms.'})
- res.json({data:publicOrder(order)})
+ res.json({data:{...publicOrder(order),...optIn(order)}})
 })
 // Verify the original phone as well as the unguessable order reference.
 const trackingInput=z.object({reference:visit,phone}).strict()

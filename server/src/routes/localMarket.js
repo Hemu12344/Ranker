@@ -1,3 +1,4 @@
+import {canvasLimit} from '../services/coverSchema.js'
 import {createHash,randomBytes} from 'node:crypto'
 import mongoose from 'mongoose'
 import {rateLimit} from 'express-rate-limit'
@@ -95,6 +96,7 @@ export function registerMarket(router,Presence){
     const {action,revision,draft}=parsed.data
     const plan=marketPlan(req.workspace)
     if(action!=='hide'&&!plan.active)return res.status(402).json({code:'PLAN_EXPIRED'})
+    if(draft?.canvas?.layers.length>canvasLimit(req.workspace))return res.sendStatus(403)
     if(draft&&draft.items.length>plan.limit)return res.status(403).json({code:'ITEM_LIMIT'})
     try{
       const result=await mongoose.connection.transaction(async session=>{
@@ -109,7 +111,7 @@ export function registerMarket(router,Presence){
           values={draft:prior&&!draft.presentation?{...draft,presentation:prior}:draft}
         }
         if(action==='share'){
-          if(!previous?.draft||previous.draft.items.length>plan.limit)return null
+          if(!previous?.draft||previous.draft.canvas?.layers.length>canvasLimit(req.workspace)||previous.draft.items.length>plan.limit)return null
           values={live:listing.parse(previous.draft),version:revision+1}
         }
         if(action==='hide'){

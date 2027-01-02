@@ -1,3 +1,4 @@
+import {canvasError} from './coverSchema.js'
 import {enrolled} from '../config/merchantPilot.js'
 import {visualAccess,businessStudioError} from './businessStudio.js'
 import {pageLimit} from './storePages.js'
@@ -25,7 +26,7 @@ export function premiumError(website, tier, workspace) {
   if(website?.collection&&(!collectionAccess(workspace)||tier!=='advanced'||!website.enabled||
     website.collection!=='editorial'||!['manual','online'].includes(website.commerce?.mode)))
     return 'The collection layout requires an eligible local Max or Enterprise store. Your published version is unchanged.'
-  const error=businessStudioError(website,workspace)
+  const error=canvasError(website,workspace)||businessStudioError(website,workspace)
   if(error)return error
   if(website?.pages?.length&&(!website.enabled||website.pages.length>pageLimit(workspace)))
     return 'Extra pages are unavailable or exceed your plan. Your saved and published versions are unchanged.'

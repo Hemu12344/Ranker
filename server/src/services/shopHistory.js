@@ -1,3 +1,4 @@
+import {sectionError} from './coverSchema.js'
 import {createHash} from 'node:crypto'
 import mongoose from 'mongoose'
 import {draftLimit,savePreviousDraft,readDraft,storageSummary,maxDrafts} from './siteStorage.js'
@@ -122,7 +123,7 @@ export function registerShopHistory(router,{Presence,owner,active,draftProfile,v
       if(!row)return null
       const parsed=draftProfile.safeParse(await readDraft(scope(req,page),row,session))
       if(!parsed.success)return null
-      if(premiumError(parsed.data.website,websiteTier(req.workspace),req.workspace))return {blocked:true}
+      if(sectionError(parsed.data)||premiumError(parsed.data.website,websiteTier(req.workspace),req.workspace))return {blocked:true}
       const saved=await Presence.findOneAndUpdate({...req.pageScope,_id:page._id,revision},
         {$set:{draft:parsed.data},$inc:{revision:1},$unset:{launchQuote:1}},{session,returnDocument:'after'})
       if(!saved)return null

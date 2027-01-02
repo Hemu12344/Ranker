@@ -1,3 +1,4 @@
+import CoverStudio from './v2/CoverStudio'
 import TrialSite from './v2/TrialSite'
 import WebsiteStart from './v2/WebsiteStart'
 import {applyLayout} from './v2/siteDirections.mjs'
@@ -126,7 +127,7 @@ function Builder({b,path,page,set,session}){
      setManual(false)
      if(visualEdit){const next=new URLSearchParams(params);next.delete('design');next.delete('tool');navigate(next)}
    }
-   set({...r.data,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
+   set({...r.data,coverStudio:page.coverStudio,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
    if(action!=='unpublish'){setPast([]);setFuture([]);update(r.data.draft);type(r.data.draft.catalogue.join('\n'))}
    say(localShop&&localBuilder&&action==='draft'&&!manual&&!direct?'':localShop&&action==='publish'?'':action==='publish'?'Published. Open your link to check the page.':action==='draft'?'Draft saved. Public content unchanged.':'Page hidden.')
    return true
@@ -141,13 +142,13 @@ function Builder({b,path,page,set,session}){
  const history=localBuilder&&page.historyPilot&&page.draft&&!dirty?
   <ShopHistory key={page.revision} quotePilot={page.quotePilot} Site={Site} t={labels(language)} revision={page.revision} {...{path,session,language,busy}}
     onRestore={data=>{
-     set({...data,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
+     set({...data,coverStudio:page.coverStudio,verificationSandbox:page.verificationSandbox,needsRegistration:page.needsRegistration,verificationPending:page.verificationPending})
      setPast([]);setFuture([]);update(data.draft);type(data.draft.catalogue.join('\n'))
      resetAssistant(n=>n+1);say(labels(language).savedPage)
     }}/>:null
  if(localBuilder&&appointments)return <BookingManager key={b._id} path={path}/>
  if(b.entryChannel!=='website'&&localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
-   return <Market key={b._id} planOpen={planOpen||params.get('design')==='1'&&!!workspace.simpleSetup.storeDesign} business={b} planner={workspace.simpleSetup.storeDesign||workspace.simpleSetup.actionDesign} {...{path,language,session,Code}}
+   return <Market coverStudio={page.coverStudio} key={b._id} planOpen={planOpen||params.get('design')==='1'&&!!workspace.simpleSetup.storeDesign} business={b} planner={workspace.simpleSetup.storeDesign||workspace.simpleSetup.actionDesign} {...{path,language,session,Code}}
      websiteRevision={params.get('from')==='website'&&workspace.simpleSetup.siteToStore&&page.draft?page.revision:undefined}
      backToSite={()=>{const next=new URLSearchParams(params);next.delete('design');next.delete('tool');next.delete('from');navigate(next)}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
      update({...initial(b,page.websiteTier),...values})
@@ -166,7 +167,7 @@ function Builder({b,path,page,set,session}){
    visual={(page.studio?.visuals||workspace?.simpleSetup?.actionDesign)&&page.draft?<PageEditLink language={language} business={b._id}/>:null}
    reviewDraft={(history||page.studio?.visuals||workspace.simpleSetup?.actionDesign)&&!verification&&!page.needsRegistration?()=>save('publish'):null} business={b._id} Code={Code}
    {...{language,url,local,page,busy,note}} edit={()=>setManual(true)} hide={()=>save('unpublish')}/>
- if(localBuilder&&tool!=='setup'&&!websiteOnly&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant planOpen={planOpen}
+ if(localBuilder&&tool!=='setup'&&!websiteOnly&&!direct&&!manual&&(!page.live||visualEdit||tool==='catalogue'&&page.draft)) return <SiteAssistant coverStudio={page.coverStudio} planOpen={planOpen}
    openStore={!websiteOnly&&workspace.simpleSetup.siteToStore&&page.draft&&!dirty?()=>{
     const next=new URLSearchParams(params)
     next.delete('design');next.set('business',b._id);next.set('tool','market');next.set('from','website');navigate(next)
@@ -211,6 +212,7 @@ function Builder({b,path,page,set,session}){
   <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(!websiteOnly&&page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
   {!websiteOnly&&page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:localBuilder?'products':undefined}/><BookingManager path={path}/></>}
+  {tab==='design'&&<CoverStudio profile={p} access={page.coverStudio} {...{language,session}} business={b._id} apply={edit} disabled={busy}/>}
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
     <div className="gvrow">

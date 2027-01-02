@@ -19,6 +19,7 @@ import { Fragment, useState,cloneElement } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X, House, UserRound, Package, Grid2X2 } from 'lucide-react'
 import './premiumWebsite.css'
+import {CoverStage} from './v2/CoverStage'
 import api from './src/services/api'
 
 const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,booking:false,services:[],faq:[]})
@@ -193,6 +194,10 @@ export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,track
  const primary=p.presentation&&!shop&&!booking&&!c.cta?['contact',p.presentation.invitation||designLabels(p.studioLanguage)[p.presentation.intent]]:
   adaptive&&studio?customerAction(p,shop,booking,studio,w):shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',fallback]
  const action=primary[0]==='contact'?primary[1]:fallback
+ const panels=position=>(c.compositions||[]).filter(s=>!s.hidden&&s.page===page&&s.position===position).map(s=>
+  <section className="gb-content-panel" key={s.id} aria-label={s.design.layers.find(n=>n.kind==='title')?.text}>
+   <CoverStage secondary design={s.design} photos={p.photos} go={text=>pages.some(([name])=>name===s.destination)?go(s.destination,text,{className:'gc-link'}):null}/>
+  </section>)
  const serviceCards=(limit)=>p.catalogue.slice(0,limit).map((name,i)=><article className="pw-service" key={i}><span className="pw-card-icon">{shop?<ShoppingBag size={23}/>:<Store size={23}/>}</span><h3>{name}</h3>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go(shop?'shop':'contact',<>{shop?'Shop products':'Enquire'} <ArrowRight size={16}/></>,{onClick:()=>choose(name)})}</article>)
  function offerings(limit){
   if(!adaptive||shop)return <div className="pw-service-grid" data-grid={p.presentation?.grid}>{serviceCards(limit)}</div>
@@ -233,13 +238,15 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
    <nav className={mobile?'pw-nav pw-nav-open':'pw-nav'} aria-label="Website navigation"><PageNavigation {...{pages,extra,go,page,labelFor}} language={p.studioLanguage}/></nav>
    {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>,{className:'pw-btn pw-header-action'})}
   </header>
+  {page!=='home'&&panels('before')}
   {custom&&<StorePage storefront={shopView} page={custom} {...{p,go,shop,booking}} editing={editor?.edit}/>}
-  {page==='home'&&studio&&<StudioCover p={p} actions={<>
+  {page==='home'&&c.canvas&&<CoverStage design={c.canvas} photos={p.photos} go={label=>go(primary[0],label,{className:'gc-link'})}/>}
+  {page==='home'&&!c.canvas&&studio&&<StudioCover p={p} actions={<>
     {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>)}
     {adaptive&&shop&&booking&&go('book',w.appointment)}
     {!shop&&p.catalogue.length>0&&go(primary[0]==='services'?'contact':'services',primary[0]==='services'?action:catalogueLabel)}
   </>}/>}
-  {page==='home'&&!studio&&shop&&p.industry&&<section className="pw-store-cover">
+  {page==='home'&&!c.canvas&&!studio&&shop&&p.industry&&<section className="pw-store-cover">
     <div>{p.location&&<span><MapPin size={15}/>{p.location}</span>}
       <h1>{c.headline||p.name}</h1>
       <p>{c.tagline||p.about}</p>
@@ -248,7 +255,7 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
     {cover?<img src={cover.src} alt={cover.alt||p.name}/>:<IndustryMark kind={p.industry}/>}
   </section>}
   {page==='home'&&!shop&&<>
-   {!studio&&<div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
+   {!c.canvas&&!studio&&<div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
     <div className="pw-hero-copy">{p.location&&<span className="pw-location"><MapPin size={15}/>{p.location}</span>}
      <h1>{c.headline||p.name}</h1>{(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}<div className="pw-actions">{go(primary[0],<>{primary[1]}<ArrowRight size={19}/></>,{className:'pw-btn'})}{p.catalogue.length>0&&go('services',catalogueLabel,{className:'pw-outline'})}</div></div>
     {cover?<div className="pw-hero-media"><img className="pw-hero-image" src={cover.src} alt={cover.alt||p.name}/></div>:wording&&!p.logo?<IndustryMark kind={p.industry}/>:<div className="pw-hero-art" aria-hidden="true"><div className="pw-art-ring"/><div className="pw-art-inner">{p.logo?<img src={p.logo} alt=""/>:<Store size={76} strokeWidth={1}/>}</div></div>}
@@ -256,6 +263,7 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
    {(p.hours||p.location||whatsapp)&&<div className="pw-info-strip">{p.location&&<div><MapPin size={21}/><span><small>Find us</small>{p.location}</span></div>}{p.hours&&<div><Clock3 size={21}/><span><small>Opening hours</small>{p.hours}</span></div>}{whatsapp&&<a href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={21}/><span><small>Have a question?</small>Chat on WhatsApp</span></a>}</div>}
   </>}
 
+  {page==='home'&&panels('before')}
   {page==='services'&&<section className="pw-section pw-page"><div className="pw-page-heading"><h1>{adaptive?catalogueLabel:'Products & services'}</h1>{!adaptive&&<p>Explore what we offer and get in touch for details.</p>}</div>{p.catalogue.length?offerings(p.catalogue.length):<p>Contact us to learn about our offerings.</p>}</section>}
   {page==='about'&&<section className="pw-section pw-page pw-about"><div><h1>{c.aboutTitle||'About '+p.name}</h1><p>{p.about}</p>{p.location&&<p><MapPin size={16}/>{p.location}</p>}{p.hours&&<p><Clock3 size={16}/>{p.hours}</p>}{go('contact',action,{className:'pw-btn'})}</div>{cover&&<img src={cover.src} alt={cover.alt||p.name}/>}</section>}
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
@@ -266,6 +274,7 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
   {page==='track'&&<div className="pw-commerce-page">{tracking}</div>}
   {page==='book'&&<div className="pw-commerce-page">{booking}</div>}
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
+  {panels('after')}
   {!adaptive&&!custom&&!shop&&page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
   <footer className="pw-footer"><div><strong>{p.name}</strong>{p.location&&<p>{p.location}</p>}{p.hours&&<p>{p.hours}</p>}</div><nav>{pages.map(([id,label])=><span key={id}>{go(id,labelFor(id,label))}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
   {shop&&<nav className="pw-shop-bottom" aria-label="Quick shop navigation">

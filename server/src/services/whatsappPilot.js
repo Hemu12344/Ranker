@@ -105,3 +105,12 @@ export async function sendAuthentication(config,{destination,language,code},fetc
   if(!messageId(result.messages?.[0]?.id)||result.messages[0].message_status&&result.messages[0].message_status!=='accepted')
     throw Error('WhatsApp delivery not accepted')
 }
+
+export async function sendOrderTemplate({config,connection,name,language},peer,status,transport){
+ if(!config.sending||!number(peer))throw Error('Order alerts unavailable')
+ const result=await graph(config,connection,connection.phoneNumberId+'/messages',{
+  messaging_product:'whatsapp',to:peer,type:'template',
+  template:{name,language:{code:language},components:[{type:'body',parameters:[{type:'text',text:status}]}]}
+ },transport)
+ if(!messageId(result?.messages?.[0]?.id))throw Error('Unconfirmed delivery')
+}
