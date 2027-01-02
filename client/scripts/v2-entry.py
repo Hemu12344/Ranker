@@ -37,11 +37,19 @@ with sync_playwright() as p:
             page.wait_for_url('**/'+path+'?lang=hinglish')
             panel=page.locator('.v2-form')
             if not i:
+                expect(panel.locator('fieldset button')).to_have_count(2)
+                expect(panel.locator('input,img,[aria-pressed=true]')).to_have_count(0)
                 panel.locator('fieldset button').last.click()
+                assert panel.locator('input').evaluate_all("fields=>fields.length===4&&fields.every(f=>!f.value&&!f.placeholder)")
             else:expect(panel.locator('fieldset')).to_have_count(0)
             for j,value in enumerate(values):panel.locator('input').nth(j).fill(value)
             panel.locator('.v2-go').click()
             expect(panel.locator('dd').first).to_contain_text(values[0])
+            if not i:
+                panel.locator('dd button').nth(2).click()
+                expect(panel.locator('input').nth(2)).to_be_focused()
+                expect(panel.locator('input').first).to_have_value(values[0])
+                panel.locator('.v2-go').click()
             assert values[0] not in page.url
             fit()
             if os.getenv('SCREEN_DIR') and width==390:page.screenshot(path=os.environ['SCREEN_DIR']+'/'+path+'.png',full_page=True)

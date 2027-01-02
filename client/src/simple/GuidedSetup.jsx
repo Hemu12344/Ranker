@@ -84,7 +84,8 @@ export default function GuidedSetup({FullSetup,review}) {
   const [picked,pick]=useState(null)
   const [recent,remember]=useState(null)
   const [designing,designBusy]=useState(false)
-  const active=picked&&picked.work===offer&&picked.language===language?picked.style:null
+  const identity=JSON.stringify([name,city,offer,category,language])
+  const active=picked?.identity===identity?picked.style:null
   const title=preview?'sample':step==='intent'?'title':step==='details'?'shop':'review'
   const index=['intent','details','review'].indexOf(step)
   useEffect(()=>()=>flight.current?.abort(),[])
@@ -95,6 +96,7 @@ export default function GuidedSetup({FullSetup,review}) {
     if (!current()) return setWarning('expired')
     if ([changes.category,changes.about].some(value=>value&&sensitive(value))) return setWarning('sensitive')
     const next={...draft,...changes}
+    if(['name','city','offer','category','language'].some(k=>Object.hasOwn(changes,k)&&changes[k]!==draft[k]))pick(null)
     if(managed)clearPreview(sessionStorage)
     setDraft(next)
     setWarning('')
@@ -223,7 +225,7 @@ export default function GuidedSetup({FullSetup,review}) {
               edit={()=>{if(!busy)pick(null)}} presentation={active}/>:
              <DesignPicker key={language+offer} work={offer} channel="store" options={storeOptions} initial
               {...{name,city,session,language,recent,remember,refresh}} disabled={busy} onBusy={designBusy}
-              onPick={style=>pick({style,work:offer,language})}/>:null}
+              onPick={style=>pick({style,identity})}/>:null}
           </ShopDesign>:
             <div className="gs-proof"><strong>{name}</strong><span><MapPin size={15}/>{city}, India</span><p>{offer}</p></div>}
           {workspace.simpleSetup.nearby&&<Nearby {...{draft,session}}/>}

@@ -8,8 +8,8 @@ import {writerStatus} from './studioStatus.js'
 import {providerText} from './shopBrief.js'
 
 const names={gemini:'GEMINI',openai:'OPENAI',claude:'ANTHROPIC',perplexity:'PERPLEXITY'}
-const scopes={store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
-const tasks={storeDesign:['store',1800],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
+const scopes={site:'AI_TRIAL_SITE_WORKSPACES',store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
+const tasks={sitePair:['site',800],storeDesign:['store',1800],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
 const tag=(provider,model,workspace,scope)=>createHash('sha256').update([workspace,scope,provider,model].join('/')).digest('hex').slice(0,20)
 export const modelApproval=z.object({
  provider:z.enum(Object.keys(names)),version:z.string().regex(/^[a-f0-9]{20}$/),consent:z.literal(true)
@@ -34,6 +34,7 @@ export function modelChoices(req,scope='growth'){
    !user?._id||verificationStep(user)||!['owner','admin','agency_manager'].includes(req.workspaceRole)||
    (req.workspaceRole==='owner'&&String(w.owner)!==String(user._id))||
    (w.plan==='trial'&&req.workspaceRole!=='owner'))return []
+ if(scope==='site'&&(w.plan!=='trial'||w.trialVersion!=='verified-v2'))return []
  if(scope==='store'&&req.workspaceRole!=='owner')return []
  if(scope==='website'&&w.plan==='trial')return []
  const limit=scope==='setup'?1:({trial:1,starter:1,growth:2,agency:4,enterprise:4}[w.plan]||0)
@@ -84,7 +85,7 @@ export function modelSetup(scope='growth'){
   if(!identifier)missing.push(prefix+'_MODEL')
   if(!rates)missing.push('model rates')
   if(!caps)missing.push('provider caps')
-  const applicable=scope==='website'?plans.filter(p=>p!=='trial'):plans
+  const applicable=scope==='site'?plans.filter(p=>p==='trial'):scope==='website'?plans.filter(p=>p!=='trial'):plans
   if(!applicable.length)missing.push('plan caps')
   if(!choices.includes(provider))missing.push('provider selection')
   if(![...budgets].some(id=>growth.has(id)))missing.push('workspace enrollment')

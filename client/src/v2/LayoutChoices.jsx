@@ -12,7 +12,7 @@ const words={
  Services:['Offerings','सेवाएँ','Services'],About:['Story','परिचय','Kahani'],FAQ:['FAQs','सवाल','Sawaal'],
  Reviews:['Reviews','राय','Reviews'],Booking:['Booking','बुकिंग','Booking'],Gallery:['Photos','फ़ोटो','Photos']
 }
-export default function LayoutChoices({layouts,selected,pick,language,headline,disabled}){
+export default function LayoutChoices({layouts,selected,pick,language,headline,disabled,fresh=false}){
  const choices=layouts?.filter(validLayout)||[]
  if(choices.length<2)return null
  const t=k=>words[k][['hi','Hindi'].includes(language)?1:['hinglish','Hinglish'].includes(language)?2:0]
@@ -25,7 +25,7 @@ export default function LayoutChoices({layouts,selected,pick,language,headline,d
    <small>{option.sectionOrder.map(t).join(' → ')}</small>
    <small>{t('photo')} · {t(option.image)}</small>
   </button>)}</div>
-  <button type="button" aria-pressed={!selected} onClick={()=>pick(null)}>{t('keep')}</button>
+  {!fresh&&<button type="button" aria-pressed={!selected} onClick={()=>pick(null)}>{t('keep')}</button>}
   <small>{t('tip')}</small>
  </fieldset>
 }

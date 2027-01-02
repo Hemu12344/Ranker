@@ -1,12 +1,13 @@
 import {useEffect,useState,useRef} from 'react'
 import {Link,useLocation,useNavigate} from 'react-router-dom'
-import {ArrowRight,ArrowUpRight,ArrowLeft,Check,ChevronDown,Store,Globe2,Languages,ChartNoAxesCombined,Layers,Mic,Square,ShoppingBag,FileText,ClipboardCheck} from 'lucide-react'
+import {ArrowRight,ArrowUpRight,ArrowLeft,Check,ChevronDown,Store,Languages,ChartNoAxesCombined,Layers,Mic,Square,ShoppingBag,FileText,ClipboardCheck} from 'lucide-react'
 import {Wordmark} from '../src/components/BusinessPreview'
 import {previewOnly} from '../src/services/api'
 import {labels} from '../simple/copy.mjs'
 import useDictation from '../simple/useDictation'
 import {journeys,words,locale,readBrief,cleanBrief,saveBrief,clearBrief} from './paths.mjs'
 import './entry.css'
+import LocalStudio from './LocalStudio'
 const paths=[
  {icon:Store,title:['Start my local business','मेरी दुकान ऑनलाइन लाएँ','Meri dukaan online lao'],copy:['Take enquiries, sell products or book appointments.','सामान बेचें, पूछताछ लें या बुकिंग शुरू करें।','Products bechein, enquiries lein ya bookings shuru karein.'],cta:['Start my business','शुरू करें','Shuru karein']},
  {icon:ChartNoAxesCombined,title:['Grow my business','मेरा बिज़नेस बढ़ाएँ','Mera business grow karo'],copy:['Check your existing website, search visibility and leads.','मौजूदा वेबसाइट, सर्च में पहचान और लीड जाँचें।','Apni website, Google aur AI par visibility check karein.'],cta:['Check my website','वेबसाइट जाँचें','Website check karein']},
@@ -18,7 +19,7 @@ const questions={
  organization:['Agency or organization','एजेंसी या संस्था','Agency ya company ka naam'],role:['Your role','आपकी भूमिका','Aapka role'],count:['Number of clients or branches','क्लाइंट या शाखाओं की संख्या','Kitne clients ya branches hain?']
 }
 const fields=[['name','city','category','offer'],['website','city','goal'],['organization','role','count','goal']]
-const examples={name:'Mitti Studio',city:'Jaipur',category:'Ceramics',offer:'Mugs, bowls, vases',website:'example.in',organization:'Studio North',role:'Account manager',count:'4'}
+const examples={city:'Jaipur',website:'example.in',organization:'Studio North',role:'Account manager',count:'4'}
 function Sample({i,t}){
  const text=(a,b,c)=>t([a,b,c])
  return <div className={'v2-art art'+i} aria-hidden="true">
@@ -38,8 +39,6 @@ function Brief({i,lang,t,signed,paused}){
  const micField=useRef()
  const voice=useDictation({language:lang,session:'',preview:true,t:labels(lang),write:v=>change(micField.current,v),warn})
  const clean=cleanBrief(id,draft)
- const local=i===0
- const channel=draft.channel
  const start='/login?mode=register&start='+id+'&lang='+lang
  function submit(event){
   event.preventDefault()
@@ -49,11 +48,8 @@ function Brief({i,lang,t,signed,paused}){
   if(!saved)return warn(t(['Tab storage is unavailable. Continue manually below.','ड्राफ़्ट नहीं सहेज पाए। नीचे दिए लिंक से आगे बढ़ें।','Draft save nahi hua. Neeche se manually continue karein.']))
   navigate(start,{state:{v2:true}})
  }
- const choice=[['store',Store,['Store','दुकान','Store']],['website',Globe2,['Website','वेबसाइट','Website']]]
  if(signed)return <Link className="v2-go" to="/dashboard">{t(['Open workspace','वर्कस्पेस खोलें','Workspace kholein'])}<ArrowRight/></Link>
  return <form className="v2-form" onSubmit={submit}>
- {local&&!review&&<fieldset><legend>{t(['What would you like to build?','आप क्या बनाना चाहते हैं?','Aap kya banana chahte hain?'])}</legend><div>{choice.map(([key,Icon,copy])=><button key={key} type="button" aria-pressed={channel===key} onClick={()=>change('channel',key)}><Icon size={19}/>{t(copy)}</button>)}</div></fieldset>}
- {(!local||channel)&&<>
  {review?<><h2>{t(['Check your answers','जानकारी जाँचें','Apni details check karein'])}</h2>
  <dl>{fields[i].map(k=><div key={k}><dt>{t(questions[k])}</dt><dd>{clean[k]}</dd></div>)}</dl></>:<>
  {fields[i].map(k=><label key={k}>{t(questions[k])}<div><input value={draft[k]||''} required maxLength={k==='count'?5:k==='city'?100:k==='name'?120:160} inputMode={k==='website'?'url':k==='count'?'numeric':'text'} placeholder={examples[k]||t(['More enquiries','ज़्यादा पूछताछ','Zyada enquiries'])} onChange={e=>change(k,e.target.value)} onFocus={()=>{if(!voice.listening)focus(k)}}/>
@@ -65,25 +61,31 @@ function Brief({i,lang,t,signed,paused}){
  {review&&<button type="button" onClick={()=>{check(false);warn('')}}>{t(['Edit','बदलें','Edit karein'])}</button>}
  {review&&error&&!previewOnly&&!paused&&<Link to={start}>{t(['Continue manually','खुद भरें','Manually karein'])}</Link>}
  <button type="button" onClick={()=>{clearBrief(sessionStorage,id);set({});check(false);warn('')}}>{t(['Clear','हटाएँ','Hata dein'])}</button>
- {local&&<Link to={(channel==='store'?'/start-store?':'/studio?agent=1&')+'lang='+lang}>{t(['Try a free design','मुफ़्त डिज़ाइन देखें','Free design dekhein'])} ↗</Link>}
- </>}
  </form>
 }
 export default function Entry({index=-1,signed,content}){
  const {search,pathname}=useLocation(),navigate=useNavigate()
  const lang=locale(search),t=row=>words(lang,row)
+ const studio=index===0&&!signed
  const home=index<0
  const suffix='?lang='+lang
  const url=home?'/':journeys[index].path
  useEffect(()=>{document.documentElement.lang=lang==='hi'?'hi':lang==='hinglish'?'hi-Latn':'en'
  return()=>{document.documentElement.lang='en'}},[lang])
- return <div className="v2-entry">
+ return <div className={studio?"v2-entry v2-studio":"v2-entry"}>
  <header><Link to={'/'+suffix}><Wordmark/></Link><nav>
  {content.pricing!==false&&<Link to="/pricing">{t(['Pricing','कीमत','Plans'])}</Link>}
  <label><Languages size={16}/><select aria-label="Language" value={lang} onChange={e=>navigate(pathname+'?lang='+e.target.value,{replace:true})}><option value="hinglish">Hinglish</option><option value="hi">हिन्दी</option><option value="en">English</option></select><ChevronDown size={14}/></label>
  <Link className="v2-login" to={signed?'/dashboard':'/login'+suffix}>{signed?t(['Dashboard','डैशबोर्ड','Dashboard']):t(['Sign in','लॉग इन','Log in'])}</Link>
  </nav></header>
- <main>{home?<><div className="v2-title"><h1>{t(['Build, run and grow','अपना बिज़नेस ऑनलाइन लाएँ,','Apna business online lao,'])}<br/><i>{t(['your business with AI.','चलाएँ और बढ़ाएँ।','chalao aur badhao.'])}</i></h1>
+ <main>{studio?<LocalStudio lang={lang} initial={readBrief(sessionStorage,'local')||{}}
+   paused={content.pauseSignup||previewOnly} clear={()=>clearBrief(sessionStorage,'local')}
+   back={<Link to={'/'+suffix}><ArrowLeft size={17}/>{t(['All goals','सभी विकल्प','Saare options'])}</Link>}
+   proceed={data=>{
+    if(!saveBrief(sessionStorage,'local',data))return false
+    navigate('/login?mode=register&start=local&lang='+lang,{state:{v2:true}})
+    return true
+   }}/> :home?<><div className="v2-title"><h1>{t(['Build, run and grow','अपना बिज़नेस ऑनलाइन लाएँ,','Apna business online lao,'])}<br/><i>{t(['your business with AI.','चलाएँ और बढ़ाएँ।','chalao aur badhao.'])}</i></h1>
  <p>{t(['What would you like to do first?','आप सबसे पहले क्या करना चाहते हैं?','Aap pehle kya karna chahenge?'])}</p></div>
  <div className="v2-grid">{paths.map(({title,copy,icon:Icon,cta},i)=><Link to={journeys[i].path+suffix} key={i}>
  <Sample i={i} t={t}/><div className="v2-label"><Icon size={19}/><h2>{t(title)}</h2></div><p>{t(copy)}</p><span className="v2-go">{t(cta)}<ArrowRight/></span>

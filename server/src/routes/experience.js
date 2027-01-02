@@ -1,3 +1,4 @@
+import {trialSite} from '../services/trialSite.js'
 import {nearby} from '../services/nearby.js'
 import {actionDesign} from '../services/actionDesign.js'
 import {firstDesign} from '../services/firstWebsite.js'
@@ -37,6 +38,7 @@ router.get('/simple/credits',requireWorkspaceRole('owner'),async(req,res)=>{
  res.set('Cache-Control','no-store').json(await shopBalance(req.workspace))
 })
 router.post('/simple/action-design',requireWorkspaceRole('owner'),requireActivePlan,actionDesign)
+router.post('/simple/trial-site',requireWorkspaceRole('owner'),requireActivePlan,trialSite)
 router.post('/simple/first-design',requireWorkspaceRole('owner'),requireActivePlan,firstDesign)
 router.post('/simple/designs',requireWorkspaceRole('owner'),requireActivePlan,designStudio)
 router.post('/simple/styles',requireWorkspaceRole('owner'),requireActivePlan,(req,res)=>studioOffer(req)?res.sendStatus(409):recommendStyles(req,res))

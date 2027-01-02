@@ -1,3 +1,5 @@
+import TrialSite from './v2/TrialSite'
+import WebsiteStart from './v2/WebsiteStart'
 import {applyLayout} from './v2/siteDirections.mjs'
 import CopyReview from './simple/CopyReview'
 import {applySuggestions} from './simple/copyReview.mjs'
@@ -37,9 +39,10 @@ import {place} from './growthPlan.mjs'
 import './presence.css'
 
 function initial(b,tier){
- return {name:b.name,location:place(b),about:(b.description||'').slice(0,700),hours:'',whatsapp:'',theme:'Ocean',
-  ...(tier&&tier!=='basic'?{website:{enabled:true,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:tier==='advanced'&&Boolean(b.siteChoices?.includes('gallery')),booking:tier==='advanced'&&Boolean(b.siteChoices?.includes('booking')),services:[],faq:[]}}:{}),
-  catalogue:[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(x=>x.slice(0,150))}
+ const fresh=b.entryChannel==='website'
+ return {name:b.name,location:place(b),about:fresh?'':(b.description||'').slice(0,700),hours:'',whatsapp:'',theme:fresh?'':'Ocean',
+  ...(tier&&tier!=='basic'?{website:{enabled:true,design:fresh?'':'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:tier==='advanced'&&Boolean(b.siteChoices?.includes('gallery')),booking:tier==='advanced'&&Boolean(b.siteChoices?.includes('booking')),services:[],faq:[]}}:{}),
+  catalogue:fresh?[]:[...new Set([...(b.services||[]),...(b.products||[])])].slice(0,20).map(x=>x.slice(0,150))}
 }
 function usePage(path,session){
  const [page,set]=useState(null)
@@ -143,7 +146,7 @@ function Builder({b,path,page,set,session}){
      resetAssistant(n=>n+1);say(labels(language).savedPage)
     }}/>:null
  if(localBuilder&&appointments)return <BookingManager key={b._id} path={path}/>
- if(localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
+ if(b.entryChannel!=='website'&&localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
    return <Market key={b._id} planOpen={planOpen||params.get('design')==='1'&&!!workspace.simpleSetup.storeDesign} business={b} planner={workspace.simpleSetup.storeDesign||workspace.simpleSetup.actionDesign} {...{path,language,session,Code}}
      websiteRevision={params.get('from')==='website'&&workspace.simpleSetup.siteToStore&&page.draft?page.revision:undefined}
      backToSite={()=>{const next=new URLSearchParams(params);next.delete('design');next.delete('tool');next.delete('from');navigate(next)}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
@@ -174,14 +177,23 @@ function Builder({b,path,page,set,session}){
    setup={workspace.simpleSetup} session={session} advanced={page.websiteTier==='advanced'} stored={!!page.draft} busy={busy} note={note} save={save}
    sandbox={checks} registration={verification||(page.needsRegistration?<Registration business={b} onDone={()=>set({...page,needsRegistration:false})}/>:null)}
    edit={candidate=>{edit(candidate);type(candidate.catalogue.join('\n'));setManual(true)}}/>
+ const fresh=b.entryChannel==='website'&&!page.draft&&!page.live&&!p.theme
+ async function refresh(){
+   try{setCredits((await api.get('/experience/simple/credits',{expectedSession:session})).data)}
+   catch{setCredits(null)}
+ }
  const reviewedWriter=localShop&&workspace?.simpleSetup?.copyReview?<CopyReview
     key={JSON.stringify([b._id,language,p.about,p.catalogue,p.website?.design,p.website?.headline,p.website?.tagline,p.website?.cta,p.website?.aboutTitle,p.website?.services,p.website?.faq])}
-    {...{b,p,language,session,lock,credits}} locked={busy} provider={workspace.simpleSetup.websiteAI} choice={workspace.simpleSetup.writerChoice}
+    {...{b,p,language,session,lock,credits,fresh}} locked={busy} provider={workspace.simpleSetup.websiteAI} choice={workspace.simpleSetup.writerChoice}
     advanced={page.websiteTier==='advanced'} apply={(rows,layout)=>edit(applyLayout(applySuggestions(p,rows,page.websiteTier==='advanced'),layout))}
-    refresh={async()=>{
-      try{setCredits((await api.get('/experience/simple/credits',{expectedSession:session})).data)}
-      catch{setCredits(null)}
-    }}/>:null
+    refresh={refresh}/>:null
+ if(fresh){
+   const setup=workspace?.simpleSetup
+   const writer=p.website?.enabled?setup?.websiteAI&&setup.writerChoice&&reviewedWriter:
+     setup?.trialSite&&<TrialSite key={language} {...{language,b,session,busy,lock,credits,refresh}} choice={setup.trialSite} apply={edit}/>
+   return <WebsiteStart {...{language,busy,writer}} profile={p} apply={edit}
+     redo={future.length?()=>restore(future,setFuture,setPast):null}/>
+ }
  return <div className="pb">
   <section className="gh-panel">
    <div className="gh-between"><h2>{page.live?'Published version':'Private draft'}</h2>
@@ -202,8 +214,8 @@ function Builder({b,path,page,set,session}){
   <div className="pb-grid" hidden={tab!=='design'}>
    <fieldset disabled={busy} className="gh-panel">
     <div className="gvrow">
-     <button type="button" disabled={!past.length} onClick={()=>restore(past,setPast,setFuture)}>Undo edit</button>
-     <button type="button" disabled={!future.length} onClick={()=>restore(future,setFuture,setPast)}>Redo edit</button>
+     <button type="button" disabled={busy||!past.length} onClick={()=>restore(past,setPast,setFuture)}>Undo edit</button>
+     <button type="button" disabled={busy||!future.length} onClick={()=>restore(future,setFuture,setPast)}>Redo edit</button>
      <small>Last 30 page edits until you save or publish.</small>
     </div>
     <div className="pb-editor-intro"><h2>{simple?'Make your business page':'Website studio'}</h2><p>Fill in your details, choose a design, preview and publish.</p></div>
@@ -310,10 +322,10 @@ function Site({p,slug,visit,section,shop,booking,tracking,editor,storePreview}){
     {p.whatsapp&&<a target="_blank" rel="noreferrer" href={slug?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like details'+(item?' about '+item:'')+'.'):undefined}><MessageCircle size={16}/>WhatsApp</a>}</div>
    {p.map?.trim()&&<a className="wb-map" target="_blank" rel="noreferrer" href={slug?maps(p.map):undefined}><MapPin size={15}/>Open Google Maps · {p.map}</a>}
   </header></>}
-  <section className="wb-catalogue" tabIndex={guide?-1:undefined}><h2>{title}</h2><div className="pb-simple-catalogue" data-grid={p.presentation?.grid}>
+  {(p.catalogue.length>0||guide||studio||!p.layout)&&<section className="wb-catalogue" tabIndex={guide?-1:undefined}><h2>{title}</h2><div className="pb-simple-catalogue" data-grid={p.presentation?.grid}>
    {p.catalogue.map((x,i)=><button className="pb-item" disabled={!slug&&!guide} key={i} onClick={()=>askAbout(x)}><span>{x}</span>{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}<ArrowUpRight size={18}/></button>)}
    {!p.catalogue.length&&<p>{slug?'Contact the business to learn more.':'Add a product or service to get started.'}</p>}</div>
-  </section>
+  </section>}
   <SocialProof p={p}/>
   {!slug&&guide?<EnquiryPreview key={p.industry+p.studioLanguage} {...{guide,p,item,choose}}/>:<Enquiry {...{slug,item,choose,p,visit,guide}}/>}
   {slug&&<div className="pb-simple-action"><a href="#enquire">{guide?(guide.target==='contact'?guide.action:studio.ask):'Send enquiry'} <ArrowUpRight size={16}/></a>{p.whatsapp&&<a aria-label="Chat on WhatsApp" href={'https://wa.me/'+p.whatsapp.slice(1)} target="_blank" rel="noreferrer"><MessageCircle size={20}/></a>}</div>}

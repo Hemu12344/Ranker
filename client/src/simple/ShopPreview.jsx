@@ -19,19 +19,19 @@ export function ShopDesign({draft,update,busy,channel,children}){
   const options=looks(kind)
   const selected=options.find(look=>look.design===preferredDesign)||options[0]
   return <>
-    {children||<><div className="gb-shop-sample" data-theme-name={selected.theme} data-look={selected.design}>
+    {children||<>{!channel?<div className="gb-shop-sample" data-theme-name={selected.theme} data-look={selected.design}>
       <div><span><Icon size={17}/>{t[kind]}</span><span><LockKeyhole size={13}/>{guide.preview}</span></div>
       <strong>{name}</strong>
       <span><MapPin size={14}/>{city}</span>
       <div className="gb-products">{products(offer).map((item,i)=><span key={i}>{item.trim()}</span>)}</div>
-    </div>
-    <fieldset className="gb-looks" disabled={busy}>
+    </div>:<div className="ls-summary"><strong dir="auto">{name}</strong><span><MapPin size={15}/>{city}</span><p dir="auto">{offer}</p></div>}
+    {!channel&&<fieldset className="gb-looks" disabled={busy}>
       <legend>{guide.styles}</legend>
       {options.map(look=><button type="button" key={look.design} aria-pressed={look===selected}
         data-theme-name={look.theme} onClick={()=>update({preferredDesign:look.design})}>
         <span>{look===selected&&<Check size={13}/>}</span>{t[look.design]}
       </button>)}
-    </fieldset></>}
+    </fieldset>}</>}
     <fieldset className="gb-wishes" disabled={busy}>
       <legend>{channel==='store'?guide.storeWants:guide.wants}</legend>
       {siteChoices.filter(k=>channel==='website'?k!=='orders':channel==='store'?k!=='booking':true).map(key=>{

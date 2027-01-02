@@ -159,6 +159,7 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
   const result=useReveal(presentation!==draft.presentation&&!planning)
   const url=publicOrigin(location.origin)+'/store/'+slug
   const over=rows.length>plan.limit
+  const candidates=page.revision===0?page.candidates:undefined
   const items=rows.map(({name,amount})=>({name:name.trim(),price:paise(amount)}))
   function leaveStore(){
     const dirty=presentation!==draft.presentation||name!==draft.name||city!==(draft.city||'')||JSON.stringify(rows)!==JSON.stringify(inputs(draft))
@@ -232,6 +233,16 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
           <div className="mk-actions"><button disabled={busy} onClick={()=>{customize(true);show(false)}}>{t.edit}</button>
             <button className="mk-primary" disabled={busy} onClick={()=>save('share')}>{busy?'…':t.publish}<ArrowRight/></button></div>
         </>:<>
+          {candidates?.length>0&&<fieldset className="ls-items" disabled={busy}>
+            <legend>{t.chooseFromBrief}</legend>
+            {candidates.map(item=>{
+              const added=rows.some(r=>r.name.trim()===item)
+              return <button key={item} type="button" aria-pressed={added} disabled={added||rows.length>=plan.limit}
+                onClick={()=>{edit([...rows,{name:item,amount:''}]);warn('')}}>
+                {added?<CheckCircle2 size={16}/>:<Plus size={16}/>}{item}</button>
+            })}
+            {!rows.length&&<p>{t.emptyList}</p>}
+          </fieldset>}
           {presentation&&<Catalogue listing={{name,city,language,items,presentation}} t={t}/>}
           <h2>{t.items}</h2><p>{t.saved}</p>
           <fieldset disabled={busy}>
