@@ -88,3 +88,32 @@ export async function sendText(config, connection, peer, text, fetcher=fetch) {
   if (!messageId(data?.messages?.[0]?.id)) throw Error('Meta did not return a message reference.')
   return data.messages[0].id
 }
+
+// Approved Meta authentication template with a COPY_CODE button. Identical
+// values in the body and button, no free-form text and no automatic retries.
+export async function sendAuthentication(config,{destination,language,code},fetcher=fetch){
+  const template=config.templates?.[language]
+  if(!/^\+91[6-9]\d{9}$/.test(destination)||!/^\d{6}$/.test(code)||!template||
+    !['en','hi','hinglish'].includes(language)||!id(config.phoneNumberId))throw Error('Invalid authentication delivery')
+  const parameters=[{type:'text',text:code}]
+  const result=await graph(config,config,config.phoneNumberId+'/messages',{
+    messaging_product:'whatsapp',to:destination.slice(1),type:'template',
+    template:{name:template.name,language:{code:template.code},components:[
+      {type:'body',parameters},{type:'button',sub_type:'url',index:'0',parameters},
+    ]},
+  },fetcher)
+  if(!Array.isArray(result.messages)||result.messages.length!==1||!messageId(result.messages[0]?.id)||
+    (result.messages[0].message_status!==undefined&&result.messages[0].message_status!=='accepted')||
+    (result.contacts!==undefined&&(!Array.isArray(result.contacts)||result.contacts.length!==1||
+      result.contacts[0]?.wa_id!==destination.slice(1))))
+    throw Error('WhatsApp delivery not accepted')
+}
+
+export async function sendOrderTemplate({config,connection,name,language},peer,status,transport){
+ if(!config.sending||!number(peer))throw Error('Order alerts unavailable')
+ const result=await graph(config,connection,connection.phoneNumberId+'/messages',{
+  messaging_product:'whatsapp',to:peer,type:'template',
+  template:{name,language:{code:language},components:[{type:'body',parameters:[{type:'text',text:status}]}]}
+ },transport)
+ if(!messageId(result?.messages?.[0]?.id))throw Error('Unconfirmed delivery')
+}

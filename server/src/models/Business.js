@@ -1,7 +1,13 @@
+import {presentationOptions,storeOptions,artFields,refinements} from '../services/presentation.js'
+import {studioMark,shopIndustry} from '../services/businessStudio.js'
 import mongoose from 'mongoose'
 
 const businessSchema = new mongoose.Schema(
 {
+// Private setup context. A self-described job title is never an access grant.
+onboarding:{select:false,type:new mongoose.Schema({
+ objective:String,agency:{type:new mongoose.Schema({organization:String,role:String,count:Number},{_id:false})}
+},{_id:false})},
 registration: {
  type: new mongoose.Schema({
   kind: {type:String,enum:['gst','declared'],required:true},
@@ -34,6 +40,22 @@ required: true,
 trim: true,
 },
 
+firstPresentation:{type:new mongoose.Schema({
+ ...Object.fromEntries(Object.entries(presentationOptions).map(([key,values])=>[key,{type:String,enum:values,required:true}])),
+ ...Object.fromEntries(Object.entries(storeOptions).map(([key,values])=>[key,{type:String,enum:values}])),
+ direction:{type:new mongoose.Schema({
+  ...Object.fromEntries(Object.entries(artFields).map(([key,values])=>[key,{type:String,enum:values,required:true}])),
+  ...Object.fromEntries(Object.entries(refinements).map(([key,values])=>[key,{type:String,enum:values}])),
+  sequence:{type:[String],enum:presentationOptions.first,default:undefined},
+  paper:{type:String,match:/^#[0-9a-fA-F]{6}$/,required:true}
+ },{_id:false,strict:'throw'}),default:undefined},
+ invitation:{type:String,maxlength:40}
+},{_id:false}),default:undefined},
+firstMark:{type:String,enum:studioMark.options},
+workRevision:{type:Number,select:false},
+entryChannel:{type:String,enum:['store','website','work']},
+startWith:{type:String,enum:['store','website']},
+firstIndustry:{type:String,enum:shopIndustry.options},
 preferredDesign:{type:String,enum:['Modern','Editorial','Elegant']},
 siteChoices:{type:[{type:String,enum:['items','gallery','booking','orders']}],default:undefined},
 localOffer: {type:String,trim:true,maxlength:180},

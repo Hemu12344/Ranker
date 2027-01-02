@@ -75,7 +75,17 @@ def verify_landing_tools(browser, base, capture):
     p.locator(".gb-sheet > .gb-select-work button").last.click()
     p.locator(".gb-free-design input").first.fill("Sound equipment for rent")
     expect(p.locator(".gb-free-design .ap-use")).to_have_count(3)
-    p.locator(".gb-free-design .ap-use").first.click()
+    p.locator(".gb-free-design .at-edit").first.click()
+    desk=p.locator("dialog.at-dialog")
+    expect(desk).to_be_visible()
+    desk.get_by_role("button",name="Split",exact=True).click()
+    expect(desk.locator(".at-stage")).to_have_attribute("data-format","split")
+    desk.get_by_role("button",name="Undo",exact=True).click()
+    expect(desk.locator(".at-stage")).to_have_attribute("data-format","panorama")
+    desk.get_by_role("button",name="Framed",exact=True).click()
+    desk.get_by_role("button",name="Use this design",exact=True).click()
+    expect(desk).to_have_count(0)
+    expect(p.locator(".gb-sample-page .at-stage")).to_have_attribute("data-format","poster")
     expect(p.locator(".gb-free-design .ds-cta button")).to_have_text("Check dates")
     # The mobile close control must stay outside the scrollable design options.
     original=p.viewport_size

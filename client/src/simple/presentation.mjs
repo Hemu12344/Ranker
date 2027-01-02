@@ -1,3 +1,5 @@
+import {validDirection} from './artDirection.mjs'
+import {trades} from './tradeDirections.mjs'
 import {sections,isStore} from './pageComposition.mjs'
 
 export const fields={
@@ -8,17 +10,26 @@ export const fields={
  grid:['list','tiles','feature'],
  frame:['soft','arch','round','cut']
 }
+export const storeFields={
+ art:['craft','food','retail','beauty','care','fashion','fitness','learn','service','other',...Object.keys(trades)],
+ cover:['showcase','monogram','statement'],spacing:['airy','compact']}
 export const validInvitation=value=>typeof value==='string'&&value.trim().length>=2&&value.length<=40&&
  /^[\p{L}\p{M} '?&’–-]+$/u.test(value)&&/\p{L}/u.test(value)&&
  !/(?:password|passcode|otp\b|aadha{0,2}r|आधार|ओटीपी|पासवर्ड|api[ _-]?key)/iu.test(value)
-export const validPresentation=p=>Boolean(p&&Object.keys(p).every(key=>Object.hasOwn(fields,key)||key==='invitation')&&
+export const validPresentation=p=>Boolean(p&&Object.keys(p).every(key=>Object.hasOwn(fields,key)||key==='invitation'||(key==='direction'&&validDirection(p.direction))||(Object.hasOwn(storeFields,key)&&storeFields[key].includes(p[key])))&&
  (p.invitation===undefined||validInvitation(p.invitation))&&
  Object.entries(fields).every(([key,list])=>list.includes(p[key])))
 export const validSet=rows=>Array.isArray(rows)&&rows.length===3&&rows.every(validPresentation)&&
+ (!rows.some(p=>p.direction)||(rows.every(p=>p.direction)&&new Set(rows.map(p=>p.direction.composition)).size===3))&&
  new Set(rows.map(r=>r.grid)).size===3&&new Set(rows.map(r=>r.design)).size===3
 
 // An offline starting point uses desired customer actions, not an industry
 // whitelist. The owner can correct any choice. No booking or sale is enabled.
+export const validBatch=rows=>Array.isArray(rows)&&rows.length===6&&
+ rows.every(row=>validPresentation(row)&&row.direction&&row.invitation)&&
+ new Set(rows.map(row=>row.direction.composition)).size===6&&
+ new Set(rows.map(row=>row.design)).size===3&&new Set(rows.map(row=>row.grid)).size===3
+
 const indicators=[
  ['bulk',/wholesale|supplier|bulk|thok|थोक|सप्ला/i],
  // "different", "updates" and "किराना" are not requests for rental dates.
@@ -52,7 +63,9 @@ export function dress(profile,p,access){
  if(!profile.website?.enabled)return next
  const c=next.website={...profile.website,design:p.design}
  if(!isStore(next)||c.sectionOrder||c.hiddenSections){
-  c.sectionOrder=[p.first,...(c.sectionOrder||sections).filter(k=>k!==p.first)]
+  const available=c.sectionOrder||sections
+  const plan=p.direction?.sequence||[]
+  c.sectionOrder=[...new Set([p.first,...plan,...available])].filter(k=>available.includes(k))
  }
  if(access){
   const fit=(key,value)=>access[key].includes(value)?value:access[key][0]
@@ -63,6 +76,20 @@ export function dress(profile,p,access){
  return next
 }
 const words={
+ art:['Artwork','चित्र','Artwork'],
+ cover:['Store header','दुकान का हेडर','Store header'],
+ showcase:['With artwork','चित्र के साथ','Artwork ke saath'],
+ monogram:['Initial','पहला अक्षर','Pehla akshar'],
+ statement:['Large type','बड़े अक्षर','Bade akshar'],
+ spacing:['Item spacing','सामान के बीच दूरी','Items ki spacing'],
+ airy:['Spacious','खुला','Khula'],
+ compact:['Compact','पास-पास','Paas paas'],
+ close:['Close designer','डिज़ाइन बंद करें','Designer band karein'],
+ storeAi:['Design my store with AI','AI से दुकान डिज़ाइन करें','AI se store design karein'],
+ storeHint:['Try “highlight my collection in warm colours”','जैसे “मेरे कलेक्शन को सुनहरे रंग में दिखाएँ”','Jaise “meri collection ko warm colours mein dikhao”'],
+ products:['Product names','सामान के नाम','Items ke naam'],
+ manualPick:['Choose a starter design','शुरुआती डिज़ाइन चुनें','Starter design chunein'],
+ retry:['Settings changed. Refresh to check the available models.','सेटिंग बदली है। उपलब्ध मॉडल देखने के लिए पेज रीफ़्रेश करें।','Settings badli hain. Models dekhne ke liye refresh karein.'],
  title:['Design for your business','आपके काम के लिए डिज़ाइन','Aapke kaam ke liye design'],
  invitation:['Enquiry button','पूछताछ का बटन','Enquiry button'],
  invalid:['Use words only, up to 40 characters.','सिर्फ़ शब्द लिखें, ४० अक्षर तक।','Sirf words likhein, 40 characters tak.'],
@@ -70,13 +97,19 @@ const words={
  listen:['Speak a change or choice','बदलाव या पसंद बोलें','Badlav ya pasand bolein'],
  edit:['Describe a change','बदलाव बताएँ','Badlav bataayein'],
  hint:['Try “warm colours, show my work first”','जैसे “पहले मेरा काम दिखाएँ, हल्के रंग रखें”','Jaise “pehle mera kaam dikhao, soft colours rakho”'],
- ai:['Get AI designs','AI से डिज़ाइन पाएँ','AI se design paayein'],
- pending:['Creating three options…','तीन डिज़ाइन बन रहे हैं…','Teen designs ban rahe hain…'],
+ ai:['Create 6 AI themes','AI से 6 थीम बनवाएँ','AI se 6 themes banayein'],
+ more:['Create 6 more','6 और बनवाएँ','6 aur banayein'],
+ batchLabel:['Set','सेट','Set'],
+ feedback:['What should feel different?','इस बार क्या अलग चाहिए?','Is baar kya alag ho?'],
+ refine:['Try “quieter colours, larger photos”','जैसे “हल्के रंग और बड़ी तस्वीरें”','Jaise “soft colours, badi photos”'],
+ prior:['Includes previous visual settings to avoid repeats.','दोहराव रोकने के लिए पहले की डिज़ाइन सेटिंग भी भेजी जाएँगी।','Repeat rokne ke liye pehle ki design settings bhi jayengi.'],
+ pending:['Creating 6 themes…','6 थीम बन रही हैं…','6 themes ban rahi hain…'],
  cost:['1 credit','1 क्रेडिट','1 credit'],
  notice:['Share the business description, language, channel, layout settings and this request with','काम का विवरण, भाषा, माध्यम, डिज़ाइन और यह अनुरोध भेजें','Kaam, language, channel, design aur yeh request bhejein'],
  privacy:['Leave out personal details. This only creates previews.','निजी जानकारी न डालें। सिर्फ़ झलक बनेगी।','Personal details na dein. Sirf preview banega.'],
  manual:['Starter designs · Edit any choice','शुरुआती डिज़ाइन · कोई भी बदलें','Shuruaati designs · Badal bhi sakte hain'],
- unavailable:['AI is unavailable. You can still choose and edit a design.','AI उपलब्ध नहीं है। आप खुद डिज़ाइन चुन और बदल सकते हैं।','AI available nahi hai. Design khud chun kar badal sakte hain.'],
+ sample:['Open test designs · No AI','टेस्ट डिज़ाइन देखें · बिना AI','Test design dekhein · Bina AI'],
+ unavailable:['AI theme generation is unavailable for this workspace. No credits used.','इस खाते में अभी AI थीम उपलब्ध नहीं है। क्रेडिट नहीं लगा।','Is account mein abhi AI theme available nahi hai. Credit nahi laga.'],
  failed:['No new designs. Your current preview is safe.','नए डिज़ाइन नहीं मिले। पुरानी झलक सुरक्षित है।','Naye designs nahi mile. Purana preview safe hai.'],
  limit:['Credit limit or recent request. Try later or edit by hand.','क्रेडिट सीमा या हाल का अनुरोध। बाद में कोशिश करें या खुद बदलें।','Credit limit ya recent request. Baad mein try karein ya khud badlein.'],
  choose:['Use this design','इसे चुनें','Yeh chunein'],

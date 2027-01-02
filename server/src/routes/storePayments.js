@@ -1,10 +1,11 @@
+import {buyerOrderFilter} from '../services/storeBuyer.js'
 import mongoose from 'mongoose'
 import {z} from 'zod'
 import {createHmac,timingSafeEqual,randomBytes} from 'node:crypto'
 import StoreOrder from '../models/StoreOrder.js'
 import StorePaymentConnection from '../models/StorePaymentConnection.js'
 import {sealMerchantSecret,openMerchantSecret} from '../services/storePaymentCrypto.js'
-import {createMerchantOrder,verifyMerchantPayment,reconcileMerchantOrder} from '../services/storeRazorpay.js'
+import {createMerchantOrder,verifyMerchantPayment,reconcileMerchantOrder,refundOrderId} from '../services/storeRazorpay.js'
 import {publicOrder,testCheckoutEnabled} from '../services/storeOrders.js'
 import {storeMode,onlineMethodAllowed,liveCheckoutEnabled} from '../services/storeCommerce.js'
 
@@ -12,7 +13,7 @@ const reference=z.string().regex(/^[a-f0-9]{32}$/)
 const gatewayOrder=z.string().regex(/^order_[A-Za-z0-9]{1,100}$/)
 const gatewayPayment=z.string().regex(/^pay_[A-Za-z0-9]{1,100}$/)
 const connectionFor=(scope,mode)=>StorePaymentConnection.findOne({...scope,mode}).select('+encryptedSecret').lean()
-const orderFor=(scope,query)=>StoreOrder.findOne({...scope,...query,$or:[{testOrder:true,paymentMode:'test'},{testOrder:false,paymentMode:'live'}]}).select('+merchantKeyId').lean()
+const orderFor=(scope,query)=>StoreOrder.findOne({...scope,...query,$or:[{testOrder:true,paymentMode:'test'},{testOrder:false,paymentMode:'live'}]}).select('+merchantKeyId +pendingRefundIds +paymentRevision').lean()
 function checkoutView(order,connection){
  if(order.gatewayOrderId&&order.paymentAttempt==='ready'&&order.paymentStatus==='unpaid'&&order.merchantKeyId===connection?.keyId)
   return {keyId:connection.keyId,gatewayOrderId:order.gatewayOrderId,amount:order.totalMinor,currency:order.currency}
@@ -24,8 +25,16 @@ async function persistPayment(scope,order,state){
  const filter={...scope,_id:order._id,testOrder:order.testOrder===true,paymentMode:order.paymentMode,gatewayOrderId:order.gatewayOrderId,merchantKeyId:order.merchantKeyId,
   $and:[{$or:[{gatewayPaymentId:{$exists:false}},{gatewayPaymentId:state.paymentId}]},{$or:[{refundedMinor:{$exists:false}},{refundedMinor:{$lte:state.refundedMinor}}]}]}
  if(state.status!=='refunded')filter.paymentStatus={$ne:'refunded'}
- const values={gatewayPaymentId:state.paymentId,paymentStatus:state.status,refundedMinor:state.refundedMinor,paidAt:order.paidAt||new Date(),...(state.status==='refunded'?{refundedAt:order.refundedAt||new Date()}:{})}
- return await StoreOrder.findOneAndUpdate(filter,{$set:values},{returnDocument:'after'}).lean()||await orderFor(scope,{_id:order._id})
+ // Don't let an older check clear a newly observed pending refund.
+ filter.paymentRevision=order.paymentRevision??{$exists:false}
+ const values={refundPending:!!state.pendingIds?.length,pendingRefundIds:state.pendingIds||[],gatewayPaymentId:state.paymentId,paymentStatus:state.status,refundedMinor:state.refundedMinor,paidAt:order.paidAt||new Date(),...(state.status==='refunded'?{refundedAt:order.refundedAt||new Date()}:{})}
+ const changed=await StoreOrder.findOneAndUpdate(filter,{$set:values,$inc:{paymentRevision:1}},{returnDocument:'after'}).lean()
+ if(changed)return changed
+ const latest=await orderFor(scope,{_id:order._id})
+ if(!latest||latest.gatewayPaymentId!==state.paymentId||latest.refundedMinor<state.refundedMinor||
+    (latest.refundedMinor===state.refundedMinor&&Boolean(latest.refundPending)!==Boolean(values.refundPending)))
+  throw Error('Settlement changed. Check again.')
+ return latest
 }
 const webhookScope=scope=>({workspaceId:scope.workspaceId,businessId:String(scope.businessId)+':webhook'})
 export function validWebhookSignature(body,signature,secret){
@@ -43,17 +52,24 @@ export async function receiveStoreWebhook(req,res){
   if(!validWebhookSignature(req.body,req.get('X-Razorpay-Signature'),secret))return res.sendStatus(401)
   payload=JSON.parse(req.body.toString('utf8'))
  }catch{return res.sendStatus(400)}
- if(!['payment.captured','order.paid','refund.processed'].includes(payload.event))return res.sendStatus(204)
+ if(!['payment.captured','order.paid','refund.processed','refund.created','refund.failed'].includes(payload.event))return res.sendStatus(204)
  const gid=payload.payload?.payment?.entity?.order_id||payload.payload?.order?.entity?.id
- const pid=payload.payload?.refund?.entity?.payment_id
- const query=gatewayOrder.safeParse(gid).success?{gatewayOrderId:gid}:gatewayPayment.safeParse(pid).success?{gatewayPaymentId:pid}:null
+ const refundEvent=payload.event.startsWith('refund.')
+ const refund=refundEvent?payload.payload?.refund?.entity:null
+ const pid=refund?.payment_id
+ if(refundEvent&&(!gatewayPayment.safeParse(pid).success||
+    typeof refund?.id!=='string'||!/^rfnd_[A-Za-z0-9]{1,100}$/.test(refund.id)))return res.sendStatus(400)
+ const query=gatewayOrder.safeParse(gid).success?{gatewayOrderId:gid}:refund?{gatewayPaymentId:pid}:null
  if(!query)return res.sendStatus(204)
- const order=await orderFor(scope,query)
- if(!order||order.paymentMode!==connection.mode||order.merchantKeyId!==connection.keyId)return res.sendStatus(204)
  try{
-  const state=await reconcileMerchantOrder(connection,scope,order)
+  let order=await orderFor(scope,query)
+  if(!order&&refund&&!gid)order=await orderFor(scope,{gatewayOrderId:await refundOrderId(connection,scope,pid)})
+  if(!order||order.paymentMode!==connection.mode||order.merchantKeyId!==connection.keyId)return res.sendStatus(204)
+  const state=await reconcileMerchantOrder(connection,scope,order,refund?.id,payload.event)
   if(!state)return res.sendStatus(503)
+  if(refund&&state.paymentId!==pid)return res.sendStatus(409)
   const updated=await persistPayment(scope,order,state)
+  if(refund&&payload.event!=='refund.created'&&state.pendingIds?.includes(refund.id))return res.sendStatus(503)
   if(updated&&['paid','refunded'].includes(updated.paymentStatus))await StorePaymentConnection.updateOne({_id:connection._id,mode:connection.mode,keyId:connection.keyId,webhookId:connection.webhookId},{$set:{webhookVerifiedAt:new Date()}})
   return res.sendStatus(204)
  }catch{return res.sendStatus(502)}
@@ -65,7 +81,7 @@ export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllo
   const parsed=parseRef.safeParse(req.body)
   if(!parsed.success)return res.sendStatus(400)
   const scope=req.storeScope
-  const order=await orderFor(scope,parsed.data)
+  const order=await orderFor(scope,{...parsed.data,...await buyerOrderFilter(req,res)})
   if(!order)return res.sendStatus(404)
   const connection=await connectionFor(scope,order.paymentMode)
   if(!connection)return res.sendStatus(404)
@@ -92,7 +108,7 @@ export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllo
   const parsed=z.object({reference,gatewayOrderId:gatewayOrder,paymentId:gatewayPayment,signature:z.string().regex(/^[a-f0-9]{64}$/i)}).strict().safeParse(req.body)
   if(!parsed.success)return res.sendStatus(400)
   const scope=req.storeScope
-  const order=await orderFor(scope,{reference:parsed.data.reference})
+  const order=await orderFor(scope,{reference:parsed.data.reference,...await buyerOrderFilter(req,res)})
   if(!order)return res.sendStatus(404)
   try{
    const state=await verifyMerchantPayment(await connectionFor(scope,order.paymentMode),scope,order,parsed.data)
@@ -105,7 +121,7 @@ export function registerStorePaymentRoutes(router,{visible,publicStore,storeAllo
   const parsed=parseRef.safeParse(req.body)
   if(!parsed.success)return res.sendStatus(400)
   const scope=req.storeScope
-  const order=await orderFor(scope,parsed.data)
+  const order=await orderFor(scope,{...parsed.data,...await buyerOrderFilter(req,res)})
   if(!order)return res.sendStatus(404)
   if(!order.gatewayOrderId)return res.json({data:publicOrder(order)})
   try{

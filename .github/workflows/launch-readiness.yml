@@ -33,15 +33,32 @@ jobs:
           exit 1
       - run: node scripts/launch-fixture.mjs
         working-directory: server
+      - name: Verify first activation and legacy trial protection
+        run: node scripts/verified-trial.mjs
+        working-directory: server
       - name: Verify account recovery, MFA, workspace isolation and setup limits
         run: node scripts/account-fixture.mjs
         working-directory: server
       - name: Verify private website recovery and owner approval
         run: node scripts/history-fixture.mjs
         working-directory: server
+      - name: Exercise provider verification with synthetic responses only
+        run: node scripts/proof/fixture.mjs
+        working-directory: server
       - name: Verify AI budgets and workspace isolation
         run: node scripts/commercial-fixture.mjs
         working-directory: server
+      - name: Verify four consented model routes with simulated responses
+        run: node scripts/model-routing-fixture.mjs
+        working-directory: server
+      - name: Verify parcel and saved cart isolation with fake carrier
+        working-directory: server
+        run: |
+          node scripts/parcel-fixture.mjs
+          node scripts/basket-fixture.mjs
+      - name: Check 100 encrypted design jobs with a synthetic model
+        working-directory: server
+        run: node scripts/theme-load-fixture.mjs --background
       - name: Exercise twenty isolated test launches and rollback on provider failure
         run: node scripts/rehearsal-fixture.mjs
         working-directory: server
@@ -66,6 +83,9 @@ jobs:
       - name: Verify Google and email signup with isolated SMS and inbox
         run: node scripts/dual-registration.mjs
         working-directory: server
+      - name: Verify three reviewed V2 briefs through activation on isolated accounts
+        run: node scripts/dual-registration.mjs --v2
+        working-directory: server
       - name: Check mobile cash order through return against MongoDB
         run: node scripts/cash-pilot.mjs
         working-directory: server
@@ -89,11 +109,26 @@ jobs:
         env:
           VITE_API_URL: http://127.0.0.1:4173/api
           VITE_ADAPTIVE_HOME: "true"
+          VITE_GROWBHAYA_V2: "false"  # preserve rollback coverage
       - run: pip install playwright==1.51.0
       - run: command -v google-chrome || python -m playwright install --with-deps chromium
       - name: Check public storefront at four screen widths with fixture API
         working-directory: client
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/growbhaya-preview.log 2>&1 &
+          node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/growbhaya-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" || true' EXIT
           python scripts/mobile-store-fixture.py
           python scripts/adaptive-entry-fixture.py
+
+      - name: Exercise the V2 journeys on a second isolated build
+        working-directory: client
+        env:
+          VITE_API_URL: /api
+          VITE_GROWBHAYA_V2: "true"
+        run: |
+          npm run build -- --outDir dist-v2
+          node_modules/.bin/vite preview --outDir dist-v2 --host 127.0.0.1 --port 4316 --strictPort > /tmp/growbhaya-v2.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" || true' EXIT
+          python scripts/v2-entry.py

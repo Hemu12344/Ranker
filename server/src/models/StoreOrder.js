@@ -20,6 +20,9 @@ const schema=new mongoose.Schema({
  discountMinor:{type:Number,default:0},
  shippingMinor:{type:Number,default:0},
  couponCode:{type:String,default:'',maxlength:24},
+ alertBinding:{type:String,select:false},alertAt:{type:Date,select:false},alertCode:{type:String,select:false},
+ handoffReportedAt:{type:Date,select:false},
+ deliveryAgent:{type:mongoose.Schema.Types.ObjectId,select:false},grantVersion:{type:Number,select:false},
  deliveryVersion:Number,deliverySharedUntil:Date,
  deliveryEstimate:{type:String,immutable:true},
  deliveryPin:{type:String,default:'',maxlength:6},
@@ -46,6 +49,10 @@ const schema=new mongoose.Schema({
  pointsEarned:{type:Number,immutable:true},
  cash:{type:Boolean,immutable:true},
  slot:{type:String,immutable:true},
+ parcelCancellation:{type:new mongoose.Schema({remoteId:Number,actor:mongoose.Schema.Types.ObjectId,at:Date},{_id:false}),default:undefined},
+ parcel:{type:new mongoose.Schema({remoteId:Number,shipmentId:Number,lock:String,review:Boolean,
+  actor:mongoose.Schema.Types.ObjectId,at:Date,action:String,step:{type:String,enum:['created','assigned','pickup','ready']}
+ },{_id:false}),default:undefined},
  shipment:{type:new mongoose.Schema({carrier:String,awb:String,url:String,assignedTo:String},{_id:false}),default:undefined},
  remittance:{type:String,enum:['pending','discrepancy','settled']},
  operations:{type:[new mongoose.Schema({
@@ -53,10 +60,14 @@ const schema=new mongoose.Schema({
  },{_id:false})],default:undefined},
  paidAt:Date,
  refundedAt:Date,
+ refundPending:Boolean,
+ pendingRefundIds:{type:[String],select:false,default:undefined},
+ paymentRevision:{type:Number,select:false},
  refundedMinor:{type:Number,default:0,min:0},
  paymentAttempt:{type:String,enum:['creating','ready','review']},
  paymentStatus:{type:String,enum:['unpaid','paid','refunded'],default:'unpaid'}
 },{timestamps:true})
+schema.index({workspaceId:1,businessId:1,alertBinding:1,createdAt:1},{partialFilterExpression:{alertBinding:{$type:'string'}}})
 schema.index({workspaceId:1,businessId:1,reference:1},{unique:true})
 schema.index({workspaceId:1,businessId:1,createdAt:-1})
 schema.index({gatewayOrderId:1},{unique:true,sparse:true})

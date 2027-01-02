@@ -1,3 +1,4 @@
+import {shopLimits} from './shopCredits.js'
 import {AsyncLocalStorage} from 'node:async_hooks'
 import {randomUUID} from 'node:crypto'
 import mongoose from 'mongoose'
@@ -25,11 +26,15 @@ const Entry=mongoose.model('AiSpendEntry',entrySchema)
 const month=()=>new Date().toISOString().slice(0,7)
 export const withSpendWorkspace=(id,run)=>context.run(String(id),run)
 export const metering=()=>enrolled(context.getStore(),process.env.AI_SPEND_WORKSPACES)
+// Keep older installations unchanged until the explicit deployment switch is set.
+export const providerHold=(env=process.env)=>env.AI_PROVIDER_MODE!==undefined&&env.AI_PROVIDER_MODE!=='metered'
 const money=z.number().int().min(1).max(1e9)
 const config=z.object({
   version:z.string().trim().min(1).max(60),
   planTokens:z.record(z.string(),money),providerTokens:z.partialRecord(z.enum(providers),money),
   plans:z.record(z.string(),money),
+  requestCaps:z.record(z.string(),money).optional(),
+  themeCaps:z.record(z.string(),money).optional(),
   providers:z.partialRecord(z.enum(providers),money),
   rates:z.record(z.string(),z.object({input:money,output:money,fixed:money})),
 })
@@ -57,6 +62,7 @@ function tokens(response){
 // Reserve on every transport attempt, including worker retries. Never persist
 // prompts or replies. Unknown outcomes keep their full hold until reconciliation.
 export async function budgeted({provider,model,prompt,maxOutput,action,grounded=false},run){
+  if(providerHold()||(process.env.AI_PROVIDER_MODE==='metered'&&!metering()))blocked()
   if(!metering())return run()
   const workspace=context.getStore()
   const p=policy()
@@ -73,6 +79,13 @@ export async function budgeted({provider,model,prompt,maxOutput,action,grounded=
   await mongoose.connection.transaction(async session=>{
     const w=await Workspace.findOne({_id:workspace,status:'active'}).session(session).lean()
     if(!w||!getPlanStatus(w).allowed||!p.plans[w.plan])blocked()
+    // A cap is in paise and uses the maximum reservation, never an average
+    // response price. Reject before either the provider or the credit is spent.
+    if(p.requestCaps&&!(reserve<=p.requestCaps[w.plan]))blocked()
+    if(['storeDesign','websiteDesign','trialThemeDesign'].includes(action)){
+      const ceiling=Math.floor(p.plans[w.plan]/shopLimits[w.plan])
+      if(!(reserve<=ceiling)||(p.themeCaps&&!(reserve<=p.themeCaps[w.plan])))blocked()
+    }
     const gate=await Gate.updateOne({_id:provider,paused:false},{$inc:{sequence:1}},{session})
     if(!gate.modifiedCount)blocked()
     const caps=[p.plans[w.plan],p.providers[provider]]
@@ -164,4 +177,22 @@ export function extendedScanProviders(id){
     const model=process.env[prefix+'_MODEL']
     return process.env[prefix+'_API_KEY']&&model&&p?.providers[provider]&&p.providerTokens[provider]&&p.rates[provider+'/'+model]
   }).map(([provider])=>provider)
+}
+
+// Publishing a list of providers in the design studio requires a priced model
+// and both spend and token ceilings. Each transport still reserves atomically.
+export function hasDesignBudget(id,plan,provider,model){
+  if(providerHold()||!enrolled(id,process.env.AI_SPEND_WORKSPACES))return false
+  const p=policy()
+  return Boolean(p?.plans[plan]&&p.planTokens[plan]&&p.providers[provider]&&
+    p.providerTokens[provider]&&p.rates[provider+'/'+model])
+}
+
+// No network, no credentials returned and no customer data in setup diagnostics.
+export function fundingSummary(provider,model){
+  const p=policy()
+  const rates=!!p?.rates[provider+'/'+model]
+  const caps=!!(p?.providers[provider]&&p?.providerTokens[provider])
+  const plans=['trial','starter','growth','agency','enterprise'].filter(k=>p?.plans[k]&&p?.planTokens[k])
+  return {rates,caps,plans}
 }

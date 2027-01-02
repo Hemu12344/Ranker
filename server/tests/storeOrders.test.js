@@ -52,6 +52,7 @@ test('merchant API requests use merchant credentials, captured proof and safe re
    assert.ok(url.startsWith('https://api.razorpay.com/v1/'))
    if(url.endsWith('/orders')){assert.equal(JSON.parse(options.body).amount,1000);return new Response(JSON.stringify({id:'order_abc',amount:1000,currency:'INR'}))}
    if(url.endsWith('/payments/pay_abc'))return new Response(JSON.stringify(payment))
+   if(url.endsWith('/payments/pay_abc/refunds?count=100&skip=0'))return Response.json({count:0,items:[]})
    if(url.endsWith('/orders/order_abc/payments'))return new Response(JSON.stringify({items:[payment]}))
    throw Error('Unexpected URL')
   }
@@ -63,7 +64,7 @@ test('merchant API requests use merchant credentials, captured proof and safe re
   assert.equal(calls,1)
   assert.equal((await verifyMerchantPayment(conn,scope,order,proof)).status,'paid')
   assert.equal((await reconcileMerchantOrder(conn,scope,order)).status,'paid')
-  assert.equal(calls,3)
+  assert.equal(calls,5)
  }finally{
   globalThis.fetch=original
   if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous
@@ -77,14 +78,14 @@ test('live merchant uses its own live keys and refuses test/live mixing',async()
  const liveOrder={...order,paymentMode:'live',testOrder:false,merchantKeyId:conn.keyId}
  let calls=0
  try{
-  globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers.Authorization,'Basic '+Buffer.from(conn.keyId+':live-merchant-secret').toString('base64'));return new Response(JSON.stringify(payment))}
+  globalThis.fetch=async(url,options)=>{calls++;assert.equal(options.headers.Authorization,'Basic '+Buffer.from(conn.keyId+':live-merchant-secret').toString('base64'));return url.includes('/refunds?')?Response.json({count:0,items:[]}):Response.json(payment)}
   const signature=createHmac('sha256','live-merchant-secret').update('order_abc|pay_abc').digest('hex')
   const proof={gatewayOrderId:'order_abc',paymentId:'pay_abc',signature}
   await assert.rejects(verifyMerchantPayment(conn,scope,order,proof))
   await assert.rejects(verifyMerchantPayment({...conn,keyId:'rzp_test_xyz'},scope,liveOrder,proof))
   assert.equal(calls,0)
   assert.equal((await verifyMerchantPayment(conn,scope,liveOrder,proof)).status,'paid')
-  assert.equal(calls,1)
+  assert.equal(calls,2)
  }finally{globalThis.fetch=original;if(previous===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=previous}
 })
 test('live orders require verified captured payment and preserve stock after gateway attempt',()=>{
@@ -123,4 +124,59 @@ test('feedback requires real fulfilled order and public status excludes sensitiv
  assert.equal(canLeaveFeedback({status:'fulfilled',feedback:{rating:4}}),false)
  const view=publicOrder({status:'fulfilled',customerName:'private',customerPhone:'private',deliveryAddress:'private',feedback:{rating:4,comment:'private'}})
  assert.equal(view.deliveryAddress,undefined);assert.equal(view.feedback,undefined);assert.equal(view.feedbackSubmitted,true)
+})
+
+test('refund evidence must be processed, unique and tied to the same payment, currency, event and total',async t=>{
+ const prior=process.env.STORE_PAYMENT_ENCRYPTION_KEY
+ process.env.STORE_PAYMENT_ENCRYPTION_KEY=env.STORE_PAYMENT_ENCRYPTION_KEY
+ t.after(()=>{if(prior===undefined)delete process.env.STORE_PAYMENT_ENCRYPTION_KEY;else process.env.STORE_PAYMENT_ENCRYPTION_KEY=prior})
+ const conn={mode:'test',keyId:order.merchantKeyId,encryptedSecret:sealMerchantSecret('synthetic',scope)}
+ const item={entity:'refund',id:'rfnd_abc',payment_id:payment.id,amount:500,currency:'INR',status:'processed'}
+ let rows=[item],items=[{...payment,amount_refunded:500}]
+ t.mock.method(globalThis,'fetch',async url=>{
+  if(url.endsWith('orders/order_abc/payments'))return Response.json({items})
+  assert.equal(url,'https://api.razorpay.com/v1/payments/pay_abc/refunds?count=100&skip=0')
+  return Response.json({items:rows,count:rows.length})
+ })
+ const reconcile=(id=item.id)=>reconcileMerchantOrder(conn,scope,order,id)
+ assert.equal((await reconcile()).refundedMinor,500)
+ await assert.rejects(reconcile('rfnd_other'))
+ for(const change of [{amount:499},{amount:'500'},{status:'failed'},{currency:'USD'},{payment_id:'pay_other'},{id:'not-a-refund'}]){
+  rows=[{...item,...change}]
+  await assert.rejects(reconcile())
+ }
+ rows=[{...item,status:'pending'}]
+ const pending=await reconcile()
+ assert.deepEqual(pending.pendingIds,[item.id])
+ assert.equal(pending.refundedMinor,0)
+ items=[{...payment,amount_refunded:0}]
+ assert.deepEqual((await reconcileMerchantOrder(conn,scope,order)).pendingIds,[item.id])
+ const settled={...order,paymentStatus:'refunded',gatewayPaymentId:payment.id,refundedMinor:order.totalMinor}
+ const late=entry=>reconcileMerchantOrder(conn,scope,entry,undefined,'payment.captured')
+ rows=[{...item,amount:order.totalMinor}]
+ assert.equal((await late(settled)).status,'refunded')
+ await assert.rejects(late({...settled,gatewayPaymentId:'pay_other'}))
+ await assert.rejects(late(order))
+ rows=[item]
+ await assert.rejects(late(settled))
+ rows=[{...item,status:'pending'}]
+ items=[{...payment,amount_refunded:500}]
+ const held={...order,testOrder:false,paymentMode:'live',paymentStatus:'paid',status:'confirmed',refundPending:true,pendingRefundIds:[item.id]}
+ assert.equal(canTransitionOrder(held,'fulfilled'),false)
+ assert.equal(nextDeliveryProgress(held,'dispatched'),false)
+ assert.equal(publicOrder(held).refundPending,true)
+ assert.equal(publicOrder(held).pendingRefundIds,undefined)
+ rows=[{...item,id:'rfnd_other'}]
+ await assert.rejects(reconcileMerchantOrder(conn,scope,{...order,refundPending:true,pendingRefundIds:[item.id]}))
+ rows=[item,{...item,id:'rfnd_failed',status:'failed'}]
+ assert.equal((await reconcile()).refundedMinor,500)
+ await assert.rejects(reconcile('rfnd_failed'))
+ items=[{...payment,status:'refunded',amount_refunded:1000}]
+ rows=[item,item]
+ await assert.rejects(reconcile())
+ rows=[item,{...item,id:'rfnd_xyz'}]
+ assert.equal((await reconcile()).status,'refunded')
+ items.push({...payment,id:'pay_other'})
+ await assert.rejects(reconcile())
+ for(const value of [null,false,'',NaN])assert.equal(paymentState({...payment,amount_refunded:value},order),null)
 })
