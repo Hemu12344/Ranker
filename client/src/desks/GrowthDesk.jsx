@@ -1,3 +1,4 @@
+import SearchDesk from './SearchDesk'
 import CitationPanel from './CitationPanel'
 import AuditMovement from './AuditMovement'
 import {useRef,useState} from 'react'
@@ -44,6 +45,7 @@ export default function GrowthDesk({b,lang,owner}){
     waiting:t('Waiting for a new check','नई जाँच बाकी है','Naya check baaki hai'),
     open:t('Still needs attention','अभी सुधार बाकी है','Abhi fix baaki hai'),
     verified:t('Passed on recheck','दोबारा जाँच सफल','Dobara check mein pass hua'),
+    different:t('Page text differs from your proposal','पेज का पाठ अलग है','Page ka text proposal se alag hai'),
     changed:t('Checks cannot be compared','जाँच की तुलना संभव नहीं','Dono checks alag hain'),
   }
   return <section className="gd-desk gd-growth" aria-busy={busy}>
@@ -60,6 +62,11 @@ export default function GrowthDesk({b,lang,owner}){
         <strong>{answers?hits+'/'+answers:'—'}</strong><small>{answers?t('Unbranded answers','बिना ब्रांड के जवाब','Bina brand wale jawab'):t('No eligible answers','जवाब नहीं मिले','Abhi data nahi')}</small></Link>
     </div>
     <p>{t('Leads cover the last 7 complete UTC days. AI uses up to 20 recent scans.','लीड पिछले 7 पूरे UTC दिन की हैं। AI में हाल के 20 स्कैन तक शामिल हैं।','Leads pichhle 7 poore UTC din ki hain. AI mein 20 tak recent scans hain.')}</p>
+    {owner&&data.search&&<SearchDesk key={b._id} {...{b,t,lang,audit,proposal}} check={review?null:check} apply={v=>{
+      edit({...changes,[inputKey]:v})
+      focus.current?.querySelector('textarea,input')?.focus({preventScroll:true})
+      focus.current?.scrollIntoView({block:'center'})
+    }}/>}
     {audit?.movement&&<AuditMovement key={audit.id} {...{audit,t,busy}} choose={review?null:key=>{
       pick(key)
       focus.current.focus({preventScroll:true})
@@ -87,6 +94,7 @@ export default function GrowthDesk({b,lang,owner}){
           <small>{t('You control publication in your site editor.','साइट एडिटर में आप बदलाव प्रकाशित करेंगे।','Apne site editor mein khud publish karein.')}</small>}
       </label>}
       {review?.proposal&&<p><strong>{review.proposal}</strong></p>}
+      {review?.status==='different'&&review.observed&&<p>{t('Latest check','नई जाँच','Latest check')} · {review.observed}</p>}
       {review?.target&&<p>{review.target} · {new Date(review.baselineAt).toLocaleDateString('en-IN')}</p>}
       {audit&&<p>{t('Last check','आखिरी जाँच','Last check')} · {new Date(audit.at).toLocaleString('en-IN')}</p>}
       <footer>
@@ -94,7 +102,7 @@ export default function GrowthDesk({b,lang,owner}){
           {owner&&check&&!review&&<button disabled={busy||invalid} onClick={()=>confirmAction(t('Approve tracking this fix? Make the change on your own site, then run another check.','सुधार की निगरानी मंज़ूर करें? अपनी साइट पर बदलाव करके जाँच दोहराएँ।','Is fix ko track karein? Apni website par badlav karke dobara check karein.')+(proposal?'\n'+proposal:''),
             {action:'track',...(proposal?{proposal}:{}),baseline:audit.id,key:check.key,revision,approved:true})}>{t('Approve & track','मंज़ूर करके ट्रैक करें','Approve aur track karein')}</button>}
           <button disabled={busy} onClick={()=>confirmAction(t('Check the public website now?','अभी सार्वजनिक वेबसाइट जाँचें?','Public website abhi check karein?')+' '+b.website,{approved:true,website:b.website},'/tools/website/'+b._id)}>{busy?t('Working…','काम जारी है…','Kaam ho raha hai…'):audit?t('Recheck','फिर जाँचें','Dobara check karein'):t('Check website','वेबसाइट जाँचें','Website check karein')}</button>
-          {review&&['open','waiting'].includes(review.status)&&<button type="button" onClick={saveInstructions}>{t('Download instructions','निर्देश डाउनलोड करें','Instructions download karein')}</button>}
+          {review&&['open','waiting','different'].includes(review.status)&&<button type="button" onClick={saveInstructions}>{t('Download instructions','निर्देश डाउनलोड करें','Instructions download karein')}</button>}
           {owner&&review&&<button disabled={busy} onClick={()=>confirmAction(t('Stop tracking this check?','जाँच की निगरानी बंद करें?','Tracking band karein?'),{action:'close',approved:true,revision})}>{t('Close review','समीक्षा बंद करें','Review band karein')}</button>}
           {data.trialAudit?<small>{t('Trial · 2 checks per hour','ट्रायल · हर घंटे 2 जाँच','Trial · har ghante 2 checks')}</small>:<Link to={businessLink('tools',b._id,'website_audit')}>{t('Audit history','पुरानी जाँच','Purane checks')} <ArrowUpRight size={15}/></Link>}
         </>}

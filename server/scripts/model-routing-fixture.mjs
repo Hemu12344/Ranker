@@ -60,7 +60,8 @@ try{
   if(mode==='store'){
    assert.ok(opts.body.includes('Vases')&&!opts.body.includes('Jaipur')&&!opts.body.includes('19900'))
   }
-  const text=JSON.stringify(mode==='revise'?{...cover,font:'mono'}:mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
+  if(mode==='seo')assert.ok(opts.body.includes('Handmade notebooks')&&!opts.body.includes('example.org'))
+  const text=JSON.stringify(mode==='seo'?{text:'Explore handmade notebooks'}:mode==='revise'?{...cover,font:'mono'}:mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
     mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
       {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
       {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
@@ -237,6 +238,30 @@ try{
  assert.deepEqual(revisedCover.layers,cover.layers)
  console.log('Passed private edit validation and AI revision with preserved layer structure.')
  console.log('Passed responsive cover generation, scope, consent, privacy and rejection of overlapping layers.')
+ env.OUTCOME_DESK_WORKSPACES=w.id
+ const property='https://paper.example.org/'
+ await Business.updateOne({_id:shop.id},{$set:{website:property}})
+ const audit=await mongoose.model('WebsiteAudit').create({businessId:shop.id,workspaceId:w.id,url:property,requestedUrl:property,httpStatus:200,
+  auditedAt:new Date(),checks:[{key:'title',status:'needs_attention',title:'Page title'}]})
+ const search='/api/tools/search-performance/'+shop.id
+ const seo=(await request(api).get(search).set('Authorization',auth).expect(200)).body
+ const suggest=(approval,extra={})=>request(api).post(search+'/draft').set('Authorization',auth)
+  .send({key:'title',audit:audit.id,topic:'Handmade notebooks',language:'en',approval,...extra})
+ assert.equal(seo.options.length,4)
+ const allow={...seo.options[0],consent:true}
+ await suggest({...allow,consent:false}).expect(400)
+ await suggest(allow,{topic:'customer@example.org'}).expect(400)
+ await suggest(allow,{key:'description'}).expect(409)
+ await suggest(allow,{audit:new mongoose.Types.ObjectId().toString()}).expect(409)
+ mode='seo'
+ for(const option of seo.options){
+  const answer=await suggest({...option,consent:true}).expect(200)
+  assert.deepEqual(answer.body,{text:'Explore handmade notebooks'})
+  assert.equal(calls.at(-1),transports[option.provider][1])
+ }
+ await suggest(allow).expect(429)
+ assert.equal(await mongoose.model('WebsiteCheckReview').countDocuments({workspaceId:w.id}),0)
+ console.log('Passed SEO draft consent, four simulated providers, relevant fields only, stale audit and duplicate metering.')
  const logs=JSON.stringify([data,modelSetup(),await Entry.find().lean(),await mongoose.model('GrowthAdvice').find().lean()])
  for(const [prefix] of Object.values(transports))assert.ok(!logs.includes(env[prefix+'_API_KEY']))
  assert.ok(!logs.includes('owner@example.invalid'))

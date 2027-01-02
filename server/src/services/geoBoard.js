@@ -1,3 +1,4 @@
+import {analyzeCompetitors} from './ai/analyzers/competitor.analyzer.js'
 const norm = s => String(s || '').normalize('NFKC').toLowerCase()
   .replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim()
 function host(url) {
@@ -12,9 +13,10 @@ function shopPath(url) {
   const path=new URL(url).pathname
   return path.match(/^\/p\/([a-z0-9-]+)(?:\/|$)/)?.[1] || null
 }
-export function geoBoard(scans,business,approved,deep,collector) {
+export function geoBoard(scans,business,approved,deep,collector,rematch=false) {
   const own = new Set([business.name,...(business.aliases || [])].map(norm).filter(Boolean))
   const rivals = new Map(approved.map(c=>[norm(c.name),c.name]).filter(([key])=>key && !own.has(key)))
+  const candidates=rematch?[...rivals.values()].map(name=>({name})):[]
   const site = host(business.website)
   const shop = shopPath(business.website)
   const rows = [], providers = new Map()
@@ -35,7 +37,10 @@ export function geoBoard(scans,business,approved,deep,collector) {
     if (hit) bucket.hits++
     providers.set(r.provider,bucket)
     if (!deep) continue
-    const names = (r.competitorDetails || []).filter(c=>c.verified===true)
+    // Use today's approved list on *both* samples. Approval alone must never create a trend.
+    if(rematch&&!['search_grounded','ai_generated'].includes(r.evidenceType))continue
+    const matches=rematch?analyzeCompetitors(business,r.rawResponse,candidates).competitorDetails:r.competitorDetails
+    const names = (matches || []).filter(c=>c.verified===true)
       .map(c=>rivals.get(norm(c.name))).filter(Boolean)
     const sources=r.evidenceType==='search_grounded'&&Array.isArray(r.sources)?r.sources:[]
     const domains = [...new Set(sources
@@ -49,5 +54,5 @@ export function geoBoard(scans,business,approved,deep,collector) {
         : !!site && domains.some(d=>d===site || d.endsWith('.'+site))})
     collector?.collect(scan,r,rows.at(-1))
   }
-  return {scans:scans.length,excluded,providers:[...providers.values()],deep,rows,approved:rivals.size}
+  return {...(rematch?{candidates}:{}),scans:scans.length,excluded,providers:[...providers.values()],deep,rows,approved:rivals.size}
 }
