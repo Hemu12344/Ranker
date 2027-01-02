@@ -1,8 +1,13 @@
+import {designAccess as actionDesignAccess} from '../services/actionDesign.js'
+import {firstChannelAllowed,firstProvider,firstWebsiteAllowed} from '../services/firstWebsite.js'
+import {merchantHomeEnabled} from '../services/merchantHome.js'
+import {studioOffer} from '../services/designStudio.js'
 import {hasMarket} from '../services/localMarket.js'
 import {activeWorkspace,loginMethods,mobileAccount} from '../services/loginIdentity.js'
 import {enrollSignup,SignupCheckError,verificationStep} from '../services/registrationChecks.js'
 import {extendedScanProviders} from '../services/aiSpend.js'
 import {deskFeatures} from '../services/outcomeDesk.js'
+import {reviewAvailable,reviewPilot} from '../services/copyReview.js'
 import {websiteDraftProviders} from '../services/growthAdvisor.js'
 import {shopBalance} from '../services/shopCredits.js'
 import {briefProvider} from '../services/shopBrief.js'
@@ -231,13 +236,26 @@ async function setupFeatures(req) {
   const {key,model}=setupProvider()
   const existing=await Business.exists({workspaceId:req.workspaceId})
   if(existing && adaptive && req.workspace.guidedStart)return {}
-  const entry={...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  const entry={...(merchantHomeEnabled(req)?{merchantHome:true}:{}),...(hasMarket(req.workspace)?{market:true}:{}),first:!existing,adaptive:!req.workspace.mobileLocal && !existing && !req.dashboardAccess && adaptive}
+  if(actionDesignAccess(req))entry.actionDesign={provider:firstProvider(req)}
+  if(firstWebsiteAllowed(req)){
+    if(process.env.LOCAL_COVER_PREVIEW==='true')entry.coverPreview=true
+    if(!existing)entry.firstWebsite={provider:firstProvider(req),...(firstChannelAllowed(req)?{channelChoice:true}:{}),
+      ...(process.env.LOCAL_QUICK_ENQUIRY==='true'&&websiteTier(req.workspace)==='basic'?{quickEnquiry:true}:{})}
+    if(entry.market)entry.siteToStore=true
+  }
   if(!simpleSetupEnabled(req.workspaceId))return {simpleSetup:entry}
+  const designs=studioOffer(req)
+  const writerConfig=websiteDraftProviders()[0]
+  const copyReview=reviewPilot(req.workspaceId)
+  const writer=(!copyReview||reviewAvailable(req,writerConfig))?writerConfig?.provider:undefined
   return {simpleSetup:{
     ...entry,
+    ...(copyReview?{copyReview:true}:{}),
     credits:await shopBalance(req.workspace),
-    websiteAI:websiteTier(req.workspace)!=='basic'?websiteDraftProviders()[0]?.provider:undefined,
-    designAI:req.dashboardAccess?briefProvider()?.provider:undefined,
+    websiteAI:websiteTier(req.workspace)!=='basic'&&(!designs||designs.providers.includes(writer))?writer:undefined,
+    designs,
+    designAI:!designs&&req.dashboardAccess?briefProvider()?.provider:undefined,
     brief:!existing?briefProvider()?.provider:undefined,
     orders:websiteTier(req.workspace)==='advanced',
     ai:Boolean(key && model),

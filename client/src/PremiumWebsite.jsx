@@ -1,3 +1,11 @@
+import {designLabels} from './simple/presentation.mjs'
+import {Collection} from './simple/Collection'
+import {collectionWords} from './simple/collection.mjs'
+import {customerAction,visualVars,visualWords} from './simple/businessStudio.mjs'
+import {PreviewShop} from './simple/PreviewShop'
+import StorePage from './simple/StorePage'
+import {pageWords} from './simple/storePages.mjs'
+import {sections} from './simple/pageComposition.mjs'
 import StudioCover from './simple/StudioCover'
 import {studioText} from './simple/studio.mjs'
 import IndustryMark from './simple/IndustryMark'
@@ -20,7 +28,6 @@ const industryPresets = [
  {name:'Professional Services',design:'Editorial',theme:'Ocean',cta:'Discuss your requirements',intro:'Explore our services and tell us how we can help.'}
 ]
 
-const sections=['Services','Booking','About','Gallery','Reviews','FAQ']
 function SectionOrder({config,update,websiteOnly}){
  const order=config.sectionOrder||sections
  const hidden=config.hiddenSections||[]
@@ -37,7 +44,7 @@ function SectionOrder({config,update,websiteOnly}){
  <button type="button" aria-label={'Move '+key+' down'} disabled={i===order.length-1} onClick={()=>move(i,1)}>↓</button>
  </div>)}</fieldset>
 }
-export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly}){
+export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly,reviewedWriter}){
  const [language,setLanguage]=useState('English'),[requirements,setRequirements]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
  const config=p.website||premiumDefaults()
  const advanced=tier==='advanced', allowed=tier!=='basic'
@@ -63,7 +70,7 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly}){
    {studio&&<SectionOrder websiteOnly={websiteOnly} config={config} update={update}/>}
    {!websiteOnly&&<label>Shop layout<select value={config.shopLayout||'grocery'} onChange={e=>update({shopLayout:e.target.value})}><option value="grocery">Grocery · compact grid</option><option value="fashion">Fashion · portrait gallery</option><option value="menu">Restaurant · menu list</option></select></label>}
    <label>Design<select value={config.design} onChange={e=>update({design:e.target.value})}>{['Editorial','Modern','Elegant'].map(x=><option key={x}>{x}</option>)}</select></label>
-   <div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>
+   {reviewedWriter||<div className="pw-presets"><h3>AI website copy</h3><label>Language<select value={language} onChange={e=>setLanguage(e.target.value)}>{['English','Hindi','Hinglish'].map(x=><option key={x}>{x}</option>)}</select></label><label>Style requirements<textarea maxLength={500} value={requirements} onChange={e=>setRequirements(e.target.value)} placeholder="Friendly, professional, concise…"/></label><button type="button" disabled={busy} onClick={generate}>{busy?'Generating…':'Generate full website draft with AI'}</button><p role="status">{note}</p></div>}
    <label>Hero headline<input maxLength={120} value={config.headline} placeholder={p.name} onChange={e=>update({headline:e.target.value})}/></label>
    <label>Short introduction<textarea rows={2} maxLength={240} value={config.tagline} onChange={e=>update({tagline:e.target.value})}/></label>
    <label>Primary action label<input maxLength={40} value={config.cta} placeholder="Get in touch" onChange={e=>update({cta:e.target.value})}/></label>
@@ -85,46 +92,101 @@ export function PremiumEditor({p,edit,tier,b,lock,studio,websiteOnly}){
  </section>
 }
 
-export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,tracking,booking}){
+// Keep the first collections within reach and move utilities to a disclosure on laptops.
+function PageNavigation({pages,extra,go,page,labelFor,language}){
+ const [open,toggle]=useState(false)
+ const primary=['home',...extra.slice(0,2).map(item=>item.slug),'book','cart','contact']
+ const links=rows=>rows.map(([id,label])=><span key={id}>{go(id,labelFor(id,label),{
+   'aria-current':page===id?'page':undefined,onClick:()=>toggle(false)})}</span>)
+ if(!extra.length)return links(pages)
+ const items=primary.map(id=>pages.find(([key])=>id===key)).filter(Boolean)
+ return <>
+  {links(items)}
+  <div className="pw-more" data-open={open} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))toggle(false)}}
+    onKeyDown={e=>{if(e.key==='Escape'){toggle(false);e.currentTarget.querySelector('button').focus()}}}>
+   <button type="button" aria-expanded={open} onClick={()=>toggle(!open)}>{pageWords(language).morePages}<ChevronDown size={14}/></button>
+   <div>{links(pages.filter(([id])=>!primary.includes(id)))}</div>
+  </div>
+ </>
+}
+
+export default function PremiumWebsite({p,slug,section,choose,enquiry,shop,tracking,booking,editor,storePreview}){
  const c={services:[],faq:[],...p.website}
- const [cartCount,setCartCount]=useState(0)
+ const [savedCount,setCartCount]=useState(0)
+ const demo=editor?.preview||(c.collection?storePreview:null)
+ const cartCount=demo?Object.values(demo.basket).reduce((sum,n)=>sum+n,0):savedCount
  const [preview,setPreview]=useState('home')
+ const extra=c.pages||[]
  const [mobile,setMobile]=useState(false)
- const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop'],['cart','Cart'],['account','Account']]:[]),...(tracking?[['track','Track order']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),...(c.commerce&&c.commerce.mode!=='enquiry'?[['policies','Store policies']]:[]),['contact','Contact']]
- const page=pages.some(([id])=>id===(slug?section:preview))?(slug?section:preview):'home'
+ const adaptive=!!c.visual
+ const trackMenu=tracking&&(!adaptive||shop)
+ const pages=[['home','Home'],['services','Services'],['about','About'],...(shop?[['shop','Shop'],['cart','Cart'],['account','Account']]:[]),...(trackMenu?[['track','Track order']]:[]),...(booking?[['book','Book']]:[]),...(c.gallery&&p.photos?.length?[['gallery','Gallery']]:[]),...(c.faq.length?[['faq','FAQ']]:[]),...(c.commerce&&c.commerce.mode!=='enquiry'?[['policies','Store policies']]:[]),...extra.map(item=>[item.slug,item.title]),['contact','Contact']]
+ const selected=slug?section:editor?.section||preview
+ const page=selected==='track'&&tracking?'track':pages.some(([id])=>id===selected)?selected:'home'
+ const custom=extra.find(item=>item.slug===page)
+ const unavailable=slug&&section?.startsWith('page-')&&!custom
+ const labelFor=(id,label)=>adaptive&&id==='services'?catalogueLabel:id.startsWith('page-')?label:studio?.[label]||label
  const url=id=>'/p/'+encodeURIComponent(slug)+(id==='home'?'':'/'+id)
- const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();setPreview(id);setMobile(false)}}>{label}</button>
+ const go=(id,label,props={})=>slug?<Link {...props} to={url(id)} onClick={()=>{props.onClick?.();setMobile(false);window.scrollTo(0,0)}}>{label}</Link>:<button type="button" {...props} onClick={()=>{props.onClick?.();editor?editor.navigate(id):setPreview(id);setMobile(false)}}>{label}</button>
  const wording={
    food:['See the menu','Ask about a dish'],beauty:['View treatments','Ask about a visit'],
    retail:['Browse products','Ask about an item'],fashion:['View the collection','Ask about a style'],
    care:['See services','Contact the practice'],learn:['Explore classes','Ask about classes'],
    fitness:['Explore sessions','Ask about sessions'],service:['View services','Request a quote'],
  }[p.industry]
- const studio=p.studioLanguage?studioText(p.studioLanguage):null
- const catalogueLabel=studio?(p.industry==='food'?studio.menu:studio.items):(wording?.[0]||'Explore our offerings')
- const action=c.cta||studio?.ask||wording?.[1]||'Get in touch'
- const primary=shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',action]
+ const studio=(p.studioLanguage||adaptive)?studioText(p.studioLanguage||'en'):null
+ const w=visualWords(p.studioLanguage)
+ const subject=pageWords(p.studioLanguage)[p.industry]
+ const catalogueLabel=adaptive&&subject?subject:studio?(p.industry==='food'?studio.menu:studio.items):(wording?.[0]||'Explore our offerings')
+ const fallback=c.cta||studio?.ask||wording?.[1]||'Get in touch'
+ const primary=p.presentation&&!shop&&!booking&&!c.cta?['contact',p.presentation.invitation||designLabels(p.studioLanguage)[p.presentation.intent]]:
+  adaptive&&studio?customerAction(p,shop,booking,studio,w):shop?['shop',studio?.shop||'Shop now']:booking?['book',studio?.book||'Book an appointment']:['contact',fallback]
+ const action=primary[0]==='contact'?primary[1]:fallback
  const serviceCards=(limit)=>p.catalogue.slice(0,limit).map((name,i)=><article className="pw-service" key={i}><span className="pw-card-icon">{shop?<ShoppingBag size={23}/>:<Store size={23}/>}</span><h3>{name}</h3>{c.services.find(s=>s.name===name)?.description&&<p>{c.services.find(s=>s.name===name).description}</p>}{p.prices?.[i]&&<strong>{p.prices[i]}</strong>}{go(shop?'shop':'contact',<>{shop?'Shop products':'Enquire'} <ArrowRight size={16}/></>,{onClick:()=>choose(name)})}</article>)
+ function offerings(limit){
+  if(!adaptive||shop)return <div className="pw-service-grid" data-grid={p.presentation?.grid}>{serviceCards(limit)}</div>
+  return <div className="bv-list" data-grid={p.presentation?.grid}>{p.catalogue.slice(0,limit).map((name,i)=>{
+   const description=c.services.find(s=>s.name===name)?.description
+   return <article key={i}><div><h3>{name}</h3>{description&&<p>{description}</p>}</div>
+    {p.prices?.[i]&&<strong>{p.prices[i]}</strong>}
+    {go(booking?'book':'contact',<>{booking?w.appointment:primary[0]==='contact'?primary[1]:action}<ArrowUpRight size={16}/></>,{onClick:()=>choose(name)})}
+   </article>
+  })}</div>
+ }
  const cover=p.photos?.[0]
  const whatsapp=p.whatsapp?'https://wa.me/'+p.whatsapp.slice(1)+'?text='+encodeURIComponent('Hello '+p.name+', I would like more information.'):null
+ const shopView=slug&&shop?cloneElement(shop,{onCount:setCartCount,section:custom?'home':page,initialCategory:custom?.category,key:custom?.slug}):
+   demo&&shop?<PreviewShop category={custom?.category} preview={demo} language={p.studioLanguage} navigate={editor.navigate} cart={page==='cart'}/>:shop
  const homeBlocks={
-Services: (p.catalogue.length>0&&<section className="pw-section"><div className="pw-section-head"><div><h2>{studio?catalogueLabel:'Explore our offerings'}</h2>{!studio&&<p>Find what suits your needs.</p>}</div>{go('services',<>{studio?.more||'View all'} <ArrowUpRight size={15}/></>)}</div><div className="pw-service-grid">{serviceCards(6)}</div></section>),
+Services: (p.catalogue.length>0&&<section className="pw-section"><div className="pw-section-head"><div><h2>{studio?catalogueLabel:'Explore our offerings'}</h2>{!studio&&<p>Find what suits your needs.</p>}</div>{go('services',<>{studio?.more||'View all'} <ArrowUpRight size={15}/></>)}</div>{offerings(6)}</section>),
 Booking: ((shop||booking)&&<section className="pw-section pw-commerce-intro">{shop&&<article><ShoppingBag size={27}/><h2>Shop online</h2><p>Browse available products and place an order directly with us.</p>{go('shop',<>Browse the shop <ArrowRight size={18}/></>,{className:'pw-btn'})}</article>}{booking&&<article><CalendarDays size={27}/><h2>Plan your visit</h2><p>Send a request for your preferred appointment.</p>{go('book',<>Request an appointment <ArrowRight size={18}/></>,{className:'pw-btn'})}</article>}</section>),
 About: (p.about&&<section className="pw-section pw-home-about"><div><h2>{c.aboutTitle||'About '+p.name}</h2><p>{p.about}</p>{go('about',<>Discover more <ArrowUpRight size={16}/></>,{className:'pw-outline'})}</div>{p.photos?.[1]&&<img loading="lazy" src={p.photos[1].src} alt={p.photos[1].alt||p.name}/>}</section>),
 Gallery: (c.gallery&&p.photos?.length>0&&<section className="pw-section"><div className="pw-section-head"><h2>Gallery</h2>{go('gallery',<>View gallery <ArrowUpRight size={16}/></>)}</div><div className="pw-gallery pw-gallery-home">{p.photos.slice(0,3).map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>),
 Reviews: (!!p.reviews?.length&&<section className="pw-section pw-quotes"><h2>Customer testimonials</h2><div className="pw-service-grid">{p.reviews.map((r,i)=><blockquote key={i}><span aria-hidden="true">“</span>{r.quote}<footer>{r.author}</footer></blockquote>)}</div></section>),
 FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked questions</h2><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>),
  }
- return <article className="pw" data-layout={c.shopLayout||'grocery'} data-tone={p.theme} data-design={c.design} data-site-kind={shop?'commerce':booking?'booking':'services'}>
-  <header className="pw-header">
+ if(page==='home'&&shop&&c.collection==='editorial'&&!unavailable){
+   const display={profile:p,go,pages:pages.map(([id,label])=>[id,labelFor(id,label)])}
+   if(slug)return cloneElement(shop,{onCount:setCartCount,collection:display})
+   const words=collectionWords(p.studioLanguage)
+   if(demo?.snapshot===null)return <p role="status">{words.loading}</p>
+   if(demo?.snapshot===false)return <button type="button" onClick={demo.reload}>{words.retry}</button>
+   return <Collection {...display} preview products={demo?.snapshot.products||[]} more={demo?.snapshot.more}
+     cart={demo?.basket||{}} change={demo?.adjust}/>
+ }
+ if(unavailable)return <article className="pw"><section className="pw-section"><h1>{pageWords(p.studioLanguage).missing}</h1>{go('home',p.name)}</section></article>
+ return <article className="pw" data-visual={adaptive} style={visualVars(c.visual)} data-layout={c.shopLayout||'grocery'} data-tone={p.theme} data-design={c.design} data-site-kind={shop?'commerce':booking?'booking':'services'}>
+  <header className="pw-header" data-custom={extra.length>0}>
    {go('home',<>{p.logo&&<img src={p.logo} alt=""/>}<strong>{p.name}</strong></>,{className:'pw-brand'})}
    <button type="button" className="pw-menu" aria-expanded={mobile} aria-label="Toggle site navigation" onClick={()=>setMobile(!mobile)}>{mobile?<X size={22}/>:<Menu size={22}/>} <span>{mobile?'Close':'Menu'}</span></button>
-   <nav className={mobile?'pw-nav pw-nav-open':'pw-nav'} aria-label="Website navigation">{pages.map(([id,label])=><span key={id}>{go(id,studio?.[label]||label,{'aria-current':page===id?'page':undefined})}</span>)}</nav>
+   <nav className={mobile?'pw-nav pw-nav-open':'pw-nav'} aria-label="Website navigation"><PageNavigation {...{pages,extra,go,page,labelFor}} language={p.studioLanguage}/></nav>
    {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>,{className:'pw-btn pw-header-action'})}
   </header>
+  {custom&&<StorePage storefront={shopView} page={custom} {...{p,go,shop,booking}} editing={editor?.edit}/>}
   {page==='home'&&studio&&<StudioCover p={p} actions={<>
     {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>)}
-    {!shop&&p.catalogue.length>0&&go('services',catalogueLabel)}
+    {adaptive&&shop&&booking&&go('book',w.appointment)}
+    {!shop&&p.catalogue.length>0&&go(primary[0]==='services'?'contact':'services',primary[0]==='services'?action:catalogueLabel)}
   </>}/>}
   {page==='home'&&!studio&&shop&&p.industry&&<section className="pw-store-cover">
     <div>{p.location&&<span><MapPin size={15}/>{p.location}</span>}
@@ -143,18 +205,18 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
    {(p.hours||p.location||whatsapp)&&<div className="pw-info-strip">{p.location&&<div><MapPin size={21}/><span><small>Find us</small>{p.location}</span></div>}{p.hours&&<div><Clock3 size={21}/><span><small>Opening hours</small>{p.hours}</span></div>}{whatsapp&&<a href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={21}/><span><small>Have a question?</small>Chat on WhatsApp</span></a>}</div>}
   </>}
 
-  {page==='services'&&<section className="pw-section pw-page"><div className="pw-page-heading"><h1>Products & services</h1><p>Explore what we offer and get in touch for details.</p></div>{p.catalogue.length?<div className="pw-service-grid">{serviceCards(p.catalogue.length)}</div>:<p>Contact us to learn about our offerings.</p>}</section>}
+  {page==='services'&&<section className="pw-section pw-page"><div className="pw-page-heading"><h1>{adaptive?catalogueLabel:'Products & services'}</h1>{!adaptive&&<p>Explore what we offer and get in touch for details.</p>}</div>{p.catalogue.length?offerings(p.catalogue.length):<p>Contact us to learn about our offerings.</p>}</section>}
   {page==='about'&&<section className="pw-section pw-page pw-about"><div><h1>{c.aboutTitle||'About '+p.name}</h1><p>{p.about}</p>{p.location&&<p><MapPin size={16}/>{p.location}</p>}{p.hours&&<p><Clock3 size={16}/>{p.hours}</p>}{go('contact',action,{className:'pw-btn'})}</div>{cover&&<img src={cover.src} alt={cover.alt||p.name}/>}</section>}
   {page==='gallery'&&<section className="pw-section pw-page"><h1>Gallery</h1><div className="pw-gallery">{p.photos.map((photo,i)=><figure key={i}><img loading="lazy" src={photo.src} alt={photo.alt||p.name}/>{photo.alt&&<figcaption>{photo.alt}</figcaption>}</figure>)}</div></section>}
   {page==='faq'&&<section className="pw-section pw-page"><h1>Frequently asked questions</h1><div className="pw-faq">{c.faq.map((q,i)=><details key={i}><summary>{q.question}<ChevronDown size={16}/></summary><p>{q.answer}</p></details>)}</div></section>}
   {page==='policies'&&<section className="pw-section pw-page"><h1>Store policies</h1>{[['delivery','Delivery & fulfilment'],['refund','Returns & refunds'],['terms','Terms & conditions'],['privacy','Privacy policy']].map(([key,label])=>c.commerce?.[key]&&<article key={key}><h2>{label}</h2><p style={{whiteSpace:'pre-wrap'}}>{c.commerce[key]}</p></article>)}{c.commerce?.supportEmail&&<p>Customer support: <a href={slug?'mailto:'+c.commerce.supportEmail:undefined}>{c.commerce.supportEmail}</a></p>}</section>}
-  {(page==='shop'||page==='cart'||page==='account'||page==='home'&&shop)&&<div className="pw-commerce-page">{!slug&&page==='account'?<section className="pb-preview-shop"><h2>Buyer account preview</h2><p>Customers can create an account or sign in with an email code, save a delivery address, track purchases and reorder.</p><button disabled>Sign in or create account</button></section>:!slug&&page==='cart'?<section className="pb-preview-shop"><h2>Shopping cart preview</h2><p>Customers can review quantities, choose delivery or pickup, and check out on the published store.</p><button disabled>Checkout</button></section>:slug?cloneElement(shop,{onCount:setCartCount}):shop}</div>}
+  {(page==='shop'||page==='cart'||page==='account'||page==='home'&&shop)&&<div className="pw-commerce-page">{!slug&&page==='account'?<section className="pb-preview-shop"><h2>Buyer account preview</h2><p>Customers can create an account or sign in with an email code, save a delivery address, track purchases and reorder.</p><button disabled>Sign in or create account</button></section>:!slug&&!demo&&page==='cart'?<section className="pb-preview-shop"><h2>Shopping cart preview</h2><p>Customers can review quantities, choose delivery or pickup, and check out on the published store.</p><button disabled>Checkout</button></section>:shopView}</div>}
   {page==='home'&&(!shop||c.sectionOrder||c.hiddenSections)&&(c.sectionOrder||sections).filter(key=>!c.hiddenSections?.includes(key)&&(!shop||!['Services','Booking'].includes(key))).map(key=><Fragment key={key}>{homeBlocks[key]}</Fragment>)}
   {page==='track'&&<div className="pw-commerce-page">{tracking}</div>}
   {page==='book'&&<div className="pw-commerce-page">{booking}</div>}
   {page==='contact'&&<section className="pw-section pw-page pw-contact"><div><h1>{action}</h1><p>Contact {p.name} about a product or service.</p>{p.location&&<p><MapPin size={17}/>{p.location}</p>}{p.hours&&<p><Clock3 size={17}/>{p.hours}</p>}{whatsapp&&<a className="pw-outline" href={slug?whatsapp:undefined} target="_blank" rel="noreferrer"><MessageCircle size={18}/> WhatsApp</a>}{p.map&&<a className="pw-outline" href={slug?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p.map):undefined} target="_blank" rel="noreferrer"><MapPin size={17}/> Directions</a>}<p className="pw-privacy"><Check size={16}/> Your enquiry is sent directly to this business.</p></div><div className="pw-form">{enquiry}</div></section>}
-  {!shop&&page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
-  <footer className="pw-footer"><div><strong>{p.name}</strong>{p.location&&<p>{p.location}</p>}{p.hours&&<p>{p.hours}</p>}</div><nav>{pages.map(([id,label])=><span key={id}>{go(id,studio?.[label]||label)}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
+  {!adaptive&&!custom&&!shop&&page!=='contact'&&<section className="pw-cta"><h2>Let's talk about what you need.</h2>{go('contact',<>{action} <ArrowRight size={16}/></>,{className:'pw-btn'})}</section>}
+  <footer className="pw-footer"><div><strong>{p.name}</strong>{p.location&&<p>{p.location}</p>}{p.hours&&<p>{p.hours}</p>}</div><nav>{pages.map(([id,label])=><span key={id}>{go(id,labelFor(id,label))}</span>)}</nav><small>© {new Date().getFullYear()} {p.name}</small></footer>
   {shop&&<nav className="pw-shop-bottom" aria-label="Quick shop navigation">
    {go('home',<><House size={21} aria-hidden="true"/><span>Home</span></>,{'aria-current':page==='home'?'page':undefined})}
    {go('shop',<><Grid2X2 size={21} aria-hidden="true"/><span>Shop</span></>,{'aria-current':page==='shop'?'page':undefined})}
