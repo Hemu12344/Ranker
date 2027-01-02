@@ -1,3 +1,4 @@
+import {registerWholesale,wholesaleEnabled} from '../services/wholesale.js'
 import {rhythm} from '../services/designStudio.js'
 import {merchantHomeEnabled,merchantWork} from '../services/merchantHome.js'
 import {registerMarket,ownerCatalogue} from './localMarket.js'
@@ -361,6 +362,7 @@ const validVariantFields=({variantGroup,variantLabel})=>
  variantGroup===undefined&&variantLabel===undefined ||
  typeof variantGroup==='string'&&typeof variantLabel==='string'&&Boolean(variantGroup)===Boolean(variantLabel)
 const storeAllowed=(req,res,next)=>websiteTier(req.workspace)==='advanced'?next():res.status(403).json({message:'Growth or higher is required for the store.'})
+registerWholesale(router,storeAllowed)
 registerPricingRoutes(router,{storeAllowed})
 registerFulfilment(router,storeAllowed,roles)
 registerDeliveryUpdates(router,storeAllowed,roles)
@@ -409,7 +411,7 @@ router.get('/manage/:id/store-preview',roles('owner'),storeAllowed,async(req,res
 router.get('/manage/:id/products',storeAllowed,async(req,res)=>{
  if(req.query.before&&!mongoose.isObjectIdOrHexString(req.query.before))return res.sendStatus(400)
  const rows=await StoreProduct.find(pageFilter(req.pageScope,req.query.before)).select('-photo').sort({_id:-1}).limit(201).lean()
- res.json({data:rows.slice(0,200),more:rows.length>200})
+ res.json({wholesale:wholesaleEnabled(req.workspaceId),data:rows.slice(0,200),more:rows.length>200})
 })
 router.post('/manage/:id/products',storeAllowed,async(req,res)=>{
  const parsed=productInput.safeParse(req.body)
