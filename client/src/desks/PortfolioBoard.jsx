@@ -70,6 +70,8 @@ export function AccessLink({t,busy,decide,url,expires}){
     <p>{t('Only a Growbhaya account with this verified email can open the link for up to 7 days. Share it yourself. No email is sent.',
       'इस सत्यापित ईमेल वाले Growbhaya खाते से ही लिंक 7 दिन तक खुलेगा। लिंक खुद भेजें। कोई ईमेल नहीं जाएगा।',
       'Sirf is verified email wale Growbhaya account se link 7 din tak khulega. Link khud bhejein. Email nahi jayega.')}</p>
+    {active&&<button type="button" disabled={busy} onClick={()=>decide('revoke',t('Revoke this link and keep report approval','लिंक बंद करें और मंज़ूरी रखें','Link band karein aur approval rakhein'))}>
+      {t('Revoke link only','सिर्फ़ लिंक बंद करें','Sirf link band karein')}</button>}
     {url&&active?<div className="ga-controls">
       <input aria-label={t('Private link','निजी लिंक','Private link')} value={url} readOnly onFocus={e=>e.target.select()}/>
       <button onClick={copyLink}><Copy size={16}/>{t('Copy','कॉपी करें','Copy')}</button>
