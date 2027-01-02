@@ -15,3 +15,22 @@ test('Bounds hold on every screen and resizing never moves another viewport',()=
  assert.equal(validCover({layers:[n,photo]}),false)
  assert.ok(validCover({layers:[n,photo]},[{src:'uploaded'}]))
 })
+
+import {contrast,issues,move,routes,swapBrand} from '../src/v2/composition.mjs'
+test('Website sections keep links within available pages and preserve device layouts on brand sync',()=>{
+ const profile={website:{pages:[{slug:'page-press'}],booking:true,gallery:true}}
+ const a={id:1,page:'about',position:'before',destination:'page-press',design:{layers:[newLayer('title',[]),newLayer('action',[])]}}
+ const b={...a,id:2}
+ const c={...a,id:3,page:'services'}
+ const list=[a,b,c]
+ assert.deepEqual(routes(profile),['home','services','about','contact','book','page-press'])
+ assert.deepEqual(move(list,1,2),[b,a,c])
+ assert.equal(move(list,1,3),list)
+ assert.deepEqual(issues(list,profile,{limit:3}),[])
+ assert.equal(issues(list,{website:{}},{limit:3}).length,3)
+ assert.equal(issues([{...a,destination:'about'}],profile,{limit:3}).length,1)
+ const k=swapBrand(a.design,{paper:'#102132',layers:[{kind:'title',color:'#ffffff'}]})
+ assert.deepEqual(k.layers[0].phone,a.design.layers[0].phone)
+ assert.notEqual(k.layers[0].color,a.design.layers[0].color)
+ assert.equal(contrast('#ffffff','#000000'),21)
+})

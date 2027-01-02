@@ -37,3 +37,6 @@ dialog.gc-modal{width:100vw;height:100dvh;max-width:none;max-height:none;border-
 .gc-board[data-width=phone]{max-width:29dvh}
 .gc-modal button{padding:7px 10px}
 }
+.gc-board[data-grid=true]::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,#457a9166 1px,transparent 1px),linear-gradient(to bottom,#457a9166 1px,transparent 1px);background-size:5% 5%;pointer-events:none}
+.gc-probes{width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;position:absolute}
+.gc-warn{padding:12px;border-radius:9px;background:#fdf1db;color:#86410f}

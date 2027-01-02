@@ -220,7 +220,7 @@ function Merchant({coverStudio,data,path,session,Code,language,planOpen,business
       <button disabled={busy} onClick={()=>previewWebsite({...websiteList(page.live),...(planner&&page.live.presentation?{presentation:page.live.presentation}:{})})}>{t.website}<ArrowRight/></button>
       <p>{t.transfer} {page.live.items.length>20&&t.firstTwenty}</p>
     </div>}
-    {plan.active&&!review&&!capture&&<CoverStudio profile={{website:{enabled:true,commerce:{mode:'manual'},canvas}}} access={coverStudio} language={language} session={session} business={business._id} apply={p=>{design(p.website.canvas);customize(true)}} disabled={busy}/>}
+    {plan.active&&!review&&!capture&&<CoverStudio catalogue profile={{website:{enabled:true,commerce:{mode:'manual'},canvas}}} access={coverStudio} language={language} session={session} business={business._id} apply={p=>{design(p.website.canvas);customize(true)}} disabled={busy}/>}
     {plan.active&&planner&&business?.localOffer&&!review&&!capture&&<>
       <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{auto?<><Sparkles/>{planning?d.close:d.storeAi}</>:d.edit}</button>
       {planning&&<DesignPicker key={business._id+language} businessId={business._id} name={name} work={business.localOffer} current={presentation}

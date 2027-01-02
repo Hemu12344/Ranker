@@ -81,3 +81,26 @@ test('paid goods reconcile to the gross GST draft with separate local tax and a 
  assert.equal(settlement({...o,testOrder:true}),null)
  assert.equal(settlement({...o,refundedMinor:12800}),null)
 })
+
+import {compositions,sectionError,canvasError,legible} from '../src/services/coverSchema.js'
+test('Section schema gates duplicate IDs, mismatched links, storage limits, contrast and protected pages',()=>{
+ const box=[10,10,80,20]
+ const layer={kind:'title',text:'हमारी कहानी',size:5,phone:box,tablet:box,desktop:box,color:'#102232',align:'left'}
+ const design={layers:[layer],paper:'#ffffff',accent:'#102232',font:'serif',symbol:'tile'}
+ const entry={id:crypto.randomUUID(),page:'about',position:'after',design}
+ const site={enabled:true,compositions:[entry]}
+ const paid={status:'active',plan:'starter',billingMode:'manual',paidEndsAt:new Date(Date.now()+100000)}
+ assert.ok(compositions.safeParse([entry]).success)
+ assert.ok(!compositions.safeParse([entry,entry]).success)
+ for(const page of ['javascript:','cart','account','track','policies','checkout']){
+  assert.ok(!compositions.safeParse([{...entry,page}]).success)
+ }
+ assert.equal(sectionError({website:site}),undefined)
+ assert.ok(sectionError({website:{compositions:[{...entry,destination:'home'}]}}))
+ assert.ok(sectionError({website:{compositions:[{...entry,page:'shop'}]}}))
+ assert.equal(canvasError(site,paid),undefined)
+ assert.ok(canvasError({...site,compositions:Array(4).fill(entry)},paid))
+ assert.ok(canvasError(site,{plan:'trial'}))
+ assert.ok(legible(design))
+ assert.ok(!legible({...design,paper:'#333333'}))
+})

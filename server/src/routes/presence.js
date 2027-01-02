@@ -74,10 +74,10 @@ const photo=z.string().max(215000).refine(value=>{
  return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
-import {canvas} from '../services/coverSchema.js'
+import {canvas,compositions,sectionError} from '../services/coverSchema.js'
 import {canvasOptions,generateCover} from '../services/canvas.js'
 const premium=z.object({
- canvas:canvas.optional(),
+ canvas:canvas.optional(),compositions:compositions.optional(),
  collection:z.literal('editorial').optional(),
  visual:visualSchema.optional(),fulfillment:fulfillmentSchema.optional(),
  pages:storePages.optional(),
@@ -154,13 +154,18 @@ async function visible(req,res,next){
  req.listingWorkspace=workspace
  next()
 }
+function visitorProfile(live){
+ const data=profile.parse(live)
+ if(data.website?.compositions)data.website.compositions=data.website.compositions.filter(s=>!s.hidden)
+ return data
+}
 shopDocuments(router,visible,req=>({
- page:profile.parse(req.listing.live),
+ page:visitorProfile(req.listing.live),
  store:websiteTier(req.listingWorkspace)==='advanced'&&storeMode(req.listing.live.website)!=='enquiry'
 }))
 router.get('/public/:slug',visible,(req,res)=>{
  const {live,workspaceId,handle,slug}=req.listing
- const data=profile.parse(live)
+ const data=visitorProfile(live)
  if(req.query.include==='store'){
   const advanced=websiteTier(req.listingWorkspace)==='advanced'
   data.storeEnabled=advanced&&storeMode(live.website)!=='enquiry'
@@ -197,13 +202,14 @@ router.post('/public/:slug/enquiries',limit,visible,async(req,res)=>{
 router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  const {workspaceId}=req,businessId=req.params.id
  const designSummary=req.path==='/today'&&req.query.summary==='1'&&merchantHomeEnabled(req)&&presentationEnabled(workspaceId)
- const fields=designSummary?'localOffer startWith firstPresentation':'localOffer startWith'
+ const fields='entryChannel '+(designSummary?'localOffer startWith firstPresentation':'localOffer startWith')
  const shop=mongoose.isObjectIdOrHexString(businessId)&&await Business.findOne({_id:businessId,workspaceId,isActive:true}).select(req.path==='/order-inbox'?fields+' name':fields).lean()
  if(!shop)
   return res.status(404).json({message:'Active business unavailable.'})
  req.shopName=shop.name
  req.localShop=Boolean(shop.localOffer)
  req.shopOffer=shop.localOffer
+ req.entryChannel=shop.entryChannel
  req.shopStart=shop.startWith
  req.firstPresentation=shop.firstPresentation
  req.pageScope={workspaceId,businessId}
@@ -292,6 +298,12 @@ router.put('/manage/:id',async(req,res)=>{
    const publishCheck=profile.safeParse(p)
    if(!publishCheck.success)return res.status(400).json({message:fieldError(publishCheck.error.issues)})
   }
+  if(p.website?.compositions?.length){
+   if(req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id))return res.sendStatus(403)
+   if(req.entryChannel==='website'&&p.website.compositions.some(s=>s.page==='shop'||s.destination==='shop'))return res.sendStatus(403)
+   const error=sectionError(p)
+   if(error)return res.status(400).json({message:error})
+  }
   if(p.website?.canvas){
    if(req.workspaceRole!=='owner'||String(req.workspace.owner)!==String(req.user._id))return res.sendStatus(403)
    if(p.website.canvas.layers.some(n=>n.kind==='photo'&&!p.photos?.[n.photo]))return res.status(400).json({message:'Choose an available photo for every layer.'})
@@ -320,6 +332,9 @@ router.put('/manage/:id',async(req,res)=>{
  const alias=action==='publish'?parsed.data.handle:undefined
  const values=action==='unpublish'?{live:null}:action==='publish'?{draft:p,live:p}:{draft:p}
  if(alias)values.handle=alias
+ if(req.workspaceRole!=='owner'&&action!=='unpublish'&&revision&&await Presence.exists({...req.pageScope,revision,
+  $or:[{'draft.website.canvas':{$exists:true}},{'draft.website.compositions.0':{$exists:true}},
+       {'live.website.canvas':{$exists:true}},{'live.website.compositions.0':{$exists:true}}]}))return res.sendStatus(403)
  const handleGuard=alias?{$or:[{handle:{$exists:false}},{handle:alias}]}:{}
  try{
   if(req.dashboardAccess||req.localShop){

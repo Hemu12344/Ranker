@@ -118,14 +118,26 @@ try{
   {kind:'title',text:'Ceramics Studio',size:5,color:'#123458',align:'left',phone:box,desktop:box,tablet:box}]}
  const profile={name:'Ceramics',location:'Jaipur',about:'Handmade art',hours:'',whatsapp:'',theme:'Forest',catalogue:['Decor'],
   website:{enabled:true,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,services:[],faq:[],canvas:cover}}
- const save={action:'draft',revision:0,profile}
+ const story={id:crypto.randomUUID(),page:'about',position:'after',destination:'contact',design:{...cover,layers:[
+  {...cover.layers[0],text:'From the studio'},
+  {...cover.layers[0],kind:'action',color:'#ffffff',text:'Arrange a visit',size:3,phone:[8,72,80,17],tablet:[8,72,80,17],desktop:[8,72,80,17]}]}}
+ const hidden={...story,hidden:true,id:crypto.randomUUID(),position:'before'}
+ profile.website.compositions=[story,hidden]
+ const save={action:'draft' ,revision:0,profile}
+ const invalid=destination=>({...save,profile:{...profile,website:{...profile.website,compositions:[{...story,destination}]}}})
+ await owner('put','',invalid('shop'),studio).expect(403)
+ await owner('put','',invalid('about'),studio).expect(400)
+ await owner('put','',invalid('cart'),studio).expect(400)
  await owner('put','',save,studio).expect(201)
  const saved=(await owner('get','',undefined,studio).expect(200)).body
  assert.deepEqual(saved.draft.website.canvas,cover)
+ assert.deepEqual(saved.draft.website.compositions,[story,hidden])
  assert.ok(!saved.live)
  await owner('put','',{action:'publish',revision:saved.revision,profile,ownerApproved:true},studio).expect(200)
  assert.deepEqual((await request(api).get('/api/presence/public/'+saved.slug+'?include=store').expect(200)).body.website.canvas,cover)
- console.log('PASS owner cover draft, reload, approval and public read')
+ const visible=(await request(api).get('/api/presence/public/'+saved.slug).expect(200)).body.website
+ assert.deepEqual(visible.compositions,[story])
+ console.log('PASS section links, hidden content privacy, owner cover draft, reload, approval and public read')
  const proof=(await owner('post','/domain',{action:'start',host:'www.example.org',revision:0}).expect(200)).body
  assert.equal(proof.state,'verify')
  assert.equal(proof.available,false)

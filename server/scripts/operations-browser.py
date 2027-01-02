@@ -33,5 +33,10 @@ with sync_playwright() as pw:
         box=p.locator('.gc-sheet').bounding_box()
         expected=0.8 if box['width']<550 else 4/3 if box['width']<890 else 16/9
         assert abs(box['width']/box['height']-expected)<0.02,box
+    p.goto(origin+'/p/'+config['slug']+'/about')
+    expect(p.locator('.gb-content-panel h2')).to_have_text('From the studio')
+    p.locator('.gc-link').click()
+    expect(p).to_have_url(origin+'/p/'+config['slug']+'/contact')
+    expect(p.locator('.gb-content-panel')).to_have_count(0)
     assert not errors,errors
     print("PASS orders, team, alerts, domain and invoice review on mobile and desktop")

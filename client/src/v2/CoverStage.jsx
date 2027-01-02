@@ -13,14 +13,14 @@ const fonts={serif:'Georgia,serif',mono:'monospace',sans:'Arial,sans-serif'}
 function box(n,device){
  return Object.fromEntries((device?['base']:screens).flatMap(d=>n[device||d].map((x,i)=>['--'+d+i,x+'%'])))
 }
-export function CoverStage({design,photos=[],device,controls,go}){
+export function CoverStage({design,photos=[],device,controls,go,secondary=false}){
  return <div className="gc-stage" data-device={device} style={{'--ink':design.accent,'--paper':design.paper,'--type':fonts[design.font]}}>
   <div className="gc-sheet">{design.layers.map((n,i)=>{
    const text=n.text|| (controls?n.kind:'')
    return <div key={i} className={'gc-node gc-'+n.kind} style={{...box(n,device),color:n.color,textAlign:n.align,'--size':n.size}}
     {...controls?.(i)}>
     {n.kind==='mark'?<Brand design={design} node={n}/>:n.kind==='photo'?<img src={photos[n.photo]?.src} alt={text}/>:
-     n.kind==='action'&&go?go(text):n.kind==='title'?<h1>{text}</h1>:<span>{text}</span>}
+     n.kind==='action'&&go?go(text):n.kind==='title'?(secondary?<h2>{text}</h2>:<h1>{text}</h1>):<span>{text}</span>}
    </div>
   })}</div>
  </div>

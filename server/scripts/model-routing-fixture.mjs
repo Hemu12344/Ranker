@@ -59,7 +59,7 @@ try{
   if(mode==='store'){
    assert.ok(opts.body.includes('Vases')&&!opts.body.includes('Jaipur')&&!opts.body.includes('19900'))
   }
-  const text=JSON.stringify(mode==='canvas'?cover:mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
+  const text=JSON.stringify(mode==='canvas'?(assert.match(opts.body,/responsive story section/),cover):mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
     mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
       {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
       {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
@@ -216,7 +216,7 @@ try{
  const options=(await request(api).get(endpoint).set('Authorization',auth).expect(200)).body.coverStudio.options
  assert.equal(options.length,4)
  const generate=(instruction,choice)=>request(api).post(endpoint+'/cover-design').set('Authorization',auth)
-  .send({instruction,target:'store',language:'en',approval:{...choice,consent:true}})
+  .send({instruction,purpose:'story',target:'store',language:'en',approval:{...choice,consent:true}})
  await generate('owner@example.invalid',options[0]).expect(400)
  await generate('Clay',chosen).expect(409)
  mode='overlap'

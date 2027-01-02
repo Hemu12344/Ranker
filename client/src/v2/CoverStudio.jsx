@@ -1,3 +1,5 @@
+import SectionBook from './SectionBook'
+import {contrast} from './composition.mjs'
 import {useState,useRef,useEffect} from 'react'
 import {Undo2,Redo2,X,Monitor,Smartphone,Tablet,Move,Scaling,ArrowUp,ArrowDown} from 'lucide-react'
 import api from '../src/services/api'
@@ -14,6 +16,7 @@ export default function CoverStudio(props){
  if(!props.access||!site?.enabled||site.collection)return null
  return <>
   <button type="button" className="gc-open" disabled={props.disabled} onClick={()=>set(true)}>{words(props.language,['Design cover & logo','कवर और लोगो बनाएँ','Cover aur logo banayein'])}</button>
+  {!props.catalogue&&props.access.sections>0&&<SectionBook {...props} LayerEditor={Editor}/>}
   {open&&<Editor {...props} close={()=>set(false)}/>}
  </>
 }
@@ -21,7 +24,7 @@ export default function CoverStudio(props){
 const devices=[Smartphone,Tablet,Monitor]
 const choices=['title','copy','action','mark','photo']
 const labels=[['Heading','शीर्षक','Heading'],['Text','विवरण','Text'],['Button','बटन','Button'],['Logo','लोगो','Logo'],['Photo','फोटो','Photo']]
-function Editor({profile,access,session,business,language,apply,close}){
+function Editor({section,profile,access,session,business,language,apply,close}){
  const t=(...row)=>words(language,row)
  const site=profile.website
  const dialog=useRef(),drag=useRef(),logo=useRef()
@@ -30,9 +33,25 @@ function Editor({profile,access,session,business,language,apply,close}){
  const [past,back]=useState([]),[future,next]=useState([])
  const [selected,select]=useState(0),[review,preview]=useState(false)
  const [provider,choose]=useState(''),[instruction,write]=useState(''),[busy,wait]=useState(false),[notice,say]=useState('')
+ const [purpose,choosePurpose]=useState('intro')
+ const [snap,toggle]=useState(false)
+ const [clips,flag]=useState([])
  const {layers}=design
  const node=layers[selected]
  useEffect(()=>{const d=dialog.current;d.showModal();return ()=>d.close()},[])
+ useEffect(()=>{
+  if(!review)return
+  const sheets=dialog.current.querySelectorAll('.gc-probe')
+  const check=()=>flag([...sheets].flatMap((sheet,i)=>[...sheet.querySelectorAll('.gc-node')].flatMap((node,k)=>{
+   const text=node.firstElementChild
+   if(!text||node.classList.contains('gc-photo')||node.classList.contains('gc-mark'))return []
+   return text.scrollHeight>node.clientHeight+1||text.scrollWidth>node.clientWidth+1?[screens[i]+' · '+(k+1)]:[]
+  })))
+  const frame=requestAnimationFrame(check)
+  const observer=new ResizeObserver(check)
+  sheets.forEach(s=>observer.observe(s))
+  return ()=>{cancelAnimationFrame(frame);observer.disconnect()}
+ },[review])
  function commit(patch,original=design){
   back(v=>[...v.slice(-29),original]);next([]);set({...design,...patch});say('')
  }
@@ -54,7 +73,9 @@ function Editor({profile,access,session,business,language,apply,close}){
   },onPointerMove:e=>{
    const a=drag.current
    if(!a||a.index!==index||!e.isPrimary)return
-   const position=adjust(a.design.layers[index][device],100*(e.clientX-a.x)/a.width,100*(e.clientY-a.y)/a.height,a.resize)
+   const start=a.design.layers[index][device]
+   const delta=(px,w,origin)=>snap?Math.round((origin+px*100/w)/5)*5-origin:px*100/w
+   const position=adjust(start,delta(e.clientX-a.x,a.width,start[a.resize?2:0]),delta(e.clientY-a.y,a.height,start[a.resize?3:1]),a.resize)
    set({...a.design,layers:a.design.layers.map((l,i)=>index===i?{...l,[device]:position}:l)})
   },onLostPointerCapture:()=>{
    if(drag.current?.index===index&&drag.current.design!==design)commit({},drag.current.design)
@@ -69,11 +90,11 @@ function Editor({profile,access,session,business,language,apply,close}){
  }
  async function generate(){
   const target=['manual','online'].includes(site.commerce?.mode)?'store':'site'
-  const consent=setupApproval(chosenModel(access.options,provider),language,[instruction,target,language])
+  const consent=setupApproval(chosenModel(access.options,provider),language,[instruction,target,language,...(section?[purpose]:[])])
   if(!consent?.approval)return
   wait(true);say('')
   try{
-   const r=await api.post('/presence/manage/'+business+'/cover-design',{instruction,target,language,...consent},{expectedSession:session})
+   const r=await api.post('/presence/manage/'+business+'/cover-design',{instruction,target,language,...(section?{purpose}:{}),...consent},{expectedSession:session})
    commit(r.data.design);select(0)
   }catch{say(t('No design was applied. Check your brief, plan and credits.','डिज़ाइन नहीं बदला। विवरण और क्रेडिट जाँचें।','Design nahi badla. Brief aur credits check karein.'))}
   finally{wait(false)}
@@ -83,37 +104,49 @@ function Editor({profile,access,session,business,language,apply,close}){
   if(clear)delete website.canvas
   apply({...profile,website});close()
  }
- const ready=validCover(design,profile.photos)
+ const ready=validCover(design,profile.photos)&&layers.length<=access.limit
+ const faint=layers.some(n=>n.kind!=='photo'&&contrast(n.color,['action','mark'].includes(n.kind)?design.accent:design.paper)<(n.size>=6?3:4.5))
+ const exit=()=>{if(!past.length||window.confirm(t('Discard your edits?','बदलाव हटाएँ?','Changes hata dein?')))close()}
  const label=k=>words(language,labels[choices.indexOf(k)])
- return <dialog className="gc-modal" ref={dialog} aria-label="Cover studio" onCancel={e=>{e.preventDefault();if(!busy)close()}}>
+ return <dialog className="gc-modal" ref={dialog} aria-label="Cover studio" onCancel={e=>{e.preventDefault();if(!busy)exit()}}>
   <div className="gc-bar">
    <strong>Growbhaya <em>Studio</em></strong>
    <button type="button" disabled={!past.length||busy} aria-label="Undo" onClick={()=>{set(past.at(-1));back(past.slice(0,-1));next([...future,design]);select(0)}}><Undo2/></button>
    <button type="button" disabled={!future.length||busy} aria-label="Redo" onClick={()=>{set(future.at(-1));next(future.slice(0,-1));back([...past,design]);select(0)}}><Redo2/></button>
-   <button type="button" disabled={busy} onClick={close} aria-label="Close"><X/></button>
+   <button type="button" disabled={busy} onClick={exit} aria-label="Close"><X/></button>
   </div>
   <div className="gc-body">
    <div className="gc-preview">
     <div className="gc-row">{screens.map((d,i)=>{const Icon=devices[i];return <button type="button" key={d} aria-label={d} aria-pressed={device===d} onClick={()=>view(d)}><Icon/></button>})}</div>
-    <div className="gc-board" data-width={device}>
+    <div className="gc-board" data-width={device} data-grid={snap&&!review}>
      <CoverStage {...{design,device}} photos={profile.photos} controls={review||busy?null:stage}/>
      {busy&&<div className="gc-wait" role="status">{t('Designing three layouts…','तीन लेआउट बन रहे हैं…','Teen layouts ban rahe hain…')}</div>}
     </div>
     {!review&&<small><Move/> {t('Drag to move','खींचकर रखें','Drag karein')} · <Scaling/> {t('Resize from corner','कोने से आकार बदलें','Corner se size badlein')}</small>}
    </div>
+   {review&&<div aria-hidden="true" className="gc-probes">{screens.map((d,i)=><div key={d} className="gc-probe" style={{width:[360,768,1280][i]}}><CoverStage design={design} device={d} photos={profile.photos}/></div>)}</div>}
    <fieldset disabled={busy} className="gc-settings">
    {review?<><h2>{t('Check each screen','हर स्क्रीन जाँचें','Har screen check karein')}</h2>
     <p>{t('Check text fit, contrast and the main button. Save and publish separately.','टेक्स्ट, रंग और मुख्य बटन जाँचें। सेव और प्रकाशित अलग से करें।','Text, colour aur main button dekhein. Save aur publish alag se karein.')}</p>
+    {!!clips.length&&<p role="alert" className="gc-warn">{t('Text may be clipped. Resize layer','टेक्स्ट कट सकता है। आकार बढ़ाएँ','Text cut ho sakta hai. Size badaliye')} · {clips.join(', ')}</p>}
+    {faint&&<p role="alert" className="gc-warn">{t('Low text contrast. Review your colours.','रंग बदलकर टेक्स्ट साफ़ करें।','Text halka hai. Colours check karein.')}</p>}
     <button type="button" onClick={()=>preview(false)}>{t('Edit','बदलें','Edit')}</button>
     <button type="button" className="gc-main" onClick={()=>finish()}>{t('Use in draft','ड्राफ़्ट में लगाएँ','Draft mein lagayein')}</button>
    </>:<>
     {access.options?.length>0&&<details open={!layers.length}>
      <summary>{t('Design with AI','AI से बनाएँ','AI se banayein')}</summary>
+     {section&&<label>{t('Section purpose','उद्देश्य','Section ka kaam')}<select value={purpose} onChange={e=>choosePurpose(e.target.value)}>
+      {['intro','story','offer','visit','faq','services'].map(p=><option key={p}>{p}</option>)}
+     </select></label>}
      <label>{t('Name, purpose and style. No personal details.','नाम, काम और शैली। निजी जानकारी न दें।','Naam, kaam aur style. Private details na likhein.')}<textarea value={instruction} maxLength="128" onChange={e=>write(e.target.value)}/></label>
      <ModelChoice options={access.options} selected={provider} choose={choose}/>
-     <button type="button" disabled={!instruction.trim()} onClick={generate}>{t('Generate a new cover','नया कवर बनाएँ','Naya cover banayein')}</button>
+     <button type="button" disabled={!instruction.trim()} onClick={generate}>{section?t('Generate section','हिस्सा बनाएँ','Section banayein'):t('Generate a new cover','नया कवर बनाएँ','Naya cover banayein')}</button>
     </details>}
-    <span role="status">{notice}</span>
+    {notice&&<span role="status">{notice}</span>}
+    <div className="gc-row">
+     <button type="button" aria-pressed={snap} onClick={()=>toggle(!snap)}>{t('Snap to grid','ग्रिड','Grid')}</button>
+     <small>{layers.length} / {access.limit} {t('layers','परतें','layers')}</small>
+    </div>
     <div className="gc-row">
      {choices.map(k=><button key={k} type="button" disabled={layers.length>=access.limit||k==='photo'&&!profile.photos?.length||!['copy','photo'].includes(k)&&layers.some(n=>n.kind===k)}
       onClick={()=>{commit({layers:[...layers,newLayer(k,layers)]});select(layers.length)}}>+ {label(k)}</button>)}
@@ -127,7 +160,8 @@ function Editor({profile,access,session,business,language,apply,close}){
      <label>{node.kind==='photo'?'Alt text':label(node.kind)}
       <input value={node.text} maxLength={node.kind==='mark'?4:node.kind==='action'?36:128} onChange={e=>change({text:e.target.value})}/>
      </label>
-     {node.kind==='action'&&<small>{t('Opens the existing primary action.','मौजूदा मुख्य लिंक खुलेगा।','Main link hi khulega.')}</small>}
+     {section&&node.kind==='action'&&<small>{t('Choose the button destination after applying this design.','अगले चरण में बटन का पेज चुनें।','Agli screen par button ka page chunein.')}</small>}
+     {!section&&node.kind==='action'&&<small>{t('Opens the existing primary action.','मौजूदा मुख्य लिंक खुलेगा।','Main link hi khulega.')}</small>}
      {node.kind==='photo'?<select value={node.photo} aria-label="Gallery" onChange={e=>change({photo:Number(e.target.value)})}>{profile.photos?.slice(0,5).map((p,i)=><option value={i} key={i}>{p.alt||i+1}</option>)}</select>:<div className="gc-row">
       <input type="color" aria-label="Text colour" value={node.color} onChange={e=>change({color:e.target.value})}/>
       {node.kind==='mark'?<>
@@ -139,6 +173,10 @@ function Editor({profile,access,session,business,language,apply,close}){
        {node.kind!=='action'&&<select aria-label="Align" value={node.align} onChange={e=>change({align:e.target.value})}><option>left</option><option>center</option><option>right</option></select>}
       </>}
      </div>}
+     <div className="gc-row">
+      <button type="button" onClick={()=>change({[device]:[Math.round((100-node[device][2])/2),...node[device].slice(1)]})}>{t('Centre layer','बीच में','Centre layer')}</button>
+      <button type="button" onClick={()=>change(Object.fromEntries(screens.map(d=>[d,node[device]])))}>{t('Copy position to all','सभी स्क्रीन पर रखें','Sab screens par rakhein')}</button>
+     </div>
      <div className="gc-row">{node[device].map((v,i)=><label key={i}>{['X','Y','W','H'][i]} %
       <input type="number" value={v} onChange={e=>{const delta=Number(e.target.value)-v;change({[device]:adjust(node[device],i%2?0:delta,i%2?delta:0,i>=2)})}}/>
      </label>)}</div>
@@ -149,8 +187,8 @@ function Editor({profile,access,session,business,language,apply,close}){
      </div>
     </>}
     {!ready&&<small>{t('Add one heading and fill every layer. Add photos in the gallery first.','एक शीर्षक दें और हर परत भरें। फ़ोटो पहले गैलरी में जोड़ें।','Ek heading dein aur har layer bharein. Photos pehle gallery mein jodein.')}</small>}
-    <button type="button" className="gc-main" disabled={!ready} onClick={()=>preview(true)}>{t('Review cover','कवर जाँचें','Cover dekhein')}</button>
-    {site.canvas&&<button type="button" onClick={()=>finish(true)}>{t('Restore original cover','पुराना कवर वापस लाएँ','Purana cover lagayein')}</button>}
+    <button type="button" className="gc-main" disabled={!ready} onClick={()=>preview(true)}>{section?t('Review section','झलक देखें','Section dekhein'):t('Review cover','कवर जाँचें','Cover dekhein')}</button>
+    {!section&&site.canvas&&<button type="button" onClick={()=>finish(true)}>{t('Restore original cover','पुराना कवर वापस लाएँ','Purana cover lagayein')}</button>}
    </>}
    </fieldset>
   </div>
