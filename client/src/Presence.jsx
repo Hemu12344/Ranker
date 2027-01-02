@@ -1,3 +1,4 @@
+import DealDesk from "./revenue/DealDesk"
 import {brandTokens} from './simple/artDirection.mjs'
 import CoverStudio from './v2/CoverStudio'
 import TrialSite from './v2/TrialSite'
@@ -218,6 +219,7 @@ function Builder({b,path,page,set,session}){
    </div>}
   </section>
   {localBuilder&&manual&&tab==='orders'&&!direct&&<button type="button" className="pb-primary" onClick={()=>{setManual(false);setTab('design')}}>{labels(language).viewWebsite}</button>}
+  {localBuilder&&<DealDesk key={b._id} compact business={b._id} language={language} name={b.name}/>}
   <nav className="pb-work-tabs" aria-label="Website workspace">{[['design','Create & edit website'],...(!websiteOnly&&page.websiteTier==='advanced'?[['orders','Products, orders & bookings']]:[]),...(page.slug?[['stats','Website performance']]:[])].map(([key,label])=><button type="button" key={key} aria-pressed={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
   {page.slug&&tab==='stats'&&<SiteStats path={path}/>}
   {!websiteOnly&&page.websiteTier==='advanced'&&tab==='orders'&&<><StoreManager key={b._id} path={path} initialView={direct?tool:localBuilder?'products':undefined}/><BookingManager path={path}/></>}

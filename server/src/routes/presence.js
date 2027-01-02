@@ -1,3 +1,4 @@
+import {registerDeals} from "../services/dealBook.js"
 import {notifyOwner,optIn} from '../services/orderAlerts.js'
 import {registerWholesale,wholesaleEnabled} from '../services/wholesale.js'
 import {rhythm} from '../services/designStudio.js'
@@ -219,6 +220,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
 })
 router.post('/manage/:id/cover-design',roles('owner'),requireActivePlan,rateLimit({windowMs:60000,limit:4}),generateCover)
 registerMarket(router,Presence)
+registerDeals(router,requireActivePlan)
 router.post('/manage/:id/check-rehearsal',roles('owner'),requireActivePlan,simulateCheck)
 registerManagedQuotes(router,Presence,roles,requireActivePlan)
 router.get('/manage/:id/today',roles('owner'),requireActivePlan,async(req,res)=>{

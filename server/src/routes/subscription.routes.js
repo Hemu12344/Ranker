@@ -1,3 +1,4 @@
+import {registerQuestions} from '../services/planDesk.js'
 import requireWorkspaceRole from '../middleware/requireWorkspaceRole.js'
 import { cancelOrder, createOrder, verifyPayment, listOrders, reconcileOrder } from '../controllers/billing.controller.js'
 import { Router } from 'express'
@@ -12,6 +13,7 @@ getUsageHistory,
 const router = Router()
 
 router.use(requireAuth, requireWorkspaceRole('owner','admin','agency_manager','member'))
+registerQuestions(router,requireWorkspaceRole('owner'))
 
 router.get('/current', getCurrentSubscription)
 router.get('/usage', getUsageHistory)
