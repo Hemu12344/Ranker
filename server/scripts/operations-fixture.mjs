@@ -13,6 +13,7 @@ import Business from '../src/models/Business.js'
 import User from '../src/models/user.js'
 import StoreOrder from '../src/models/StoreOrder.js'
 import {createToken} from '../src/controllers/auth.controller.js'
+import {buyerUpdate} from '../src/services/deliveryUpdate.js'
 import {syncLedger,Posting} from '../src/services/ledgerSync.js'
 import {pilotConfig} from '../src/services/whatsappPilot.js'
 import {alertConsent,flushOrderAlerts,notifyOwner,optIn} from '../src/services/orderAlerts.js'
@@ -40,7 +41,7 @@ try{
  const add=(extra={})=>StoreOrder.create({...scope,customerPhone:'+919000000041',customerName:'Example',totalMinor:62000,cash:true,
   status:'confirmed',items:[{productId:oid(),sku:'AB',name:'Cup',quantity:2,unitPriceMinor:31000}],fulfillmentMethod:'delivery',deliveryAddress:'Example location',
   reference:fresh(),alertCode:fresh().slice(0,24),...extra})
- const o=await add()
+ const o=await add({buyerId:oid()})
  const paid=await add({status:'fulfilled',paymentStatus:'paid',refundedMinor:3000,refundedAt:new Date(),fulfilledAt:new Date()})
  await add({testOrder:true,status:'fulfilled',paymentStatus:'paid'})
  await add({paymentMode:'live',cash:false})
@@ -53,6 +54,16 @@ try{
  await books('get','/books').expect(200)
  await courier('get','/books').expect(403)
  await books('get','/domain').expect(403)
+ await books('get','/readiness').expect(403)
+ await courier('get','/readiness').expect(403)
+ const readiness=(await owner('get','/readiness').expect(200)).body
+ assert.equal(readiness.store.checkout,false)
+ assert.equal(readiness.sections,10)
+ assert.deepEqual(readiness.providers,[])
+ const websiteStatus=(await owner('get','/readiness',undefined,'/api/operations/'+other.id).expect(200)).body
+ assert.equal(websiteStatus.store,undefined)
+ assert.equal(websiteStatus.domain,'off')
+ assert.ok(!JSON.stringify(readiness).includes(process.env.JWT_SECRET))
  await otherUser('get').expect(403)
  await owner('get','/books',undefined,'/api/operations/'+other.id).expect(403)
  const view=async who=>(await who('get').expect(200)).body
@@ -72,7 +83,26 @@ try{
  await courier('post',delivery,{action:'assign',member:otherUser.id,updated:assignment.updated}).expect(403)
  assert.equal((await next(courier,'outForDelivery')).status,200)
  await courier('post',delivery,{action:'outForDelivery',updated:assignment.updated}).expect(409)
+ const area='/area/'+o.id
+ const point={action:'refresh',version:0,approved:true,area:{lat:26.9123,lng:75.7856}}
+ await courier('post',area,point).expect(403)
+ process.env.STORE_DELIVERY_UPDATES_WORKSPACES=w.id
+ await books('post',area,point).expect(403)
+ await owner('post',area,point).expect(403)
+ await courier('post',area,{...point,approved:false}).expect(400)
+ await courier('post',area,point).expect(200)
+ await courier('post',area,point).expect(409)
+ const locate=async()=>buyerUpdate(await StoreOrder.findById(o.id).lean(),scope)
+ const location=await locate()
+ assert.deepEqual(location.area,{lat:26.91,lng:75.79})
+ assert.ok(location.expiresAt-location.sharedAt<=90000)
+ await courier('post',area,{action:'remove',version:1,approved:true}).expect(200)
+ assert.equal(await locate(),undefined)
+ await courier('post',area,{...point,version:2}).expect(200)
  assert.equal((await next(courier,'handoff')).status,200)
+ assert.equal(await locate(),undefined)
+ await courier('post',area,{...point,version:3}).expect(409)
+ console.log('PASS courier opt-in, single rounded map point, expiry bound, withdrawal, stale-write rejection and handoff removal')
  assert.equal((await next(courier,'handoff')).status,409)
  assert.ok((await view(owner)).orders[0].handoff)
  await grant(courier,'none',1).expect(200)

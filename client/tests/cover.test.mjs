@@ -16,7 +16,7 @@ test('Bounds hold on every screen and resizing never moves another viewport',()=
  assert.ok(validCover({layers:[n,photo]},[{src:'uploaded'}]))
 })
 
-import {contrast,issues,move,routes,swapBrand} from '../src/v2/composition.mjs'
+import {changes,contrast,issues,move,routes,swapBrand} from '../src/v2/composition.mjs'
 test('Website sections keep links within available pages and preserve device layouts on brand sync',()=>{
  const profile={website:{pages:[{slug:'page-press'}],booking:true,gallery:true}}
  const a={id:1,page:'about',position:'before',destination:'page-press',design:{layers:[newLayer('title',[]),newLayer('action',[])]}}
@@ -33,4 +33,7 @@ test('Website sections keep links within available pages and preserve device lay
  assert.deepEqual(k.layers[0].phone,a.design.layers[0].phone)
  assert.notEqual(k.layers[0].color,a.design.layers[0].color)
  assert.equal(contrast('#ffffff','#000000'),21)
+ const updated={...a.design,layers:a.design.layers.map(n=>({...n,text:'Read',phone:[0,0,80,10]}))}
+ assert.equal(changes(a.design,updated).length,4)
+ assert.deepEqual(changes(a.design,a.design),[])
 })

@@ -35,3 +35,21 @@ export function contrast(a,b){
  const x=lum(a),y=lum(b)
  return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)
 }
+export function changes(current,proposal){
+ const summary=[]
+ for(const key of ['paper','accent','font','symbol']){
+  if(current[key]!==proposal[key])summary.push([key,current[key],proposal[key]])
+ }
+ for(let i=0;i<Math.max(current.layers.length,proposal.layers.length);i++){
+  const before=current.layers[i],after=proposal.layers[i]
+  const name=(i+1)+'. '+(after||before).kind
+  if(before?.kind!==after?.kind){
+   summary.push([name,before?.text||'—',after?.text||'—'])
+   continue
+  }
+  for(const k of ['text','color','size','align','phone','tablet','desktop']){
+   if(String(before[k])!==String(after[k]))summary.push([name+' · '+k,String(before[k]),String(after[k])])
+  }
+ }
+ return summary
+}

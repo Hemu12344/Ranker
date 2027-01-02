@@ -62,6 +62,12 @@ export async function domainLookup(req,res){
  if(!page||!/^[a-f0-9]{24}$/.test(page.slug))return res.sendStatus(404)
  res.json({slug:page.slug})
 }
+export async function domainStatus(scope){
+ if(!enabled(scope))return 'off'
+ const d=await Domain.findById(key(scope)).select('state claimed checkedAt').lean()
+ if(d?.state==='active'&&d.claimed&&+d.checkedAt>Date.now()-86400000)return 'checked'
+ return 'pending'
+}
 function view(d,s){
  const available=enabled(s)
  return {available,target:available?process.env.DOMAIN_TARGET:null,...(d?{host:d.host,state:d.state,proof:d.token,revision:d.revision,auto:available&&d.host===process.env.DOMAIN_DNS_HOST&&!!process.env.DOMAIN_DNS_TOKEN}:{revision:0})}

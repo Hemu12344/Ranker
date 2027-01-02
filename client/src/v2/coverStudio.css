@@ -40,3 +40,12 @@ dialog.gc-modal{width:100vw;height:100dvh;max-width:none;max-height:none;border-
 .gc-board[data-grid=true]::after{content:"";position:absolute;inset:0;background:linear-gradient(to right,#457a9166 1px,transparent 1px),linear-gradient(to bottom,#457a9166 1px,transparent 1px);background-size:5% 5%;pointer-events:none}
 .gc-probes{width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;position:absolute}
 .gc-warn{padding:12px;border-radius:9px;background:#fdf1db;color:#86410f}
+.gc-proposal{display:grid;gap:10px;overflow-wrap:anywhere}
+.gc-proposal h2,.gc-proposal p{margin:0}
+.gc-proposal ul{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.gc-proposal li{display:grid;padding:10px;background:#f4f7f3;border-radius:12px;font-size:14px;gap:3px}
+.gc-proposal del{color:#93523e}
+.gc-proposal ins{color:#185c41;text-decoration:none;font-weight:600}
+.gc-bar:has(+.gc-body .gc-proposal){position:relative}
+.gc-proposal footer{position:sticky;bottom:0;padding:10px 0;background:#fff}
+.gc-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.gc-pair .gc-stage{outline:1px solid #e2e8e2}

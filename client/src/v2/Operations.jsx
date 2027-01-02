@@ -41,7 +41,7 @@ function Desk({path,session}){
  const request=(method,url,data)=>api({method,url:path+url,data,expectedSession:session})
  const action=(method,url,data)=>run(()=>request(method,url,data))
  if(!data)return <p role="status">{error||'Checking access…'}</p>
- const tabs=data.website?['Domain']:data.role==='owner'?['Delivery','Team','Accounts','Alerts','Domain']:data.role==='courier'?['Delivery']:['Accounts']
+ const tabs=data.website?['Domain','Readiness']:data.role==='owner'?['Delivery','Team','Accounts','Alerts','Domain','Readiness']:data.role==='courier'?['Delivery']:['Accounts']
  const tab=tabs.includes(section)?section:tabs[0]
  return <>
   <header><h1>{data.website?'Your domain':'Business operations'}</h1><button disabled={busy} onClick={()=>{say('');refresh()}}>Refresh</button></header>
@@ -71,14 +71,61 @@ function Desk({path,session}){
      {o.progress!=='outForDelivery'&&<button onClick={()=>action('post','/delivery/'+o.id,{updated:o.updated,action:o.progress==='preparing'?'dispatched':'outForDelivery'})}>{o.progress==='preparing'?'Mark dispatched':'Start delivery'}</button>}
      {o.handoff?<p>Partner reported handoff · {new Date(o.handoff).toLocaleString()}. The owner must verify delivery and any cash received.</p>:
       o.progress==='outForDelivery'&&data.role==='courier'&&<button onClick={()=>{if(window.confirm('Report handoff to the owner? This leaves payment and final order status unchanged.'))action('post','/delivery/'+o.id,{action:'handoff',updated:o.updated})}}>Report handoff</button>}
+     {o.areaVersion!==undefined&&<DeliveryArea {...{o,request,run}}/>}
      {o.tracking&&o.progress!=='preparing'&&<Carrier {...{path,session}} id={o.id}/>}
     </article>)}
    </>}
    {tab==='Accounts'&&<Books {...{path,session,request,run}} owner={data.role==='owner'}/>}
+   {tab==='Readiness'&&<Readiness {...{path,session,pick}}/>}
    {tab==='Domain'&&<Domain {...{path,session,action}}/>}
    {tab==='Alerts'&&<Alerts {...{path,session,request,run}}/>}
   </fieldset>
  </>
+}
+function Readiness({path,session,pick}){
+ const {data,error}=useRead(path+'/readiness',session,0)
+ if(!data)return <p role="status">{error||'Checking your configuration…'}</p>
+ const {store,credits,providers}=data
+ const row=(name,status,detail,tab)=><article>
+  <header><h3>{name}</h3><strong>{typeof status==='string'?status:status?'Configured':'Off'}</strong></header>
+  <p>{detail}</p>
+  {tab&&<button onClick={()=>pick(tab)}>Open {tab}</button>}
+ </article>
+ return <>
+  <h2>Launch readiness</h2>
+  <p>These checks read your current settings. They never send a payment, message or AI request. Test each connection before sending customers here.</p>
+  {row('Website',data.published?'Published':'Private','Check your public address on a phone and submit a test enquiry.')}
+  {row('Studio',data.layers?'Enabled':'Off',data.layers+' layers per design · '+data.sections+' sections across pages.')}
+  {row('AI design',providers.length>0,(providers.join(', ')||'No eligible design provider')+' · '+credits.remaining+' of '+credits.limit+' monthly credits remaining.')}
+  {row('Custom domain',{checked:'TLS checked',pending:'Needs attention',off:'Off'}[data.domain],'Confirm ownership and open the HTTPS address after publication.','Domain')}
+  {store&&<>
+   {row('Test payment',store.test?'Test evidence recorded':'No evidence','Verify your merchant connection and signed Razorpay test webhook. Rehearse a refund separately.')}
+   {row('Online checkout',store.checkout,'Requires the published payment option, policy details and an enabled merchant account.')}
+   {row('Buyer sign-in email',store.buyerEmail,'Verify code delivery and expiry with your own test inbox.')}
+   {row('Shiprocket',store.carrier,'Compare one shipment number against the courier portal.','Delivery')}
+   {row('Delivery map',store.area,'An assigned courier can share an approximate area for 90 seconds on eligible orders.','Team')}
+   {row('WhatsApp updates',store.whatsapp,'Verify consent, template delivery, reminder scheduling and STOP.','Alerts')}
+   {row('Owner push',store.push,'Subscribe on your own phone and check a background notification.','Alerts')}
+   {row('Accounting sync',store.accounting,'Compare sales and refunds with the receiving ledger.','Accounts')}
+  </>}
+ </>
+}
+function DeliveryArea({o,request,run}){
+ const recent=o.areaUntil&&new Date(o.areaUntil)>new Date()
+ function share(){
+  if(!confirm('Share one approximate area with this signed-in buyer for up to 90 seconds? No background location access.'))return
+  run(async()=>{
+   const {coords}=await new Promise((yes,no)=>navigator.geolocation.getCurrentPosition(yes,no,{timeout:10000,maximumAge:0,enableHighAccuracy:false}))
+   const round=value=>Math.round(value*100)/100
+   await request('post','/area/'+o.id,{action:'refresh',approved:true,version:o.areaVersion,area:{lat:round(coords.latitude),lng:round(coords.longitude)}})
+  },'Shared the approximate area for up to 90 seconds.')
+ }
+ return <details>
+  <summary>Optional delivery map</summary>
+  <p>One tap shares a rounded location for up to 90 seconds. Only the signed-in buyer of this order can see it.</p>
+  <button disabled={!navigator.geolocation} onClick={share}>Share my area once</button>
+  {recent&&<button onClick={()=>run(()=>request('post','/area/'+o.id,{action:'remove',version:o.areaVersion,approved:true}),'Area removed.')}>Remove my area</button>}
+ </details>
 }
 function Carrier({path,id,session}){
  const [rev,change]=useState(0)

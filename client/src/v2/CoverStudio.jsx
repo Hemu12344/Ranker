@@ -1,5 +1,5 @@
 import SectionBook from './SectionBook'
-import {contrast} from './composition.mjs'
+import {contrast,changes} from './composition.mjs'
 import {useState,useRef,useEffect} from 'react'
 import {Undo2,Redo2,X,Monitor,Smartphone,Tablet,Move,Scaling,ArrowUp,ArrowDown} from 'lucide-react'
 import api from '../src/services/api'
@@ -33,6 +33,7 @@ function Editor({section,profile,access,session,business,language,apply,close}){
  const [past,back]=useState([]),[future,next]=useState([])
  const [selected,select]=useState(0),[review,preview]=useState(false)
  const [provider,choose]=useState(''),[instruction,write]=useState(''),[busy,wait]=useState(false),[notice,say]=useState('')
+ const [proposal,propose]=useState(null),[original,compare]=useState(false)
  const [purpose,choosePurpose]=useState('intro')
  const [snap,toggle]=useState(false)
  const [clips,flag]=useState([])
@@ -88,14 +89,15 @@ function Editor({section,profile,access,session,business,language,apply,close}){
   link.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
   link.download='brand.svg';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
  }
- async function generate(){
+ async function generate(revise=false){
   const target=['manual','online'].includes(site.commerce?.mode)?'store':'site'
-  const consent=setupApproval(chosenModel(access.options,provider),language,[instruction,target,language,...(section?[purpose]:[])])
+  const consent=setupApproval(chosenModel(access.options,provider),language,[instruction,target,language,...(section?[purpose]:[]),
+   ...(revise?[t('Current layout, colours and these words','मौजूदा डिज़ाइन, रंग और ये शब्द','Current layout, colours aur ye words'),...layers.map(n=>n.text)]:[])])
   if(!consent?.approval)return
   wait(true);say('')
   try{
-   const r=await api.post('/presence/manage/'+business+'/cover-design',{instruction,target,language,...(section?{purpose}:{}),...consent},{expectedSession:session})
-   commit(r.data.design);select(0)
+   const r=await api.post('/presence/manage/'+business+'/cover-design',{instruction,target,language,...(section?{purpose}:{}),...(revise?{previous:design}:{}),...consent},{expectedSession:session})
+   propose(r.data.design);compare(false);dialog.current.scrollTop=0
   }catch{say(t('No design was applied. Check your brief, plan and credits.','डिज़ाइन नहीं बदला। विवरण और क्रेडिट जाँचें।','Design nahi badla. Brief aur credits check karein.'))}
   finally{wait(false)}
  }
@@ -106,27 +108,42 @@ function Editor({section,profile,access,session,business,language,apply,close}){
  }
  const ready=validCover(design,profile.photos)&&layers.length<=access.limit
  const faint=layers.some(n=>n.kind!=='photo'&&contrast(n.color,['action','mark'].includes(n.kind)?design.accent:design.paper)<(n.size>=6?3:4.5))
- const exit=()=>{if(!past.length||window.confirm(t('Discard your edits?','बदलाव हटाएँ?','Changes hata dein?')))close()}
+ const exit=()=>{if(proposal){propose(null);return}if(!past.length||window.confirm(t('Discard your edits?','बदलाव हटाएँ?','Changes hata dein?')))close()}
  const label=k=>words(language,labels[choices.indexOf(k)])
  return <dialog className="gc-modal" ref={dialog} aria-label="Cover studio" onCancel={e=>{e.preventDefault();if(!busy)exit()}}>
   <div className="gc-bar">
    <strong>Growbhaya <em>Studio</em></strong>
-   <button type="button" disabled={!past.length||busy} aria-label="Undo" onClick={()=>{set(past.at(-1));back(past.slice(0,-1));next([...future,design]);select(0)}}><Undo2/></button>
-   <button type="button" disabled={!future.length||busy} aria-label="Redo" onClick={()=>{set(future.at(-1));next(future.slice(0,-1));back([...past,design]);select(0)}}><Redo2/></button>
+   <button type="button" disabled={!past.length||busy||!!proposal} aria-label="Undo" onClick={()=>{set(past.at(-1));back(past.slice(0,-1));next([...future,design]);select(0)}}><Undo2/></button>
+   <button type="button" disabled={!future.length||busy||!!proposal} aria-label="Redo" onClick={()=>{set(future.at(-1));next(future.slice(0,-1));back([...past,design]);select(0)}}><Redo2/></button>
    <button type="button" disabled={busy} onClick={exit} aria-label="Close"><X/></button>
   </div>
   <div className="gc-body">
    <div className="gc-preview">
     <div className="gc-row">{screens.map((d,i)=>{const Icon=devices[i];return <button type="button" key={d} aria-label={d} aria-pressed={device===d} onClick={()=>view(d)}><Icon/></button>})}</div>
-    <div className="gc-board" data-width={device} data-grid={snap&&!review}>
-     <CoverStage {...{design,device}} photos={profile.photos} controls={review||busy?null:stage}/>
+    <div className="gc-board" data-width={device} data-grid={snap&&!review&&!proposal}>
+     <CoverStage design={proposal&&!original?proposal:design} device={device} photos={profile.photos} controls={review||busy||proposal?null:stage}/>
      {busy&&<div className="gc-wait" role="status">{t('Designing three layouts…','तीन लेआउट बन रहे हैं…','Teen layouts ban rahe hain…')}</div>}
     </div>
-    {!review&&<small><Move/> {t('Drag to move','खींचकर रखें','Drag karein')} · <Scaling/> {t('Resize from corner','कोने से आकार बदलें','Corner se size badlein')}</small>}
+    {proposal&&<div className="gc-row">
+     <button type="button" aria-pressed={original} onClick={()=>compare(true)}>{t('Before','पहले','Pehle')}</button>
+     <button type="button" aria-pressed={!original} onClick={()=>compare(false)}>{t('Proposed','सुझाव','Suggestion')}</button>
+    </div>}
+    {!proposal&&!review&&<small><Move/> {t('Drag to move','खींचकर रखें','Drag karein')} · <Scaling/> {t('Resize from corner','कोने से आकार बदलें','Corner se size badlein')}</small>}
    </div>
    {review&&<div aria-hidden="true" className="gc-probes">{screens.map((d,i)=><div key={d} className="gc-probe" style={{width:[360,768,1280][i]}}><CoverStage design={design} device={d} photos={profile.photos}/></div>)}</div>}
    <fieldset disabled={busy} className="gc-settings">
-   {review?<><h2>{t('Check each screen','हर स्क्रीन जाँचें','Har screen check karein')}</h2>
+   {proposal?<div className="gc-proposal">
+    <h2>{t('Review AI changes','AI के बदलाव देखें','AI ke changes dekhein')}</h2>
+    <p>{t('Check every fact and screen. Your current design is unchanged.','हर तथ्य और स्क्रीन जाँचें। मौजूदा डिज़ाइन अभी नहीं बदला है।','Facts aur screens check karein. Abhi design nahi badla.')}</p>
+    <div className="gc-pair">{[design,proposal].map((d,i)=><div key={i}>
+     <small>{i?t('Proposed','सुझाव','Suggestion'):t('Before','पहले','Pehle')}</small><CoverStage design={d} photos={profile.photos} device={device}/>
+    </div>)}</div>
+    <ul>{changes(design,proposal).map(([key,a,b])=><li key={key}><small>{key}</small><del>{a}</del><ins>{b}</ins></li>)}</ul>
+    <footer className="gc-row">
+     <button type="button" onClick={()=>propose(null)}>{t('Discard','हटाएँ','Hata dein')}</button>
+     <button type="button" className="gc-main" onClick={()=>{commit(proposal);select(0);propose(null);preview(true)}}>{t('Accept and check','अपनाएँ और जाँचें','Apply aur check karein')}</button>
+    </footer>
+   </div>:review?<><h2>{t('Check each screen','हर स्क्रीन जाँचें','Har screen check karein')}</h2>
     <p>{t('Check text fit, contrast and the main button. Save and publish separately.','टेक्स्ट, रंग और मुख्य बटन जाँचें। सेव और प्रकाशित अलग से करें।','Text, colour aur main button dekhein. Save aur publish alag se karein.')}</p>
     {!!clips.length&&<p role="alert" className="gc-warn">{t('Text may be clipped. Resize layer','टेक्स्ट कट सकता है। आकार बढ़ाएँ','Text cut ho sakta hai. Size badaliye')} · {clips.join(', ')}</p>}
     {faint&&<p role="alert" className="gc-warn">{t('Low text contrast. Review your colours.','रंग बदलकर टेक्स्ट साफ़ करें।','Text halka hai. Colours check karein.')}</p>}
@@ -140,7 +157,10 @@ function Editor({section,profile,access,session,business,language,apply,close}){
      </select></label>}
      <label>{t('Name, purpose and style. No personal details.','नाम, काम और शैली। निजी जानकारी न दें।','Naam, kaam aur style. Private details na likhein.')}<textarea value={instruction} maxLength="128" onChange={e=>write(e.target.value)}/></label>
      <ModelChoice options={access.options} selected={provider} choose={choose}/>
-     <button type="button" disabled={!instruction.trim()} onClick={generate}>{section?t('Generate section','हिस्सा बनाएँ','Section banayein'):t('Generate a new cover','नया कवर बनाएँ','Naya cover banayein')}</button>
+     {layers.length>0&&<p>{layers.length<=6&&!layers.some(n=>n.kind==='photo')?
+      <button type="button" className="gc-main" disabled={!ready||!instruction.trim()} onClick={()=>generate(true)}>{t('Revise this design','यह डिज़ाइन बदलें','Ye design badlein')}</button>:
+      t('AI revisions support up to six text or logo layers without photos.','AI संपादन के लिए अधिकतम छह टेक्स्ट या लोगो परतें रखें, बिना फोटो के।','AI edit ke liye six text ya logo layers tak rakhein, photos ke bina.')}</p>}
+     <button type="button" disabled={!instruction.trim()} onClick={()=>generate()}>{section?t('Generate section','हिस्सा बनाएँ','Section banayein'):t('Generate a new cover','नया कवर बनाएँ','Naya cover banayein')}</button>
     </details>}
     {notice&&<span role="status">{notice}</span>}
     <div className="gc-row">

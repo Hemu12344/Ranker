@@ -29,6 +29,7 @@ function settings(s,e=process.env){
     !/^[a-z0-9_]{2,100}$/.test(e.ORDER_WA_TEMPLATE||''))return null
  return {config,connection,number:e.ORDER_WA_NUMBER,name:e.ORDER_WA_TEMPLATE,language:e.ORDER_WA_LANGUAGE}
 }
+export const alertStatus=scope=>({whatsapp:!!settings(scope),push:!!vapid(scope)})
 export function registerAlerts(router){
  router.get('/:business/alerts',async(req,res)=>{
   if(!req.isOwner)return res.sendStatus(403)

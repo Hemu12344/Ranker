@@ -8,12 +8,19 @@ import User from '../models/user.js'
 import StoreOrder from '../models/StoreOrder.js'
 import Audit from '../models/PlatformAudit.js'
 import {websiteTier} from '../services/premiumWebsite.js'
-import {inTransit} from '../services/deliveryUpdate.js'
+import {deliveryUpdatesEnabled} from '../config/merchantPilot.js'
+import {inTransit,removeCourierArea,shareCourierArea,updateInput} from '../services/deliveryUpdate.js'
 import {nextDeliveryProgress} from '../services/storeOrders.js'
 import {connected,carrierStatus} from '../services/carrierStatus.js'
 import {Posting,configured,unresolved} from '../services/ledgerSync.js'
 import {settlement,csv,invoice,tally} from '../services/orderBooks.js'
-import {registerAlerts} from '../services/orderAlerts.js'
+import {modelChoices} from '../services/modelRouting.js'
+import {shopBalance} from '../services/shopCredits.js'
+import {canvasLimit,sectionLimit} from '../services/coverSchema.js'
+import {testEvidence,onlineMethodAllowed} from '../services/storeCommerce.js'
+import StorePaymentConnection from '../models/StorePaymentConnection.js'
+import {domainStatus} from '../services/domainDesk.js'
+import {alertStatus,registerAlerts} from '../services/orderAlerts.js'
 import {domainLookup,registerDomains} from '../services/domainDesk.js'
 
 const router=Router()
@@ -58,6 +65,23 @@ router.use('/:business',async(req,res,next)=>{
  next()
 })
 registerDomains(router)
+router.get('/:business/readiness',async(req,res)=>{
+ if(!req.isOwner)return res.sendStatus(403)
+ const page=await mongoose.model('Presence').findOne(req.ops).select('live.website.enabled live.website.commerce').lean()
+ const studio=canvasLimit(req.workspace)
+ const status={published:!!page?.live?.website?.enabled,domain:await domainStatus(req.ops),
+  credits:await shopBalance(req.workspace),layers:studio,sections:sectionLimit(req.workspace),
+  providers:studio?(modelChoices(req,'canvas')||[]).map(o=>o.provider):[]}
+ if(req.siteOnly)return res.json(status)
+ const connections=await StorePaymentConnection.find(req.ops).select('mode keyId verifiedAt webhookId webhookVerifiedAt enabledAt').lean()
+ const live=connections.find(c=>c.mode==='live')
+ const e=process.env
+ const buyerEmail=(e.MAIL_PROVIDER||'').trim().toLowerCase()==='brevo'?
+  !!(e.BREVO_API_KEY&&e.BREVO_SENDER_EMAIL):!!(e.SMTP_HOST&&e.SMTP_USER&&e.SMTP_PORT&&e.SMTP_PASS&&e.MAIL_FROM)
+ res.json({...status,store:{...alertStatus(req.ops),buyerEmail,accounting:configured(req.ops),carrier:connected(req.ops),
+  area:deliveryUpdatesEnabled(req.workspaceId),test:testEvidence(connections.find(c=>c.mode==='test')),
+  checkout:onlineMethodAllowed({website:page?.live?.website,connection:live})}})
+})
 router.get('/:business',async(req,res)=>{
  if(req.siteOnly)return res.json({role:req.opRole,website:true})
  const view={role:req.opRole}
@@ -74,6 +98,8 @@ router.get('/:business',async(req,res)=>{
   if(!req.isOwner)Object.assign(filter,{deliveryAgent:req.user._id,grantVersion:req.permission.sequence})
   const orders=await StoreOrder.find(filter).select('+deliveryAgent +grantVersion +handoffReportedAt').sort({createdAt:-1}).limit(100).lean()
   view.orders=orders.filter(o=>inTransit(o)||req.isOwner&&nextDeliveryProgress(o,'dispatched')).map(o=>({
+   ...(!req.isOwner&&o.buyerId&&!o.handoffReportedAt&&o.deliveryProgress==='outForDelivery'&&deliveryUpdatesEnabled(req.workspaceId)?
+    {areaVersion:o.deliveryVersion||0,areaUntil:o.deliverySharedUntil}:{}),
    id:o._id,progress:o.deliveryProgress,handoff:o.handoffReportedAt,assigned:o.deliveryAgent,updated:o.updatedAt,tracking:!!(connected(req.ops)&&o.shipment?.awb),
    ...(inTransit(o)?{phone:o.customerPhone,address:o.deliveryAddress,due:o.cash&&o.paymentStatus==='unpaid'?o.totalMinor:0}:{})
   }))
@@ -94,6 +120,7 @@ router.put('/:business/team',async(req,res)=>{
    const permission=await Access.findOneAndUpdate({_id:key(req.ops,member),sequence:version},
     {$set:{...req.ops,member,expires,role},$inc:{sequence:1}},{session,upsert:version===0,returnDocument:'after'})
    if(!permission)return false
+   await removeCourierArea(req.ops,{courier:member},session)
    await StoreOrder.updateMany({...req.ops,deliveryAgent:member},{$unset:{deliveryAgent:1,grantVersion:1,handoffReportedAt:1}},{session})
    await auditing(req,'order_access',{role,member,expires},session)
    return true
@@ -121,10 +148,12 @@ router.post('/:business/delivery/:order',async(req,res)=>{
    if(req.isOwner){o.deliveryAgent=actor;o.grantVersion=p.sequence}
   }
   if(action==='assign'){
+   await removeCourierArea(req.ops,{_id:o._id},session)
    o.handoffReportedAt=undefined
    if(!actor){o.deliveryAgent=undefined;o.grantVersion=undefined}
   }else if(action==='handoff'){
    if(req.isOwner||o.deliveryProgress!=='outForDelivery'||o.handoffReportedAt)return false
+   await removeCourierArea(req.ops,{_id:o._id},session)
    o.handoffReportedAt=new Date()
   }else{
    if(o.deliveryProgress===action||!nextDeliveryProgress(o,action))return false
@@ -132,6 +161,25 @@ router.post('/:business/delivery/:order',async(req,res)=>{
   }
   await o.save({session})
   await auditing(req,'order_'+action,{order:o.id,member},session)
+  return true
+ })
+ res.sendStatus(changed?200:409)
+})
+router.post('/:business/area/:order',rateLimit({windowMs:60000,limit:12}),async(req,res)=>{
+ if(req.opRole!=='courier'||!deliveryUpdatesEnabled(req.workspaceId))return res.sendStatus(403)
+ const input=updateInput.safeParse(req.body)
+ if(!input.success||input.data.action==='share'||!id.safeParse(req.params.order).success)return res.sendStatus(400)
+ const {version,area}=input.data
+ const actor=req.user._id
+ const changed=await mongoose.connection.transaction(async session=>{
+  const order=await StoreOrder.findOne({...req.ops,...active,_id:req.params.order,deliveryAgent:actor,grantVersion:req.permission.sequence,
+   deliveryProgress:'outForDelivery',handoffReportedAt:null}).session(session)
+  if(!order?.buyerId||!inTransit(order)||(order.deliveryVersion||0)!==version||version>=(area?999:1000))return false
+  const permit=await Access.findOne({_id:key(req.ops,actor),sequence:req.permission.sequence,role:'courier',expires:{$gt:new Date()}}).session(session)
+  if(!permit||!await User.exists({...members(req.workspaceId),_id:actor}).session(session))return false
+  if(!await shareCourierArea(req.ops,order,actor,area,permit.expires,session))return false
+  await order.save({session})
+  await auditing(req,area?'courier_area':'courier_withdraw',{order:order._id,version:order.deliveryVersion},session)
   return true
  })
  res.sendStatus(changed?200:409)

@@ -17,7 +17,7 @@ with sync_playwright() as pw:
     expect(p.locator(".ops")).to_be_visible(timeout=8000)
     for width in [360, 1280]:
         p.set_viewport_size({"width":width,"height":860})
-        for label,expected in [("Delivery","Out for delivery"),("Team","Staff access"),("Alerts","WhatsApp"),("Domain","Connect a subdomain"),("Accounts","Payment register")]:
+        for label,expected in [("Delivery","Out for delivery"),("Team","Staff access"),("Alerts","WhatsApp"),("Domain","Connect a subdomain"),("Readiness","Launch readiness"),("Accounts","Payment register")]:
             p.locator(".ops nav").get_by_text(label, exact=True).click()
             expect(p.locator(".ops")).to_contain_text(expected)
             if label=="Accounts":
@@ -43,5 +43,8 @@ with sync_playwright() as pw:
     p.locator('.gc-link').click()
     expect(p).to_have_url(origin+'/p/'+config['slug']+'/contact')
     expect(p.locator('.gb-content-panel')).to_have_count(0)
+    p.wait_for_load_state('networkidle')
     assert not errors,errors
+    p.close()
+    browser.close()
     print("PASS orders, team, alerts, domain and invoice review on mobile and desktop")
