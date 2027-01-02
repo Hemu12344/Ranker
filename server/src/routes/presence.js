@@ -73,7 +73,10 @@ const photo=z.string().max(215000).refine(value=>{
  return bytes.length>100 && bytes.subarray(-2).toString('hex')==='ffd9' && bytes.toString('base64')===content
 })
 const sectionList=z.array(z.enum(['Services','Booking','About','Gallery','Reviews','FAQ'])).max(6).refine(rows=>new Set(rows).size===rows.length)
+import {canvas} from '../services/coverSchema.js'
+import {canvasOptions,generateCover} from '../services/canvas.js'
 const premium=z.object({
+ canvas:canvas.optional(),
  collection:z.literal('editorial').optional(),
  visual:visualSchema.optional(),fulfillment:fulfillmentSchema.optional(),
  pages:storePages.optional(),
@@ -206,6 +209,7 @@ router.use('/manage/:id',auth,roles('owner','admin'),async(req,res,next)=>{
  res.set('Cache-Control','private, no-store')
  next()
 })
+router.post('/manage/:id/cover-design',roles('owner'),requireActivePlan,rateLimit({windowMs:60000,limit:4}),generateCover)
 registerMarket(router,Presence)
 router.post('/manage/:id/check-rehearsal',roles('owner'),requireActivePlan,simulateCheck)
 registerManagedQuotes(router,Presence,roles,requireActivePlan)
@@ -253,6 +257,7 @@ const view=(p,workspace)=>({handle:p?.handle,slug:p?.slug,draft:p?.draft,live:p?
 registerShopHistory(router,{Presence,owner:roles('owner'),active:requireActivePlan,draftProfile,view})
 router.get('/manage/:id',async(req,res)=>res.json({
  ...view(await Presence.findOne(req.pageScope).lean(),req.workspace),
+ ...(canvasOptions(req)?{coverStudio:canvasOptions(req)}:{}),
  ...(quickEnquiries(req)?{quickEnquiry:true}:{}),
  needsRegistration:await needsRegistration(req.pageScope),
  ...(managedScope(req)?{verificationPending:await pendingChecks(req)}:{}),

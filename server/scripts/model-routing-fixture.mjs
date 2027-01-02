@@ -45,6 +45,10 @@ try{
   design,tone:['pine','spice','lake'][i],intent:'browse',first:'Services',frame:'soft',
   art:'craft',cover:['showcase','monogram','statement'][i],spacing:i?'compact':'airy',grid:['tiles','feature','list'][i],invitation:'Ask about vases'
  }))
+ const cover={paper:'#fffaf5',accent:'#1b4141',font:'serif',symbol:'leaf',layers:['mark','title','copy','action'].map((kind,i)=>{
+  const box=[8,4+22*i,82,18]
+  return {kind,text:['A','Clay','Art','Explore'][i],color:i===0||i===3?'#ffffff':'#122523',align:'center',size:4,phone:box,tablet:box,desktop:box}
+ })}
  let mode='content'
  globalThis.fetch=async(url,opts)=>{
   const host=new URL(url).hostname
@@ -55,7 +59,7 @@ try{
   if(mode==='store'){
    assert.ok(opts.body.includes('Vases')&&!opts.body.includes('Jaipur')&&!opts.body.includes('19900'))
   }
-  const text=JSON.stringify(mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
+  const text=JSON.stringify(mode==='canvas'?cover:mode==='overlap'?{...cover,layers:cover.layers.map(n=>({...n,phone:[1,1,60,20]}))}:mode==='store'?{choices:styles}:mode==='invalid'?{choices:styles.map(p=>({...p,cover:'monogram'}))}:mode==='setup'?{categories:['Art'],description:'Art classes'}:
     mode==='website'?{headline:'Hello',tagline:'Explore art',cta:'Contact us',aboutTitle:'About us',theme:'Forest',design:'Modern',layouts:[
       {design:'Elegant',theme:'Plum',image:'detail',sectionOrder:['Gallery','Services','Reviews','About','Booking','FAQ']},
       {design:'Modern',theme:'Ocean',image:'workspace',sectionOrder:['Services','About','Booking','Gallery','Reviews','FAQ']}
@@ -206,6 +210,21 @@ try{
  assert.deepEqual(saved.draft,draft)
  assert.equal(saved.live,null)
  assert.equal(await Entry.countDocuments({action:'storeDesign',state:'settled'}),5)
+ env.AI_CANVAS_WORKSPACES=w.id
+ await mongoose.model('SetupBudget').updateOne({_id:'suggestions:'+w.id},{$set:{attempts:[]}})
+ const endpoint='/api/presence/manage/'+shop.id
+ const options=(await request(api).get(endpoint).set('Authorization',auth).expect(200)).body.coverStudio.options
+ assert.equal(options.length,4)
+ const generate=(instruction,choice)=>request(api).post(endpoint+'/cover-design').set('Authorization',auth)
+  .send({instruction,target:'store',language:'en',approval:{...choice,consent:true}})
+ await generate('owner@example.invalid',options[0]).expect(400)
+ await generate('Clay',chosen).expect(409)
+ mode='overlap'
+ await generate('Clay',options[0]).expect(503)
+ mode='canvas'
+ assert.deepEqual((await generate('Clay',options[1]).expect(200)).body.design,cover)
+ assert.equal(await mongoose.model('LocalSetupCredits').countDocuments({'entries.action':'canvas'}),1)
+ console.log('Passed responsive cover generation, scope, consent, privacy and rejection of overlapping layers.')
  const logs=JSON.stringify([data,modelSetup(),await Entry.find().lean(),await mongoose.model('GrowthAdvice').find().lean()])
  for(const [prefix] of Object.values(transports))assert.ok(!logs.includes(env[prefix+'_API_KEY']))
  assert.ok(!logs.includes('owner@example.invalid'))

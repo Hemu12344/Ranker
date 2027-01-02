@@ -1,3 +1,5 @@
+import CoverStudio from '../v2/CoverStudio'
+import {CoverStage} from '../v2/CoverStage'
 import StoreCover from './StoreCover'
 import {useReveal} from '../v2/useReveal'
 import {Sparkles} from 'lucide-react'
@@ -39,7 +41,7 @@ export function Catalogue({listing,t,counts,adjust,disabled,language=listing.lan
   const heading=useRef(null)
   const style=listing.presentation
   return <section className="mk-list" data-cover={style?.cover} data-spacing={style?.spacing} data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
-    {style?.cover?<StoreCover style={language===listing.language?style:{...style,invitation:undefined}} language={language}
+    {listing.canvas?<CoverStage design={listing.canvas} go={text=><button type="button" className="gc-link" onClick={()=>heading.current?.focus()}>{text}</button>}/>:style?.cover?<StoreCover style={language===listing.language?style:{...style,invitation:undefined}} language={language}
       onBrowse={adjust?()=>heading.current?.focus():undefined} name={listing.name} city={listing.city} items={listing.items.map(i=>i.name)}/>:<div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1>{listing.city&&<span><MapPin size={15}/>{listing.city}</span>}
      {style&&<strong>{language===listing.language&&style.invitation||designLabels(language)[style.intent]}</strong>}</div>}
     <div className="mk-body"><h2 tabIndex={-1} ref={heading}>{t.items}</h2>
@@ -136,8 +138,9 @@ function Buyer({data,path,slug}){
 
 const inputs=draft=>draft.items.map(item=>({name:item.name,
   amount:item.price===null?'':(item.price/100).toFixed(item.price%100?2:0)}))
-function Merchant({data,path,session,Code,language,planOpen,business,planner,previewWebsite,backToSite,websiteRevision}){
+function Merchant({coverStudio,data,path,session,Code,language,planOpen,business,planner,previewWebsite,backToSite,websiteRevision}){
   const [page,set]=useState(data)
+  const [canvas,design]=useState(data.draft.canvas)
   const [presentation,apply]=useState(data.draft.presentation)
   const auto=!!planner?.options?.length
   const [planning,openPlanner]=useState(Boolean(planOpen||(auto&&!data.draft.presentation)))
@@ -162,7 +165,7 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
   const candidates=page.revision===0?page.candidates:undefined
   const items=rows.map(({name,amount})=>({name:name.trim(),price:paise(amount)}))
   function leaveStore(){
-    const dirty=presentation!==draft.presentation||name!==draft.name||city!==(draft.city||'')||JSON.stringify(rows)!==JSON.stringify(inputs(draft))
+    const dirty=canvas!==draft.canvas||presentation!==draft.presentation||name!==draft.name||city!==(draft.city||'')||JSON.stringify(rows)!==JSON.stringify(inputs(draft))
     if(!dirty||confirm(t.discard))backToSite()
   }
   function update(index,fields){
@@ -182,10 +185,10 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
     lock(true)
     try{
       const {data:updated}=await api.put(path,{action,revision:page.revision,
-        ...(action==='save'?{draft:{name,city,language,items,...(presentation?{presentation}:{})}}:action==='share'?{approved:true}:{})},{expectedSession:session})
+        ...(action==='save'?{draft:{name,city,language,items,...(canvas?{canvas}:{}),...(presentation?{presentation}:{})}}:action==='share'?{approved:true}:{})},{expectedSession:session})
       if(!sameSession(session,localStorage.getItem('rankai_token')))return
       set(updated)
-      if(action!=='hide'){openPlanner(false);apply(updated.draft.presentation);edit(inputs(updated.draft));rename(updated.draft.name);relocate(updated.draft.city)}
+      if(action!=='hide'){openPlanner(false);apply(updated.draft.presentation);design(updated.draft.canvas);edit(inputs(updated.draft));rename(updated.draft.name);relocate(updated.draft.city)}
       show(action==='save')
       if(action==='share'){customize(false);window.scrollTo({top:0,behavior:'instant'})}
     }catch(e){warn(e.response?.status===409?t.changed:e.response?.status===400?t.invalid:
@@ -217,6 +220,7 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
       <button disabled={busy} onClick={()=>previewWebsite({...websiteList(page.live),...(planner&&page.live.presentation?{presentation:page.live.presentation}:{})})}>{t.website}<ArrowRight/></button>
       <p>{t.transfer} {page.live.items.length>20&&t.firstTwenty}</p>
     </div>}
+    {plan.active&&!review&&!capture&&<CoverStudio profile={{website:{enabled:true,commerce:{mode:'manual'},canvas}}} access={coverStudio} language={language} session={session} business={business._id} apply={p=>{design(p.website.canvas);customize(true)}} disabled={busy}/>}
     {plan.active&&planner&&business?.localOffer&&!review&&!capture&&<>
       <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{auto?<><Sparkles/>{planning?d.close:d.storeAi}</>:d.edit}</button>
       {planning&&<DesignPicker key={business._id+language} businessId={business._id} name={name} work={business.localOffer} current={presentation}

@@ -8,8 +8,8 @@ import {writerStatus} from './studioStatus.js'
 import {providerText} from './shopBrief.js'
 
 const names={gemini:'GEMINI',openai:'OPENAI',claude:'ANTHROPIC',perplexity:'PERPLEXITY'}
-const scopes={workflow:'AI_WORKFLOW_WORKSPACES',site:'AI_TRIAL_SITE_WORKSPACES',store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
-const tasks={workflow:['workflow',900],sitePair:['site',800],storeDesign:['store',1800],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
+const scopes={canvas:'AI_CANVAS_WORKSPACES',workflow:'AI_WORKFLOW_WORKSPACES',site:'AI_TRIAL_SITE_WORKSPACES',store:'AI_STORE_WORKSPACES',content:'AI_GROWTH_WORKSPACES',growth:'AI_GROWTH_WORKSPACES',website:'AI_WEBSITE_WORKSPACES',setup:'AI_SETUP_WORKSPACES'}
+const tasks={canvas:['canvas',1850],workflow:['workflow',900],sitePair:['site',800],storeDesign:['store',1800],content:['content',1500],advice:['growth',1000],website:['website',4200],setup:['setup',1800]}
 const tag=(provider,model,workspace,scope)=>createHash('sha256').update([workspace,scope,provider,model].join('/')).digest('hex').slice(0,20)
 export const modelApproval=z.object({
  provider:z.enum(Object.keys(names)),version:z.string().regex(/^[a-f0-9]{20}$/),consent:z.literal(true)
@@ -35,7 +35,7 @@ export function modelChoices(req,scope='growth'){
    (req.workspaceRole==='owner'&&String(w.owner)!==String(user._id))||
    (w.plan==='trial'&&req.workspaceRole!=='owner'))return []
  if(scope==='site'&&(w.plan!=='trial'||w.trialVersion!=='verified-v2'))return []
- if(['workflow','store'].includes(scope)&&req.workspaceRole!=='owner')return []
+ if(['canvas','workflow','store'].includes(scope)&&req.workspaceRole!=='owner')return []
  if(scope==='website'&&w.plan==='trial')return []
  const limit=scope==='setup'?1:({trial:1,starter:1,growth:2,agency:4,enterprise:4}[w.plan]||0)
  const bucket=scope==='content'?'growth':scope

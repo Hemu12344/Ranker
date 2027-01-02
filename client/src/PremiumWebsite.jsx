@@ -19,6 +19,7 @@ import { Fragment, useState,cloneElement } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowUpRight, ArrowRight, MapPin, Clock3, MessageCircle, Check, ChevronDown, ShoppingBag, CalendarDays, Store, Menu, X, House, UserRound, Package, Grid2X2 } from 'lucide-react'
 import './premiumWebsite.css'
+import {CoverStage} from './v2/CoverStage'
 import api from './src/services/api'
 
 const premiumDefaults = () => ({enabled:false,design:'Editorial',headline:'',tagline:'',cta:'',aboutTitle:'',gallery:false,booking:false,services:[],faq:[]})
@@ -234,12 +235,13 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
    {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>,{className:'pw-btn pw-header-action'})}
   </header>
   {custom&&<StorePage storefront={shopView} page={custom} {...{p,go,shop,booking}} editing={editor?.edit}/>}
-  {page==='home'&&studio&&<StudioCover p={p} actions={<>
+  {page==='home'&&c.canvas&&<CoverStage design={c.canvas} photos={p.photos} go={label=>go(primary[0],label,{className:'gc-link'})}/>}
+  {page==='home'&&!c.canvas&&studio&&<StudioCover p={p} actions={<>
     {go(primary[0],<>{primary[1]}<ArrowUpRight size={16}/></>)}
     {adaptive&&shop&&booking&&go('book',w.appointment)}
     {!shop&&p.catalogue.length>0&&go(primary[0]==='services'?'contact':'services',primary[0]==='services'?action:catalogueLabel)}
   </>}/>}
-  {page==='home'&&!studio&&shop&&p.industry&&<section className="pw-store-cover">
+  {page==='home'&&!c.canvas&&!studio&&shop&&p.industry&&<section className="pw-store-cover">
     <div>{p.location&&<span><MapPin size={15}/>{p.location}</span>}
       <h1>{c.headline||p.name}</h1>
       <p>{c.tagline||p.about}</p>
@@ -248,7 +250,7 @@ FAQ: (!!c.faq.length&&<section className="pw-section"><h2>Frequently asked quest
     {cover?<img src={cover.src} alt={cover.alt||p.name}/>:<IndustryMark kind={p.industry}/>}
   </section>}
   {page==='home'&&!shop&&<>
-   {!studio&&<div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
+   {!c.canvas&&!studio&&<div className={'pw-hero pw-hero-v2'+(cover?' pw-has-cover':' pw-no-cover')}>
     <div className="pw-hero-copy">{p.location&&<span className="pw-location"><MapPin size={15}/>{p.location}</span>}
      <h1>{c.headline||p.name}</h1>{(c.tagline||p.about)&&<p>{c.tagline||p.about}</p>}<div className="pw-actions">{go(primary[0],<>{primary[1]}<ArrowRight size={19}/></>,{className:'pw-btn'})}{p.catalogue.length>0&&go('services',catalogueLabel,{className:'pw-outline'})}</div></div>
     {cover?<div className="pw-hero-media"><img className="pw-hero-image" src={cover.src} alt={cover.alt||p.name}/></div>:wording&&!p.logo?<IndustryMark kind={p.industry}/>:<div className="pw-hero-art" aria-hidden="true"><div className="pw-art-ring"/><div className="pw-art-inner">{p.logo?<img src={p.logo} alt=""/>:<Store size={76} strokeWidth={1}/>}</div></div>}

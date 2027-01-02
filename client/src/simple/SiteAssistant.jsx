@@ -14,6 +14,7 @@ import {Direction,DesignCredit,CustomerRun} from './DesignStudio'
 import {designWords,withRhythm} from './designStudio.mjs'
 import {prepareImage} from '../siteTools.mjs'
 import {sameSession} from '../sessionPolicy.mjs'
+import CoverStudio from '../v2/CoverStudio'
 import PageComposer from './PageComposer'
 import DesignVoice from './DesignVoice'
 import {ShopArt} from './StudioCover'
@@ -37,7 +38,7 @@ import './assistant.css'
 
 const icons={...Object.fromEntries(Object.keys(trades).map(k=>[k,Store])),craft:Amphora,retail:Store,beauty:Scissors,food:Coffee,care:HeartPulse,learn:GraduationCap,fitness:Dumbbell,fashion:Shirt,service:Wrench,other:Store}
 
-export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
+export default function SiteAssistant({coverStudio,planOpen,quickEnquiry,coverKey,openStore,launch,done,studio,sandbox,history,manage,quotePilot,revision,b,setup,session,advanced,language,profile,Site,busy,note,save,edit,stored,registration,catalogueStart,live}) {
   const t=labels(language)
   const planner=setup.actionDesign
   const d=designLabels(language)
@@ -281,6 +282,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
       <Store size={23}/><span>{marketText(language).useStore}<small>{marketText(language).noHosting}</small></span><ChevronRight size={18}/>
     </button>}
     {!first&&offer&&choosing&&!needsChoice&&<CustomerRun p={candidate} shop={shop} booking={access&&booking} t={{...words,...v}} key={kind+selected+shop+booking+candidate.catalogue.length}/>}
+    {!first&&!needsChoice&&!capturing&&<CoverStudio profile={candidate} access={coverStudio} {...{language,session}} business={b._id} apply={edit} disabled={locked}/>}
     {!first&&studio?.editor&&candidate.website?.enabled&&!needsChoice&&!capturing&&<PageComposer access={access} business={b._id} key={revision} limit={studio.pages} {...{candidate,language,session,Site,locked,note}} commit={approve}/>}
     <div className="gs-full-site"><Site key={kind+selected} p={candidate} storePreview={storePreview}/></div>
     <div className="gs-approval">
