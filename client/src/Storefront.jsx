@@ -36,9 +36,10 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
  const t=(en,hi,mix)=>language==='hi'?hi:language==='mix'?mix:en
  const buyerKey='growbhaya-buyer:'+slug
  const [buyer,setBuyer]=useState(()=>{try{return sessionStorage.getItem(buyerKey)||''}catch{return ''}})
+ const buyerRequest=buyer?{headers:{'X-Store-Session':buyer}}:{}
  const [address,setAddress]=useState('')
  function changeBuyer(token){
-  setJoin(false);setPoints('');setBuyer(token)
+  setJoin(false);setPoints('');setBuyer(token);setAddress('');setOrder(null);setPending(null)
   setCoupon("");setQuote(null)
   try{if(token)sessionStorage.setItem(buyerKey,token);else sessionStorage.removeItem(buyerKey)}catch{/* memory only */}
  }
@@ -149,9 +150,9 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
  async function checkStatus(){
   if(!reference||!begin())return
   try{
-   const {data}=await api.post(path+'/orders/status',{reference})
+   const {data}=await api.post(path+'/orders/status',{reference},buyerRequest)
    accept(data.data)
-   if(data.data.paymentMode==='live'||data.data.testOrder){const r=await api.post(path+'/payment/status',{reference});accept(r.data.data)}
+   if(data.data.paymentMode==='live'||data.data.testOrder){const r=await api.post(path+'/payment/status',{reference},buyerRequest);accept(r.data.data)}
   }catch(e){setError(e.response?.data?.message||'Could not confirm status. Try again later.')}
   finally{end()}
  }
@@ -159,7 +160,7 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
   if(!order||(!order.testOrder&&order.paymentMode!=='live')||order.paymentStatus!=='unpaid'||order.status==='cancelled'||!begin())return
   try{
    const Razorpay=await loadCheckout()
-   const {data}=await api.post(path+'/payment/start',{reference})
+   const {data}=await api.post(path+'/payment/start',{reference},buyerRequest)
    accept(data.data)
    const c=data.checkout
    if(!c){end();return}
@@ -167,7 +168,7 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
    const popup=new Razorpay({key:c.keyId,amount:c.amount,currency:c.currency,order_id:c.gatewayOrderId,name,description:order.testOrder?'TEST payment · No real purchase':'Order '+reference,
     handler:async receipt=>{
      try{
-      const r=await api.post(path+'/payment/verify',{reference,gatewayOrderId:receipt.razorpay_order_id,paymentId:receipt.razorpay_payment_id,signature:receipt.razorpay_signature})
+      const r=await api.post(path+'/payment/verify',{reference,gatewayOrderId:receipt.razorpay_order_id,paymentId:receipt.razorpay_payment_id,signature:receipt.razorpay_signature},buyerRequest)
       accept(r.data.data)
       if(r.data.data.paymentStatus!=='paid')setError('Payment not confirmed. Check status.')
      }catch(e){setError(e.response?.data?.message||'Payment confirmation unavailable. Check status before paying again.')}
@@ -192,6 +193,8 @@ function StoreSession({onCount,collection,slug,name,visit,section='shop',initial
   setCoupon(code);setQuote(null)
   return 'Code added. Check your total in the cart before ordering.'
  }} path={path} token={buyer} onSession={changeBuyer} onAddress={setAddress}/>}
+ {section==='cart'&&buyer&&<p>{t('Use this account to check your payment, track delivery or request a return.','भुगतान, डिलीवरी और वापसी के लिए इसी खाते का उपयोग करें।','Payment, delivery aur return ke liye isi account ka use karein.')}</p>}
+ {reference&&section!=='account'&&<Link to={'/p/'+encodeURIComponent(slug)+'/account'}>Open buyer account</Link>}
  {error&&<p className="store-notice" role="alert">{error}</p>}
  {reminders&&remindNow&&selected.length>0&&section!=='cart'&&!reference&&<aside className="store-order-card">
   <strong>Still in your cart · {money(total)}</strong><Link to={cartUrl}>Review {count} items at current prices</Link>

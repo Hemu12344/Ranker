@@ -22,7 +22,7 @@ import {connected,registerCarrier} from '../services/carrierStatus.js'
 import {paymentTotals,registerFulfilment,options,validateChoice} from '../services/storeFulfilment.js'
 import {productTax,registerTax} from '../services/storeTax.js'
 import {applyPoints} from '../services/storeWallet.js'
-import {Buyer,currentBuyer,registerBuyerRoutes} from '../services/storeBuyer.js'
+import {Buyer,buyerOrderFilter,currentBuyer,registerBuyerRoutes} from '../services/storeBuyer.js'
 import {Movement, movement, recordStock} from '../services/inventoryLedger.js'
 import {recordVisit,totals,detailedTotals,trafficSources,siteSections} from './siteStats.js'
 import {Router} from 'express'
@@ -610,7 +610,7 @@ router.post('/public/:slug/orders',limit,visible,publicStore,async(req,res)=>{
 router.post('/public/:slug/orders/status',rateLimit({windowMs:60000,limit:12}),visible,publicStore,async(req,res)=>{
  const parsed=z.object({reference:visit}).strict().safeParse(req.body)
  if(!parsed.success)return res.sendStatus(400)
- const order=await StoreOrder.findOne({...req.storeScope,...parsed.data}).lean()
+ const order=await StoreOrder.findOne({...req.storeScope,...await buyerOrderFilter(req,res),...parsed.data}).lean()
  if(!order)return res.status(404).json({message:'Order not found yet. Do not place another order until the business confirms.'})
  res.json({data:publicOrder(order)})
 })
@@ -620,8 +620,8 @@ const trackingLimit=rateLimit({windowMs:60000,limit:12})
 router.post('/public/:slug/orders/track',trackingLimit,visible,publicStore,async(req,res)=>{
  const parsed=trackingInput.safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Enter your order reference and original mobile number.'})
- const order=await StoreOrder.findOne({...req.storeScope,reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
- if(!order)return res.status(404).json({message:'Order not found. Check the reference and mobile number.'})
+ const order=await StoreOrder.findOne({...req.storeScope,...await buyerOrderFilter(req,res),reference:parsed.data.reference,customerPhone:parsed.data.phone}).lean()
+ if(!order)return res.status(404).json({message:'Check the reference and mobile number. For an account order, sign in to the original account.'})
  const shipment=order.shipment
  res.json({data:{
   ...publicOrder(order),
@@ -637,7 +637,7 @@ router.post('/public/:slug/orders/feedback',trackingLimit,visible,publicStore,as
  const parsed=trackingInput.extend({rating:z.number().int().min(1).max(5),comment:line(500)}).strict().safeParse(req.body)
  if(!parsed.success)return res.status(400).json({message:'Check your rating and feedback.'})
  const {reference,phone:customerPhone,rating,comment}=parsed.data
- const order=await StoreOrder.findOneAndUpdate({...req.storeScope,reference,customerPhone,status:'fulfilled',testOrder:{$ne:true},feedback:{$exists:false}},{$set:{feedback:{rating,comment,submittedAt:new Date()}}},{returnDocument:'after',runValidators:true})
+ const order=await StoreOrder.findOneAndUpdate({...req.storeScope,...await buyerOrderFilter(req,res),reference,customerPhone,status:'fulfilled',testOrder:{$ne:true},feedback:{$exists:false}},{$set:{feedback:{rating,comment,submittedAt:new Date()}}},{returnDocument:'after',runValidators:true})
  if(!order)return res.status(409).json({message:'Feedback is available once per completed, verified order.'})
  res.json({data:{submitted:true}})
 })
