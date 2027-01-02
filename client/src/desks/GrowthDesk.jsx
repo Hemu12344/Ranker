@@ -48,7 +48,7 @@ export default function GrowthDesk({b,lang,owner}){
   }
   return <section className="gd-desk gd-growth" aria-busy={busy}>
     <header><div><small><Globe size={15}/>{t('Website growth','वेबसाइट की प्रगति','Website growth')}</small>
-      <h2>{b.website||b.name}</h2></div>
+      <h2>{b.website||b.name}</h2>{owner&&b.onboarding?.objective&&<p>{b.onboarding.objective}</p>}</div>
       <button type="button" disabled={busy} onClick={reload}><RefreshCw size={15}/>{t('Refresh','फिर देखें','Refresh')}</button>
     </header>
     <div className="gd-score">
@@ -93,10 +93,10 @@ export default function GrowthDesk({b,lang,owner}){
         {!data.allowed?<Link to={link(b.website?'seo':'businesses')}>{t('Open','खोलें','Kholein')} <ArrowUpRight size={15}/></Link>:<>
           {owner&&check&&!review&&<button disabled={busy||invalid} onClick={()=>confirmAction(t('Approve tracking this fix? Make the change on your own site, then run another check.','सुधार की निगरानी मंज़ूर करें? अपनी साइट पर बदलाव करके जाँच दोहराएँ।','Is fix ko track karein? Apni website par badlav karke dobara check karein.')+(proposal?'\n'+proposal:''),
             {action:'track',...(proposal?{proposal}:{}),baseline:audit.id,key:check.key,revision,approved:true})}>{t('Approve & track','मंज़ूर करके ट्रैक करें','Approve aur track karein')}</button>}
-          <button disabled={busy} onClick={()=>confirmAction(t('Check the public website now?','अभी सार्वजनिक वेबसाइट जाँचें?','Public website abhi check karein?')+' '+b.website,{},'/tools/website/'+b._id)}>{busy?t('Working…','काम जारी है…','Kaam ho raha hai…'):audit?t('Recheck','फिर जाँचें','Dobara check karein'):t('Check website','वेबसाइट जाँचें','Website check karein')}</button>
+          <button disabled={busy} onClick={()=>confirmAction(t('Check the public website now?','अभी सार्वजनिक वेबसाइट जाँचें?','Public website abhi check karein?')+' '+b.website,{approved:true,website:b.website},'/tools/website/'+b._id)}>{busy?t('Working…','काम जारी है…','Kaam ho raha hai…'):audit?t('Recheck','फिर जाँचें','Dobara check karein'):t('Check website','वेबसाइट जाँचें','Website check karein')}</button>
           {review&&['open','waiting'].includes(review.status)&&<button type="button" onClick={saveInstructions}>{t('Download instructions','निर्देश डाउनलोड करें','Instructions download karein')}</button>}
           {owner&&review&&<button disabled={busy} onClick={()=>confirmAction(t('Stop tracking this check?','जाँच की निगरानी बंद करें?','Tracking band karein?'),{action:'close',approved:true,revision})}>{t('Close review','समीक्षा बंद करें','Review band karein')}</button>}
-          <Link to={businessLink('tools',b._id,'website_audit')}>{t('Audit history','पुरानी जाँच','Purane checks')} <ArrowUpRight size={15}/></Link>
+          {data.trialAudit?<small>{t('Trial · 2 checks per hour','ट्रायल · हर घंटे 2 जाँच','Trial · har ghante 2 checks')}</small>:<Link to={businessLink('tools',b._id,'website_audit')}>{t('Audit history','पुरानी जाँच','Purane checks')} <ArrowUpRight size={15}/></Link>}
         </>}
       </footer>
     </div>

@@ -1,5 +1,5 @@
 """Run only via server/scripts/dual-registration.mjs. All identity providers are fakes."""
-import os, shutil, sys
+import os, re, shutil, sys
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -68,6 +68,7 @@ def mobile(p,kind,number,intent):
         assert proof not in p.url and proof not in p.evaluate('JSON.stringify([sessionStorage,localStorage])')
         assert not p.evaluate("localStorage.getItem('rankai_token')")
 
+v2='--v2' in sys.argv
 adaptive='--action-design' in sys.argv
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'))
@@ -91,41 +92,53 @@ with sync_playwright() as pw:
               target.appendChild(btn)
             }
           }}}""")
-        with p.expect_response('**/api/site') as site:
-            p.goto(base+'/login?mode=register&lang='+lang)
-        assert site.value.json()['dualSignup']
-        expect(p.locator('.gb-path')).to_have_count(0)
-        expect(p.locator('.gb-language-start button')).to_have_count(3)
-        snap(p,intent+'-language')
-        p.locator('[data-language='+lang+']').click()
-        expect(p.locator('.gb-path')).to_have_count(3)
-        snap(p,intent+'-choice')
-        if intent=='local':
-            p.evaluate('''void (window.SpeechRecognition=class {
-              start(){this.onresult({results:[[{transcript:'मेरा थोक का व्यापार है'}]]});this.onend()}
-              stop(){} abort(){}
-            })''')
-            p.once('dialog',lambda d:d.accept())
-            p.locator('.gb-speak').click()
+        if v2:
+            p.goto(base+'/?lang='+lang)
+            p.locator('.v2-grid>a').nth(idx).click()
+            panel=p.locator('.v2-form')
+            if not idx:panel.locator('fieldset button').nth(0 if '--store' in sys.argv else 1).click()
+            values=[['Kalaa','Jaipur','Artist','Prints'],['kalaa.in','Jaipur','Get enquiries'],['North','Owner','4','Report review']][idx]
+            for j,value in enumerate(values):panel.locator('input').nth(j).fill(value)
+            panel.locator('.v2-go').click()
+            expect(panel.locator('dd').first).to_contain_text(values[0])
+            panel.locator('.v2-go').click()
+            if not idx:mobile(p,'first','9000000020',intent)
         else:
-            p.locator('.gb-path').nth(idx).click()
-        if intent=='local':
-            expect(p.locator('[data-prompt=work] textarea')).to_be_visible()
-            expect(p.locator('form, input[type=tel]')).to_have_count(0)
-            snap(p,'first-question')
-            if p.locator('.fw-listen').count():
-                p.evaluate('''void (window.speechSynthesis.speak=utterance=>{window.readOut=utterance.text})''')
-                p.locator('.fw-listen').click()
-                assert p.evaluate('window.readOut')=='आप क्या काम करते हैं?'
-            work='खेतों का ड्रोन सर्वे और मिट्टी की जाँच'
-            p.evaluate("""text=>{window.SpeechRecognition=class {
-              start(){this.onresult({results:[[{transcript:text,confidence:.97}]]});this.onend()}
-              stop(){} abort(){}
-            }}""",work)
-            p.once('dialog',lambda d:d.accept())
-            p.locator('.fw-speak').click()
-            mobile(p,'first','९०००००००२०',intent)
-            assert work not in p.evaluate('JSON.stringify([sessionStorage,localStorage,location.href])')
+            with p.expect_response('**/api/site') as site:
+                p.goto(base+'/login?mode=register&lang='+lang)
+            assert site.value.json()['dualSignup']
+            expect(p.locator('.gb-path')).to_have_count(0)
+            expect(p.locator('.gb-language-start button')).to_have_count(3)
+            snap(p,intent+'-language')
+            p.locator('[data-language='+lang+']').click()
+            expect(p.locator('.gb-path')).to_have_count(3)
+            snap(p,intent+'-choice')
+            if intent=='local':
+                p.evaluate('''void (window.SpeechRecognition=class {
+                  start(){this.onresult({results:[[{transcript:'मेरा थोक का व्यापार है'}]]});this.onend()}
+                  stop(){} abort(){}
+                })''')
+                p.once('dialog',lambda d:d.accept())
+                p.locator('.gb-speak').click()
+            else:
+                p.locator('.gb-path').nth(idx).click()
+            if intent=='local':
+                expect(p.locator('[data-prompt=work] textarea')).to_be_visible()
+                expect(p.locator('form, input[type=tel]')).to_have_count(0)
+                snap(p,'first-question')
+                if p.locator('.fw-listen').count():
+                    p.evaluate('''void (window.speechSynthesis.speak=utterance=>{window.readOut=utterance.text})''')
+                    p.locator('.fw-listen').click()
+                    assert p.evaluate('window.readOut')=='आप क्या काम करते हैं?'
+                work='खेतों का ड्रोन सर्वे और मिट्टी की जाँच'
+                p.evaluate("""text=>{window.SpeechRecognition=class {
+                  start(){this.onresult({results:[[{transcript:text,confidence:.97}]]});this.onend()}
+                  stop(){} abort(){}
+                }}""",work)
+                p.once('dialog',lambda d:d.accept())
+                p.locator('.fw-speak').click()
+                mobile(p,'first','९०००००००२०',intent)
+                assert work not in p.evaluate('JSON.stringify([sessionStorage,localStorage,location.href])')
         expect(p.locator('.ga-google button').first).to_be_visible()
         snap(p,intent+'-account')
         if intent=='local':
@@ -150,6 +163,33 @@ with sync_playwright() as pw:
             mobile(p,'member','900000002'+str(idx),intent)
         expect(p.locator('.gs-shell')).to_be_visible()
         snap(p,intent+'-ready')
+        if v2:
+            if intent=='local':
+                expect(p.locator('.gs-shell')).to_contain_text('Kalaa')
+            else:
+                expect(p.locator('.gs-shell')).to_contain_text(values[-1])
+                p.locator('.gs-shell form button[type=button]').last.click()
+                for index,value in enumerate(['Kalaa','Studio','Jaipur','India']):
+                    p.locator('.gs-shell label input[maxlength]').nth(index).fill(value)
+            with p.expect_response('**/experience/*/confirm') as created:
+                p.locator('.gs-shell .gs-primary').last.click()
+            assert created.value.status==201,(intent,created.value.status)
+            p.wait_for_url('**/dashboard**')
+            if idx:expect(p.locator('.gd-desk')).to_be_visible()
+            else:expect(p.locator('body')).to_contain_text('Kalaa')
+            expect(p.locator('.gb-trial-line time')).to_be_visible()
+            if not idx:expect(p.locator('.gs-today h1')).to_have_text('Kalaa')
+            p.wait_for_load_state('networkidle')
+            if not idx:
+                if '--store' in sys.argv:
+                    expect(p.locator('.gs-next a')).to_have_attribute('href',re.compile('tool=market'))
+                else:
+                    expect(p.locator('.gs-next a')).to_have_attribute('href',re.compile('tool=editor'))
+                    expect(p.locator('.gs-today')).not_to_contain_text('दुकान')
+            snap(p,'verified-store' if not idx and '--store' in sys.argv else 'verified-'+intent)
+            print('PASS V2',intent,'verification, profile and dashboard',flush=True)
+            p.close()
+            continue
         if adaptive:
             from action_design import check_design
             check_design(p,snap)

@@ -1,3 +1,4 @@
+import {trialAudit} from './customerAccess.js'
 import {agencyEnabled,studioEnabled} from './agencyReview.js'
 import {buildSEOActionPlan} from './seoScoring.js'
 import mongoose from 'mongoose'
@@ -12,7 +13,8 @@ import PlatformAudit from '../models/PlatformAudit.js'
 import {auditMovement,comparableAudits} from './auditMovement.js'
 import {runSEOProfileAudit} from './seoIntelligence.services.js'
 
-export const deskEnabled=req=>enrolled(req.workspaceId,process.env.OUTCOME_DESK_WORKSPACES)&&
+export const deskEnabled=req=>(enrolled(req.workspaceId,process.env.OUTCOME_DESK_WORKSPACES)||
+  (req.workspaceRole==='owner'&&['team','web'].includes(req.workspace?.guidedStart)&&req.workspace?.trialVersion==='verified-v2'))&&
   !dashboardLocked(req.dashboardAccess)&&['owner','admin','agency_manager'].includes(req.workspaceRole)
 export async function deskFeatures(req){
   if(!deskEnabled(req))return {}
@@ -91,7 +93,7 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
   router.get(path,deskOnly,active,async(req,res)=>{
     const b=await businessFor(req)
     const scope={workspaceId:req.workspaceId,businessId:b._id}
-    const allowed=hasTool(req.workspace,'website_audit')&&!!b.website
+    const allowed=(trialAudit(req)||hasTool(req.workspace,'website_audit'))&&!!b.website
     const range=periods()
     const [counts,{board},[audit,changes],review]=await Promise.all([
       leadCounts(req.workspaceId,[b._id],range),visibility(req,b),
@@ -100,7 +102,7 @@ export function growthDesk(router,{businessFor,visibility,active,owner,paid}){
     const profile=runSEOProfileAudit(b)
     const answers=board.providers.reduce((n,p)=>n+p.total,0)
     const hits=board.providers.reduce((n,p)=>n+p.hits,0)
-    res.json({range,leads:counts(b._id),allowed,revision:review?.revision||0,
+    res.json({range,trialAudit:trialAudit(req),leads:counts(b._id),allowed,revision:review?.revision||0,
       profile:profile.summary,answers,hits,...(board.citations?{citations:board.citations}:{}),
       audit:changes?{...snapshot(audit),...changes}:snapshot(audit),review:await progress(scope,review,audit)})
   })

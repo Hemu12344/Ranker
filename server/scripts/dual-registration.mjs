@@ -20,7 +20,9 @@ assert.equal(process.env.NODE_ENV,'test')
 // suite changes or bypasses the production rate limit middleware.
 const apiSuite=process.argv.includes('--api')
 const designSuite=process.argv.includes('--action-design')
-if(!apiSuite&&!designSuite){
+const v2=process.argv.includes('--v2')
+if(v2)process.env.VERIFIED_TRIAL_V2='true'
+if(!apiSuite&&!designSuite&&!v2){
   // Exercise the entire registration journey through the existing CI entry point.
   const journeys=['login-codes','whatsapp-otp','local-market','guided-registration']
   const suites=journeys.map(file=>[fileURLToPath(new URL('./'+file+'.mjs',import.meta.url))])
@@ -194,9 +196,17 @@ try{
     server=site.listen(0,'127.0.0.1')
     await once(server,'listening')
     const script=fileURLToPath(new URL('../../client/scripts/dual-registration.py',import.meta.url))
-    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:[])],{stdio:'inherit'})
+    const child=spawn('python3',['-B',script,'http://127.0.0.1:'+server.address().port,...(designSuite?['--action-design']:v2?['--v2',...(process.argv.includes('--store')?['--store']:[])]:[])],{stdio:'inherit'})
     assert.equal((await once(child,'exit'))[0],0)
-    if(designSuite){
+    if(v2){
+      assert.equal(transport.mock.callCount(),0)
+      const businesses=await mongoose.model('Business').find().select('+onboarding').lean()
+      assert.equal(businesses.length,3)
+      assert.equal(businesses.filter(x=>x.entryChannel===(process.argv.includes('--store')?'store':'website')).length,1)
+      assert(businesses.some(x=>x.onboarding?.agency?.count===4))
+      assert(businesses.some(x=>x.onboarding?.objective==='Get enquiries'))
+      assert.equal(await mongoose.model('VerifiedTrialGrant').countDocuments(),3)
+    }else if(designSuite){
       assert.equal(transport.mock.callCount(),2)
       assert.equal(await mongoose.model('AiSpendEntry').countDocuments({state:'settled',action:'storeDesign'}),2)
       const credits=await mongoose.model('LocalSetupCredits').findOne().lean()

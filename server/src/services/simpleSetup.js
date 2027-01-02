@@ -32,6 +32,8 @@ export const confirmation = z.object({
 
 export const businessConfirmation=confirmation.omit({entryChannel:true,firstPresentation:true,startWith:true,firstMark:true,firstIndustry:true,offer:true,siteChoices:true,preferredDesign:true}).extend({
   intent:z.enum(['web','team']),
+  objective:text(160).optional(),
+  agencyBrief:z.object({organization:text(160),role:text(160),count:z.number().int().min(1).max(99999)}).strict().optional(),
   website:z.string().transform(homepage).refine(Boolean).optional(),
   country:text(80),
 }).strict().refine(data=>data.intent==='team'||Boolean(data.website))
@@ -56,6 +58,8 @@ export function confirmFirstShop(Preference, adaptive=false) {
     if (!parsed.success) return res.status(400).json({code:'INVALID_SETUP'})
     const {name,city,offer,category,language,about,intent,website,country,siteChoices,preferredDesign} = parsed.data
     const {firstIndustry,firstMark,startWith,firstPresentation,entryChannel}=parsed.data
+    if(adaptive&&((req.workspace.guidedStart&&intent!==req.workspace.guidedStart)||
+      (parsed.data.agencyBrief&&intent!=='team')))return res.sendStatus(400)
     if(entryChannel&&(req.workspace?.guidedStart!=='local'||startWith||firstIndustry||firstPresentation||
       (entryChannel==='website'&&siteChoices?.includes('orders'))))return res.sendStatus(400)
     if(firstPresentation){
@@ -84,7 +88,8 @@ export function confirmFirstShop(Preference, adaptive=false) {
         const businessId = new mongoose.Types.ObjectId()
         await Receipt.create([{_id:workspaceId,owner:user._id,business:businessId,digest}],{session})
         if (!adaptive && !((req.workspace?.mobileLocal||req.workspace?.guidedStart==='local') && req.dashboardAccess)) await enrollLocalOwner(user._id,workspaceId,session)
-        const profile=adaptive ? {country,website:website||'',description:about||''} :
+        const profile=adaptive ? {country,website:website||'',description:about||'',
+          ...(parsed.data.objective?{onboarding:{objective:parsed.data.objective,agency:parsed.data.agencyBrief}}:{})} :
           {country:'India',localOffer:offer,...(entryChannel?{entryChannel}:{}),...(firstPresentation?{firstPresentation}:{}),description:about || offer,...(startWith?{startWith}:{}),...(firstIndustry?{firstIndustry,firstMark}:{}),...(preferredDesign?{preferredDesign}:{}),...(siteChoices?{siteChoices}:{})}
         await Business.create([{_id:businessId,workspaceId,name,city,category,...profile}],{session})
         await Preference.updateOne(scope,{$set:preferences},{session,upsert:true,runValidators:true})

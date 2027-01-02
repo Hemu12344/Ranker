@@ -74,6 +74,7 @@ export default function ClientDesk({b,lang,owner,portfolio,review}){
       <h2>{days?t('Client performance','क्लाइंट के नतीजे','Client results'):t('Weekly review','साप्ताहिक समीक्षा','Hafte ka review')}</h2></div>
       <Link to="/dashboard/team">{t('Team','टीम','Team')} <ArrowUpRight size={15}/></Link>
     </header>
+    {owner&&b.onboarding?.objective&&<p>{[b.onboarding.agency?.organization,b.onboarding.objective].filter(Boolean).join(' · ')}</p>}
     {days&&<div className="ga-period" role="group" aria-label={t('Review period','अवधि','Review period')}>
       {[7,28].map(n=><button key={n} aria-pressed={days===n} onClick={()=>period(n)}>{n} {t('days','दिन','din')}</button>)}
     </div>}
