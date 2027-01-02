@@ -112,6 +112,7 @@ function Reports({b,t,owner,days}){
     if(!window.confirm(label+' · '+report.name+' · '+report.city+' · '+report.through+'?'))return
     const outcome=await send({action,revision:selected.revision,digest:selected.digest,approved:true,...extra},path+'/'+selected.id+(prepared?'?days='+report.days+'&prepared=1':query))
     if(outcome&&action==='approve'&&filter==='pending')show('all')
+    if(outcome&&['withdraw','revoke'].includes(action))created(null)
     if(outcome?.key)created({url:location.origin+'/client-review#'+outcome.key,revision:selected.revision+1})
     if(outcome?.report)download(outcome.report)
   }
@@ -154,7 +155,7 @@ function Reports({b,t,owner,days}){
         <Link to={businessLink('competitors',b._id)}>{t('Competitors','प्रतिस्पर्धी','Competitors')}</Link>
         <Link to={businessLink('tools',b._id,'portfolio')}>{t('AI benchmarks','AI तुलना','AI comparison')}</Link>
       </footer>
-      {owner&&days&&selected.ready&&!selected.needsCheck&&<AccessLink t={t} busy={busy} decide={decide} expires={selected.expires}
+      {owner&&days&&selected.ready&&!selected.needsCheck&&<AccessLink key={selected.id+'-'+selected.revision} t={t} busy={busy} decide={decide} expires={selected.expires}
         url={access?.revision===selected.revision?access.url:null}/>}
     </div>}
   </>

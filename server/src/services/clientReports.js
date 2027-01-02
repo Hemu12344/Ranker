@@ -22,6 +22,7 @@ const Report=mongoose.model('ClientSignoff',new mongoose.Schema({
   state:{type:String,enum:['ready','withdrawn']},actor:mongoose.Schema.Types.ObjectId,
   proof:{type:String,index:true,sparse:true},expires:Date,
 },{timestamps:true}))
+const revoke=decision.extend({action:z.literal('revoke')}).strict()
 const command=decision.extend({action:z.enum(['approve','withdraw','export'])}).strict()
 const fields='workspaceId name aliases city category'
 const audit=(session,actor,workspace,businessId,action,revision,hash)=>
@@ -56,7 +57,7 @@ export function clientReports(router,paid){
     })})
   })
   router.post(path+'/:businessId',deskOnly,paid,chooseWindow,async(req,res)=>{
-    const parsed=(req.reviewDays&&req.body?.action==='share'?shareCommand:command).safeParse(req.body)
+    const parsed=(req.reviewDays&&req.body?.action==='revoke'?revoke:req.reviewDays&&req.body?.action==='share'?shareCommand:command).safeParse(req.body)
     if(!parsed.success||!mongoose.isObjectIdOrHexString(req.params.businessId))return res.sendStatus(400)
     const {action,revision,digest:expected,email}=parsed.data
     if(action!=='export'&&req.workspaceRole!=='owner')return res.sendStatus(403)
@@ -70,6 +71,12 @@ export function clientReports(router,paid){
       if((saved?.revision||0)!==revision)return null
       // A signed report may have rolled out of the live window. Its owner can
       // still revoke the exact revision without re-signing changed numbers.
+      if(action==='revoke'){
+        if(saved?.state!=='ready'||!saved.proof||saved.digest!==expected||saved.snapshot?.days!==req.reviewDays)return null
+        await Report.updateOne({_id},{$inc:{revision:1},$unset:{proof:1,expires:1}},{session})
+        await audit(session,req.user._id,workspaceId,businessId,action,revision,saved.digest)
+        return {success:true}
+      }
       if(action==='withdraw'&&req.reviewDays){
         if(saved?.state!=='ready')return null
         await Report.updateOne({_id},{$set:{state:'withdrawn'},$inc:{revision:1},$unset:{proof:1,expires:1}},{session})
