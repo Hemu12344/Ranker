@@ -41,6 +41,8 @@ export function geoBoard(scans,business,approved,deep,collector) {
     const domains = [...new Set(sources
       .map(s=>host(s?.url)).filter(Boolean))]
     rows.push({scan:scan._id,date:scan.completedAt || scan.createdAt,provider:r.provider,
+      evidence:r.evidenceType==='search_grounded'?'grounded':'other',
+      citationChecked:Boolean((site==='growbhaya.com'?shop:site)&&domains.length),
       model:r.model,prompt:r.prompt,hit,names:[...new Set(names)],domains,
       cited:site==='growbhaya.com'
         ? Boolean(shop && sources.some(s=>shopPath(s?.url)===shop))
