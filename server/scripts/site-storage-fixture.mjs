@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import mongoose from 'mongoose'
 import request from 'supertest'
@@ -45,11 +46,15 @@ export async function checkStorage({api,workspace,other,verified,switched,staff,
  await a.post('/export',2,{approved:false}).expect(400)
  await a.post('/export',2,{businessId:b.id}).expect(400)
  await a.post('/export',1).expect(409)
- const file=await a.post('/export',2).expect(200)
+ const file=await a.post('/export?integrity=1',2).expect(200)
  assert.match(file.headers['cache-control'],/no-store/)
  assert.match(file.headers['content-disposition'],/attachment/)
  assert.deepEqual(file.body.profile,page('One',2))
- assert.deepEqual(Object.keys(file.body).sort(),['exportedAt','format','profile','revision','version'])
+ assert.deepEqual(Object.keys(file.body).sort(),['exportedAt','format','manifest','profile','revision','version'])
+ const {format,version,revision,profile:copy,manifest}=file.body
+ const bytes=Buffer.from(JSON.stringify({format,version,revision,profile:copy}))
+ assert.equal(manifest.bytes,bytes.length)
+ assert.equal(manifest.sha256,createHash('sha256').update(bytes).digest('hex'))
  const audit=await PlatformAudit.find({action:'local_website_export'}).lean()
  assert.equal(audit.length,1)
  assert.equal(audit[0].after.businessId.toString(),a.id)
