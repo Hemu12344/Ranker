@@ -144,7 +144,7 @@ function Builder({b,path,page,set,session}){
     }}/>:null
  if(localBuilder&&appointments)return <BookingManager key={b._id} path={path}/>
  if(localShop&&tool==='market'&&workspace?.simpleSetup?.market&&user.workspaceRole==='owner')
-   return <Market key={b._id} planOpen={planOpen} business={b} planner={workspace.simpleSetup?.actionDesign} {...{path,language,session,Code}}
+   return <Market key={b._id} planOpen={planOpen||params.get('design')==='1'&&!!workspace.simpleSetup.storeDesign} business={b} planner={workspace.simpleSetup.storeDesign||workspace.simpleSetup.actionDesign} {...{path,language,session,Code}}
      websiteRevision={params.get('from')==='website'&&workspace.simpleSetup.siteToStore&&page.draft?page.revision:undefined}
      backToSite={()=>{const next=new URLSearchParams(params);next.delete('design');next.delete('tool');next.delete('from');navigate(next)}} previewWebsite={localBuilder&&!page.draft&&!page.live&&!manual?values=>{
      update({...initial(b,page.websiteTier),...values})

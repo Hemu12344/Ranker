@@ -1,3 +1,4 @@
+import LayoutBuild from '../v2/LayoutBuild'
 import LayoutChoices from '../v2/LayoutChoices'
 import {applyLayout} from '../v2/siteDirections.mjs'
 import DesignPicker from './DesignPicker'
@@ -87,6 +88,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
   const visible=all?options.map((_,i)=>i):(picks||[0,1,2])
   const [copy,setCopy]=useState(null)
   const [writing,setWriting]=useState(false)
+  const [reviewing,setReviewing]=useState(false)
   const [failed,setFailed]=useState(false)
   const [balance,setBalance]=useState(setup.credits)
   const base=choosing?applyLook(manualStore({...configured,industry:kind,...(b.firstMark&&kind==='other'?{studioMark:b.firstMark}:{})},shop,advanced),options[selected],b.localOffer):profile
@@ -121,7 +123,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
   const candidate=applyLayout(dress(choosing?collectionDraft(layout,collection,shop,studio):layout,override,access),choosing?copy?.picked:null)
   const storePreview=usePreviewShop(candidate.website?.collection?b._id:null,session,true)
   const resetList=()=>setExtra([])
-  const locked=busy||writing||reading||framing
+  const locked=busy||writing||reviewing||reading||framing
   async function chooseWithAI(){
     if(locked||(!offer&&!confirm(t.shareDesign+' '+setup.designAI+'?')))return
     setWriting(true)
@@ -165,6 +167,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
     {done&&<button type="button" className="gs-edit-site" disabled={locked} onClick={done}>{t.viewWebsite}</button>}
     <div className="gs-maker"><Sparkles size={18}/>{t.assistant}</div>
     <h2>{first?b.name:choosing?t.chooseLook:t.checkSite}</h2>
+    {writing&&<LayoutBuild {...{language}} name={b.name} work={b.localOffer} items={profile.catalogue} store={shop}/>}
     {planner&&b.localOffer&&!capturing&&<>
      <button type="button" className="ap-open" disabled={locked} aria-expanded={planning} onClick={()=>openPlanner(!planning)}><Sparkles size={17}/>{d.edit}</button>
      {planning&&<DesignPicker key={b._id+language} businessId={b._id} name={b.name} work={b.localOffer} current={override||profile.presentation}
@@ -241,7 +244,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
       }}>{ct.collection}</button></div>
       <p>{ct.explain}</p>
     </div>}
-    {choosing&&customCover&&<CoverPhoto {...{language,session,photo}} change={attach} lock={setFraming} disabled={busy||writing}/>}
+    {choosing&&customCover&&<CoverPhoto {...{language,session,photo}} change={attach} lock={setFraming} disabled={busy||writing||reviewing}/>}
     {choosing&&!customCover&&studio&&(profile.photos?.length||0)<5&&<div className="ds-photo">
       <input hidden type="file" ref={picker} accept="image/jpeg,image/png,image/webp" onChange={upload}/>
       <button type="button" disabled={locked} onClick={()=>photo?attach(''):picker.current.click()}>
@@ -251,7 +254,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
     </div>}
     {choosing&&setup.copyReview&&base.website?.enabled&&!needsChoice&&<CopyReview
      key={JSON.stringify([b._id,kind,selected,shop,language,setup.websiteAI])}
-     {...{b,language,advanced,session,locked}} p={base} provider={setup.websiteAI} choice={setup.writerChoice} lock={setWriting}
+     {...{b,language,advanced,session,locked}} p={base} provider={setup.websiteAI} choice={setup.writerChoice} lock={setReviewing}
      credits={balance} refresh={refreshBalance} undoable apply={(approvedRows,picked)=>setCopy({approvedRows,picked})}
      undo={copy?()=>setCopy(null):null}/>}
     {choosing&&!first&&<div className="gs-approval">
@@ -290,7 +293,7 @@ export default function SiteAssistant({planOpen,quickEnquiry,coverKey,openStore,
           {!live&&(registration||<button type="button" disabled={locked} className="gs-save" onClick={()=>save('publish')}>{t.continuePage}</button>)}
         </>}
       <button type="button" disabled={locked||needsChoice} onClick={()=>edit(candidate)}>{t.changePage}</button>
-      {stored&&!choosing&&!override&&!extra.length&&!capturing&&!catalogueStart&&!writing&&history}
+      {stored&&!choosing&&!override&&!extra.length&&!capturing&&!catalogueStart&&!writing&&!reviewing&&history}
       {note&&<p role="status">{note}</p>}
     </div>
   </section>

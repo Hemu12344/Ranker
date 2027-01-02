@@ -1,3 +1,4 @@
+import LayoutBuild from '../v2/LayoutBuild'
 import DesignPicker from './DesignPicker'
 import {dress} from './presentation.mjs'
 import {useEffect,useRef,useState} from 'react'
@@ -107,7 +108,7 @@ export default function FirstWebsite(){
  const channelChoice=!!(workspace.simpleSetup.market&&workspace.simpleSetup.firstWebsite.channelChoice)
  const channel=channelChoice?(entry.channel||(look?'website':'')):''
  const store=channel==='store'
- const planner=workspace.simpleSetup.actionDesign
+ const planner=(store&&workspace.simpleSetup.storeDesign)||workspace.simpleSetup.actionDesign
  const presentation=planner?entry.presentation:undefined
  const field=changing||(planner&&work&&store&&!presentation?'design':firstStep({work,channelChoice,channel,look,name,city}))
  const heading=useRef(null)
@@ -229,7 +230,7 @@ export default function FirstWebsite(){
      </div>
      {channelChoice&&<button className="fw-link ap-channel" disabled={locked} onClick={()=>change('channel')}>{w.changeChannel}</button>}
      {planner?<>{!store&&tools}
-       <DesignPicker key={language+work+channel} initial provider={planner.provider} recent={recent} remember={remember} channel={store?'store':'website'}
+       <DesignPicker key={language+work+channel} initial options={planner.options} provider={planner.provider} onBusy={v=>lock(v?'planner':'')} recent={recent} remember={remember} channel={store?'store':'website'}
          {...{work,language,session,photo}} disabled={locked} onPick={p=>choose({design:p.design,presentation:p})}/>
      </>:<>
      {provider&&<div className="fw-ai" aria-live="polite">{proposal?<span>{w.matched.replace('{provider}',providerName(provider))}</span>:
@@ -237,6 +238,7 @@ export default function FirstWebsite(){
        <Sparkles size={17}/>{busy?t.loading:w.ai+' · '+providerName(provider)+' · '+w.one}
       </button>}</div>}
      {tools}
+     {busy==='ai'&&<LayoutBuild {...{language,name,work}}/>}
      {!locked&&<VoiceChoice key={language+work+options[0].design} {...{language,session,options,choose}}/>}
      <div className="fw-layouts">{options.map((option,index)=>
       <Choice key={option.design} look={option} {...{index,work,family,mark,t,w,choose,photo}} disabled={locked}/>)}</div></>}

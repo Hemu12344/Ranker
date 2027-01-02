@@ -2,7 +2,7 @@ import {tradeFields} from './tradeDirections.mjs'
 // Existing site layouts, ordered by merchant type and the owner's style choice.
 // The category never supplies prices, promises or invented merchandise.
 const rules=[
-  ['craft',/ceramic|pottery|stoneware|terracotta|handicraft|crafts? shop|artisan|मिट्टी के बर्तन|हस्तशिल्प|सिरेमिक|mitti ke bartan|hastshilp/i],
+  ['craft',/ceramic|clay (?:mugs?|pots?|bowls?|vases?)|pottery|stoneware|terracotta|handicraft|crafts? shop|artisan|मिट्टी के बर्तन|हस्तशिल्प|सिरेमिक|mitti ke bartan|hastshilp/i],
   ['food',/restaurant|dhaba|cafe|कॉफ़ी|कॉफी|कैफ़े|चाय|chai|coffee|café|bakery|pizza|mithai|tiffin|sweet shop|रेस्टोरेंट|बेकरी|ढाबा|मिठाई|खाना/i],
   ['retail',/e[ -]?commerce|online (shop|store)|wholesale|थोक|retail|ई-?कॉमर्स|kirana|grocery|grocer|general store|sabzi|rashan|ration|किराना|राशन|सब्जी/i],
   ['beauty',/salon|parlou?r|spa\b|barber|beauty|makeup|सैलून|ब्यूटी|पार्लर/i],

@@ -1,3 +1,4 @@
+import {shopIndustry} from './businessStudio.js'
 import {z} from 'zod'
 import {enrolled} from '../config/merchantPilot.js'
 import {simpleSetupEnabled} from '../config/simpleSetup.js'
@@ -12,9 +13,17 @@ export const presentationOptions={
  grid:['list','tiles','feature'],
  frame:['soft','arch','round','cut']
 }
+export const storeOptions={
+ art:shopIndustry.options,
+ cover:['showcase','monogram','statement'],
+ spacing:['airy','compact']
+}
 export const presentation=z.object(Object.fromEntries(
  Object.entries(presentationOptions).map(([name,values])=>[name,z.enum(values)])
 )).extend({
+ art:shopIndustry.optional(),
+ cover:z.enum(storeOptions.cover).optional(),
+ spacing:z.enum(storeOptions.spacing).optional(),
  invitation:z.string().trim().min(2).max(40).regex(/^[\p{L}\p{M} '?&’–-]+$/u).regex(/\p{L}/u)
    .refine(s=>!/(?:password|passcode|otp\b|aadha{0,2}r|आधार|ओटीपी|पासवर्ड|api[ _-]?key)/iu.test(s)).optional()
 }).strict()

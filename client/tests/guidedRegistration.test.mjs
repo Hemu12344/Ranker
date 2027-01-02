@@ -84,3 +84,13 @@ test('first website resumes only this new owner’s reviewed details and never i
  write()
  assert.equal(resumeRegistration(t,author,first,100+30*60*1000),null)
 })
+
+test('A reviewed channel survives signup without carrying an AI authorization',()=>{
+  for(const channel of ['store','website','unknown']){
+    const storage=tab()
+    assert.ok(keepPreview(storage,{user,workspace},{...preview,channel,approval:{consent:true}},100))
+    const result=readPreview(storage,key,110)
+    assert.equal(result.channel,channel==='unknown'?undefined:channel)
+    assert.equal(result.approval,undefined)
+  }
+})

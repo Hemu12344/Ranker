@@ -1,3 +1,4 @@
+import {storeDesigner} from './actionDesign.js'
 import {presentation,presentationEnabled} from './presentation.js'
 import {firstChannelAllowed,firstWebsiteAllowed,activity} from './firstWebsite.js'
 import {studioMark,shopIndustry} from './businessStudio.js'
@@ -60,10 +61,13 @@ export function confirmFirstShop(Preference, adaptive=false) {
     const {firstIndustry,firstMark,startWith,firstPresentation,entryChannel}=parsed.data
     if(adaptive&&((req.workspace.guidedStart&&intent!==req.workspace.guidedStart)||
       (parsed.data.agencyBrief&&intent!=='team')))return res.sendStatus(400)
-    if(entryChannel&&(req.workspace?.guidedStart!=='local'||startWith||firstIndustry||firstPresentation||
-      (entryChannel==='website'&&siteChoices?.includes('orders'))))return res.sendStatus(400)
-    if(firstPresentation){
-      if(!presentationEnabled(workspaceId)||!firstWebsiteAllowed(req))return res.sendStatus(403)
+    if(entryChannel&&(req.workspace?.guidedStart!=='local'||startWith||firstIndustry||
+      (entryChannel==='website'&&(firstPresentation||siteChoices?.includes('orders')))))return res.sendStatus(400)
+    if(firstPresentation&&entryChannel==='store'){
+      if(!storeDesigner(req))return res.sendStatus(403)
+      if(preferredDesign!==firstPresentation.design||!activity.safeParse(offer).success)return res.sendStatus(400)
+    }else if(firstPresentation){
+      if(!(presentationEnabled(workspaceId)||(startWith==='store'&&storeDesigner(req)))||!firstWebsiteAllowed(req))return res.sendStatus(403)
       if(startWith!=='store'&&(!firstIndustry||preferredDesign!==firstPresentation.design))return res.sendStatus(400)
     }
     if(startWith&&!firstChannelAllowed(req))return res.sendStatus(403)

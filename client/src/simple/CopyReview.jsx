@@ -1,3 +1,4 @@
+import LayoutBuild from '../v2/LayoutBuild'
 import LayoutChoices from '../v2/LayoutChoices'
 import {labels as modelLabels} from '../v2/modelChoice.mjs'
 import {useRef,useState} from 'react'
@@ -74,6 +75,7 @@ export default function CopyReview({b,p,language,advanced,session,provider,choic
  return <details className="gb-writer" ref={panel}>
   <summary><PenLine size={18}/>{t('title')}<span>{model}</span></summary>
   <div className="gb-writing">
+   {loading&&<LayoutBuild {...{language}} name={b.name} work={b.localOffer} items={p.catalogue} store={['manual','online'].includes(p.website?.commerce?.mode)}/>}
    {proposals.length||designs?.length?<><h3 tabIndex={-1} role="status">{t('review')}</h3><p>{t('check')}</p>
     {proposals.map(({field,before,after,name},index)=><label key={index} className="gb-suggestion">
       <input type="checkbox" checked={selected.includes(index)} disabled={locked}

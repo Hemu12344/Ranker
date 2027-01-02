@@ -69,12 +69,15 @@ def mobile(p,kind,number,intent):
         assert not p.evaluate("localStorage.getItem('rankai_token')")
 
 v2='--v2' in sys.argv
+store_ai='--store-design' in sys.argv
 adaptive='--action-design' in sys.argv
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=shutil.which('chromium') or shutil.which('google-chrome'))
     for idx,(intent,lang,width) in enumerate([('local','hi',360),('web','hinglish',390),('team','en',1280)]):
         if adaptive and intent!='local':
             continue
+        if store_ai and not idx:
+            lang,width='en',390
         p=browser.new_page(viewport={'width':width,'height':860},service_workers='block',reduced_motion='reduce')
         p.set_default_timeout(15000)
         p.on('pageerror',lambda e:errors.append(str(e)[:80]))
@@ -98,6 +101,7 @@ with sync_playwright() as pw:
             panel=p.locator('.v2-form')
             if not idx:panel.locator('fieldset button').nth(0 if '--store' in sys.argv else 1).click()
             values=[['Kalaa','Jaipur','Artist','Prints'],['kalaa.in','Jaipur','Get enquiries'],['North','Owner','4','Report review']][idx]
+            if store_ai and not idx:values=['Kalaa','Jaipur','Handmade ceramics','Clay mugs, Tea bowls, Vases']
             for j,value in enumerate(values):panel.locator('input').nth(j).fill(value)
             panel.locator('.v2-go').click()
             expect(panel.locator('dd').first).to_contain_text(values[0])
@@ -166,6 +170,9 @@ with sync_playwright() as pw:
         if v2:
             if intent=='local':
                 expect(p.locator('.gs-shell')).to_contain_text('Kalaa')
+                if store_ai:
+                    from store_design import initial
+                    initial(p,snap)
             else:
                 expect(p.locator('.gs-shell')).to_contain_text(values[-1])
                 p.locator('.gs-shell form button[type=button]').last.click()
@@ -181,6 +188,12 @@ with sync_playwright() as pw:
             if not idx:expect(p.locator('.gs-today h1')).to_have_text('Kalaa')
             p.wait_for_load_state('networkidle')
             if not idx:
+                if store_ai:
+                    from store_design import edit
+                    edit(p,snap)
+                    assert not errors,errors
+                    p.close()
+                    continue
                 if '--store' in sys.argv:
                     expect(p.locator('.gs-next a')).to_have_attribute('href',re.compile('tool=market'))
                 else:

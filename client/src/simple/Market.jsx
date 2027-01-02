@@ -1,8 +1,11 @@
+import StoreCover from './StoreCover'
+import {useReveal} from '../v2/useReveal'
+import {Sparkles} from 'lucide-react'
 import {designLabels} from './presentation.mjs'
 import {visualVars} from './businessStudio.mjs'
 import DesignPicker from './DesignPicker'
 import './presentation.css'
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {sameSession} from '../sessionPolicy.mjs'
 import {Link,useParams} from 'react-router-dom'
 import {ArrowRight,CheckCircle2,Camera,MapPin,Minus,Plus,Share2,ShoppingBag,Store,Trash2,
@@ -33,11 +36,13 @@ export function Catalogue({listing,t,counts,adjust,disabled,language=listing.lan
   const Icon=icons[kind]||Store
   const visible=listing.items.map((item,index)=>({...item,index}))
     .filter(row=>row.name.toLowerCase().includes(filter.trim().toLowerCase()))
+  const heading=useRef(null)
   const style=listing.presentation
-  return <section className="mk-list" data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
-    <div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1>{listing.city&&<span><MapPin size={15}/>{listing.city}</span>}
-     {style&&<strong>{language===listing.language&&style.invitation||designLabels(language)[style.intent]}</strong>}</div>
-    <div className="mk-body"><h2>{t.items}</h2>
+  return <section className="mk-list" data-cover={style?.cover} data-spacing={style?.spacing} data-grid={style?.grid} data-style={style?.design} style={visualVars(style)}>
+    {style?.cover?<StoreCover style={language===listing.language?style:{...style,invitation:undefined}} language={language}
+      onBrowse={adjust?()=>heading.current?.focus():undefined} name={listing.name} city={listing.city} items={listing.items.map(i=>i.name)}/>:<div className="mk-cover" data-kind={kind}><Icon size={34}/><h1>{listing.name}</h1>{listing.city&&<span><MapPin size={15}/>{listing.city}</span>}
+     {style&&<strong>{language===listing.language&&style.invitation||designLabels(language)[style.intent]}</strong>}</div>}
+    <div className="mk-body"><h2 tabIndex={-1} ref={heading}>{t.items}</h2>
       {adjust&&listing.items.length>5&&<label>{t.search}<input type="search" value={filter} onChange={e=>setFilter(e.target.value)}/></label>}
       {!visible.length&&<p role="status">{t.empty}</p>}
       {visible.map(({name,price:amount,index:i})=><div className="mk-product" key={i}>
@@ -134,7 +139,9 @@ const inputs=draft=>draft.items.map(item=>({name:item.name,
 function Merchant({data,path,session,Code,language,planOpen,business,planner,previewWebsite,backToSite,websiteRevision}){
   const [page,set]=useState(data)
   const [presentation,apply]=useState(data.draft.presentation)
-  const [planning,openPlanner]=useState(Boolean(planOpen))
+  const auto=!!planner?.options?.length
+  const [planning,openPlanner]=useState(Boolean(planOpen||(auto&&!data.draft.presentation)))
+  const [designing,designBusy]=useState(false)
   const [recent,remember]=useState(null)
   const d=designLabels(language)
   const [rows,edit]=useState(()=>inputs(data.draft))
@@ -142,12 +149,14 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
   const [city,relocate]=useState(data.draft.city||'')
   const [review,show]=useState(false)
   const [editing,customize]=useState(()=>!data.draft.items.length||data.draft.items.length>data.plan.limit||!data.draft.city)
-  const [busy,lock]=useState(false)
+  const [saving,lock]=useState(false)
+  const busy=saving||designing
   const [message,say]=useState('')
   const [error,warn]=useState('')
   const [capture,open]=useState(false)
   const t=marketText(language)
   const {plan,draft,visible,slug}=page
+  const result=useReveal(presentation!==draft.presentation&&!planning)
   const url=publicOrigin(location.origin)+'/store/'+slug
   const over=rows.length>plan.limit
   const items=rows.map(({name,amount})=>({name:name.trim(),price:paise(amount)}))
@@ -208,11 +217,11 @@ function Merchant({data,path,session,Code,language,planOpen,business,planner,pre
       <p>{t.transfer} {page.live.items.length>20&&t.firstTwenty}</p>
     </div>}
     {plan.active&&planner&&business?.localOffer&&!review&&!capture&&<>
-      <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{d.edit}</button>
+      <button type="button" className="ap-open" aria-expanded={planning} disabled={busy} onClick={()=>openPlanner(!planning)}>{auto?<><Sparkles/>{planning?d.close:d.storeAi}</>:d.edit}</button>
       {planning&&<DesignPicker key={business._id+language} businessId={business._id} name={name} work={business.localOffer} current={presentation}
-        provider={planner.provider} channel="store" recent={recent} remember={remember} {...{session,language}} disabled={busy}
+        provider={planner.provider} options={planner.options} items={items.map(i=>i.name)} city={city} onBusy={designBusy} channel="store" recent={recent} remember={remember} {...{session,language}} disabled={busy}
         onPick={p=>{apply(p);openPlanner(false)}}/>}
-      {presentation!==draft.presentation&&<div className="ap-result" role="status">{d.applied}
+      {presentation!==draft.presentation&&<div className="ap-result" ref={result} role="status">{d.applied}
        <button type="button" disabled={busy} onClick={()=>apply(draft.presentation)}>{d.undo}</button>
       </div>}
     </>}

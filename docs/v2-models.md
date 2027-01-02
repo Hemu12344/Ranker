@@ -31,6 +31,7 @@ Start with one provider in an isolated, approved test workspace. An account for 
 | Task | Enrollment | Selection |
 |---|---|---|
 | Setup suggestions | AI_SETUP_WORKSPACES | AI_SETUP_PROVIDERS, first eligible provider |
+| Store layouts for verified owners | AI_STORE_WORKSPACES | AI_STORE_PROVIDERS |
 | Paid website draft | AI_WEBSITE_WORKSPACES | AI_WEBSITE_PROVIDERS |
 | Growth priorities and content | AI_GROWTH_WORKSPACES | AI_GROWTH_PROVIDERS, separate approval for each action |
 | Existing local design comparison | DESIGN_STUDIO_WORKSPACES | Approved local onboarding, simple setup and design access also required |
@@ -55,3 +56,13 @@ Run `NODE_ENV=test node scripts/model-routing-fixture.mjs` in server with a disp
 ## Website design review
 
 The same scoped website draft call can return two design options on Starter, three on Growth and four on Max or Enterprise. Each approved layout changes a bounded section order, typography and palette. Only existing enabled content is displayed. Suggested photography is a brief for the owner. There is no image-generation call or additional layout fee. The editor allows skipping the design or discarding the draft. Malformed layout sets fall back to copy review and manual design. These limits are proposed pilot defaults.
+
+## Store design review
+
+An enrolled and verified owner can generate layouts during local store setup and in the catalogue editor. Use the same pilot limits as Growth for the number of providers. Include the trial in both funding maps to offer a trial design. One approved request returns three editable choices and uses one successful setup credit. The owner can keep the original, choose a result, edit it or undo an edit without calling a model again. Public theme samples remain local. In the absence of an eligible model, the starter designs stay available.
+
+The request includes the reviewed business offer, language, optional layout preference, current display settings and up to eight eligible item names. Exclude private details from these free-text fields. The route does not add prices, photos, city, customer records, account identifiers or credentials to the prompt. Provider output is restricted to predefined header, artwork, item arrangement, spacing, typography, colour and enquiry settings with a short plain-text invitation. The artwork comes from the built-in illustration library. Each set must contain three distinct covers, item layouts and designs.
+
+The loading animation draws a local preview with the shop details while the request is pending. Only the validated response supplies AI options. The animation does not measure provider progress. Manual selection, saving a private draft and sharing the store are independent steps. A failed or duplicate request leaves the previous design in place. Provider spend and setup credit accounting are separate.
+
+For a local test, build the V2 client with the API set to `/api` and quick signup enabled. From the server directory, use a local test replica set and Chromium with Python Playwright. Run `NODE_ENV=test node scripts/dual-registration.mjs --v2 --store --store-design`. This uses simulated identity and AI transports. Test with a funded staging model only after separate approval.
